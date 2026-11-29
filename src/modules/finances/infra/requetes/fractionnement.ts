@@ -39,14 +39,18 @@ export async function seuilsDeFractionnementEnVigueur(): Promise<SeuilDeFraction
 
 const SELECT_ORDRE = {
   id: true, reference: true, amount: true, createdAt: true, requestedById: true, beneficiary: true, budgetCategoryId: true,
+  sourceType: true, sourceId: true,
 } as const;
 
 function comparable(o: {
   id: string; reference: string; amount: unknown; createdAt: Date; requestedById: string | null; beneficiary: string | null; budgetCategoryId: string | null;
+  sourceType: string | null; sourceId: string | null;
 }): DemandeComparable {
   return {
     id: o.id, reference: o.reference, montant: toNumber(o.amount), date: o.createdAt,
     demandeurId: o.requestedById, beneficiaire: o.beneficiary, ligneBudgetaire: o.budgetCategoryId,
+    // Les postes d'un même dossier Ad & Pro (ou toute autre source) ne se cumulent pas entre eux (domaine/fractionnement.ts).
+    dossier: o.sourceType && o.sourceId ? `${o.sourceType}:${o.sourceId}` : null,
   };
 }
 

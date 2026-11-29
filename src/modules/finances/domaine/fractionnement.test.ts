@@ -70,4 +70,16 @@ describe("anti-fractionnement — le cumul sur 30 jours du même demandeur", () 
   it("un seuil à 0 est désarmé : il n'y a rien à contourner", () => {
     expect(seuilsDeFractionnement({ adProDgThreshold: 0, bcValidationThreshold: 0, bcValidationThresholdCentre: 0 })).toEqual([]);
   });
+
+  it("les postes d'un MÊME dossier ne se cumulent pas : la porte du DG a déjà lu leur total (recette du 29/11)", () => {
+    const meme = { ligneBudgetaire: "L-sponsoring", dossier: "SPONSORING:spo27" };
+    const cible = d("agence", 535_500, 1, { ...meme, beneficiaire: "ATLAS EVENTS SARL" });
+    expect(detecterFractionnement(cible, [d("asso", 600_000, 0, { ...meme, beneficiaire: "SAFC" })], SEUILS)).toBeNull();
+  });
+
+  it("deux dossiers DIFFÉRENTS du même demandeur sur la même ligne restent signalés", () => {
+    const cible = d("b", 535_500, 1, { beneficiaire: "ATLAS EVENTS SARL", ligneBudgetaire: "L-sponsoring", dossier: "SPONSORING:spo28" });
+    const autre = d("a", 600_000, 0, { beneficiaire: "SAFC", ligneBudgetaire: "L-sponsoring", dossier: "SPONSORING:spo27" });
+    expect(detecterFractionnement(cible, [autre], SEUILS)?.seuil.cle).toBe("DG_AD_PRO");
+  });
 });

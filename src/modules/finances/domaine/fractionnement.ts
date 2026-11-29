@@ -15,6 +15,12 @@
  * comme `memeBeneficiaire`) OU la même ligne budgétaire. Sur une fenêtre de 30 jours qui contient la demande examinée.
  * Seules comptent les demandes qui, chacune, restent sous le seuil : une demande au-dessus a déjà franchi sa porte.
  *
+ * UN MÊME DOSSIER N'EST PAS UN FRACTIONNEMENT (recette Ad & Pro du 29/11/2026). Les postes d'une même demande (un
+ * sponsoring : la part versée à l'association, puis la salle chez l'agence) font chacun leur ordre, au même demandeur, sur
+ * la même ligne budgétaire. Les seuils se lisent sur le TOTAL du dossier : la porte du DG a vu ce total et l'a validé. Les
+ * signaler comme « demandes qui contournent la porte » accusait à tort une décision déjà prise. Deux ordres du même
+ * dossier (même source) ne se lient donc jamais ; le dossier se compare, lui, aux AUTRES dossiers du demandeur.
+ *
  * Module PUR : aucun import (la date du jour n'est pas lue — la fenêtre est celle de la demande).
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
@@ -32,6 +38,11 @@ export interface DemandeComparable {
   beneficiaire: string | null;
   /** La ligne budgétaire (catégorie d'enveloppe), quand la demande en porte une. */
   ligneBudgetaire: string | null;
+  /**
+   * Le dossier d'origine (`sourceType:sourceId` de l'ordre) : les ordres d'un même dossier ne forment qu'une demande.
+   * Absent = inconnu : la demande ne se rapproche alors que par demandeur + bénéficiaire / ligne.
+   */
+  dossier?: string | null;
 }
 
 export interface SeuilDeFractionnement {
@@ -76,6 +87,7 @@ const franchit = (cumul: number, s: SeuilDeFractionnement): boolean =>
 /** Ce qui lie `autre` à `cible`, ou `null`. Un demandeur inconnu (ordre émis par le système) ne lie personne. */
 function lien(cible: DemandeComparable, autre: DemandeComparable): DemandeLiee["par"] | null {
   if (!cible.demandeurId || autre.demandeurId !== cible.demandeurId) return null;
+  if (cible.dossier && autre.dossier === cible.dossier) return null;
   const b = plie(cible.beneficiaire);
   if (b && plie(autre.beneficiaire) === b) return "BENEFICIAIRE";
   if (cible.ligneBudgetaire && autre.ligneBudgetaire === cible.ligneBudgetaire) return "LIGNE_BUDGETAIRE";
