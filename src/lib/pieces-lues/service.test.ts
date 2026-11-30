@@ -283,7 +283,7 @@ suite("Le service de lecture des pièces — proposer, une fois, sans rien écri
     const doc = await proposerLecture({ user: USER, octets: Buffer.from(`${TAG}-doc`), nomFichier: "devis.doc", contexte: CONTEXTE });
     expect(doc.ok).toBe(false);
     const gros = await proposerLecture({ user: USER, octets: Buffer.alloc(TAILLE_MAX_OCTETS + 1, 1), nomFichier: "gros.png", contexte: CONTEXTE });
-    expect(gros.ok === false && gros.error).toMatch(/au-delà de 15 Mo, une pièce n'est pas lue/);
+    expect(gros.ok === false && gros.error).toMatch(/au-delà de 30 Mo, une pièce n'est pas lue/);
     expect(ocr.appels).toHaveLength(0);
     expect(await prisma.lecturePiece.count({ where: { creeParId: USER.id } })).toBe(avant);
   });

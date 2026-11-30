@@ -36,7 +36,7 @@ export function extension(nom: string): string {
 export function refusAvantLecture(nom: string, taille: number | null): string | null {
   const ext = extension(nom);
   if (!(FORMATS_LUS as readonly string[]).includes(ext)) return `format .${ext || "?"} non lu`;
-  if (taille != null && taille > TAILLE_MAX_OCTETS) return "fichier de plus de 15 Mo, non lu";
+  if (taille != null && taille > TAILLE_MAX_OCTETS) return `fichier de plus de ${TAILLE_MAX_OCTETS / 1024 / 1024} Mo, non lu`;
   if (taille === 0) return "fichier vide";
   return null;
 }
