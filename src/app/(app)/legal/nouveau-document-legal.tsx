@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { RecordForm, type FieldDef } from "@/components/shared/create-record-button";
 import { DriveExplorerSheet, type DrivePickerValue } from "@/components/drive/drive-picker";
-import { lireDocumentLegalPourSaisie } from "@/lib/actions/legal-lecture-actions";
+import { lireDocumentLegalPourSaisie, documentsLegauxDejaConnus } from "@/lib/actions/legal-lecture-actions";
 import type { LectureDocumentLegal } from "@/lib/pieces-lues/document-legal";
+import { phraseDocumentDejaConnu, phraseFichierDejaDansLegal, type DocumentDejaConnu } from "@/lib/legal/doublons-de-depot";
 import { ACCEPT_PIECES, PAGES_MAX, TAILLE_MAX_OCTETS } from "@/lib/pieces-lues/formats";
 import type { ActionResult } from "@/lib/actions/types";
 import { champsPreremplis, marquesAffichees, type Gardes } from "./champs-preremplis";
@@ -25,13 +26,37 @@ import { retenirAnnonce } from "@/components/shared/annonce-de-creation";
  * Trois choses se disent AVANT la lecture ou se gardent APRÈS :
  *   • « Document confidentiel » se coche avant de lire : ses lecteurs se choisissent dans le formulaire, qui s'ouvre
  *     après — et une pièce confidentielle ne doit rien envoyer à Luna, pas même le temps de la saisie ;
- *   • plusieurs fichiers : le premier est la pièce, les autres des annexes — « Lire plutôt celle-ci » change d'avis ;
  *   • changer de pièce RELIT, et ne remplace que les champs que la personne n'a pas touchés.
+ *
+ * PLUSIEURS FICHIERS = PLUSIEURS DOCUMENTS (Direction, 30/11/2026) : chaque fichier déposé devient son propre document,
+ * lu puis enregistré l'un après l'autre (« Document 2 sur 5 »). Les annexes d'un document se joignent dans son formulaire
+ * (« Pièces jointes »). AVANT toute lecture, chaque fichier est comparé à ce que Legal contient déjà (empreinte SHA-256,
+ * `documentsLegauxDejaConnus`) : un fichier déjà connu est dit — avec le document qui le porte — et ne part que si la
+ * personne choisit « L'ajouter quand même ». Un même fichier déposé deux fois dans le lot ne part qu'une fois.
  */
 
-type Etape = "fichier" | "lecture" | "saisie";
+type Etape = "fichier" | "verification" | "lecture" | "saisie";
+
+/** Un fichier du dépôt, vérifié avant d'être déclaré. */
+interface FichierVerifie {
+  fichier: File;
+  connus: DocumentDejaConnu[];
+  /** Le même fichier figure plus haut dans le lot (son nom). */
+  dejaDansLeLot: string | null;
+  garder: boolean;
+}
 
 const fmtTaille = (n: number) => (n >= 1024 ** 2 ? `${(n / 1024 ** 2).toFixed(1)} Mo` : `${Math.max(1, Math.ceil(n / 1024))} Ko`);
+
+/** L'empreinte SHA-256 du fichier, calculée ici : seule elle part pour la vérification. `null` si le navigateur ne sait pas. */
+async function empreinteNavigateur(f: File): Promise<string | null> {
+  try {
+    const h = await crypto.subtle.digest("SHA-256", await f.arrayBuffer());
+    return Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return null;
+  }
+}
 
 export function NouveauDocumentLegal({
   label, title, description, fields, action, redirectBase, facture,
@@ -57,12 +82,20 @@ export function NouveauDocumentLegal({
   const [gardes, setGardes] = React.useState<Gardes>({});
   const [version, setVersion] = React.useState(0);
   const [survol, setSurvol] = React.useState(false);
+  const [verifies, setVerifies] = React.useState<FichierVerifie[]>([]);
+  const [verification, setVerification] = React.useState<{ enCours: boolean; erreur: string | null }>({ enCours: false, erreur: null });
+  /** Les fichiers à déclarer, un document chacun, et le rang de celui qui est à l'écran. */
+  const [lot, setLot] = React.useState<File[]>([]);
+  const [rang, setRang] = React.useState(0);
+  const [enregistres, setEnregistres] = React.useState(0);
   const formRef = React.useRef<HTMLFormElement>(null);
   const touches = React.useRef<Set<string>>(new Set());
+  const enLot = lot.length > 1;
 
   const reinitialiser = () => {
     setEtape("fichier"); setConfidentiel(false); setFichiers([]); setLu(0); setDrive(null); setLecture(null);
     setErreur(null); setGardes({}); touches.current = new Set();
+    setVerifies([]); setVerification({ enCours: false, erreur: null }); setLot([]); setRang(0); setEnregistres(0);
   };
   const fermer = () => { setOpen(false); reinitialiser(); };
   // CE QUE LA CRÉATION DIT (le fournisseur ajouté à l'annuaire, l'aiguillage d'un BC…) est retenu pour la fiche qu'elle
@@ -110,13 +143,60 @@ export function NouveauDocumentLegal({
     setEtape("saisie");
   }
 
-  function choisirFichiers(liste: FileList | File[] | null) {
+  /** Déclarer ces fichiers, un document chacun : le premier se lit tout de suite. */
+  function demarrer(aDeclarer: File[]) {
+    if (aDeclarer.length === 0) return;
+    if (aDeclarer.length > 1) { setGardes({}); touches.current = new Set(); }
+    setLot(aDeclarer); setRang(0); setEnregistres(0);
+    setFichiers([aDeclarer[0]]); setLu(0); setDrive(null);
+    void lire({ fichier: aDeclarer[0] });
+  }
+
+  /** Le document suivant du lot — après un enregistrement, ou quand la personne passe ce fichier. */
+  function suivant(enregistre: boolean) {
+    if (enregistre) setEnregistres((n) => n + 1);
+    const prochain = rang + 1;
+    if (prochain >= lot.length) { fermer(); return; }
+    setRang(prochain); setGardes({}); touches.current = new Set();
+    setFichiers([lot[prochain]]); setLu(0);
+    void lire({ fichier: lot[prochain] });
+  }
+
+  async function choisirFichiers(liste: FileList | File[] | null) {
     const tous = Array.from(liste ?? []).filter((f) => f.size > 0);
     if (tous.length === 0) return;
-    setGardes(releverGardes());
-    setFichiers(tous); setLu(0); setDrive(null);
-    void lire({ fichier: tous[0] });
+    // Un seul fichier qui REMPLACE la pièce : les champs touchés sont gardés. Un lot repart de zéro.
+    setGardes(tous.length > 1 ? {} : releverGardes());
+    setDrive(null);
+    setVerifies(tous.map((fichier) => ({ fichier, connus: [], dejaDansLeLot: null, garder: true })));
+    setVerification({ enCours: true, erreur: null });
+    setEtape("verification");
+
+    const empreintes = await Promise.all(tous.map(empreinteNavigateur));
+    let connus: Record<string, DocumentDejaConnu[]> = {};
+    let echec: string | null = null;
+    try {
+      const r = await documentsLegauxDejaConnus(empreintes.filter((e): e is string => Boolean(e)));
+      if (r.ok) connus = r.connus; else echec = r.error;
+    } catch {
+      echec = "connexion ou serveur.";
+    }
+    const vus = new Map<string, string>();
+    const items: FichierVerifie[] = tous.map((fichier, i) => {
+      const e = empreintes[i];
+      const deja = e ? connus[e] ?? [] : [];
+      const dejaDansLeLot = e ? vus.get(e) ?? null : null;
+      if (e && !vus.has(e)) vus.set(e, fichier.name);
+      return { fichier, connus: deja, dejaDansLeLot, garder: deja.length === 0 && !dejaDansLeLot };
+    });
+    setVerifies(items);
+    setVerification({ enCours: false, erreur: echec });
+    // UN SEUL FICHIER, INCONNU, VÉRIFIÉ : rien à demander, on lit tout de suite (le geste d'avant, sans détour).
+    if (items.length === 1 && items[0].garder && !echec) demarrer([items[0].fichier]);
   }
+
+  const basculer = (i: number, garder: boolean) => setVerifies((v) => v.map((x, j) => (j === i ? { ...x, garder } : x)));
+  const aDeclarer = verifies.filter((v) => v.garder).map((v) => v.fichier);
 
   function choisirDrive(v: DrivePickerValue) {
     setExplorer(false);
@@ -128,12 +208,6 @@ export function NouveauDocumentLegal({
       return;
     }
     void lire({ drive: v });
-  }
-
-  function lirePlutot(i: number) {
-    setGardes(releverGardes());
-    setLu(i);
-    void lire({ fichier: fichiers[i] });
   }
 
   function changerDePiece() {
@@ -151,6 +225,17 @@ export function NouveauDocumentLegal({
 
   const entete = etape === "saisie" && (nomLu || drive) ? (
     <div className={cn("mb-4 space-y-2 rounded-lg border p-3 text-sm", lecture ? "border-luna/30 bg-luna-soft" : "border-border bg-secondary/40")}>
+      {enLot && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
+          <span className="font-medium">
+            Document {rang + 1} sur {lot.length}
+            {enregistres > 0 && <span className="font-normal text-muted-foreground"> · {enregistres} déjà enregistré{enregistres > 1 ? "s" : ""}</span>}
+          </span>
+          <Button type="button" size="sm" variant="ghost" onClick={() => suivant(false)}>
+            {rang + 1 < lot.length ? "Passer ce fichier" : "Passer et terminer"}
+          </Button>
+        </div>
+      )}
       {lecture ? (
         <p className="flex items-start gap-1.5">
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-luna" />
@@ -176,9 +261,7 @@ export function NouveauDocumentLegal({
           <span key={`${f.name}-${i}`} className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1 text-xs">
             <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate">{f.name}</span>
-            {i === lu
-              ? <span className="shrink-0 text-muted-foreground">· lue, jointe</span>
-              : <button type="button" onClick={() => lirePlutot(i)} className="shrink-0 text-primary underline-offset-2 hover:underline">Lire plutôt celle-ci</button>}
+            <span className="shrink-0 text-muted-foreground">· lue, jointe</span>
           </span>
         ))}
         {drive && (
@@ -187,7 +270,7 @@ export function NouveauDocumentLegal({
             <span className="shrink-0 text-muted-foreground">· Drive, référencé</span>
           </span>
         )}
-        <Button type="button" size="sm" variant="outline" onClick={changerDePiece}>Changer de pièce</Button>
+        {!enLot && <Button type="button" size="sm" variant="outline" onClick={changerDePiece}>Changer de pièce</Button>}
       </div>
     </div>
   ) : null;
@@ -206,19 +289,20 @@ export function NouveauDocumentLegal({
               htmlFor="nouveau-doc-piece"
               onDragOver={(e) => { e.preventDefault(); setSurvol(true); }}
               onDragLeave={() => setSurvol(false)}
-              onDrop={(e) => { e.preventDefault(); setSurvol(false); choisirFichiers(e.dataTransfer.files); }}
+              onDrop={(e) => { e.preventDefault(); setSurvol(false); void choisirFichiers(e.dataTransfer.files); }}
               className={cn(
                 "flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-10 text-center transition-colors",
                 survol ? "border-luna bg-luna-soft" : "border-luna/30 bg-luna-soft/60 hover:border-luna/60",
               )}
             >
               <UploadCloud className="h-7 w-7 text-luna" />
-              <span className="text-sm font-medium">Déposez la pièce ici, ou cliquez pour la choisir</span>
+              <span className="text-sm font-medium">Déposez une ou plusieurs pièces ici, ou cliquez pour les choisir</span>
               <span className="text-xs text-muted-foreground">Le formulaire se remplira avec ce qu&apos;elle contient. Vous pourrez tout corriger.</span>
+              <span className="text-xs text-muted-foreground">Plusieurs fichiers : un document chacun, déclarés l&apos;un après l&apos;autre. Un fichier déjà dans Legal vous est signalé avant.</span>
               <span className="text-xs text-muted-foreground">PDF, scan ou photo, Word, Excel · {fmtTaille(TAILLE_MAX_OCTETS)} et {PAGES_MAX} pages lues au plus</span>
               <input
                 id="nouveau-doc-piece" type="file" multiple accept={ACCEPT_PIECES} className="sr-only"
-                onChange={(e) => choisirFichiers(e.target.files)}
+                onChange={(e) => { void choisirFichiers(e.target.files); e.target.value = ""; }}
               />
             </label>
 
@@ -248,10 +332,93 @@ export function NouveauDocumentLegal({
           </div>
         )}
 
+        {etape === "verification" && (
+          verification.enCours ? (
+            <div className="flex flex-col items-center gap-3 py-12 text-center" role="status">
+              <Loader2 className="h-6 w-6 animate-spin text-luna" />
+              <p className="text-sm font-medium">
+                Vérification de {verifies.length > 1 ? `${verifies.length} fichiers` : `« ${verifies[0]?.fichier.name ?? "la pièce"} »`}…
+              </p>
+              <p className="max-w-sm text-xs text-muted-foreground">Le fichier est-il déjà dans Legal ? Seule son empreinte est comparée : rien n&apos;est encore envoyé.</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-sm">
+                {verifies.length > 1
+                  ? <>{verifies.length} fichiers : <strong className="font-medium">chacun deviendra son propre document</strong>, lu puis enregistré l&apos;un après l&apos;autre.</>
+                  : "Vérifiez ce fichier avant de le déclarer."}
+              </p>
+              {verification.erreur && (
+                <p className="flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 p-2.5 text-xs">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
+                  <span>La recherche des fichiers déjà dans Legal n&apos;a pas abouti ({verification.erreur}) Vous pouvez continuer : vérifiez vous-même la liste.</span>
+                </p>
+              )}
+              <ul className="space-y-2">
+                {verifies.map((v, i) => {
+                  const signale = v.connus.length > 0 || v.dejaDansLeLot;
+                  return (
+                    <li key={`${v.fichier.name}-${i}`} className={cn("space-y-2 rounded-lg border p-3 text-sm", signale ? "border-warning/50 bg-warning/5" : "border-border", !v.garder && "opacity-70")}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <span className={cn("truncate font-medium", !v.garder && "line-through")}>{v.fichier.name}</span>
+                          <span className="shrink-0 text-xs text-muted-foreground">· {fmtTaille(v.fichier.size)}</span>
+                        </span>
+                        {!signale && (
+                          <button type="button" onClick={() => basculer(i, !v.garder)} className="text-xs text-primary underline-offset-2 hover:underline">
+                            {v.garder ? "Retirer" : "Remettre"}
+                          </button>
+                        )}
+                      </div>
+                      {v.connus.length > 0 && (
+                        <div className="space-y-1 text-xs">
+                          <p className="flex items-start gap-1.5 font-medium">
+                            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" /> {phraseFichierDejaDansLegal(v.connus)}
+                          </p>
+                          <ul className="space-y-0.5 pl-5">
+                            {v.connus.map((d) => (
+                              <li key={d.id}>
+                                <a href={`/legal/${d.id}`} target="_blank" rel="noreferrer" className="text-primary underline-offset-2 hover:underline [overflow-wrap:anywhere]">
+                                  {phraseDocumentDejaConnu(d)}
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {v.dejaDansLeLot && (
+                        <p className="flex items-start gap-1.5 text-xs font-medium">
+                          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" /> Même fichier que « {v.dejaDansLeLot} », déjà dans ce dépôt.
+                        </p>
+                      )}
+                      {signale && (
+                        <div className="flex flex-wrap gap-2">
+                          <Button type="button" size="sm" variant={v.garder ? "primary" : "outline"} onClick={() => basculer(i, true)}>L&apos;ajouter quand même</Button>
+                          <Button type="button" size="sm" variant={v.garder ? "outline" : "secondary"} onClick={() => basculer(i, false)}>Ne pas l&apos;ajouter</Button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button type="button" variant="outline" onClick={() => setEtape("fichier")}>Choisir d&apos;autres fichiers</Button>
+                <Button type="button" disabled={aDeclarer.length === 0} onClick={() => demarrer(aDeclarer)}>
+                  {aDeclarer.length === 0 ? "Aucun fichier à déclarer" : aDeclarer.length === 1 ? "Déclarer ce document" : `Déclarer les ${aDeclarer.length} documents`}
+                </Button>
+              </div>
+            </div>
+          )
+        )}
+
         {etape === "lecture" && (
           <div className="flex flex-col items-center gap-3 py-12 text-center" role="status">
             <Loader2 className="h-6 w-6 animate-spin text-luna" />
-            <p className="text-sm font-medium">Lecture de « {nomLu ?? "la pièce"} »…</p>
+            <p className="text-sm font-medium">
+              {enLot && <span className="block text-xs font-normal text-muted-foreground">Document {rang + 1} sur {lot.length}</span>}
+              Lecture de « {nomLu ?? "la pièce"} »…
+            </p>
             <p className="max-w-sm text-xs text-muted-foreground">
               {confidentiel
                 ? "Lecture locale : texte, en-tête, montants et identifiants. Rien n'est envoyé à Luna."
@@ -265,7 +432,8 @@ export function NouveauDocumentLegal({
             key={version}
             fields={champs}
             action={creer}
-            redirectBase={redirectBase}
+            // EN LOT, on reste dans le volet : le document enregistré, le suivant se lit (la liste se rafraîchit dessous).
+            redirectBase={enLot ? undefined : redirectBase}
             marques={marques}
             // LA PIÈCE LUE EN PREMIER : la garde des factures en double compare la première pièce jointe.
             fichiersInitiaux={fichiers.length > 0 ? { attachment: [fichiers[lu], ...fichiers.filter((_, i) => i !== lu)] } : undefined}
@@ -273,7 +441,7 @@ export function NouveauDocumentLegal({
             entete={entete}
             formRef={formRef}
             onTouched={(name) => { touches.current.add(name); }}
-            onDone={fermer}
+            onDone={enLot ? () => suivant(true) : fermer}
             onCancel={fermer}
           />
         )}
