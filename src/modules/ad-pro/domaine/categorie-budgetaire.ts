@@ -150,7 +150,7 @@ export function categoriesQuiConviennent<T extends { id: string }>(
   });
 }
 
-/** Aucune catégorie ne convient : la phrase qui le dit, et où l'ajouter — au lieu d'un menu vide. */
+/** Aucune catégorie ne convient : la phrase qui le dit, et où l'ajouter — au lieu d'un menu vide. Une enveloppe Ad & Pro ancienne peut ne pas couvrir toute la famille (« Ad & Pro 2026 » sans « Autres », recette 01/12/2026) et Budget Marketing ne règle pas la couverture : une catégorie liée au module de la nature suffit, et Budget Marketing sait la créer. */
 export function phraseAucuneCategorie(nature: NatureDemandeAdPro): string {
-  return `Aucune enveloppe ne couvre les dépenses « ${libelleModule(MODULE_BUDGET_DE_LA_NATURE[nature])} » de cette demande : à ajouter dans les réglages du budget (Finances).`;
+  return `Aucune catégorie de budget ne couvre les dépenses « ${libelleModule(MODULE_BUDGET_DE_LA_NATURE[nature])} » de cette demande : en ajouter une dans Budget Marketing › Réglages (« Nouvelle catégorie », module associé à cette nature).`;
 }

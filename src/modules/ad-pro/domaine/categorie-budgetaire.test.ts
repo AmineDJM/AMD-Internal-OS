@@ -117,7 +117,7 @@ describe("le menu « Choisir le budget » ne propose que ce que la règle accept
   });
 
   it("aucune catégorie : la phrase nomme les dépenses de la demande et où les ajouter", () => {
-    expect(phraseAucuneCategorie("AD_PRO_OTHER")).toBe("Aucune enveloppe ne couvre les dépenses « Autres demandes Ad & Pro » de cette demande : à ajouter dans les réglages du budget (Finances).");
+    expect(phraseAucuneCategorie("AD_PRO_OTHER")).toBe("Aucune catégorie de budget ne couvre les dépenses « Autres demandes Ad & Pro » de cette demande : en ajouter une dans Budget Marketing › Réglages (« Nouvelle catégorie », module associé à cette nature).");
     expect(phraseAucuneCategorie("EVENT")).toMatch(/« Événements »/);
     expect(phraseAucuneCategorie("CONGRESS_NATIONAL")).toMatch(/« Prises en charge nationales »/);
   });
