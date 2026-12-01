@@ -8,6 +8,7 @@ import {
 } from "../voyageurs";
 import { lireHebergement, nuitsDe } from "../hebergements";
 import { arrondirAuCentime } from "@/lib/utils";
+import type { LigneBcDeLaCase } from "./regles";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -185,6 +186,8 @@ export interface CellRow {
   /** Autre poste : heure « HH:MM » et lieu / adresse. */
   timeStart: string | null;
   address: string | null;
+  /** Les lignes de BC de prise en charge qui portent ce poste (`getCareDossier`) : dans un BC, l'achat le règle (`caseReglee`). */
+  lignesBc?: LigneBcDeLaCase[];
 }
 
 /** LE DÉTAIL D'UN TRAJET ÉMIS — ce que lira le livret de séjour : n° de vol / train, heures, référence. */

@@ -9,6 +9,7 @@ import {
   achatsApresCorrection, jugerNouveauPrix, refusAchatHorsBc, type JugementPrix, type LigneAchat,
 } from "../../domaine/prise-en-charge/achats";
 import { montantLisible } from "../../domaine/prise-en-charge/fiches";
+import type { LigneBcDeLaCase } from "../../domaine/prise-en-charge/regles";
 import { type Scope, SPEC, ecrireAAssistante, loadRequest, parentWhere } from "./actions-commun";
 
 /**
@@ -66,6 +67,16 @@ export async function lignesDesPostes(cellIds: readonly string[], db: Prisma.Tra
     out.set(r.cellId, [...(out.get(r.cellId) ?? []), l]);
   }
   return out;
+}
+
+/**
+ * CE QUE LE DOSSIER LIT DES BC (recette du 01/12/2026) : par poste, le statut de chacune de ses lignes et le numéro de son BC
+ * — les lignes de `lignesDesPostes`, BC annulé compris. L'écran (`getCareDossier`) et « Transmettre aux Finances »
+ * (`sendCareToFinance`) jugent le dossier sur ces mêmes lignes (`caseReglee`) : le bouton et l'action disent la même chose.
+ */
+export async function lignesBcDesCases(cellIds: readonly string[]): Promise<Map<string, LigneBcDeLaCase[]>> {
+  const lues = await lignesDesPostes(cellIds);
+  return new Map([...lues].map(([cellId, ls]) => [cellId, ls.map((l) => ({ statut: l.statut, bcNumero: l.bcNumero }))]));
 }
 
 // ───────────────────────────── Le prix d'un poste, historisé ─────────────────────────────

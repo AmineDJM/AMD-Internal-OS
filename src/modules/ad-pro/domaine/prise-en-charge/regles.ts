@@ -1,6 +1,7 @@
 import type {
   CareBeneficiaryStatus, CareCellKind, CareCellStatus, CareOpinion, CareQuoteStatus, CareServiceKind,
 } from "@prisma/client";
+import { ligneVivante, type LigneAchat } from "./achats";
 
 /**
  * PRISE EN CHARGE — la logique métier, en fonctions PURES.
@@ -184,11 +185,53 @@ export function piecesADemander(
 
 // ───────────────────────────── Avancement ─────────────────────────────
 
+/**
+ * Ce que le dossier lit d'une LIGNE DE BC de prise en charge (circuit d'achat, 24/11/2026) : son statut et le numéro de son
+ * BC, tels que les rend `lignesDesPostes` — la ligne non achetée d'un BC annulé s'y lit déjà barrée.
+ */
+export type LigneBcDeLaCase = Pick<LigneAchat, "statut" | "bcNumero">;
+
 export interface CellLike {
   kind: CareCellKind;
   status: CareCellStatus;
   label: string;
   amountDzd?: number | null;
+  /** Les lignes de BC de prise en charge qui portent ce poste. Absentes ou vides : le poste n'est dans aucun BC. */
+  lignesBc?: readonly LigneBcDeLaCase[];
+}
+
+/**
+ * UNE CASE EST-ELLE RÉGLÉE pour le dossier ? (recette du 01/12/2026)
+ *
+ *   • Hors BC — une pièce (passeport…), un poste du circuit des devis, un poste jamais mis en BC : « Validé » (`SETTLED`),
+ *     posé à la main ou par l'acceptation d'un devis. Inchangé.
+ *   • Dans un BC de prise en charge : « Validé » à la main y est REFUSÉ (`setCareCellStatus`) — c'est l'ACHAT qui règle le
+ *     poste. Il l'est quand ses lignes vivantes sont toutes achetées (le complément d'un BC complémentaire compris). Une
+ *     ligne barrée (retirée avant achat, BC annulé) ou retirée après achat ne compte ni pour ni contre ; un poste dont plus
+ *     aucune ligne ne vit n'est pas acheté : il attend un nouveau BC.
+ *
+ * Avant, rien ne posait « Validé » ni à l'achat ni au paiement : un dossier passé par un BC n'était jamais complet,
+ * « Transmettre aux Finances » restait grisé et « Marquer réalisée » hors d'atteinte.
+ *
+ * Fonction PURE — testée. L'écran (`getCareDossier`) et l'action (`sendCareToFinance`) lui passent les mêmes lignes
+ * (`lignesBcDesCases`).
+ */
+export function caseReglee(c: Pick<CellLike, "status" | "lignesBc">): boolean {
+  const lignes = c.lignesBc ?? [];
+  if (lignes.length === 0) return c.status === "SETTLED";
+  const vivantes = lignes.filter(ligneVivante);
+  return vivantes.length > 0 && vivantes.every((l) => l.statut === "ACHETEE");
+}
+
+const dernierBc = (lignes: readonly LigneBcDeLaCase[]) => lignes.reduce((m, l) => Math.max(m, l.bcNumero), 0);
+
+/** Ce qui manque, nommé : le libellé — et, pour un poste dans un BC, ce qu'il attend (il ne se « valide » pas à la main). */
+function manqueDeLaCase(c: CellLike): string {
+  const lignes = c.lignesBc ?? [];
+  if (lignes.length === 0) return c.label;
+  const aAcheter = lignes.filter((l) => l.statut === "ACTIVE");
+  if (aAcheter.length > 0) return `${c.label} (dans le BC n°${dernierBc(aAcheter)} — à acheter)`;
+  return `${c.label} (ligne du BC n°${dernierBc(lignes)} retirée — à remettre dans un BC)`;
 }
 
 export interface CareProgress {
@@ -208,20 +251,21 @@ export interface CareProgress {
  *
  * Une case « sans objet » est exclue du décompte : marquer une case inutile plutôt que de la
  * supprimer garde la trace de la décision (« on a bien regardé le visa, il n'en faut pas »)
- * sans faire croire à un dossier incomplet.
+ * sans faire croire à un dossier incomplet. Une case est réglée selon `caseReglee` : « Validé »,
+ * ou — dans un BC de prise en charge — achetée.
  *
  * Fonction PURE — testée.
  */
 export function careProgress(cells: CellLike[]): CareProgress {
   const useful = cells.filter((c) => c.status !== "WAIVED");
-  const settled = useful.filter((c) => c.status === "SETTLED");
+  const settled = useful.filter((c) => caseReglee(c));
   const costDzd = Math.round(
     cells.reduce((a, c) => a + (typeof c.amountDzd === "number" && Number.isFinite(c.amountDzd) ? c.amountDzd : 0), 0) * 100,
   ) / 100;
   return {
     total: useful.length,
     settled: settled.length,
-    missing: useful.filter((c) => c.status !== "SETTLED").map((c) => c.label),
+    missing: useful.filter((c) => !caseReglee(c)).map(manqueDeLaCase),
     // Une personne sans aucune case n'est pas « complète » : son dossier n'a pas commencé.
     complete: useful.length > 0 && settled.length === useful.length,
     costDzd,
@@ -302,7 +346,8 @@ export interface FinanceReadiness {
  *   • **aucun devis en attente** — envoyer aux Finances pendant que le secrétariat négocie
  *     encore produit un montant faux ;
  *   • **aucune case d'une personne accordée laissée en suspens** — c'est la pièce ou la
- *     prestation qui manquera le jour de l'événement.
+ *     prestation qui manquera le jour de l'événement. Réglée = « Validé », ou ACHETÉE pour un
+ *     poste dans un BC de prise en charge (`caseReglee`).
  *
  * Fonction PURE — testée.
  */

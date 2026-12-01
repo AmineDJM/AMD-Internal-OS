@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
-  beneficiaryName, beneficiarySubtitle, defaultCells, careProgress, piecesDuProfessionnel, piecesADemander,
-  quoteConflicts, quoteSummary, financeReadiness, type QuoteLike,
+  beneficiaryName, beneficiarySubtitle, defaultCells, careProgress, caseReglee, piecesDuProfessionnel, piecesADemander,
+  quoteConflicts, quoteSummary, financeReadiness, type CellLike, type LigneBcDeLaCase, type QuoteLike,
 } from "./regles";
 
 /**
@@ -196,5 +196,111 @@ describe("financeReadiness — les trois raisons de ne pas envoyer aux Finances"
   it("une personne accordée sans aucune case est signalée explicitement", () => {
     const r = financeReadiness([{ status: "APPROVED", name: "Amina", progress: careProgress([]) }], []);
     expect(r.blockers[0]).toContain("aucun élément demandé");
+  });
+});
+
+/**
+ * RECETTE DU 01/12/2026 — une prise en charge passée par un BC (circuit d'achat) n'était JAMAIS complète : « Validé » est
+ * refusé à la main sur un poste dans un BC, et ni l'achat ni le paiement ne le posaient. « Transmettre aux Finances » restait
+ * grisé, et « Marquer réalisée » hors d'atteinte. Un poste dans un BC se règle désormais par son ACHAT.
+ */
+describe("caseReglee — un poste dans un BC se règle par son ACHAT, le reste par « Validé »", () => {
+  const ligne = (statut: LigneBcDeLaCase["statut"], bcNumero = 1): LigneBcDeLaCase => ({ statut, bcNumero });
+  const poste = (label: string, lignesBc: LigneBcDeLaCase[], status: CellLike["status"] = "REQUESTED"): CellLike =>
+    ({ kind: "SERVICE", status, label, lignesBc });
+
+  it("ligne du BC ACHETÉE → réglé, sans « Validé » à la main (refusé sur un poste dans un BC)", () => {
+    expect(caseReglee(poste("Billetterie", [ligne("ACHETEE")]))).toBe(true);
+    expect(careProgress([poste("Billetterie", [ligne("ACHETEE")]), poste("Hôtellerie", [ligne("ACHETEE")])]).complete).toBe(true);
+  });
+
+  it("ligne du BC PAS ENCORE achetée → en attente, et le manque dit dans quel BC l'acheter", () => {
+    expect(caseReglee(poste("Billetterie", [ligne("ACTIVE")]))).toBe(false);
+    const p = careProgress([poste("Billetterie", [ligne("ACTIVE")]), poste("Hôtellerie", [ligne("ACHETEE")])]);
+    expect(p.complete).toBe(false);
+    expect(p.missing).toEqual(["Billetterie (dans le BC n°1 — à acheter)"]);
+  });
+
+  it("une ligne RETIRÉE avant achat (barrée) est ignorée : le poste se juge sur ses lignes vivantes", () => {
+    expect(caseReglee(poste("Billetterie", [ligne("RETIREE_AVANT_ACHAT", 1), ligne("ACHETEE", 2)]))).toBe(true);
+    expect(caseReglee(poste("Billetterie", [ligne("RETIREE_AVANT_ACHAT", 1), ligne("ACTIVE", 2)]))).toBe(false);
+    expect(careProgress([poste("Billetterie", [ligne("RETIREE_AVANT_ACHAT", 1), ligne("ACTIVE", 2)])]).missing)
+      .toEqual(["Billetterie (dans le BC n°2 — à acheter)"]);
+  });
+
+  it("le complément d'un BC complémentaire attend lui aussi son achat", () => {
+    expect(caseReglee(poste("Hôtellerie", [ligne("ACHETEE", 1), ligne("ACTIVE", 2)]))).toBe(false);
+    expect(caseReglee(poste("Hôtellerie", [ligne("ACHETEE", 1), ligne("ACHETEE", 2)]))).toBe(true);
+  });
+
+  it("plus AUCUNE ligne vivante (BC annulé, ligne barrée) : rien n'est acheté — en attente d'un nouveau BC", () => {
+    expect(caseReglee(poste("Billetterie", [ligne("RETIREE_AVANT_ACHAT")]))).toBe(false);
+    expect(careProgress([poste("Billetterie", [ligne("RETIREE_AVANT_ACHAT")])]).missing)
+      .toEqual(["Billetterie (ligne du BC n°1 retirée — à remettre dans un BC)"]);
+  });
+
+  it("dans un BC, c'est l'achat qui compte : un « Validé » posé avant la mise en BC ne règle pas un poste encore à acheter", () => {
+    expect(caseReglee(poste("Billetterie", [ligne("ACTIVE")], "SETTLED"))).toBe(false);
+  });
+
+  it("HORS BC, la règle ne change pas : un poste se règle par « Validé » à la main", () => {
+    expect(caseReglee(poste("Accès à l'événement", []))).toBe(false);
+    expect(caseReglee(poste("Accès à l'événement", [], "PROVIDED"))).toBe(false);
+    expect(caseReglee(poste("Accès à l'événement", [], "SETTLED"))).toBe(true);
+    expect(caseReglee({ status: "SETTLED" })).toBe(true);
+    expect(caseReglee({ status: "REQUESTED" })).toBe(false);
+    expect(careProgress([{ kind: "SERVICE", status: "REQUESTED", label: "Restauration" }]).missing).toEqual(["Restauration"]);
+  });
+
+  it("les PIÈCES ne changent pas : un passeport « Reçu » attend encore « Validé »", () => {
+    expect(careProgress([{ kind: "DOCUMENT", status: "PROVIDED", label: "Passeport" }]).missing).toEqual(["Passeport"]);
+    expect(careProgress([{ kind: "DOCUMENT", status: "SETTLED", label: "Passeport" }]).complete).toBe(true);
+  });
+});
+
+describe("financeReadiness — une prise en charge passée par un BC (recette du 01/12/2026)", () => {
+  const ligne = (statut: LigneBcDeLaCase["statut"], bcNumero = 1): LigneBcDeLaCase => ({ statut, bcNumero });
+  const dossier = (statut: LigneBcDeLaCase["statut"], passeport: CellLike["status"] = "SETTLED"): CellLike[] => [
+    { kind: "DOCUMENT", status: passeport, label: "Passeport" },
+    { kind: "SERVICE", status: "REQUESTED", label: "Billetterie", lignesBc: [ligne(statut)] },
+    { kind: "SERVICE", status: "REQUESTED", label: "Hôtellerie", lignesBc: [ligne(statut)] },
+    { kind: "SERVICE", status: "REQUESTED", label: "Accès à l'événement", lignesBc: [ligne(statut)] },
+  ];
+
+  it("deux médecins, passeports validés, billetterie / hôtellerie / accès ACHETÉS dans le BC n°1 → prêt", () => {
+    const r = financeReadiness(
+      [
+        { status: "APPROVED", name: "Amina Kebir", progress: careProgress(dossier("ACHETEE")) },
+        { status: "APPROVED", name: "Karim Haddad", progress: careProgress(dossier("ACHETEE")) },
+      ],
+      [],
+    );
+    expect(r.blockers).toEqual([]);
+    expect(r.ready).toBe(true);
+  });
+
+  it("tant que les lignes du BC ne sont pas achetées → bloqué, en nommant le médecin, le poste et le BC", () => {
+    const r = financeReadiness([{ status: "APPROVED", name: "Amina Kebir", progress: careProgress(dossier("ACTIVE")) }], []);
+    expect(r.ready).toBe(false);
+    expect(r.blockers).toEqual([
+      "Amina Kebir — en attente : Billetterie (dans le BC n°1 — à acheter), Hôtellerie (dans le BC n°1 — à acheter), "
+        + "Accès à l'événement (dans le BC n°1 — à acheter).",
+    ]);
+  });
+
+  it("tout acheté mais un passeport seulement « Reçu » → la pièce bloque encore, elle seule", () => {
+    const r = financeReadiness([{ status: "APPROVED", name: "Amina Kebir", progress: careProgress(dossier("ACHETEE", "PROVIDED")) }], []);
+    expect(r.blockers).toEqual(["Amina Kebir — en attente : Passeport."]);
+  });
+
+  it("un professionnel RETIRÉ (ses lignes barrées) ne bloque pas le dossier des autres", () => {
+    const r = financeReadiness(
+      [
+        { status: "APPROVED", name: "Amina Kebir", progress: careProgress(dossier("ACHETEE")) },
+        { status: "WITHDRAWN", name: "Karim Haddad", progress: careProgress(dossier("RETIREE_AVANT_ACHAT")) },
+      ],
+      [],
+    );
+    expect(r.ready).toBe(true);
   });
 });

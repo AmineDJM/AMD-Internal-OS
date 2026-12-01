@@ -20,7 +20,7 @@ import { deleteFileByKey } from "@/lib/storage";
 import { relierALaPersonne } from "@/modules/referentiels/api";
 import { sansBloquer } from "@/lib/journal";
 import { type Scope, SPEC, isScope, revalidate, canEdit, audit, loadRequest, tauxDe, CELL_FICHE_SELECT, versCellRow, ecrireAAssistante, parentWhere, scopeOfBeneficiary, nameOf, rolesDe } from "./infra/prise-en-charge/actions-commun";
-import { circuitAchat, solliciterChiffrage } from "./infra/prise-en-charge/achats";
+import { circuitAchat, lignesBcDesCases, solliciterChiffrage } from "./infra/prise-en-charge/achats";
 import { addDirectoryDoctor } from "@/lib/actions/medical-directory-actions";
 
 /**
@@ -705,7 +705,10 @@ export async function requestCareQuotes(_prev: ActionResult | undefined, formDat
  *
  * Refuse tant que quelque chose manque, en DISANT quoi : une personne accordée dont il manque
  * le passeport, ou un devis qui attend encore une décision. Envoyer aux Finances un dossier
- * incomplet, c'est produire un montant faux puis le corriger à la main.
+ * incomplet, c'est produire un montant faux puis le corriger à la main. Un poste dans un BC de
+ * prise en charge est réglé par son ACHAT (`caseReglee`, recette du 01/12/2026), sur les mêmes
+ * lignes que l'écran. N'émet AUCUN ordre de dépense : chaque BC a déjà le sien
+ * (`demanderPaiementBcPec`) — ici, l'avis aux Finances et la trace que relit « Marquer réalisée ».
  */
 export async function sendCareToFinance(_prev: ActionResult | undefined, formData: FormData): Promise<ActionResult> {
   const user = await requireUser();
@@ -721,19 +724,22 @@ export async function sendCareToFinance(_prev: ActionResult | undefined, formDat
     where: parentWhere(scopeRaw, requestId),
     select: {
       status: true, doctorId: true, firstName: true, lastName: true,
-      cells: { select: { kind: true, status: true, label: true, amountDzd: true } },
+      cells: { select: { id: true, kind: true, status: true, label: true, amountDzd: true } },
     },
   });
   const quotes = await prisma.careQuote.findMany({
     where: parentWhere(scopeRaw, requestId),
     select: { id: true, status: true, amountDzd: true, cells: { select: { cellId: true } } },
   });
+  const lignesBc = await lignesBcDesCases(beneficiaries.flatMap((b) => b.cells.map((c) => c.id)));
 
   const rows = await Promise.all(
     beneficiaries.map(async (b) => ({
       status: b.status,
       name: await nameOf(b),
-      progress: careProgress(b.cells.map((c) => ({ ...c, amountDzd: c.amountDzd != null ? toNumber(c.amountDzd) : null }))),
+      progress: careProgress(b.cells.map((c) => ({
+        ...c, amountDzd: c.amountDzd != null ? toNumber(c.amountDzd) : null, lignesBc: lignesBc.get(c.id) ?? [],
+      }))),
     })),
   );
   const readiness = financeReadiness(

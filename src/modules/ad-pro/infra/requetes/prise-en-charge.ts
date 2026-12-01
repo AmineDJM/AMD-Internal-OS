@@ -7,6 +7,7 @@ import { statutDuDossier } from "@/lib/promo-material/statut";
 import { fichiersDeLaCase } from "../../domaine/prise-en-charge/pieces";
 import { envoisDePriseEnCharge } from "@/lib/queries/reservations-fiches";
 import type { EnvoiVue } from "@/lib/reservation-fiche/etat";
+import { lignesBcDesCases } from "../prise-en-charge/achats";
 
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const num = (v: unknown) => (v != null ? toNumber(v) : null);
@@ -97,6 +98,10 @@ export async function getCareDossier(scope: "NATIONAL" | "INTERNATIONAL", reques
     ? await prisma.dossier.findUnique({ where: { id: demande.careReservationDossierId }, select: { id: true, reference: true } })
     : null;
 
+  // LES LIGNES DE BC DE CHAQUE POSTE (circuit d'achat, recette du 01/12/2026) : un poste dans un BC se règle par son ACHAT
+  // (`caseReglee`), jamais par « Validé » à la main — les mêmes lignes que relit « Transmettre aux Finances ».
+  const lignesBcParCase = await lignesBcDesCases(rows.flatMap((r) => r.cells.map((c) => c.id)));
+
   return {
     beneficiaries: rows.map((r) => {
       const identity = { ...r, doctorName: r.doctorId ? nameById.get(r.doctorId) ?? null : null };
@@ -110,6 +115,7 @@ export async function getCareDossier(scope: "NATIONAL" | "INTERNATIONAL", reques
         status: r.status,
         decisionNote: r.decisionNote,
         cells: r.cells.map((c) => {
+          const lignesBc = lignesBcParCase.get(c.id);
           const base = {
             id: c.id, kind: c.kind, serviceKind: c.serviceKind, label: c.label, notes: c.notes,
             status: c.status,
@@ -128,6 +134,7 @@ export async function getCareDossier(scope: "NATIONAL" | "INTERNATIONAL", reques
             segments: etapesStockees(c.segments),
             hotelName: c.hotelName, city: c.city, roomType: c.roomType,
             issuedDocumentId: c.issuedDocumentId, bookingRef: c.bookingRef, timeStart: c.timeStart, address: c.address,
+            ...(lignesBc ? { lignesBc } : {}),
           };
           return { ...base, legDetails: detailsStockes(c.legDetails, c.serviceKind === "TICKET" ? etapesDuBillet(base).length : 0) };
         }),
