@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { etapeAgence, friseAgence, pasAgence, conformiteParDefaut, voieParDefaut, voieAgencePossible, lireStatutConformite, type FaitsPosteAgence, type FaitsAgence, type RegardAgence } from "./parcours-agence";
+import { etapeAgence, friseAgence, pasAgence, paiementAttendLeBudget, conformiteParDefaut, voieParDefaut, voieAgencePossible, lireStatutConformite, type FaitsPosteAgence, type FaitsAgence, type RegardAgence } from "./parcours-agence";
+import { budgetAffiche, pasBudget, ATTENTE_BUDGET } from "./poste-etapes";
 
 const agence = (a: Partial<FaitsAgence> = {}): FaitsAgence => ({
   prospectionDemandee: false, devisTransmis: false, agenceRetenue: false, brouillonBc: false, bcSoumis: false,
@@ -121,6 +122,32 @@ describe("parcours agence — chaque personne voit SON geste, les autres savent 
       .toEqual({ geste: null, attente: "Réceptionné — le paiement attend le budget : la Direction Marketing le choisit." });
     expect(pasAgence(poste({ ...signe, factures: 1, toutFacture: true, budgetChoisi: false }, recu), personne({ marketing: true })).geste).toBeNull();
     expect(pasAgence(poste({ ...signe, factures: 1, toutFacture: true, budgetChoisi: true }, recu), personne({ marketing: true })).geste?.cle).toBe("DEMANDER_PAIEMENT");
+  });
+  it("« CHOISIR LE BUDGET » À CÔTÉ DU PARCOURS (recette du 01/12/2026) : le parcours ne le propose jamais — la carte le montre, sans redire l'attente", () => {
+    const recu = { ...choisi, bcEnvoye: true, receptionFaite: true };
+    const facture = poste({ ...signe, budgetChoisi: false }, recu);
+    const aEnvoyer = poste({ ...signe, budgetChoisi: false }, choisi);
+    // Le parcours dit lui-même que le paiement attend le budget : à la facture et au paiement à demander — nulle part ailleurs.
+    expect(paiementAttendLeBudget(facture)).toBe(true);
+    expect(paiementAttendLeBudget(poste({ ...signe, factures: 1, toutFacture: true, budgetChoisi: false }, recu))).toBe(true);
+    expect(paiementAttendLeBudget(poste({ ...signe, budgetChoisi: true }, recu))).toBe(false);
+    expect(paiementAttendLeBudget(poste(signe, recu)), "budget non lu : aucune attente n'en naît").toBe(false);
+    expect(etapeAgence(aEnvoyer)).toBe("BC_A_ENVOYER");
+    expect(paiementAttendLeBudget(aEnvoyer)).toBe(false);
+    // LA CARTE compare le budget au pas du PARCOURS — celui qu'on voit —, jamais au `prochainPas` qu'il remplace (BC signé, celui-ci
+    // rendait « Choisir le budget » lui-même : le bouton ne s'affichait nulle part).
+    const accorde = { kind: "STAND" as const, status: "APPROVED" as const, budgetCategoryId: null, expenseOrderId: null };
+    const regardPoste = (marketing: boolean) => ({
+      canEdit: false, canAllocate: marketing, canViserBC: false, canEmettre: false, fige: false, operationDecidee: true, validation: { operations: false, marketing },
+    });
+    const carte = (p: FaitsPosteAgence, marketing: boolean) =>
+      budgetAffiche(pasAgence(p, personne({ marketing })), pasBudget(accorde, regardPoste(marketing)), paiementAttendLeBudget(p));
+    // Facture à déposer : la Direction Marketing a son bouton à côté de la phrase du parcours ; les autres lisent la phrase, une fois.
+    expect(carte(facture, true)?.geste?.cle).toBe("BUDGET");
+    expect(carte(facture, false)).toBeNull();
+    // BC à envoyer : le parcours parle d'autre chose — l'attente du budget se dit à côté.
+    expect(carte(aEnvoyer, true)?.geste?.cle).toBe("BUDGET");
+    expect(carte(aEnvoyer, false)).toEqual({ geste: null, attente: ATTENTE_BUDGET });
   });
   it("une demande close n'offre plus de décision à la Direction Marketing", () => {
     expect(pasAgence(poste(), personne({ marketing: true, fige: true })).geste).toBeNull();

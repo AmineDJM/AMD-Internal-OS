@@ -18,7 +18,7 @@ import { ChampReference } from "@/components/references/champ-reference";
 import { deleteDocument } from "@/lib/actions/document-actions";
 import { decideDocumentRequest } from "@/lib/actions/document-request-actions";
 import { NATURES_PIECE_SECRETARIAT, PIECE_SECRETARIAT, peutDemanderPiece, type NaturePieceSecretariat } from "../../domaine/pieces-secretariat";
-import { etapesDuPoste, prochainPas, pasBudget, faitsDuPoste, sansBonDeCommande, LIBELLE_JUSTIFICATIF_DIRECT, type CleGeste, type EtatEtape, type RegardPoste } from "../../domaine/poste-etapes";
+import { etapesDuPoste, prochainPas, pasBudget, budgetAffiche, faitsDuPoste, sansBonDeCommande, LIBELLE_JUSTIFICATIF_DIRECT, type CleGeste, type EtatEtape, type RegardPoste } from "../../domaine/poste-etapes";
 import { porteDesVoyageurs } from "../../domaine/voyageurs";
 import { porteDesHebergements } from "../../domaine/hebergements";
 import { DocumentUpload } from "@/components/documents/document-upload";
@@ -38,12 +38,12 @@ import { CasePiece, ChaineDuPoste, estPosteStock, EtatBC, ETIQUETTE, IconeGeste,
 import { AllocateField, BoiteDecision, ChoixVoie, DemandeBC, DemandeSecretariat, EditItemForm, FormulairePiece, FormulaireRepartition, GesteAvecMotif, VerifierBC, VisaBC } from "./formulaires";
 import { ParcoursAgence } from "./parcours-agence";
 import { choisirVoiePoste } from "../../actions-postes-execution";
-import { voieParDefaut } from "../../domaine/parcours-agence";
+import { pasAgence, paiementAttendLeBudget, voieParDefaut } from "../../domaine/parcours-agence";
 import { SIGNATURE_RIEN_DE_PRET, type SignaturePrete } from "@/lib/signature-en-ligne/partage";
 import { SectionRepliable } from "@/components/shared/section-repliable";
 import { DiscussionDuPoste } from "./discussion-poste";
 import { DepotDevis } from "./depot-devis";
-import { titreDuPoste } from "./resume-poste";
+import { faitsAgenceDuPoste, titreDuPoste } from "./resume-poste";
 
 // La carte d'un poste, montée par `AdProItemsPanel` (`../items-panel.tsx`) — une par poste de la demande.
 
@@ -119,10 +119,6 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
   // LA PORTE DU DG (27/10/2026) : la même pour tous les postes de la demande — la carte la lit, l'action la garde.
   const faits = { ...faitsDuPoste(item), porteDg: porteDg?.etat, porteDgPhrase: porteDg?.phrase ?? null };
   const pas = prochainPas(faits, regard);
-  // LE BUDGET, EN PARALLÈLE DU BC (recette 24/11/2026) : montré à côté du prochain geste — sauf quand c'est lui (le paiement
-  // l'attend), pour ne pas le dire deux fois.
-  const budgetParallele = pasBudget(faits, regard);
-  const budgetEnPlus = budgetParallele && pas.geste?.cle !== "BUDGET" && pas.attente !== budgetParallele.attente ? budgetParallele : null;
   const etapes = etapesDuPoste(faits);
   const { titre, nature } = titreDuPoste(item);
   // LE PARCOURS AGENCE (15/11/2026) : sa frise et SON geste remplacent ceux d'avant ; l'assistante chargée du poste y travaille.
@@ -131,6 +127,13 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
   const regardAgence = {
     marketing: droits.marketing, assistante: assistanteAgence, infoMed, centre: regard.canViserBC, fige: regard.fige,
   };
+  // LE BUDGET, EN PARALLÈLE DU BC (recette 24/11/2026) : montré à côté du pas principal, sauf s'il le redirait (`budgetAffiche`,
+  // recette du 01/12/2026). Un poste « agence » se compare au pas de SON parcours — celui qu'on voit —, jamais au `prochainPas`
+  // qu'il remplace : BC signé, celui-ci rendait le budget lui-même, et « Choisir le budget » ne s'affichait nulle part.
+  const faitsAgence = agence ? faitsAgenceDuPoste(item) : null;
+  const budgetEnPlus = faitsAgence
+    ? budgetAffiche(pasAgence(faitsAgence, regardAgence), pasBudget(faits, regard), paiementAttendLeBudget(faitsAgence))
+    : budgetAffiche(pas, pasBudget(faits, regard));
   // Un poste « agence » ne prend sa facture qu'après la réception (et la conformité quand elle est requise).
   const receptionFaite = !agence || agence.faits.receptionFaite;
 

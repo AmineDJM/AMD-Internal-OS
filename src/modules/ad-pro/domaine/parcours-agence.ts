@@ -161,6 +161,16 @@ export interface PasAgence {
 
 const DM = "la Direction Marketing";
 
+/**
+ * LE PAIEMENT ATTEND LE BUDGET (recette 24/11/2026) — la facture à déposer ou le paiement à demander, sans budget choisi : le
+ * parcours le dit lui-même (`pasAgence`) ; la carte, qui montre « Choisir le budget » à côté, ne le redit pas (`budgetAffiche`,
+ * recette du 01/12/2026).
+ */
+export function paiementAttendLeBudget(p: FaitsPosteAgence): boolean {
+  const e = etapeAgence(p);
+  return (e === "FACTURE" || e === "PAIEMENT_A_DEMANDER") && p.budgetChoisi === false;
+}
+
 /** LE PROCHAIN GESTE de la personne qui regarde — un seul ; sinon chez qui en est le poste. */
 export function pasAgence(p: FaitsPosteAgence, r: RegardAgence): PasAgence {
   const e = etapeAgence(p);
@@ -170,7 +180,7 @@ export function pasAgence(p: FaitsPosteAgence, r: RegardAgence): PasAgence {
   const mk = r.marketing && !r.fige;
   // LE PAIEMENT ATTEND LE BUDGET (recette 24/11/2026) — le BC, non : il se choisit en parallèle (« Choisir le budget », à côté
   // sur la carte), et la facture ne se dépose avec sa demande de paiement qu'une fois le budget posé.
-  if ((e === "FACTURE" || e === "PAIEMENT_A_DEMANDER") && p.budgetChoisi === false) {
+  if (paiementAttendLeBudget(p)) {
     return att(`${e === "FACTURE" ? "Réceptionné" : "Facture déposée"} — le paiement attend le budget : ${DM} le choisit.`);
   }
   switch (e) {

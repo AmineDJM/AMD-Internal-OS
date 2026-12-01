@@ -1,6 +1,6 @@
 import type { AdProItemKind } from "@prisma/client";
 import { ITEM_KIND_LABELS } from "../../domaine/postes";
-import { etapesDuPoste, faitsDuPoste, prochainPas, toutEstFacture, type RegardPoste } from "../../domaine/poste-etapes";
+import { etapesDuPoste, faitsDuPoste, pasBudget, prochainPas, toutEstFacture, type RegardPoste } from "../../domaine/poste-etapes";
 import { etapeAgence, LIBELLE_ETAPE_AGENCE, pasAgence, type FaitsPosteAgence, type RegardAgence } from "../../domaine/parcours-agence";
 import type { ContexteDesPostes, ItemRow } from "../items-panel";
 
@@ -10,9 +10,9 @@ import type { ContexteDesPostes, ItemRow } from "../items-panel";
  * son nom, où il en est (« chez qui »), son montant ; et la carte « À vous » de la fiche, le poste qui attend la personne
  * qui regarde.
  *
- * Aucune règle neuve : la ligne lit les MÊMES règles que la carte du poste (`prochainPas`, `pasAgence`, `etapesDuPoste`),
- * avec le MÊME regard (`regardDuPoste`, que la carte reçoit aussi). Module sans « use client » et sans React : la page
- * serveur l'appelle comme le panneau des postes.
+ * Aucune règle neuve : la ligne lit les MÊMES règles que la carte du poste (`prochainPas`, `pasAgence`, `pasBudget`,
+ * `etapesDuPoste`), avec le MÊME regard (`regardDuPoste`, que la carte reçoit aussi). Module sans « use client » et sans
+ * React : la page serveur l'appelle comme le panneau des postes.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 
@@ -97,10 +97,14 @@ function chezQui(attente: string | null): string | null {
 export function ouEnEstLePoste(it: ItemRow, d: DroitsDesPostes): LigneDePoste {
   if (it.historique) return { phrase: "Payé (historique 2026)", detail: null, aVous: false, geste: null };
   const regard = regardDuPoste(it, d);
+  // « CHOISIR LE BUDGET », EN PARALLÈLE DU BC (recette du 01/12/2026) : quand le pas principal attend quelqu'un d'autre, le budget
+  // à choisir peut attendre la personne qui regarde — la carte le montre à côté (`budgetAffiche`), la ligne le dit « chez vous ».
+  const budget = pasBudget(it, regard)?.geste ?? null;
   const agence = it.voie === "AGENCE" ? faitsAgenceDuPoste(it) : null;
   if (agence) {
     const pa = pasAgence(agence, regardAgenceDuPoste(it, regard, d.contexte.infoMed === true));
     if (pa.geste) return { phrase: `${pa.geste.libelle} — chez vous`, detail: null, aVous: true, geste: pa.geste.libelle };
+    if (budget) return { phrase: `${budget.libelle} — chez vous`, detail: pa.attente, aVous: true, geste: budget.libelle };
     const etape = LIBELLE_ETAPE_AGENCE[etapeAgence(agence)];
     const chez = chezQui(pa.attente);
     return { phrase: chez ? `${etape} — ${chez}` : etape, detail: pa.attente, aVous: false, geste: null };
@@ -108,6 +112,7 @@ export function ouEnEstLePoste(it: ItemRow, d: DroitsDesPostes): LigneDePoste {
   const faits = { ...faitsDuPoste(it), porteDg: d.contexte.porteDg?.etat, porteDgPhrase: d.contexte.porteDg?.phrase ?? null };
   const pas = prochainPas(faits, regard);
   if (pas.geste) return { phrase: `${pas.geste.libelle} — chez vous`, detail: null, aVous: true, geste: pas.geste.libelle };
+  if (budget) return { phrase: `${budget.libelle} — chez vous`, detail: pas.attente, aVous: true, geste: budget.libelle };
   if (it.status === "REJECTED") return { phrase: "Refusé", detail: pas.attente, aVous: false, geste: null };
   if (it.expenseOrder?.status === "PAID") return { phrase: "Payé", detail: null, aVous: false, geste: null };
   const etapes = it.kind === STOCK ? [] : etapesDuPoste(faits);

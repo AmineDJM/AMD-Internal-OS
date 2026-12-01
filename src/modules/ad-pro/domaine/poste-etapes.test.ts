@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { lireSources } from "@/platform/source";
-import { faitsDuPoste, etapesDuPoste, prochainPas, pasBudget, ATTENTE_BUDGET, facturePourPayer, grouperParRepartition, resumeRepartition, toutEstFacture, LIBELLE_JUSTIFICATIF_DIRECT, type FaitsPoste, type RegardPoste } from "./poste-etapes";
+import { faitsDuPoste, etapesDuPoste, prochainPas, pasBudget, budgetAffiche, ATTENTE_BUDGET, facturePourPayer, grouperParRepartition, resumeRepartition, toutEstFacture, LIBELLE_JUSTIFICATIF_DIRECT, type FaitsPoste, type RegardPoste } from "./poste-etapes";
 
 /**
  * LE GESTE SUIVANT D'UN POSTE (§118.175, §118.204) — un seul, ou ce qu'on attend et de qui.
@@ -147,6 +147,39 @@ describe("le geste suivant d'un poste", () => {
     expect(prochainPas({ ...sansBudget, bc: "SIGNE" }, MARKETING).geste?.cle).toBe("BUDGET");
     expect(prochainPas(pret(), DEMANDEUR).geste?.cle).toBe("DEMANDER_BC");
     expect(prochainPas(pret(), regard()).attente).toMatch(/demandeur/);
+  });
+
+  it("« CHOISIR LE BUDGET » À CÔTÉ DU PAS PRINCIPAL (recette du 01/12/2026) : un geste ne se cache jamais derrière un autre — seule une redite se tait", () => {
+    // La billetterie accordée de la recette : qui regarde demande le BC ET tient la Direction Marketing.
+    const billetterie = poste({ kind: "TICKETING", status: "APPROVED", amountGranted: 120_000 });
+    const lesDeux = regard({ canEdit: true, canAllocate: true, validation: { operations: false, marketing: true } });
+    const pas = prochainPas(billetterie, lesDeux);
+    const budget = pasBudget(billetterie, lesDeux);
+    expect(pas.geste?.libelle).toBe("Demander l'émission du BC");
+    // Ce qui faisait tomber la règle d'avant : deux gestes, deux attentes `null` — comparées égales, le budget se taisait.
+    expect(pas.attente).toBeNull();
+    expect(budget?.attente).toBeNull();
+    // (1) Geste principal + geste du budget : les deux boutons.
+    expect(budgetAffiche(pas, budget)).toEqual({ geste: { cle: "BUDGET", libelle: "Choisir le budget" }, attente: null });
+    // Le geste du demandeur, et sous lui l'attente du budget ; une attente principale AUTRE, et le bouton de la Direction Marketing.
+    expect(budgetAffiche(prochainPas(billetterie, DEMANDEUR), pasBudget(billetterie, DEMANDEUR))).toEqual({ geste: null, attente: ATTENTE_BUDGET });
+    expect(prochainPas(billetterie, MARKETING).attente).toMatch(/demandeur/);
+    expect(budgetAffiche(prochainPas(billetterie, MARKETING), pasBudget(billetterie, MARKETING))?.geste?.cle).toBe("BUDGET");
+    // (2) Deux attentes, la même phrase (BC signé : le paiement attend le budget) — dite une fois.
+    const bcSigne = { ...billetterie, bc: "SIGNE" as const };
+    expect(prochainPas(bcSigne, DEMANDEUR).attente).toBe(ATTENTE_BUDGET);
+    expect(budgetAffiche(prochainPas(bcSigne, DEMANDEUR), pasBudget(bcSigne, DEMANDEUR))).toBeNull();
+    // (3) Le pas principal EST « Choisir le budget » : un seul bouton.
+    expect(prochainPas(bcSigne, lesDeux).geste?.cle).toBe("BUDGET");
+    expect(budgetAffiche(prochainPas(bcSigne, lesDeux), pasBudget(bcSigne, lesDeux))).toBeNull();
+    // (4) Rien à choisir (budget posé, poste non accordé) : rien à montrer.
+    expect(budgetAffiche(prochainPas(pret(), lesDeux), pasBudget(pret(), lesDeux))).toBeNull();
+    expect(budgetAffiche({ geste: null, attente: "En attente — chez la Direction Marketing (montant et budget)." }, null)).toBeNull();
+    // L'attente déjà dite AUTREMENT par le pas principal (le parcours agence, à la facture) se tait — le geste, jamais.
+    const parcours = { geste: null, attente: "Réceptionné — le paiement attend le budget : la Direction Marketing le choisit." };
+    expect(budgetAffiche(parcours, pasBudget(billetterie, DEMANDEUR), true)).toBeNull();
+    expect(budgetAffiche(parcours, pasBudget(billetterie, DEMANDEUR))?.attente).toBe(ATTENTE_BUDGET);
+    expect(budgetAffiche(parcours, pasBudget(billetterie, lesDeux), true)?.geste?.cle).toBe("BUDGET");
   });
 
   it("la demande du BC est un geste d'EXÉCUTION : elle reste offerte sur une demande clôturée (§118.151)", () => {

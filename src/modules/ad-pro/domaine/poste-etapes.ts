@@ -541,6 +541,23 @@ export function pasBudget(p: Pick<FaitsPoste, "kind" | "status" | "budgetCategor
 }
 
 /**
+ * LE BUDGET À CÔTÉ DU PAS PRINCIPAL (recette du 01/12/2026) — ce que la carte montre de `pasBudget` près du pas qu'elle affiche
+ * (`prochainPas`, ou celui du parcours agence). Il ne se tait que pour ne pas se redire : le pas principal EST « Choisir le
+ * budget » (le paiement l'attend), ou l'attente du budget y est déjà dite — même phrase, ou autrement (`attenteDejaDite` : le
+ * parcours agence, à la facture). UN GESTE NE SE CACHE JAMAIS DERRIÈRE UN AUTRE : la règle d'avant comparait les deux attentes,
+ * `null` toutes deux quand chacun porte un geste — « Demander l'émission du BC » seul, et le budget du poste jamais choisi.
+ */
+export function budgetAffiche(
+  pas: { geste: { cle: string } | null; attente: string | null },
+  budget: ProchainPas | null,
+  attenteDejaDite = false,
+): ProchainPas | null {
+  if (!budget || pas.geste?.cle === "BUDGET") return null;
+  if (budget.geste) return budget;
+  return attenteDejaDite || budget.attente === pas.attente ? null : budget;
+}
+
+/**
  * Le geste qui suit la validation des lignes (Direction, 11/2026) : le BC de chaque devis validé est né avec elle — la personne
  * qui a ajouté le devis le vérifie, le modifie au besoin dans la plateforme, et le valide. « Vérifier et valider le BC » pour un
  * devis, « Vérifier et valider les BC (N) » pour plusieurs.
