@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { getBlob, infoBlob } from "@/lib/drive-storage";
 import { qualiteDeLaRequete, repondreFichier } from "@/lib/http/telechargement";
 import { recordAudit } from "@/lib/audit";
-import { fichierEmisDeLaPiece, specDeLaPieceEmise } from "@/lib/queries/legal-fichier";
+import { fichierEmisDeLaPiece, specDeLaPieceEmise, copieSigneeDeLaPiece } from "@/lib/queries/legal-fichier";
+import { readFileByKey } from "@/lib/storage";
 import { construireXlsxCommercial } from "@/lib/artifact/factory/xlsx";
 
 /**
@@ -45,6 +46,30 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   }
   const fichier = await fichierEmisDeLaPiece(user, params.id, format);
   if (!fichier) return new NextResponse(null, { status: 404 });
+  const dl = req.nextUrl.searchParams.get("dl") === "1";
+
+  // SIGNÉ, LE PDF EST LA COPIE SIGNÉE (01/12/2026) : le sceau est incrusté dans un PDF déposé à part ; servir le PDF de la
+  // fabrique montrait un BC vierge à qui venait de le signer. `?original=1` rend le PDF d'origine, non signé.
+  if (format === "pdf" && req.nextUrl.searchParams.get("original") !== "1") {
+    const signee = await copieSigneeDeLaPiece(params.id);
+    if (signee) {
+      return repondreFichier(
+        { nom: signee.nom, mime: signee.mime ?? "application/pdf", charger: () => readFileByKey(signee.fileKey), empreinte: null, taille: signee.taille },
+        {
+          qualite: qualiteDeLaRequete(req),
+          telecharger: dl,
+          reductionAutorisee: { oui: false, raison: "Pièce juridique : seul l'original est délivré." },
+          entetes: { "Cache-Control": "private, no-store" },
+          journaliser: () => dl
+            ? recordAudit({
+              actorId: user.id, action: "EXPORT", module: "Legal", entityType: "LEGAL_DOCUMENT", entityId: params.id,
+              summary: `Téléchargement de la copie signée « ${signee.nom} »`,
+            })
+            : undefined,
+        },
+      );
+    }
+  }
 
   const node = await prisma.driveNode.findUnique({
     where: { id: fichier.nodeId },
@@ -55,7 +80,6 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     where: { nodeId: fichier.nodeId }, orderBy: { version: "desc" }, select: { blobId: true, mimeType: true },
   });
   if (!version) return new NextResponse(null, { status: 404 });
-  const dl = req.nextUrl.searchParams.get("dl") === "1";
   const info = await infoBlob(version.blobId);
   // UNE PIÈCE JURIDIQUE SE DÉLIVRE EN ORIGINAL : c'est le fichier émis, celui qu'on signe, qu'on
   // contrôle et qu'on envoie. Pas de « taille réduite » ici, et la porte le dit à qui le demande.

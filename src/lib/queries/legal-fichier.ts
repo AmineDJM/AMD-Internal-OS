@@ -53,6 +53,26 @@ export async function fichierEmisDeLaPiece(user: SessionUser, legalDocumentId: s
   return { nodeId };
 }
 
+/** Les étapes des copies SIGNÉES d'un BC : la complète (Finances, ou la copie signée déposée), puis celle de la seule Direction Marketing. */
+const ETAPES_SIGNEES = ["BC_SIGNE", "BC_SIGNE_DM"] as const;
+
+/**
+ * LA COPIE SIGNÉE D'UNE PIÈCE, quand elle existe — celle que « PDF » doit ouvrir (recette du 01/12/2026 : « j'ouvre le BC signé
+ * et je ne le trouve pas signé »). Signer en ligne DÉPOSE un nouveau PDF (sceau incrusté, `signer-bc.ts`) à côté du PDF de la
+ * fabrique, qui reste vierge ; le lien « PDF » servait toujours ce dernier. La plus avancée l'emporte : la copie complète
+ * (`BC_SIGNE` — Finances en ligne, ou copie signée déposée), sinon celle de la Direction Marketing (`BC_SIGNE_DM`), la plus
+ * récente de son étape. À appeler APRÈS la porte de la pièce (`fichierEmisDeLaPiece`) : elle ne vérifie rien.
+ */
+export async function copieSigneeDeLaPiece(legalDocumentId: string): Promise<{ id: string; nom: string; fileKey: string; mime: string | null; taille: number | null } | null> {
+  const copies = await prisma.document.findMany({
+    where: { entityType: "LEGAL_DOCUMENT", entityId: legalDocumentId, stepKey: { in: [...ETAPES_SIGNEES] }, fileKey: { not: null } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, fileKey: true, mimeType: true, sizeBytes: true, stepKey: true },
+  });
+  const c = ETAPES_SIGNEES.map((e) => copies.find((d) => d.stepKey === e)).find(Boolean);
+  return c?.fileKey ? { id: c.id, nom: c.name, fileKey: c.fileKey, mime: c.mimeType, taille: c.sizeBytes ?? null } : null;
+}
+
 /**
  * LA SPÉCIFICATION D'UNE PIÈCE ÉMISE, pour qui peut lire la pièce — de quoi RENDRE son classeur Excel à la demande
  * (« générer le BC sur Excel »). Même porte que le fichier Word ou PDF (`peutLireLaPieceLegale`) : le classeur dit
