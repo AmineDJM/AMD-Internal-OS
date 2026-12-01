@@ -2,14 +2,15 @@ import { describe, it, expect } from "vitest";
 import { budgetGate, needsBudgetChoice, BUDGET_CLASSIFY_PROMPT } from "./settle-budget";
 
 describe("on classe avant de payer", () => {
-  it("LE CHOIX FAIT AU RÈGLEMENT L'EMPORTE — c'est le plus récent et le plus informé", () => {
-    const r = budgetGate({ chosen: "c-choisie", onOrder: "c-direction", auto: "c-auto", availableCount: 5 });
+  it("LE BUDGET DÉJÀ POSÉ SUR L'ORDRE L'EMPORTE — celui de qui décide (Assia pour un poste Ad & Pro) : les Finances ne réimputent pas", () => {
+    const r = budgetGate({ chosen: "c-finances", onOrder: "c-direction-marketing", auto: "c-auto", availableCount: 5 });
     expect(r.ok).toBe(true);
-    expect(r.categoryId).toBe("c-choisie");
+    expect(r.categoryId).toBe("c-direction-marketing");
+    expect(needsBudgetChoice({ onOrder: "c-direction-marketing", availableCount: 5 })).toBe(false);
   });
 
-  it("puis celui de la Direction, posé à la validation", () => {
-    expect(budgetGate({ onOrder: "c-direction", auto: "c-auto", availableCount: 5 }).categoryId).toBe("c-direction");
+  it("le choix fait au règlement CLASSE un ordre qui n'en porte aucun, avant l'attribution automatique", () => {
+    expect(budgetGate({ chosen: "c-finances", onOrder: null, auto: "c-auto", availableCount: 5 }).categoryId).toBe("c-finances");
   });
 
   it("puis l'attribution automatique, qui ne fait que deviner d'après le module", () => {
@@ -17,6 +18,7 @@ describe("on classe avant de payer", () => {
   });
 
   it("une valeur VIDE n'est pas un choix — elle laisse passer la suivante", () => {
+    expect(budgetGate({ chosen: "c-finances", onOrder: "   ", availableCount: 5 }).categoryId).toBe("c-finances");
     expect(budgetGate({ chosen: "   ", onOrder: "c-direction", availableCount: 5 }).categoryId).toBe("c-direction");
     expect(budgetGate({ chosen: null, onOrder: "", auto: "c-auto", availableCount: 5 }).categoryId).toBe("c-auto");
   });

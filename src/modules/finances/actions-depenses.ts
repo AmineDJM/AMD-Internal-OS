@@ -140,9 +140,9 @@ export async function settleExpenseOrder(formData: FormData): Promise<ActionResu
 
   // ── ON CLASSE AVANT DE PAYER ───────────────────────────────────────────────────────────────
   //
-  // Trois chances, dans l'ordre : la catégorie CHOISIE ICI par les Finances au moment de régler
-  // (la plus récente et la plus informée — quelqu'un a la facture sous les yeux), celle posée par
-  // la Direction à la validation, puis l'attribution automatique déduite du module d'origine.
+  // Trois chances, dans l'ordre : la catégorie POSÉE SUR L'ORDRE par qui a décidé la dépense (la
+  // Direction Marketing pour un poste Ad & Pro — 01/12/2026 : les Finances ne réimputent pas), puis
+  // celle CHOISIE ICI pour classer un ordre qui n'en porte aucune, puis l'attribution automatique.
   // Si aucune ne répond, le règlement s'ARRÊTE et demande le classement : une écriture sans
   // budget rejoint les « à imputer », que personne ne reprend jamais, et l'enveloppe affiche
   // l'année suivante une consommation fausse. La règle vit dans `finance/settle-budget.ts`.

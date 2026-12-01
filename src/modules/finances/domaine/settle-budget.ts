@@ -28,7 +28,7 @@
  */
 
 export interface BudgetGateInput {
-  /** La catégorie choisie PAR LES FINANCES au moment de régler, si elles en ont choisi une. */
+  /** La catégorie choisie PAR LES FINANCES au moment de régler — ne compte que si l'ordre n'en porte aucune. */
   chosen?: string | null;
   /** Celle posée sur l'ordre par la Direction à la validation. */
   onOrder?: string | null;
@@ -52,13 +52,16 @@ export const BUDGET_CLASSIFY_PROMPT =
 /**
  * QUELLE CATÉGORIE, ET PEUT-ON PAYER ?
  *
- * L'ordre des trois chances n'est pas arbitraire : **le choix fait au règlement l'emporte**, parce
- * qu'il est le plus récent et le plus informé — c'est quelqu'un qui a la facture sous les yeux.
- * Vient ensuite celui de la Direction, posé à la validation ; puis l'attribution automatique,
- * qui ne fait que deviner d'après le module d'origine.
+ * L'ordre des trois chances n'est pas arbitraire. **Le budget déjà posé sur l'ordre l'emporte** : c'est celui qu'a choisi
+ * qui DÉCIDE la dépense — la Direction Marketing pour un poste Ad & Pro (« Choisir le budget »), la Direction à la validation.
+ * Les Finances paient, elles ne réimputent pas (Direction, 01/12/2026 : « le budget doit être automatique, celui choisi par
+ * Assia ») ; changer le budget d'une dépense se fait à sa source, et l'ordre suit. Le choix fait AU RÈGLEMENT ne sert donc
+ * qu'à classer un ordre qui n'en porte aucun ; vient enfin l'attribution automatique, qui devine d'après le module.
+ * (Jusqu'au 01/12/2026, le choix du règlement passait en premier : l'écran ne le proposait pas pour un ordre déjà imputé,
+ * mais une requête qui l'envoyait réimputait la dépense en silence.)
  */
 export function budgetGate(input: BudgetGateInput): BudgetGate {
-  const retenue = pick(input.chosen) ?? pick(input.onOrder) ?? pick(input.auto);
+  const retenue = pick(input.onOrder) ?? pick(input.chosen) ?? pick(input.auto);
   if (retenue) return { ok: true, categoryId: retenue };
 
   // Aucune catégorie où classer : on paie, et la dépense reste à imputer. Voir l'exception
