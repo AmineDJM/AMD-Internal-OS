@@ -6,6 +6,7 @@ import { readFileByKey } from "@/lib/storage";
 import { fichiersEmis } from "@/lib/lecteurs/fichiers-emis";
 import { ETAPE_COPIE_SIGNEE } from "@/lib/bons-de-commande/copie-signee";
 import { incruster } from "./incruster";
+import { choisirParLuna } from "./choix-ia";
 import { lireVisuel } from "./visuels";
 import type { Qualite } from "./placement";
 import { LIBELLE_QUALITE_SIGNATURE, titreSignataire } from "./partage";
@@ -141,7 +142,8 @@ export async function apposerSignatureEnLigne(i: {
       // Trois lignes : sur une seule, la fin (la qualité, la date) sortait du sceau — et avec elle « en suppléance ».
       mention: [`Signé électroniquement par ${nom}`, titre, `le ${dateFr(maintenant)}`].join("\n"),
       urlVerification: `${baseUrl()}/verifier-bc/${jeton}`,
-    });
+    // OÙ SIGNER (01/12/2026) : sur une place LIBRE de la page, que Luna choisit parmi les candidats — la règle sinon.
+    }, { choisir: choisirParLuna });
     const empreinte = createHash("sha256").update(pdf).digest("hex");
     const nomFichier = `BC-${i.reference.replace(/[^\w-]+/g, "-")}-signe-${i.qualite === "FINANCES" ? "finances" : "direction-marketing"}.pdf`;
     const depot = await persistUploadedDocument(i.user.id, {

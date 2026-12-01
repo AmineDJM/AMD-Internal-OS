@@ -2,6 +2,7 @@ import sharp from "sharp";
 import QRCode from "qrcode";
 import { chargerMupdf } from "@/lib/artifact/adapters/pdf/adapter";
 import { ajuster, matricePdf, placement, rectDuQuad, type Qualite, type Rect } from "./placement";
+import { carteDepuisPixels, candidatsDuBloc, Integrale, piecesDuBloc, placerSceau, type CarteEncre } from "./espace-libre";
 
 /**
  * INCRUSTER UNE SIGNATURE EN LIGNE DANS LE PDF D'UN BC (Direction, 15/11/2026) — serveur seulement (mupdf, sharp).
@@ -86,18 +87,82 @@ export function profondeurOuverte(flux: string): number {
   return n;
 }
 
-export async function incruster(pdf: Buffer, a: Apposition): Promise<Buffer> {
+/**
+ * QUI CHOISIT PARMI LES PLACES LIBRES — Luna d'ordinaire (`choix-ia.ts`). Elle reçoit la page rendue et les emplacements
+ * candidats (tous LIBRES), et rend l'indice retenu, ou `null` (indisponible, réponse illisible) : la règle choisit alors.
+ */
+export type ChoisirEmplacement = (e: {
+  apercu: Buffer; echelle: number; candidats: readonly Rect[]; qualite: Qualite; ancre: Rect | null;
+}) => Promise<number | null>;
+
+/** Où la signature a été posée, et qui l'a décidé : Luna, la règle des places libres, ou le gabarit fixe (page sans place). */
+export interface Emplacement { signature: Rect; cachet: Rect; sceau: Rect; par: "ia" | "regle" | "gabarit" }
+
+export async function incruster(pdf: Buffer, a: Apposition, o: { choisir?: ChoisirEmplacement } = {}): Promise<Buffer> {
+  return (await incrusterDetaille(pdf, a, o)).pdf;
+}
+
+/** Ce que ce module demande à mupdf (non typé) : rendre une page, lire ses pixels. */
+interface PixmapMupdf {
+  getPixels(): Uint8Array | Uint8ClampedArray; getWidth(): number; getHeight(): number; getStride(): number;
+  getNumberOfComponents(): number; getAlpha(): boolean | number; asPNG(): Uint8Array;
+}
+interface PageMupdf { toPixmap(matrice: unknown, espace: unknown, alpha: boolean): PixmapMupdf }
+type ModuleMupdf = Awaited<ReturnType<typeof chargerMupdf>>;
+
+/** Le dessin d'une page en carte d'encre (un point = un pixel). */
+function carteDeLaPage(mupdf: ModuleMupdf, page: PageMupdf): CarteEncre {
+  const pix = page.toPixmap(mupdf.Matrix.identity, mupdf.ColorSpace.DeviceRGB, false);
+  const composantes = pix.getNumberOfComponents() + (pix.getAlpha() ? 1 : 0);
+  return carteDepuisPixels(pix.getPixels(), pix.getWidth(), pix.getHeight(), composantes, pix.getStride());
+}
+
+/**
+ * OÙ POSER — sur les places LIBRES de la page (`espace-libre.ts`) : le sceau dans sa moitié du pied (plus haut si le pied est
+ * imprimé), puis le bloc signature + cachet sur l'emplacement libre que Luna juge le plus naturel, ou à défaut le mieux
+ * classé par la règle. Une page sans aucune place libre garde le gabarit fixe d'avant (`placement.ts`).
+ */
+async function emplacement(
+  mupdf: ModuleMupdf, page: PageMupdf,
+  dims: { w: number; h: number }, ancre: Rect | null, qualite: Qualite, choisir?: ChoisirEmplacement,
+): Promise<Emplacement> {
+  const I = new Integrale(carteDeLaPage(mupdf, page));
+  const autreSceau = placerSceau(I, qualite === "FINANCES" ? "DIRECTION_MARKETING" : "FINANCES");
+  const sceau = placerSceau(I, qualite, [autreSceau]);
+  // Les deux sceaux sont réservés : le bloc ne prend la place ni du sien, ni de celui de l'autre signataire à venir.
+  const candidats = candidatsDuBloc(I, qualite, ancre, [sceau, autreSceau]);
+  if (candidats.length === 0) {
+    const g = placement(dims, ancre, qualite);
+    return { ...g, par: "gabarit" };
+  }
+  let i = 0, par: Emplacement["par"] = "regle";
+  if (choisir && candidats.length > 1) {
+    const echelle = 1.5;
+    const apercu = Buffer.from(page.toPixmap(mupdf.Matrix.scale(echelle, echelle), mupdf.ColorSpace.DeviceRGB, false).asPNG());
+    const r = await choisir({ apercu, echelle, candidats: candidats.map((c) => c.bloc.rect), qualite, ancre }).catch(() => null);
+    if (r !== null && Number.isInteger(r) && r >= 0 && r < candidats.length) { i = r; par = "ia"; }
+  }
+  return { ...piecesDuBloc(candidats[i].bloc), sceau, par };
+}
+
+export async function incrusterDetaille(pdf: Buffer, a: Apposition, o: { choisir?: ChoisirEmplacement } = {}): Promise<{ pdf: Buffer; emplacement: Emplacement }> {
   const mupdf = await chargerMupdf();
   const doc = new mupdf.PDFDocument(pdf);
   try {
     const n = doc.countPages();
     if (n < 1) throw new Error("PDF sans page.");
-    const page = doc.loadPage(n - 1);
+    // LA PAGE DE LA MENTION « Signature et cachet » (la dernière qui la porte) — d'ordinaire la dernière page ; quand le pied
+    // d'identité a basculé seul sur une page suivante, la signature reste près de sa mention. Sans mention : la dernière page.
+    let numero = n - 1, hits: number[][][] = [];
+    for (let p = n - 1; p >= 0; p--) {
+      const h = doc.loadPage(p).search("Signature et cachet") as number[][][];
+      if (h.length > 0) { numero = p; hits = h; break; }
+    }
+    const page = doc.loadPage(numero);
     const [x0, y0, x1, y1] = page.getBounds() as number[];
     const dims = { w: x1 - x0, h: y1 - y0 };
-    const hits = page.search("Signature et cachet") as number[][][];
     const ancre = hits.length > 0 ? rectDuQuad(hits[hits.length - 1][0]) : null;
-    const ou = placement(dims, ancre ? { ...ancre, x: ancre.x - x0, y: ancre.y - y0 } : null, a.qualite);
+    const ou = await emplacement(mupdf, page, dims, ancre ? { ...ancre, x: ancre.x - x0, y: ancre.y - y0 } : null, a.qualite, o.choisir);
 
     const sceau = await imageDuSceau(a.mention, a.urlVerification);
     const images: { nom: string; png: Buffer; rect: Rect }[] = [];
@@ -140,7 +205,7 @@ export async function incruster(pdf: Buffer, a: Apposition): Promise<Buffer> {
     else if (contenus && !contenus.isNull()) tableau.push(contenus);
     tableau.push(apres);
     pageObj.put("Contents", tableau);
-    return Buffer.from(doc.saveToBuffer("compress").asUint8Array());
+    return { pdf: Buffer.from(doc.saveToBuffer("compress").asUint8Array()), emplacement: ou };
   } finally {
     doc.destroy?.();
   }
