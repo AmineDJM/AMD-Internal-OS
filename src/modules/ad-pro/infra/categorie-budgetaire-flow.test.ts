@@ -10,7 +10,7 @@ import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
 import { addAdProItem, submitAdProItem, setAdProItemBudget } from "../actions-postes";
 import { decideAdProItem } from "../actions-postes-decision";
-import { refusCategoriePourLaDemande } from "./categorie-budgetaire-serveur";
+import { categoriesQuiConviennentALaDemande, refusCategoriePourLaDemande } from "./categorie-budgetaire-serveur";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -144,5 +144,17 @@ suite("Ad & Pro — la catégorie budgétaire doit convenir à la nature, à l'e
     expect(r.ok).toBe(false);
     expect(r.error).toMatch(/réservée aux dépenses « Prises en charge nationales »/);
     expect((await prisma.adProItem.findUniqueOrThrow({ where: { id }, select: { budgetCategoryId: true } })).budgetCategoryId).toBe(cat.evenements);
+  });
+
+  it("le menu « Choisir le budget » ne propose que ce que l'action acceptera (recette 01/12/2026)", async () => {
+    const options = [cat.evenementsPasses, cat.pecNationales, cat.evenements, cat.evenementsOnco].map((id) => ({ id, label: id }));
+    expect((await categoriesQuiConviennentALaDemande(options, "EVENT", eventId)).map((o) => o.id)).toEqual([cat.evenements]);
+    expect((await categoriesQuiConviennentALaDemande(options, "CONGRESS_NATIONAL", congresId)).map((o) => o.id)).toEqual([cat.pecNationales]);
+    // Gardée ⇔ acceptée : la même lecture, la même règle que le refus de l'action.
+    for (const o of options) {
+      expect(await refusCategoriePourLaDemande(o.id, "EVENT", eventId) === null, o.id).toBe(o.id === cat.evenements);
+    }
+    // Une demande introuvable ne cache rien : l'action tranchera, et son refus se lira sous le menu.
+    expect(await categoriesQuiConviennentALaDemande(options, "EVENT", `${RUN}introuvable`)).toEqual(options);
   });
 });

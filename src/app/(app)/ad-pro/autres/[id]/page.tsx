@@ -66,7 +66,8 @@ export default async function AdProOtherDetailPage(props: { params: Promise<{ id
     getWorkflowForEntity(user, "AD_PRO_OTHER", req.id, req.requesterId ?? null),
     loadAdProItems("AD_PRO_OTHER", req.id),
     promoMaterialOptions(),
-    adProBudgetOptions(user),
+    // Seules les catégories que la règle accepte pour CETTE demande (recette 01/12/2026) : sa nature, son exercice, sa gamme.
+    adProBudgetOptions(user, { nature: "AD_PRO_OTHER", id: req.id }),
     contextePostes(user, "AD_PRO_OTHER", req.id),
     contexteMaterielStock(user, "AD_PRO_OTHER", req.id, canAllocateItems),
     prisma.document.findMany({

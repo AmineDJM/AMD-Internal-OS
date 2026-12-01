@@ -76,7 +76,8 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
   const [items, promoOptions, budgetOptions, adPro, contexte] = await Promise.all([
     loadAdProItems("EVENT", e.id),
     promoMaterialOptions(),
-    adProBudgetOptions(user),
+    // Seules les catégories que la règle accepte pour CET événement (recette 01/12/2026) : sa nature, son exercice, sa gamme.
+    adProBudgetOptions(user, { nature: "EVENT", id: e.id }),
     canManage ? getAdProCreateData(user.id, ["EVENT"]) : Promise.resolve(null),
     contextePostes(user, "EVENT", e.id),
   ]);

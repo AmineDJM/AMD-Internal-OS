@@ -2,13 +2,16 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Plus, Loader2, CheckCircle2, AlertTriangle, ExternalLink, Send, ThumbsUp, ThumbsDown, RotateCcw, X, Split, FileCheck2 } from "lucide-react";
+import { Plus, Loader2, CheckCircle2, AlertTriangle, ExternalLink, Send, ThumbsUp, ThumbsDown, RotateCcw, X, Split, FileCheck2, Wallet } from "lucide-react";
 import type { AdProItemKind, AdProItemStatus } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/utils";
+import { actionFailureMessage } from "@/lib/action-outcome";
 import { ITEM_KINDS, ITEM_KIND_LABELS, ITEM_STATUS_LABELS, ITEM_BUDGET_KIND_LABELS, type AdProParent } from "../../domaine/postes";
 import { conformiteParDefaut, voieAgencePossible, voieParDefaut } from "../../domaine/parcours-agence";
+import { phraseAucuneCategorie } from "../../domaine/categorie-budgetaire";
 import { decideAdProItem } from "../../actions-postes-decision";
+import { setAdProItemBudget } from "../../actions-postes";
 import { lireDevisAvantDepot } from "../../actions-postes-paiement";
 import { ChampAnnuaire } from "@/components/directory/champ-annuaire";
 import { PIECE_SECRETARIAT, type NaturePieceSecretariat } from "../../domaine/pieces-secretariat";
@@ -26,7 +29,7 @@ import { BandeauLecture, MarqueIa } from "./depot-devis";
 import { sansBonDeCommande } from "../../domaine/poste-etapes";
 
 // Les petits formulaires de la carte d'un poste : décision, demande et visa du BC, pièces, secrétariat,
-// geste motivé, montant accordé, répartition d'un sponsoring indirect, ajout et correction d'un poste.
+// geste motivé, montant accordé, budget, répartition d'un sponsoring indirect, ajout et correction d'un poste.
 
 /**
  * TRANCHER UN POSTE — trois temps, une boîte.
@@ -472,6 +475,78 @@ export function AllocateField({ itemId, current, busy, onSave }: { itemId: strin
       {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
       <span className="text-xs">DZD</span>
     </label>
+  );
+}
+
+/**
+ * CHOISIR LE BUDGET DU POSTE — l'enveloppe › catégorie, imputée dès le choix (`setAdProItemBudget`).
+ *
+ * UN REFUS SE LIT ICI (recette 01/12/2026) : le menu se refermait sur toute réponse, et la phrase du refus partait en bas
+ * du panneau, sous le tableau des postes — hors de l'écran : on croyait que rien ne s'était passé. Refusé, le menu reste
+ * ouvert, revient sur la valeur d'avant, et la raison reste dessous jusqu'au choix suivant. Sans catégorie qui convienne
+ * à la demande (la page ne propose que celles que la règle accepte), une phrase le dit au lieu d'un menu vide.
+ */
+export function ChoixDuBudget({ itemId, actuel, options, nature, busy, run, fdOf, onFait }: {
+  itemId: string;
+  actuel: string | null;
+  options: { id: string; label: string }[];
+  /** La nature de la demande : la phrase quand aucune catégorie ne la couvre. */
+  nature: AdProParent;
+  busy: string | null; run: Run; fdOf: (extra?: Record<string, string>) => FormData;
+  /** Le budget est choisi : la carte referme le panneau. */
+  onFait: () => void;
+}) {
+  const [choix, setChoix] = React.useState<string | null>(null);
+  const [refus, setRefus] = React.useState<string | null>(null);
+  const cle = `budget:${itemId}`;
+  if (options.length === 0) {
+    return (
+      <p className="flex items-start gap-1.5 rounded-md bg-warning/10 px-2 py-1.5 text-xs text-foreground">
+        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" /> <span>{phraseAucuneCategorie(nature)}</span>
+      </p>
+    );
+  }
+  const choisir = (id: string) => {
+    setChoix(id);
+    setRefus(null);
+    // `run` dit la réponse en bas du panneau ; on la garde pour la montrer AUSSI sous le menu.
+    let parti = false;
+    let reponse: Awaited<ReturnType<typeof setAdProItemBudget>> | null = null;
+    void run(cle, async () => {
+      parti = true;
+      reponse = await setAdProItemBudget(undefined, fdOf({ budgetCategoryId: id }));
+      return reponse;
+    }, "Budget choisi.").then(() => {
+      setChoix(null);
+      if (!parti) return; // un autre geste tenait la main : rien n'est parti
+      if (reponse?.ok) onFait();
+      else setRefus(reponse ? reponse.error ?? "Le budget n'a pas été choisi." : actionFailureMessage("THROWN"));
+    });
+  };
+  return (
+    <div className="space-y-1.5 text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
+        <select
+          value={choix ?? actuel ?? ""}
+          onChange={(e) => choisir(e.target.value)}
+          disabled={busy !== null}
+          aria-label="Budget imputé à ce poste"
+          aria-invalid={refus ? true : undefined}
+          aria-describedby={refus ? `refus-budget-${itemId}` : undefined}
+          className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-2 text-base outline-none focus:border-primary/60 disabled:opacity-60 sm:py-1 sm:text-xs"
+        >
+          <option value="">Choisir le budget (enveloppe › catégorie)…</option>
+          {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+        {busy === cle && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+      </div>
+      {refus && (
+        <p id={`refus-budget-${itemId}`} role="alert" className="flex items-start gap-1.5 rounded-md bg-destructive/10 px-2 py-1.5 text-destructive [overflow-wrap:anywhere]">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> <span>{refus}</span>
+        </p>
+      )}
+    </div>
   );
 }
 

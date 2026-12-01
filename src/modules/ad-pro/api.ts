@@ -30,7 +30,7 @@ export { annulerBcNonSigne, bcEtablisDuPoste, bcVivantsDesPostes, refusAnnulatio
 export { businessUnitDuDemandeur, gammeImposee } from "./infra/business-unit-auto";
 
 export { getAdProEventsAsCalendar } from "./infra/calendrier";
-export { type NatureDemandeAdPro, refusCategoriePourLaDemande } from "./infra/categorie-budgetaire-serveur";
+export { categoriesQuiConviennentALaDemande, type NatureDemandeAdPro, refusCategoriePourLaDemande } from "./infra/categorie-budgetaire-serveur";
 export { lireFactureDuPoste } from "./infra/facture-poste-lecture";
 export { creerPosteEtFiches, donneesVoyageur, lireFichesDuFormulaire } from "./infra/fiches-poste";
 export { ecrireAuFil } from "./infra/fil";

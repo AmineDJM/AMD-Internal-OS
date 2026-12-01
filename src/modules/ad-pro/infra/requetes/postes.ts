@@ -4,6 +4,7 @@ import type { EtatPorteDg } from "@/lib/seuils/porte-dg-total";
 import { prisma } from "@/lib/prisma";
 import { toNumber, arrondirAuMillieme } from "@/lib/utils";
 import { getBudgetCategoryOptions } from "@/lib/queries/budget";
+import { categoriesQuiConviennentALaDemande, type NatureDemandeAdPro } from "../categorie-budgetaire-serveur";
 import type { SessionUser } from "@/lib/rbac";
 import type { ItemRow } from "../../ecrans/items-panel";
 import type { LigneStockVue, ContexteMaterielStock } from "../../ecrans/materiel-stock";
@@ -357,14 +358,19 @@ async function nomsDeLaDemande(parent: AdProParent, parentId: string): Promise<s
  * enveloppes couvrant la FAMILLE Ad & Pro et accessibles au décideur — imputer un poste de
  * congrès à une enveloppe Regulatory n'aurait aucun sens, et proposer une enveloppe fermée
  * ferait échouer le choix au dernier moment.
+ *
+ * `pour` (recette 01/12/2026) : la demande dont on impute les postes — seules restent les catégories que sa règle accepte
+ * (nature, exercice, Business Unit : `categoriesQuiConviennentALaDemande`). La famille ne suffisait pas : une autre demande
+ * Ad & Pro se voyait proposer « Ad & Pro 2026 », qui ne couvre pas sa nature, et chaque choix était refusé.
  */
-export async function adProBudgetOptions(viewer: SessionUser): Promise<{ id: string; label: string }[]> {
+export async function adProBudgetOptions(viewer: SessionUser, pour?: { nature: NatureDemandeAdPro; id: string }): Promise<{ id: string; label: string }[]> {
   const opts = await getBudgetCategoryOptions(
     // La demande « autre » porte des postes depuis le 27/10/2026 (décision #17) : une enveloppe qui la couvre est de la famille.
     ["SPONSORING", "CONGRESS_NATIONAL", "CONGRESS_INTERNATIONAL", "EVENTS", "AD_PRO_OTHER", "PROMO_MATERIAL"],
     viewer,
   );
-  return opts.map((o) => ({ id: o.id, label: o.label }));
+  const liste = opts.map((o) => ({ id: o.id, label: o.label }));
+  return pour ? categoriesQuiConviennentALaDemande(liste, pour.nature, pour.id) : liste;
 }
 
 // ─────────────────────────── Le matériel du stock d'un poste (§118.167) ───────────────────────────

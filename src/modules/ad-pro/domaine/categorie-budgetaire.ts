@@ -132,3 +132,25 @@ export function refusCategoriePourDemande(cat: CategoriePourControle, demande: D
   }
   return null;
 }
+
+/**
+ * LE MENU NE PROPOSE QUE CE QUE L'ACTION ACCEPTERA (recette 01/12/2026, §118.83) — « Choisir le budget » d'une autre
+ * demande Ad & Pro listait les catégories d'« Ad & Pro 2026 », une enveloppe qui ne couvre pas cette nature : chaque choix
+ * était refusé. Les catégories gardées sont celles que la règle ci-dessus accepte pour la demande, dans leur ordre ; une
+ * catégorie sans faits (introuvable) est écartée, l'action la refuserait aussi.
+ */
+export function categoriesQuiConviennent<T extends { id: string }>(
+  options: readonly T[],
+  faits: ReadonlyMap<string, CategoriePourControle | null>,
+  demande: DemandePourControle,
+): T[] {
+  return options.filter((o) => {
+    const cat = faits.get(o.id);
+    return cat != null && refusCategoriePourDemande(cat, demande) === null;
+  });
+}
+
+/** Aucune catégorie ne convient : la phrase qui le dit, et où l'ajouter — au lieu d'un menu vide. */
+export function phraseAucuneCategorie(nature: NatureDemandeAdPro): string {
+  return `Aucune enveloppe ne couvre les dépenses « ${libelleModule(MODULE_BUDGET_DE_LA_NATURE[nature])} » de cette demande : à ajouter dans les réglages du budget (Finances).`;
+}

@@ -101,7 +101,8 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
   const [items, promoOptions, budgetOptions, contexte] = await Promise.all([
     loadAdProItems("SPONSORING", req.id),
     promoMaterialOptions(),
-    adProBudgetOptions(user),
+    // Seules les catégories que la règle accepte pour CE sponsoring (recette 01/12/2026) : sa nature, son exercice, sa gamme.
+    adProBudgetOptions(user, { nature: "SPONSORING", id: req.id }),
     contextePostes(user, "SPONSORING", req.id),
   ]);
   // DÉCIDÉE, TARDIVE, CLÔTURÉE — la MÊME lecture que les actions sur les postes (§118.151). La page

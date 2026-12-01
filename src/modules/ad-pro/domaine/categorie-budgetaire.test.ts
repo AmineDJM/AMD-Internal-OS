@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { moduleDeLaCategorie, refusCategoriePourDemande, type CategoriePourControle, type DemandePourControle } from "./categorie-budgetaire";
+import {
+  categoriesQuiConviennent, moduleDeLaCategorie, phraseAucuneCategorie, refusCategoriePourDemande,
+  type CategoriePourControle, type DemandePourControle,
+} from "./categorie-budgetaire";
 
 /**
  * LA CATÉGORIE BUDGÉTAIRE CONVIENT À LA DEMANDE (point 9, 27/10) — nature, exercice, Business Unit.
@@ -85,6 +88,38 @@ describe("la Business Unit du demandeur, quand elle est connue", () => {
   it("sans BU connue, ou sur une enveloppe commune, rien n'est refusé pour la gamme", () => {
     expect(refusCategoriePourDemande(cat({ enveloppe: enveloppe({ businessUnitId: "bu-onco" }) }), demande({ businessUnitId: null }))).toBeNull();
     expect(refusCategoriePourDemande(cat(), demande({ businessUnitId: "bu-cardio" }))).toBeNull();
+  });
+});
+
+describe("le menu « Choisir le budget » ne propose que ce que la règle accepte (recette 01/12/2026)", () => {
+  // La recette : « Ad & Pro 2026 » couvre cinq natures, pas les autres demandes ; ses catégories ne déclarent aucune nature.
+  const adPro2026 = enveloppe({ modules: ["SPONSORING", "CONGRESS_INTERNATIONAL", "CONGRESS_NATIONAL", "EVENTS", "PROMO_MATERIAL"] });
+  const materiel = categorie({ nom: "Materiel Promotionnel", module: null, enveloppe: adPro2026 });
+  const autres = categorie({ nom: "Autres", module: "AD_PRO_OTHER", enveloppe: adPro2026 });
+  const de2027 = categorie({ nom: "Divers 2027", module: null, enveloppe: enveloppe({ nom: "Ad & Pro 2027", periodStart: new Date("2027-01-01T00:00:00Z"), periodEnd: new Date("2027-12-31T00:00:00Z") }) });
+  const faits = new Map<string, CategoriePourControle | null>([["mat", materiel], ["aut", autres], ["d27", de2027], ["disparue", null]]);
+  const options = [{ id: "mat", label: "Ad & Pro 2026 › Materiel Promotionnel" }, { id: "d27", label: "Ad & Pro 2027 › Divers 2027" }, { id: "aut", label: "Ad & Pro 2026 › Autres" }, { id: "disparue", label: "?" }, { id: "inconnue", label: "?" }];
+
+  it("une autre demande Ad & Pro ne se voit pas proposer une enveloppe qui ne couvre pas sa nature — ni l'exercice d'après", () => {
+    // Le refus vu en recette est bien celui que le menu évite désormais.
+    expect(refusCategoriePourDemande(materiel, demande({ nature: "AD_PRO_OTHER" }))).toMatch(/ne couvre pas les dépenses « Autres demandes Ad & Pro »/);
+    expect(categoriesQuiConviennent(options, faits, demande({ nature: "AD_PRO_OTHER" })).map((o) => o.id)).toEqual(["aut"]);
+  });
+
+  it("un événement garde « Materiel Promotionnel » (l'enveloppe couvre sa nature), dans l'ordre de la liste", () => {
+    expect(categoriesQuiConviennent(options, faits, demande({ nature: "EVENT" })).map((o) => o.id)).toEqual(["mat"]);
+  });
+
+  it("une catégorie introuvable n'est jamais proposée (l'action la refuserait)", () => {
+    const tout = categoriesQuiConviennent(options, faits, demande({ nature: "EVENT", date: new Date("2027-03-01T00:00:00Z") }));
+    expect(tout.map((o) => o.id)).toEqual(["d27"]);
+    expect(categoriesQuiConviennent([], faits, demande())).toEqual([]);
+  });
+
+  it("aucune catégorie : la phrase nomme les dépenses de la demande et où les ajouter", () => {
+    expect(phraseAucuneCategorie("AD_PRO_OTHER")).toBe("Aucune enveloppe ne couvre les dépenses « Autres demandes Ad & Pro » de cette demande : à ajouter dans les réglages du budget (Finances).");
+    expect(phraseAucuneCategorie("EVENT")).toMatch(/« Événements »/);
+    expect(phraseAucuneCategorie("CONGRESS_NATIONAL")).toMatch(/« Prises en charge nationales »/);
   });
 });
 

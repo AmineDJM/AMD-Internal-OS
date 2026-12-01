@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { sansBloquer } from "@/lib/journal";
 import {
-  refusCategoriePourDemande,
+  categoriesQuiConviennent, refusCategoriePourDemande,
   type CategoriePourControle, type DemandePourControle, type NatureDemandeAdPro, type NoeudCategorieControle,
 } from "../domaine/categorie-budgetaire";
 
@@ -64,4 +65,22 @@ export async function refusCategoriePourLaDemande(categoryId: string, nature: Na
   if (!cat) return "Catégorie budgétaire introuvable.";
   if (!demande) return "Demande introuvable : la catégorie budgétaire ne peut pas être contrôlée.";
   return refusCategoriePourDemande(cat, demande);
+}
+
+/**
+ * LES CATÉGORIES PROPOSÉES QUI CONVIENNENT À LA DEMANDE (recette 01/12/2026) — lues et jugées comme le refus ci-dessus,
+ * catégorie par catégorie : le menu « Choisir le budget » ne propose que ce que l'action acceptera. Le filtre n'est
+ * qu'une aide : une demande introuvable ou une lecture en panne ne cachent rien — l'action tranche, et son refus se lit.
+ */
+export async function categoriesQuiConviennentALaDemande<T extends { id: string }>(
+  options: readonly T[], nature: NatureDemandeAdPro, demandeId: string,
+): Promise<T[]> {
+  if (options.length === 0) return [];
+  const juger = async (): Promise<T[]> => {
+    const demande = await demandePourControle(nature, demandeId);
+    if (!demande) return [...options];
+    const faits = await Promise.all(options.map(async (o) => [o.id, await categoriePourControle(o.id)] as const));
+    return categoriesQuiConviennent(options, new Map(faits), demande);
+  };
+  return juger().catch(sansBloquer("ad-pro.categoriesQuiConviennentALaDemande", [...options]));
 }

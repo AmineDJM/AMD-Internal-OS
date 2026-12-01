@@ -11,7 +11,7 @@ import { ItemAskPanel } from "../item-ask-panel";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { canRemoveItem, ITEM_KIND_LABELS, ITEM_STATUS_LABELS, type AdProParent } from "../../domaine/postes";
-import { updateAdProItem, deleteAdProItem, linkPromoMaterial, submitAdProItem, setAdProItemBudget, demanderPieceSecretariat, requestAdProItemOrder, approveAdProItemOrder } from "../../actions-postes";
+import { updateAdProItem, deleteAdProItem, linkPromoMaterial, submitAdProItem, demanderPieceSecretariat, requestAdProItemOrder, approveAdProItemOrder } from "../../actions-postes";
 import { repartirPoste, retirerDemandeBC, modifierDemandeBC, annulerOrdrePoste, demanderRevisionPoste, genererDemandeDevisPoste, referenceDemandeDevisPoste } from "../../actions-postes-decision";
 import { ajouterDevisPoste, retirerDevisDuPoste, demanderPaiementPoste } from "../../actions-postes-paiement";
 import { ChampReference } from "@/components/references/champ-reference";
@@ -35,7 +35,7 @@ import { BoutonDecisif } from "@/components/ui/bouton-decisif";
 import { ancrePoste } from "@/lib/chemins/ad-pro";
 import type { ContexteDesPostes, ItemRow, Run } from "../items-panel";
 import { CasePiece, ChaineDuPoste, estPosteStock, EtatBC, ETIQUETTE, IconeGeste, LettresDevis, LignePiece, type OngletChaine, POSTE_STOCK_EDITABLE, RAFRAICHISSEMENT, STYLE_ETAPE } from "./elements";
-import { AllocateField, BoiteDecision, ChoixVoie, DemandeBC, DemandeSecretariat, EditItemForm, FormulairePiece, FormulaireRepartition, GesteAvecMotif, VerifierBC, VisaBC } from "./formulaires";
+import { AllocateField, BoiteDecision, ChoixDuBudget, ChoixVoie, DemandeBC, DemandeSecretariat, EditItemForm, FormulairePiece, FormulaireRepartition, GesteAvecMotif, VerifierBC, VisaBC } from "./formulaires";
 import { ParcoursAgence } from "./parcours-agence";
 import { choisirVoiePoste } from "../../actions-postes-execution";
 import { pasAgence, paiementAttendLeBudget, voieParDefaut } from "../../domaine/parcours-agence";
@@ -517,20 +517,12 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
           void run(`alloc:${item.id}`, () => updateAdProItem(undefined, fdOf({ amountGranted: v })), "Montant affecté.").then(fermer);
         }} />
       )}
+      {/* Un refus de l'action reste sous le menu, qui reste ouvert (recette 01/12/2026) — il se refermait en silence. */}
       {panneau === "BUDGET" && droits.marketing && !regard.fige && item.status === "APPROVED" && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
-          <select
-            value={item.budgetCategoryId ?? ""}
-            onChange={(e) => void run(`budget:${item.id}`, () => setAdProItemBudget(undefined, fdOf({ budgetCategoryId: e.target.value })), "Budget choisi.").then(fermer)}
-            aria-label="Budget imputé à ce poste"
-            className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-2 text-base outline-none focus:border-primary/60 sm:py-1 sm:text-xs"
-          >
-            <option value="">Choisir le budget (enveloppe › catégorie)…</option>
-            {budgetOptions.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select>
-          {busy === `budget:${item.id}` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-        </div>
+        <ChoixDuBudget
+          itemId={item.id} actuel={item.budgetCategoryId} options={budgetOptions} nature={parent}
+          busy={busy} run={run} fdOf={fdOf} onFait={fermer}
+        />
       )}
       {panneau === "DEMANDER_BC" && regard.canEdit && item.status === "APPROVED" && (
         <DemandeBC assistantes={assistantes} busy={busy === `po:${item.id}`} onCancel={fermer} onSend={(message, assistantId) =>

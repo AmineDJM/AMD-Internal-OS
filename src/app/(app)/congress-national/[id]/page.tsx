@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { userCan, hasGlobalView, hasRole } from "@/lib/rbac";
 import { canAccessEntity } from "@/lib/entity-access";
 import { prisma } from "@/lib/prisma";
-import { getCongressDetail, peutSupprimerUneDemandeAdPro, loadAdProItems, adProBudgetOptions, contexteMaterielStock, contextePostes, getCareDossier, envoiAuxFinances, adProEditValues, requireModuleOuAgences, vueAchatsPec } from "@/modules/ad-pro/api";
+import { getCongressDetail, peutSupprimerUneDemandeAdPro, loadAdProItems, adProBudgetOptions, categoriesQuiConviennentALaDemande, contexteMaterielStock, contextePostes, getCareDossier, envoiAuxFinances, adProEditValues, requireModuleOuAgences, vueAchatsPec } from "@/modules/ad-pro/api";
 import { getEntityMissions } from "@/lib/queries/missions";
 import { getWorkflowForEntity } from "@/lib/queries/workflow";
 import { PageHeader } from "@/components/shared/page-header";
@@ -101,6 +101,9 @@ export default async function CongressNatDetailPage(props: { params: Promise<{ i
     contextePostes(user, "CONGRESS_NATIONAL", detail.id),
     getInvolvementThreads("CONGRESS_NATIONAL", detail.id),
   ]);
+  // LES POSTES ne se voient proposer que les catégories que la règle accepte pour CETTE prise en charge (recette 01/12/2026) :
+  // sa nature, son exercice, sa gamme. Le circuit d'achat par BC (`CarePanel`) garde la liste entière, comme avant.
+  const budgetPostes = await categoriesQuiConviennentALaDemande(budgetOptions, "CONGRESS_NATIONAL", detail.id);
   // L'enveloppe d'un congrès, c'est le montant accordé par la Direction à la décision définitive.
   const canAllocate = hasGlobalView(user) || userCan(user, "CONGRESS_NATIONAL", "VALIDATE");
   // LE MAGASIN où un poste « Matériel du stock » pioche, et qui confirme après l'événement (§118.167).
@@ -234,7 +237,7 @@ export default async function CongressNatDetailPage(props: { params: Promise<{ i
             canAllocate={canAllocate}
             promoOptions={promoOptions}
             plan={{ hasBooth: congress?.hasBooth, hasSymposium: congress?.hasSymposium }}
-            budgetOptions={budgetOptions}
+            budgetOptions={budgetPostes}
             materiel={materielStock}
             canIssueOrder={userCan(user, "FINANCES", "UPDATE") || userCan(user, "FINANCES", "VALIDATE")}
             canViserBC={siegeAuCentreAdPro(user)}
