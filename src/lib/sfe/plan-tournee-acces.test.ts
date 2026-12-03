@@ -15,7 +15,7 @@ import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
 import {
   ouvrirPlanTournee, planifierVisites, soumettrePlanTournee, deciderPlanTournee, escaladerPlanTournee,
-} from "@/lib/actions/tour-plan-actions";
+} from "@/modules/visite-medicale/actions-plan-tournee";
 import { loadPlanTournee } from "@/lib/queries/tour-schedule";
 import { accesAuPlan, periodeSuivante, type StatutPlan } from "@/modules/visite-medicale/partage";
 
@@ -209,7 +209,7 @@ describe("Plan de tournée — les points d'appel de la règle (§118.49)", () =
     expect(page.indexOf("notFound();")).toBeLessThan(page.indexOf("loadPanelPlanifiable(plan.repId)"));
   });
   it("les actions d'escalade et de décision lisent la même règle", () => {
-    const actions = src("src/lib/actions/tour-plan-actions.ts");
+    const actions = src("src/modules/visite-medicale/actions-plan-tournee.ts");
     expect((actions.match(/accesAuPlan\(/g) ?? []).length).toBe(2);
     // Trois pour le circuit (soumettre, escalader, décider), trois pour la révision d'un plan validé (§118.193) :
     // la personne qui l'a validée quand le KAM rouvre ; le KAM, et le validateur s'il n'est pas l'auteur, sinon.

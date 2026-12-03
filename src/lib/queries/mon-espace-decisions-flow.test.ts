@@ -18,7 +18,7 @@ import { getLeavesToDecide } from "@/modules/rh/api";
 import { createPurchaseRequest } from "@/lib/actions/purchase-request-actions";
 import { decideApproval, deleteRequests } from "@/lib/actions/admin-request-actions";
 import { decideLeave } from "@/modules/rh/actions";
-import { deciderPlanTournee, demanderRevisionPlanTournee, escaladerPlanTournee } from "@/lib/actions/tour-plan-actions";
+import { deciderPlanTournee, demanderRevisionPlanTournee, escaladerPlanTournee } from "@/modules/visite-medicale/actions-plan-tournee";
 import { decideValidation, resoumettreValidation } from "@/lib/actions/validation-actions";
 import { createDirectValidation } from "@/lib/validation";
 import { ensureInstance } from "@/lib/workflow/engine";

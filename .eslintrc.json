@@ -296,6 +296,11 @@
           },
           {
             "group": [
+              "@/lib/actions/relecture-visite-actions",
+              "@/lib/actions/tour-plan-actions",
+              "@/lib/actions/tour-visit-actions",
+              "@/lib/actions/visite-medicale-actions",
+              "@/lib/actions/visite-pv-ecart-actions",
               "@/lib/medical/module-visite",
               "@/lib/sfe/aiguillage-visite",
               "@/lib/sfe/brouillons-visite",
@@ -619,6 +624,11 @@
               },
               {
                 "group": [
+                  "@/lib/actions/relecture-visite-actions",
+                  "@/lib/actions/tour-plan-actions",
+                  "@/lib/actions/tour-visit-actions",
+                  "@/lib/actions/visite-medicale-actions",
+                  "@/lib/actions/visite-pv-ecart-actions",
                   "@/lib/medical/module-visite",
                   "@/lib/sfe/aiguillage-visite",
                   "@/lib/sfe/brouillons-visite",
@@ -818,6 +828,11 @@
               },
               {
                 "group": [
+                  "@/lib/actions/relecture-visite-actions",
+                  "@/lib/actions/tour-plan-actions",
+                  "@/lib/actions/tour-visit-actions",
+                  "@/lib/actions/visite-medicale-actions",
+                  "@/lib/actions/visite-pv-ecart-actions",
                   "@/lib/medical/module-visite",
                   "@/lib/sfe/aiguillage-visite",
                   "@/lib/sfe/brouillons-visite",
@@ -997,6 +1012,11 @@
               },
               {
                 "group": [
+                  "@/lib/actions/relecture-visite-actions",
+                  "@/lib/actions/tour-plan-actions",
+                  "@/lib/actions/tour-visit-actions",
+                  "@/lib/actions/visite-medicale-actions",
+                  "@/lib/actions/visite-pv-ecart-actions",
                   "@/lib/medical/module-visite",
                   "@/lib/sfe/aiguillage-visite",
                   "@/lib/sfe/brouillons-visite",

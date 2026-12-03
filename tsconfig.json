@@ -17,6 +17,11 @@
     "forceConsistentCasingInFileNames": true,
     "plugins": [{ "name": "next" }],
     "paths": {
+      "@/lib/actions/tour-plan-actions": ["./src/modules/visite-medicale/actions-plan-tournee"],
+      "@/lib/actions/tour-visit-actions": ["./src/modules/visite-medicale/actions-visites"],
+      "@/lib/actions/relecture-visite-actions": ["./src/modules/visite-medicale/actions-relecture"],
+      "@/lib/actions/visite-pv-ecart-actions": ["./src/modules/visite-medicale/actions-pv-ecart"],
+      "@/lib/actions/visite-medicale-actions": ["./src/modules/visite-medicale/actions-panel-vide"],
       "@/lib/sfe/aiguillage-visite": ["./src/modules/visite-medicale/domaine/aiguillage-visite"],
       "@/lib/sfe/brouillons-visite": ["./src/modules/visite-medicale/domaine/brouillons-visite"],
       "@/lib/sfe/compte-rendu-envoye": ["./src/modules/visite-medicale/domaine/compte-rendu-envoye"],

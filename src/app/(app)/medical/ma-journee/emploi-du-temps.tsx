@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Check, Clock, Loader2, Mic, Package, Pencil } from "lucide-react";
-import { direVisiteNonTenue, rapporterVisite } from "@/lib/actions/tour-visit-actions";
+import { direVisiteNonTenue, rapporterVisite } from "@/modules/visite-medicale/actions-visites";
 import { useAction } from "@/components/shared/use-action";
 import { ETAT_VISITE_LABELS, VUE_LABELS, type EtatVisite, type VueTournee } from "@/modules/visite-medicale/partage";
 import { Badge } from "@/components/ui/badge";

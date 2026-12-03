@@ -16,8 +16,8 @@ import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
 import {
   ouvrirPlanTournee, planifierVisites, soumettrePlanTournee, deciderPlanTournee, escaladerPlanTournee,
-} from "@/lib/actions/tour-plan-actions";
-import { rapporterVisite, ajouterVisiteImprevue, commanderVisite } from "@/lib/actions/tour-visit-actions";
+} from "@/modules/visite-medicale/actions-plan-tournee";
+import { rapporterVisite, ajouterVisiteImprevue, commanderVisite } from "@/modules/visite-medicale/actions-visites";
 import { createPromoMessage } from "@/lib/actions/promo-message-actions";
 import { saveTourPlanningSettings } from "@/lib/actions/sales-planning-actions";
 import { loadEmploiDuTemps, loadPanelPlanifiable, loadPlanTournee, loadTourneeDirection } from "@/lib/queries/tour-schedule";

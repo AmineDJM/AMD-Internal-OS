@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { BellRing, Loader2 } from "lucide-react";
-import { prevenirSuperviseurPanelVide } from "@/lib/actions/visite-medicale-actions";
+import { prevenirSuperviseurPanelVide } from "@/modules/visite-medicale/actions-panel-vide";
 import { useAction } from "@/components/shared/use-action";
 import { Button } from "@/components/ui/button";
 

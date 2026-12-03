@@ -7,7 +7,7 @@ import {
 import { lienSignalerPv } from "@/lib/chemins/rapports-terrain";
 import {
   planifierVisites, soumettrePlanTournee, escaladerPlanTournee, deciderPlanTournee, demanderRevisionPlanTournee,
-} from "@/lib/actions/tour-plan-actions";
+} from "@/modules/visite-medicale/actions-plan-tournee";
 import { useAction } from "@/components/shared/use-action";
 import { STATUT_PLAN_LABELS, aResoumettre, gestesPossibles, type StatutPlan } from "@/modules/visite-medicale/partage";
 import { deplacerCellule, grilleModifiable, retirerCellule } from "@/modules/visite-medicale/partage";

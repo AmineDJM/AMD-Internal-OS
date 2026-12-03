@@ -61,9 +61,9 @@ export { lireReglageTournee } from "@/lib/sfe/tournee-reglage";
 // Les server actions de l'écran, telles quelles. Les quatre qui restent réservées à un clic
 // humain (décider, rapporter, visite imprévue, remplacer la grille) ne sont PAS ici — leur
 // absence est la garde, et `impl-tournee.ts` dit pourquoi, une raison par action.
-export { ouvrirPlanTournee, soumettrePlanTournee, escaladerPlanTournee } from "@/lib/actions/tour-plan-actions";
+export { ouvrirPlanTournee, soumettrePlanTournee, escaladerPlanTournee } from "@/modules/visite-medicale/actions-plan-tournee";
 export { saveTourPlanningSettings } from "@/lib/actions/sales-planning-actions";
-export { commanderVisite } from "@/lib/actions/tour-visit-actions";
+export { commanderVisite } from "@/modules/visite-medicale/actions-visites";
 export { createPromoMessage, updatePromoMessage, deletePromoMessage } from "@/lib/actions/promo-message-actions";
 
 /** Une ligne candidate : son identifiant, et l'étiquette qu'un humain lit. */

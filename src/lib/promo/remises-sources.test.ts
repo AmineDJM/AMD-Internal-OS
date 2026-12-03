@@ -81,10 +81,10 @@ describe("Remis aux médecins : les tournées", () => {
 
   it("et ce module n'est appelé que par les TROIS portes d'une visite faite (la saisie rapide `logVisit` a été retirée le 01/12/2026)", () => {
     expect(appelants("ecrireRemises")).toEqual([
-      "src/lib/actions/field-report-actions.ts", "src/lib/actions/tour-visit-actions.ts",
+      "src/lib/actions/field-report-actions.ts", "src/modules/visite-medicale/actions-visites.ts",
     ]);
     expect(fonctionsContenant("src/lib/actions/field-report-actions.ts", /\becrireRemises\(/)).toEqual(["submitFieldReport"]);
-    expect(fonctionsContenant("src/lib/actions/tour-visit-actions.ts", /\becrireRemises\(/)).toEqual(["ajouterVisiteImprevue", "rapporterVisite"]);
+    expect(fonctionsContenant("src/modules/visite-medicale/actions-visites.ts", /\becrireRemises\(/)).toEqual(["ajouterVisiteImprevue", "rapporterVisite"]);
   });
 });
 

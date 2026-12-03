@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus } from "lucide-react";
-import { ouvrirPlanTournee } from "@/lib/actions/tour-plan-actions";
+import { ouvrirPlanTournee } from "@/modules/visite-medicale/actions-plan-tournee";
 import { GRANULARITE_LABELS, type Granularite } from "@/modules/visite-medicale/partage";
 import { Button } from "@/components/ui/button";
 import { Retour } from "@/components/ui/retour";

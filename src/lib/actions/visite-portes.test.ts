@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
 import { createVisit, updateVisit } from "./medical-actions";
-import { ajouterVisiteImprevue } from "./tour-visit-actions";
+import { ajouterVisiteImprevue } from "@/modules/visite-medicale/actions-visites";
 import { fdDate } from "./types";
 import { refusVisiteHorsDelai } from "@/modules/visite-medicale/partage";
 import { produitsDeLaBu, refusProduitsHorsBu } from "@/lib/sfe/produits-bu";

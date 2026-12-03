@@ -11,8 +11,8 @@ vi.mock("@/lib/models/gateway", () => ({ askModelJson: async () => { throw new E
 import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
-import { ajouterVisiteImprevue, rapporterVisite } from "./tour-visit-actions";
-import { ecarterAlertePvVisite } from "./visite-pv-ecart-actions";
+import { ajouterVisiteImprevue, rapporterVisite } from "@/modules/visite-medicale/actions-visites";
+import { ecarterAlertePvVisite } from "@/modules/visite-medicale/actions-pv-ecart";
 import { signalerCasPv } from "./pharmacovigilance-actions";
 import { chargerEquipeTerrain, chargerRapportARelire } from "@/lib/queries/equipe-terrain";
 import { loadJourneeDuDelegue } from "@/lib/queries/tour-schedule";

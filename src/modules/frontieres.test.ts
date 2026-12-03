@@ -41,11 +41,40 @@ import { CARTE, SOCLE_METIER } from "./carte";
 /** Les imports d'un module vers `src/lib/` hors socle, connus et nommés. Ne peut que rétrécir. */
 const DETTE_HERITEE: Record<string, string[]> = {
   "visite-medicale": [
-    // LOT 4 DU PLAN CRM & DÉLÉGUÉS (12/2026) — deux règles PURES restées dans src/lib/ parce que d'autres métiers les lisent :
-    // les familles de la voix du terrain (`lib/voix-terrain/pur`, lues aussi par les rapports vocaux) et le calendrier de la
+    // LOT 4 DU PLAN CRM & DÉLÉGUÉS (12/2026). Règles PURES restées dans src/lib/ parce que d'autres métiers les lisent : les
+    // familles de la voix du terrain (`lib/voix-terrain/pur`, lues aussi par les rapports vocaux) et le calendrier de la
     // journée de la force de vente (`lib/sfe-day`). Cible : un module `force-de-vente` le jour où le périmètre sfe migre.
     "src/modules/visite-medicale/domaine/rapport-visite.ts → src/lib/voix-terrain/pur",
     "src/modules/visite-medicale/domaine/tournee.ts → src/lib/sfe-day",
+    // LE PÉRIMÈTRE DE LA FORCE DE VENTE (`lib/sfe` : qui voit quels délégués) et l'organigramme (`departments`,
+    // `hr/stand-in-resolve`) — transverses à la force de vente et aux RH : cibles = un module `force-de-vente`, `rh`.
+    "src/modules/visite-medicale/actions-plan-tournee.ts → src/lib/sfe",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/sfe",
+    "src/modules/visite-medicale/actions-panel-vide.ts → src/lib/departments",
+    "src/modules/visite-medicale/actions-plan-tournee.ts → src/lib/departments",
+    "src/modules/visite-medicale/actions-plan-tournee.ts → src/lib/hr/stand-in-resolve",
+    // LES NOTIFICATIONS ET LES DROITS D'ENTITÉ (`notify`, `notifications/admission`, `entity-access`) — socle à terme.
+    "src/modules/visite-medicale/actions-panel-vide.ts → src/lib/notifications/admission",
+    "src/modules/visite-medicale/actions-panel-vide.ts → src/lib/notify",
+    "src/modules/visite-medicale/actions-plan-tournee.ts → src/lib/notify",
+    "src/modules/visite-medicale/actions-pv-ecart.ts → src/lib/notify",
+    "src/modules/visite-medicale/actions-relecture.ts → src/lib/notify",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/notify",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/entity-access",
+    // CE QU'UNE VISITE TOUCHE AILLEURS : le matériel remis et le stock du délégué (`promo/`), le potentiel du praticien
+    // (`segmentation/`), le besoin annuel du service (`besoins-services/`). Cibles : leurs modules quand ils naîtront.
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/promo/remises-visite",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/promo/stock-ecriture",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/segmentation/potentiel-rapport",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/besoins-services/regles",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/besoins-services/service",
+    // SOUS-LOT 3 À VENIR : ces lectures déménagent dans `infra/` du module (la dette disparaît alors).
+    "src/modules/visite-medicale/actions-panel-vide.ts → src/lib/queries/tour-schedule",
+    "src/modules/visite-medicale/actions-plan-tournee.ts → src/lib/queries/tour-schedule",
+    "src/modules/visite-medicale/actions-plan-tournee.ts → src/lib/sfe/tournee-reglage",
+    "src/modules/visite-medicale/actions-pv-ecart.ts → src/lib/queries/equipe-delegue",
+    "src/modules/visite-medicale/actions-relecture.ts → src/lib/queries/equipe-delegue",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/sfe/produits-bu",
   ],
   "ad-pro": [
     // LE PARCOURS AGENCE (15/11/2026) — mêmes cibles que les autres gestes de poste : les bons de commande (cible

@@ -12,7 +12,7 @@ vi.mock("@/lib/session", () => ({
 import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
-import { prevenirSuperviseurPanelVide } from "@/lib/actions/visite-medicale-actions";
+import { prevenirSuperviseurPanelVide } from "@/modules/visite-medicale/actions-panel-vide";
 import { envoyerVisite } from "@/app/(app)/medical/ma-journee/envoi-visite";
 import { aiguillerVisite } from "@/lib/queries/aiguillage-visite";
 import { loadJourneeDuDelegue } from "@/lib/queries/tour-schedule";

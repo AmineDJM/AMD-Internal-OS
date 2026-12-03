@@ -15,9 +15,9 @@ vi.mock("@/lib/models/gateway", () => ({
 import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
-import { ajouterVisiteImprevue, rapporterVisite } from "./tour-visit-actions";
+import { ajouterVisiteImprevue, rapporterVisite } from "@/modules/visite-medicale/actions-visites";
 import { signalerCasPv } from "./pharmacovigilance-actions";
-import { relireRapportVisite } from "./relecture-visite-actions";
+import { relireRapportVisite } from "@/modules/visite-medicale/actions-relecture";
 import { analyserComptesRendusEnAttente, faitsDetectionPv, type DependancesPvVisite } from "@/lib/visite-pv-ia";
 import { chargerEquipeTerrain } from "@/lib/queries/equipe-terrain";
 import type { LigneDelegue } from "@/lib/queries/force-de-vente";

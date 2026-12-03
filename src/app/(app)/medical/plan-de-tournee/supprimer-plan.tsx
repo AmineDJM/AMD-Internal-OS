@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Loader2, Trash2 } from "lucide-react";
-import { supprimerPlanTourneeBrouillon } from "@/lib/actions/tour-plan-actions";
+import { supprimerPlanTourneeBrouillon } from "@/modules/visite-medicale/actions-plan-tournee";
 import { useAction } from "@/components/shared/use-action";
 import { Retour } from "@/components/ui/retour";
 

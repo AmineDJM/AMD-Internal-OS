@@ -17,7 +17,7 @@ import { loadMyFieldDay } from "@/lib/queries/my-field-day";
 import { loadCockpit } from "@/lib/queries/sfe-cockpit";
 import { getTeamMemberKpis } from "@/lib/queries/team-kpis";
 import { kamsQuiCouvrent, panelsDesKams } from "@/lib/queries/panel-kam";
-import { ajouterVisiteImprevue } from "@/lib/actions/tour-visit-actions";
+import { ajouterVisiteImprevue } from "@/modules/visite-medicale/actions-visites";
 
 let dbOk = false;
 try { await prisma.$queryRaw`SELECT 1`; dbOk = true; } catch { dbOk = false; }

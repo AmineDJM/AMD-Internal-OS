@@ -10,7 +10,7 @@ import { BoutonDecisif } from "@/components/ui/bouton-decisif";
 import { Retour } from "@/components/ui/retour";
 import { useAction } from "@/components/shared/use-action";
 import { cn } from "@/lib/utils";
-import { ecarterAlertePvVisite } from "@/lib/actions/visite-pv-ecart-actions";
+import { ecarterAlertePvVisite } from "@/modules/visite-medicale/actions-pv-ecart";
 import { lienCasPvKam, lienSignalerPv } from "@/lib/chemins/rapports-terrain";
 import { etatLectureIa, etatRelecture } from "@/modules/visite-medicale/partage";
 import type { LigneVue } from "./types-visite";

@@ -1,4 +1,4 @@
-import { ajouterVisiteImprevue, rapporterVisite } from "@/lib/actions/tour-visit-actions";
+import { ajouterVisiteImprevue, rapporterVisite } from "@/modules/visite-medicale/actions-visites";
 import type { ActionResult } from "@/lib/actions/types";
 import type { SorteBrouillon } from "@/modules/visite-medicale/partage";
 
