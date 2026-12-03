@@ -78,11 +78,15 @@ export function gestesDesPostes(items: ItemRow[], droits: DroitsDesPostes): { po
   };
 }
 
-/** LA DÉCLARATION, QUAND C'EST LE TOUR DE LA PERSONNE QUI REGARDE — le panneau de l'étape (`contenu`) vient de la page. */
+/**
+ * LA DÉCLARATION, QUAND C'EST LE TOUR DE LA PERSONNE QUI REGARDE — le panneau de l'étape (`contenu`) vient de la page. Sa
+ * phrase d'état, le panneau l'écrit lui-même (`EtapeDeclarationAdPro`, avec son ton) : la carte ne la redit pas — « Déclarée
+ * à l'ANPP (réf. …) — à valider par … » s'y lisait deux fois (recette 03/12/2026).
+ */
 export function gesteDeLaDeclaration(
-  etape: { titre: string; phrase: string; aVous: boolean } | null,
+  etape: { titre: string; aVous: boolean } | null,
   contenu: React.ReactNode,
 ): GesteAVous | null {
   if (!etape?.aVous) return null;
-  return { cle: "declaration", titre: etape.titre.toLocaleLowerCase("fr"), phrase: etape.phrase, contenu };
+  return { cle: "declaration", titre: etape.titre.toLocaleLowerCase("fr"), contenu };
 }

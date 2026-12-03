@@ -9,7 +9,7 @@ import { chezQuiDeLaDemande } from "@/lib/secretariat/bureau";
 import { periodeCourte } from "@/lib/secretariat/tableau-bureau";
 import type { LigneBureau } from "@/lib/secretariat/ligne-bureau";
 import {
-  etatDemandeDePiece, etatDemandeSecretariat, etatDevisPriseEnCharge, etatFicheVoyage, etatMaterielPromo,
+  etatDemandeDePiece, etatDemandeSecretariat, etatDevisPriseEnCharge, etatFicheVoyage, etatMaterielPromo, precisionFicheVoyage,
 } from "@/lib/secretariat/etat-unifie";
 import { NATURE_LIBELLE } from "@/lib/reservation-fiche/etat";
 import { estDemandeBcAEtablir } from "@/modules/ad-pro/partage";
@@ -104,6 +104,8 @@ export async function lignesFichesVoyage(user: SessionUser): Promise<LigneBureau
       cle: `fiche-voyage:${l.demandeId}`, famille: "fiche-voyage", type: NATURE_LIBELLE[l.nature],
       objet: `${l.personne} — ${l.resume}`, reference: l.operation.ref, demandeur: l.demandeur,
       dates: l.dates === "à préciser" ? null : l.dates, etat, chezQui, echeance: null, depuis: l.envoyeeLe,
+      // « Devis reçu » sous « En cours » : le libellé de LA fiche, celui que son écran affiche (recette 01/12/2026).
+      precisionEtat: precisionFicheVoyage(l.etat, l.libelle),
       href: `/demandes/fiches/${l.demandeId}`, termineeLe: l.closeLe,
       recherche: [l.personne, l.poste, l.reference, l.priseParNom].filter(Boolean).join(" "),
     };

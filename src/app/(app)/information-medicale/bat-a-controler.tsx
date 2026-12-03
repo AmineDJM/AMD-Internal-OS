@@ -91,7 +91,7 @@ function CarteBat({ ligne, peutDecider, ancre = true }: { ligne: LigneBat; peutD
         <div className="min-w-0 space-y-0.5">
           <p className="font-medium [overflow-wrap:anywhere]">{ligne.poste} <span className="font-normal text-muted-foreground">· {ligne.nature}</span></p>
           <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-            {ligne.ref} — {ligne.demande}
+            {ligne.titreDemande}
             {ligne.agence ? ` · agence : ${ligne.agence}` : ""}
             {ligne.produits ? ` · produit : ${ligne.produits}` : ""}
           </p>

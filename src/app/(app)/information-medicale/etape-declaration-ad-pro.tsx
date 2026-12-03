@@ -41,14 +41,29 @@ export function EtapeDeclarationAdPro({ etape, sourceType, sourceId }: {
     <section className="space-y-3 rounded-xl border border-border p-3 sm:p-4" aria-label={etape.titre}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="flex min-w-0 items-center gap-1.5 font-semibold"><Stethoscope className="h-4 w-4 shrink-0 text-muted-foreground" /> {etape.titre}</h3>
-        {etape.lienDossier && d && (
-          <Link href={etape.lienDossier} className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
-            Dossier {d.reference} <ArrowUpRight className="h-3.5 w-3.5" />
+        {/* UN LIEN QUI DIT OÙ IL MÈNE (recette 01/12/2026 : « Dossier DIM-… » se lisait comme une icône). Le bouton du
+            Directeur des Opérations, quand il mène au même dossier, le remplace. */}
+        {etape.lienDossier && d && etape.decideur?.href !== etape.lienDossier && (
+          <Link href={etape.lienDossier} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+            Ouvrir le dossier {d.reference} <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
         )}
       </div>
 
       <p className={cn("rounded-lg border px-3 py-2 text-sm font-medium", TON[etape.ton])}>{etape.phrase}</p>
+
+      {/* LE TOUR DU DIRECTEUR DES OPÉRATIONS (recette 01/12/2026) : sa décision se prend dans le dossier (validation finale)
+          ou sur la demande de validation (lecture du pharmacien) — la carte « À vous » y mène, par un bouton nommé. */}
+      {etape.decideur && (
+        <div>
+          <Link
+            href={etape.decideur.href}
+            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            {etape.decideur.libelle} <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </div>
+      )}
 
       {etape.peutOuvrir && (
         <div>

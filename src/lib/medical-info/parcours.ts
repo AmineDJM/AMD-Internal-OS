@@ -79,6 +79,11 @@ export interface ParcoursInput {
    * Admin » quand aucun directeur n'est actif (`chezDecideur`). Absent : le Directeur des Opérations.
    */
   chezDecideur?: string | null;
+  /**
+   * Les pièces que le dossier TIENT (ses documents : récépissé ANPP, déclaration, pièces déposées), réclamées ou non.
+   * Absent : non lu — l'étape « Pièces » ne compte alors que les demandes.
+   */
+  piecesAuDossier?: number;
 }
 
 export interface Etape {
@@ -184,8 +189,11 @@ export function parcoursDuDossier(
   d: DossierLu,
   etat: Pick<ParcoursInput, "circuit" | "declare" | "lot" | "slips" | "summary" | "skipped">,
   chezDecideur: string | null,
+  /** Ce que la fiche du dossier lit en plus pour sa frise : les pièces qu'il tient (`piecesAuDossier`). */
+  plus: Pick<ParcoursInput, "piecesAuDossier"> = {},
 ): Parcours {
   return parcoursOf({
+    ...plus,
     circuit: etat.circuit, status: d.status, createdAt: d.createdAt, updatedAt: d.updatedAt,
     declare: etat.declare, declareRequestedAt: d.declareRequestedAt, authorityRef: d.authorityRef,
     lot: etat.lot, slips: etat.slips, summary: etat.summary, skipped: etat.skipped, bvRequestedAt: d.bvRequestedAt,
@@ -216,7 +224,14 @@ export function parcoursOf(i: ParcoursInput): Parcours {
         return { cle, etat: "A_VENIR", detail, date: stage === "A_DEMANDER" ? null : i.declareRequestedAt };
       }
       case "PIECES":
-        if (total === 0) return { cle, etat: "SANS_OBJET", detail: "aucune", date: null };
+        if (total === 0) {
+          // LES PIÈCES QUE LE DOSSIER TIENT (recette 01/12/2026) : l'en-tête disait « Pièces : aucune » sous un récépissé ANPP
+          // déposé — il ne comptait que les pièces RÉCLAMÉES à d'autres. Rien n'est attendu ; ce qui est là se compte.
+          const tenues = i.piecesAuDossier ?? 0;
+          return tenues > 0
+            ? { cle, etat: "FAIT", detail: `${tenues} déposée${tenues > 1 ? "s" : ""}`, date: null }
+            : { cle, etat: "SANS_OBJET", detail: "aucune", date: null };
+        }
         return { cle, etat: attendues.length === 0 ? "FAIT" : "A_VENIR", detail: `${recues} sur ${total}`, date: null };
       case "BONS": {
         if (i.skipped) return { cle, etat: "SANS_OBJET", detail: "sans versement", date: null };
@@ -521,6 +536,29 @@ export function tourDeLaDeclaration(i: {
     case "PHARMACIEN": return "VALIDER";
     case "DIRECTION": return "CHEZ_DO";
   }
+}
+
+/**
+ * LE TOUR DU DIRECTEUR DES OPÉRATIONS, SUR LA FICHE DE LA DEMANDE (recette 01/12/2026) — « À vous » ne disait que le tour du
+ * pharmacien : à la validation finale, Yacine (Directeur des Opérations) n'avait aucune carte sur la fiche de l'événement,
+ * et ne trouvait le dossier que par la notification. Quand le dossier est chez lui (`CHEZ_DO`) et qu'il est de ceux qui
+ * tranchent (`tranche` — les décideurs saisis, `decideursInfoMed`), le geste est nommé et mène là où il se fait : la
+ * demande de validation (sa décision sur la lecture du pharmacien, ou sur les bons), sinon le dossier (la validation
+ * finale). `null` : ce n'est pas à lui.
+ */
+export function gesteDuDecideur(i: {
+  tour: TourDeclaration | null;
+  courante: EtapeCle | null;
+  tranche: boolean;
+  dossier: { id: string; reference: string };
+  /** La demande de validation en cours (lecture « à déclarer ? », ou bons de versement), s'il y en a une. */
+  validationHref: string | null;
+}): { libelle: string; href: string } | null {
+  if (!i.tranche || i.tour !== "CHEZ_DO") return null;
+  const dossier = { libelle: `Ouvrir le dossier ${i.dossier.reference}`, href: `/information-medicale/${i.dossier.id}` };
+  if (i.courante === "DIRECTION") return { ...dossier, libelle: `${dossier.libelle} — validation finale` };
+  // La lecture (ou les bons) attend sa décision : elle se prend sur la demande de validation ; à défaut, depuis le dossier.
+  return i.validationHref ? { libelle: "Ouvrir la demande de validation", href: i.validationHref } : dossier;
 }
 
 /** LA PHRASE D'UNE LIGNE — ce qu'il fait maintenant, en une phrase. */

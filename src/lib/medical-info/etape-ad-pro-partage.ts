@@ -40,8 +40,15 @@ export interface EtapeDeclaration {
   /**
    * C'EST SON TOUR (23/11/2026) — sa lecture à soumettre, le dépôt ANPP, sa validation, ou la déclaration à ouvrir. Faux
    * pendant que le Directeur des Opérations tranche, ou que des pièces sont attendues d'autres : « À vous » dit le tour.
+   * Vrai aussi pour le Directeur des Opérations quand c'est le sien (`decideur`, recette 01/12/2026).
    */
   aVous: boolean;
+  /**
+   * LE TOUR DU DIRECTEUR DES OPÉRATIONS (recette 01/12/2026) — sa décision sur la lecture du pharmacien, ou la validation
+   * finale : le geste se fait sur la demande de validation ou dans le dossier ; la carte y mène par un lien NOMMÉ
+   * (`gesteDuDecideur`). `null` pour qui ne tranche pas, ou quand ce n'est pas son tour.
+   */
+  decideur: { libelle: string; href: string } | null;
   /** Aucune déclaration n'existe pour cette demande conclue : le pharmacien peut l'ouvrir. */
   peutOuvrir: boolean;
   /** La référence ANPP — et le dépôt des déclarations — ne s'ouvrent qu'une fois la lecture « à déclarer » accordée. */

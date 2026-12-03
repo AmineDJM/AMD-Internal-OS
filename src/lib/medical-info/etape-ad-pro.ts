@@ -7,7 +7,7 @@ import { circuitStateOf, authoritiesOpen } from "@/lib/medical-info/circuit-stat
 import { canRequestDecision, declareStage } from "@/lib/medical-info/declare-decision";
 import { chezDecideur } from "@/lib/medical-info/decideur";
 import {
-  libellePastille, nomCourt, parcoursDuDossier, pharmacienPeutValider, tourDeLaDeclaration, TOURS_DU_PHARMACIEN,
+  gesteDuDecideur, libellePastille, nomCourt, parcoursDuDossier, pharmacienPeutValider, tourDeLaDeclaration, TOURS_DU_PHARMACIEN,
 } from "@/lib/medical-info/parcours";
 import { canViewDeclaration } from "@/lib/queries/medical-info";
 import { refusDepotAutorites } from "@/lib/actions/internes/medical-info/dossier";
@@ -63,7 +63,7 @@ export async function etapeDeclaration(
 
   const base = {
     titre: TITRE_ETAPE_DECLARATION, depot: { ouvert: false, motif: null }, pieces: [] as PieceDeDeclaration[],
-    decision: null, validation: { peut: false, piecesAttendues: false }, aVous: false,
+    decision: null, validation: { peut: false, piecesAttendues: false }, aVous: false, decideur: null,
   };
   if (!decl) {
     // LA DÉCLARATION ATTEND LES DEVIS VALIDÉS ET LE BUDGET (Direction, 19/11/2026 — recette 24/11/2026) : elle s'ouvre seule
@@ -100,6 +100,17 @@ export async function etapeDeclaration(
   const tour = parcours ? tourDeLaDeclaration({
     courante: parcours.courante, lecture: declareStage(etat.declare), lot: etat.lot,
     bonsChezPharmacien: parcours.chez === (nomCourt(decl.pharmacist?.name) ?? "le pharmacien"),
+  }) : null;
+  // LE TOUR DU DIRECTEUR DES OPÉRATIONS (recette 01/12/2026) : à la validation finale, Yacine n'avait ni carte « À vous » ni
+  // lien nommé vers le dossier. Qui tranche, ce sont les décideurs saisis (`decideursInfoMedActifs`) — la même liste que
+  // la demande de validation et la notification.
+  const decideur = parcours && decideurs ? gesteDuDecideur({
+    tour, courante: parcours.courante,
+    tranche: decideurs.validatorIds.includes(user.id),
+    dossier: { id: decl.id, reference: decl.reference },
+    validationHref: parcours.courante === "BONS"
+      ? (decl.bvValidationId ? `/validations/${decl.bvValidationId}` : null)
+      : (decl.declareValidationId ? `/validations/${decl.declareValidationId}` : null),
   }) : null;
 
   let phrase: string;
@@ -164,7 +175,8 @@ export async function etapeDeclaration(
     declaration: { id: decl.id, reference: decl.reference, authorityRef: decl.authorityRef, authorityNotes: decl.authorityNotes },
     lienDossier: voitLeDossier ? `/information-medicale/${decl.id}` : null,
     peutAgir: agit,
-    aVous: agit && tour !== null && TOURS_DU_PHARMACIEN.includes(tour),
+    aVous: (agit && tour !== null && TOURS_DU_PHARMACIEN.includes(tour)) || decideur !== null,
+    decideur,
     decision,
     validation,
     peutOuvrir: false,

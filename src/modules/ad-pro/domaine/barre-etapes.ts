@@ -67,6 +67,42 @@ export function titreDuCircuit(nature: NatureFiche): string {
 
 const nPostes = (n: number) => (n === 0 ? "aucun poste" : `${n} poste${n > 1 ? "s" : ""}`);
 
+/** Ce que la barre lit d'un poste pour dire ses postes réglés (`ItemRow`, recopié en type pour rester pur). */
+export interface PostePourLaBarre {
+  status: string;
+  kind: string;
+  /** L'ordre de dépense du poste — « PAID » : réglé par les Finances. */
+  expenseOrder: { status: string } | null;
+  /** Un poste historique (dépenses réelles 2026) est déjà payé. */
+  historique?: unknown;
+  /** Les articles d'un poste « Matériel du stock ». */
+  lignesStock: readonly { statut: string }[];
+}
+
+/**
+ * UN POSTE RÉGLÉ — plus rien ne l'attend : payé (son ordre de dépense est réglé, ou c'est un poste historique), refusé (il
+ * ne partira pas), ou, pour un poste « Matériel du stock » accordé — qui n'engage pas d'argent —, chacun de ses articles
+ * confirmé après l'événement. Un poste accordé dont l'ordre est encore en route, refusé au centre ou ANNULÉ n'est pas
+ * réglé : il attend un nouvel ordre, ou d'être refusé. Les mêmes faits que la ligne du poste (« Payé », « Refusé »).
+ */
+function posteRegle(p: PostePourLaBarre): boolean {
+  if (p.historique) return true;
+  if (p.status === "REJECTED") return true;
+  if (p.status !== "APPROVED") return false;
+  if (p.kind === "STOCK_MATERIAL") return p.lignesStock.every((l) => l.statut === "CONFIRMEE");
+  return p.expenseOrder?.status === "PAID";
+}
+
+/**
+ * TOUS LES POSTES SONT RÉGLÉS (recette 01/12/2026) — l'étape « Postes » de la barre est faite. Sur l'événement de la recette,
+ * les quatre postes étaient payés et la barre restait « Postes — en cours » : elle n'attendait que le statut « réalisé »
+ * (`COMPLETED`) de la demande, qu'aucun geste ne pose sur un événement (seul l'import des dépenses historiques l'écrit).
+ * Aucun poste : rien n'est réglé (l'étape n'a pas commencé).
+ */
+export function postesTousRegles(postes: readonly PostePourLaBarre[]): boolean {
+  return postes.length > 0 && postes.every(posteRegle);
+}
+
 function etapeCircuit(e: EntreeBarre): EtapeBarre {
   const titre = titreDuCircuit(e.nature);
   const base = { cle: "circuit" as const, titre, aide: null };

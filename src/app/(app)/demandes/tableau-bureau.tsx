@@ -75,7 +75,11 @@ export function TableauBureau({ lignes, maintenant }: {
                     </td>
                     <td className="px-3 py-3">{l.demandeur ?? "—"}</td>
                     <td className="whitespace-nowrap px-3 py-3">{l.dates ?? "—"}</td>
-                    <td className="px-3 py-3">{LIBELLE_ETAT_BUREAU[l.etat]}</td>
+                    <td className="px-3 py-3">
+                      {LIBELLE_ETAT_BUREAU[l.etat]}
+                      {/* L'étape que la fiche nomme (« Devis reçu ») : la même source que la fiche (recette 01/12/2026). */}
+                      {l.precisionEtat && <span className="block text-xs text-muted-foreground">{l.precisionEtat}</span>}
+                    </td>
                     <td className="px-3 py-3 [overflow-wrap:anywhere]">{l.chezQui ?? "—"}</td>
                     <td className={cn("whitespace-nowrap px-5 py-3", ech.retard && "font-semibold text-destructive")}>{ech.texte}</td>
                   </tr>

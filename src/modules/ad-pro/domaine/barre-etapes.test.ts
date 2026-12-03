@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barreDesEtapes, titreDuCircuit, type EntreeBarre, type EtapeLue } from "./barre-etapes";
+import { barreDesEtapes, postesTousRegles, titreDuCircuit, type EntreeBarre, type EtapeLue, type PostePourLaBarre } from "./barre-etapes";
 
 /**
  * LA BARRE « OÙ EN EST LA DEMANDE » — cinq natures, avant et après la prévalidation, la déclaration pas encore puis ouverte.
@@ -140,5 +140,48 @@ describe("la barre des étapes d'une fiche Ad & Pro", () => {
     expect(titreDuCircuit("AD_PRO_OTHER")).toBe("Prévalidation");
     expect(titreDuCircuit("EVENT")).toBe("Validation");
     expect(titreDuCircuit("CONGRESS_NATIONAL")).toBe("Validation");
+  });
+});
+
+describe("postesTousRegles — l'étape « Postes » faite quand plus rien ne l'attend (recette 01/12/2026)", () => {
+  const poste = (over: Partial<PostePourLaBarre> = {}): PostePourLaBarre => ({
+    status: "APPROVED", kind: "STAND", expenseOrder: { status: "PAID" }, historique: null, lignesStock: [], ...over,
+  });
+
+  it("l'événement de la recette : quatre postes payés — l'étape est faite, et la barre le dit", () => {
+    const postes = [poste(), poste({ kind: "TICKETING" }), poste({ kind: "ASSOCIATION_SUPPORT" }), poste()];
+    expect(postesTousRegles(postes)).toBe(true);
+    const barre = barreDesEtapes({
+      nature: "EVENT", circuit: approuve, deposee: { detail: null },
+      postes: { ouverts: false, termines: postesTousRegles(postes), aVous: false, n: postes.length }, validationFinale: null, declaration: null,
+    });
+    expect(barre.find((e) => e.cle === "postes")).toMatchObject({ etat: "fait", sousTitre: "4 postes" });
+  });
+
+  it("un poste refusé ne retient rien ; un poste historique est déjà payé", () => {
+    expect(postesTousRegles([poste(), poste({ status: "REJECTED", expenseOrder: null })])).toBe(true);
+    expect(postesTousRegles([poste({ status: "REJECTED", expenseOrder: null })])).toBe(true);
+    expect(postesTousRegles([poste({ expenseOrder: null, historique: { montant: 1 } })])).toBe(true);
+  });
+
+  it("un poste accordé dont l'ordre est en route, refusé ou ANNULÉ n'est pas réglé ; ni un poste encore à décider", () => {
+    for (const status of ["PENDING", "AUTHORIZED", "APPROVED", "CANCELLED", "REFUSED"]) {
+      expect(postesTousRegles([poste(), poste({ expenseOrder: { status } })]), status).toBe(false);
+    }
+    expect(postesTousRegles([poste(), poste({ expenseOrder: null })])).toBe(false);
+    for (const status of ["DRAFT", "PENDING", "REVISION"]) {
+      expect(postesTousRegles([poste(), poste({ status, expenseOrder: null })]), status).toBe(false);
+    }
+  });
+
+  it("le matériel du stock n'engage pas d'argent : réglé quand chaque article est confirmé", () => {
+    const stock = (statuts: string[]) => poste({ kind: "STOCK_MATERIAL", expenseOrder: null, lignesStock: statuts.map((statut) => ({ statut })) });
+    expect(postesTousRegles([stock(["CONFIRMEE", "CONFIRMEE"])])).toBe(true);
+    expect(postesTousRegles([stock(["CONFIRMEE", "RESERVEE"])])).toBe(false);
+    expect(postesTousRegles([stock(["DEMANDEE"])])).toBe(false);
+  });
+
+  it("aucun poste : l'étape n'a pas commencé", () => {
+    expect(postesTousRegles([])).toBe(false);
   });
 });

@@ -167,4 +167,20 @@ suite("Bureau du secrétariat — lignesDuBureau (base réelle)", () => {
     expect(await ficheDuBureau(await acteur(astId), ficheId)).not.toBeNull();
     expect(await ficheDuBureau(await acteur(autreId), ficheId)).toBeNull();
   }, 120_000);
+
+  // RECETTE 01/12/2026 : les deux billets passaient « En cours » au bureau pendant que leur fiche disait « Devis reçu ».
+  it("LE DEVIS REÇU se lit au bureau comme sur la fiche : « En cours », précisé du libellé de la fiche", async () => {
+    const ligneDe = async (id: string) => (await lignesDuBureau(await acteur(id))).lignes.find((l) => l.cle === `fiche-voyage:${ficheId}`);
+    expect((await ligneDe(astId))?.precisionEtat ?? null, "à prendre : rien à préciser").toBeNull();
+    await prisma.demandeReservation.update({ where: { id: ficheId }, data: { etat: "DEVIS_RECU", priseParId: astId, priseLe: new Date(), devisRecuLe: new Date() } });
+    try {
+      const fiche = (await ficheDuBureau(await acteur(astId), ficheId))?.ligne;
+      expect(fiche?.libelle).toBe("Devis reçu");
+      for (const qui of [astId, demId]) {
+        expect(await ligneDe(qui)).toMatchObject({ etat: "EN_COURS", precisionEtat: fiche?.libelle });
+      }
+    } finally {
+      await prisma.demandeReservation.update({ where: { id: ficheId }, data: { etat: "ENVOYEE", priseParId: null, priseLe: null, devisRecuLe: null } });
+    }
+  }, 120_000);
 });

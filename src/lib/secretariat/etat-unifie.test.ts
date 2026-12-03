@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  etatDemandeDePiece, etatDemandeSecretariat, etatDevisPriseEnCharge, etatFicheVoyage, etatMaterielPromo,
+  etatDemandeDePiece, etatDemandeSecretariat, etatDevisPriseEnCharge, etatFicheVoyage, etatMaterielPromo, precisionFicheVoyage,
 } from "./etat-unifie";
 import { ETATS_BUREAU } from "./ligne-bureau";
+import { libelleEtatAssistante } from "@/lib/reservation-fiche/etat";
 
 /**
  * UN SEUL VOCABULAIRE D'ÉTAT (24/11/2026) — chaque statut de chaque famille, une fois. Un statut inconnu se lit « En cours »
@@ -37,6 +38,14 @@ describe("etat-unifie — les fiches billet / hôtel", () => {
     expect(etatFicheVoyage("MODIFIEE_APRES_ENVOI")).toBe("CHEZ_LE_DEMANDEUR");
     expect(etatFicheVoyage("RESERVEE")).toBe("TERMINEE");
     expect(etatFicheVoyage("RETIREE")).toBe("ANNULEE");
+  });
+
+  it("le devis reçu se lit sous « En cours », avec le libellé de LA fiche (recette 01/12/2026)", () => {
+    expect(precisionFicheVoyage("DEVIS_RECU", libelleEtatAssistante("DEVIS_RECU", "Radia"))).toBe("Devis reçu");
+    // L'état commun dit déjà tout (la prise se lit dans « Chez qui ») : pas de précision.
+    for (const e of ["ENVOYEE", "PRISE", "MANQUE_SIGNALE", "MODIFIEE_APRES_ENVOI", "RESERVEE", "RETIREE"] as const) {
+      expect(precisionFicheVoyage(e, libelleEtatAssistante(e, "Radia")), e).toBeNull();
+    }
   });
 });
 
