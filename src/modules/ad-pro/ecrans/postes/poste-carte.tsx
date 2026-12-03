@@ -19,7 +19,7 @@ import { deleteDocument } from "@/lib/actions/document-actions";
 import { decideDocumentRequest } from "@/lib/actions/document-request-actions";
 import { NATURES_PIECE_SECRETARIAT, PIECE_SECRETARIAT, peutDemanderPiece, type NaturePieceSecretariat } from "../../domaine/pieces-secretariat";
 import { etapesDuPoste, prochainPas, pasBudget, budgetAffiche, faitsDuPoste, sansBonDeCommande, LIBELLE_JUSTIFICATIF_DIRECT, type CleGeste, type EtatEtape, type RegardPoste } from "../../domaine/poste-etapes";
-import { porteDesVoyageurs } from "../../domaine/voyageurs";
+import { porteDesVoyageurs, voyageursAttendentLeRegard } from "../../domaine/voyageurs";
 import { porteDesHebergements } from "../../domaine/hebergements";
 import { DocumentUpload } from "@/components/documents/document-upload";
 import { AD_PRO_DOC_CATEGORIES } from "../../domaine/doc-categories";
@@ -734,7 +734,11 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
         {porteDesVoyageurs(item.kind) && (
           <SectionRepliable dense sansCadre titre="Voyageurs" compte={item.voyageurs.length}
             resume={item.reservation ? `réservation ${item.reservation.reference}` : undefined}
-            aVous={regard.canEdit && item.status !== "REJECTED" && item.voyageurs.length === 0}>
+            // Ouverte quand elle porte le geste qui attend (« Accepter le devis »…), pas seulement sans voyageur (recette 01/12/2026).
+            aVous={item.status !== "REJECTED" && voyageursAttendentLeRegard({
+              peutEditer: regard.canEdit, moiId: regard.moiId,
+              voyageurs: item.voyageurs.map((v) => ({ devis: v.devis, devisAgence: item.envois?.[v.id]?.devisAgence ?? null })),
+            })}>
           <BlocVoyageurs
             itemId={item.id}
             voyageurs={item.voyageurs}

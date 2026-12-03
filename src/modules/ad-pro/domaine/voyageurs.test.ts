@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   lireVoyageur, lireEtapes, separerNom, nomComplet, manquesPourReserver, ligneVoyageur, changementsVoyageur, porteDesVoyageurs, NATURES_A_VOYAGEURS,
-  prochainGesteVoyageur, depassementDevisRetenus, consigneDevisVoyageurs,
+  prochainGesteVoyageur, depassementDevisRetenus, consigneDevisVoyageurs, voyageursAttendentLeRegard,
   type SaisieVoyageur, type VoyageurLu,
 } from "./voyageurs";
 
@@ -236,5 +236,29 @@ describe("nom et prénom séparés, trajet à plusieurs destinations (Direction,
     const avant = lu({ prenom: "Amel", nom: "Haddad", trajet: "MULTI_DESTINATIONS", segments });
     expect(changementsVoyageur(avant, apres).join(" ; ")).toMatch(/étapes :/);
     expect(changementsVoyageur(avant, avant)).toEqual([]);
+  });
+});
+
+describe("la section « Voyageurs » s'ouvre quand elle porte le geste qui attend (recette 01/12/2026)", () => {
+  const devisAgence = (statut: "A_ACCEPTER" | "ACCEPTE" | "AUTRE", demandeurId = "leila") => ({ statut, demandeurId });
+  const vide = { devis: [], devisAgence: null };
+
+  it("« Accepter le devis » attend le demandeur de la fiche : la section s'ouvre pour lui, pas pour un autre", () => {
+    const voyageurs = [vide, { devis: [], devisAgence: devisAgence("A_ACCEPTER") }];
+    expect(voyageursAttendentLeRegard({ peutEditer: true, moiId: "leila", voyageurs })).toBe(true);
+    expect(voyageursAttendentLeRegard({ peutEditer: true, moiId: "brahim", voyageurs })).toBe(false);
+    expect(voyageursAttendentLeRegard({ peutEditer: false, moiId: "leila", voyageurs })).toBe(false);
+  });
+  it("une proposition à retenir l'ouvre ; retenue, ou le devis de l'agence déjà accepté, elle reste repliée", () => {
+    const aRetenir = { devis: [{ montant: 46_000, retenu: false }, { montant: 52_000, retenu: false, annule: true }], devisAgence: null };
+    expect(voyageursAttendentLeRegard({ peutEditer: true, moiId: "leila", voyageurs: [aRetenir] })).toBe(true);
+    const retenu = { devis: [{ montant: 46_000, retenu: true }], devisAgence: null };
+    expect(voyageursAttendentLeRegard({ peutEditer: true, moiId: "leila", voyageurs: [retenu, { devis: [], devisAgence: devisAgence("ACCEPTE") }] })).toBe(false);
+    // Une proposition seulement ANNULÉE n'est pas à retenir.
+    expect(voyageursAttendentLeRegard({ peutEditer: true, moiId: "leila", voyageurs: [{ devis: [{ montant: 1, retenu: false, annule: true }], devisAgence: null }] })).toBe(false);
+  });
+  it("sans voyageur, on commence par là (la règle d'avant) — pour qui peut en ajouter", () => {
+    expect(voyageursAttendentLeRegard({ peutEditer: true, moiId: "leila", voyageurs: [] })).toBe(true);
+    expect(voyageursAttendentLeRegard({ peutEditer: false, moiId: "leila", voyageurs: [] })).toBe(false);
   });
 });

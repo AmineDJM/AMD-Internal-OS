@@ -405,3 +405,26 @@ export function refusRetraitReservation(r: { sujet: string | null; orderStage: s
   }
   return null;
 }
+
+/**
+ * LA SECTION « VOYAGEURS » DE LA CARTE S'OUVRE QUAND ELLE PORTE UN GESTE DE LA PERSONNE QUI REGARDE (recette 01/12/2026).
+ * Repliée dès qu'un voyageur existait, elle cachait « Accepter le devis » — le geste qui attendait, seul, le demandeur : il
+ * fallait la déplier pour le trouver. Elle s'ouvre donc tant que :
+ *   • aucun voyageur n'est saisi (on commence par là — la règle d'avant) ;
+ *   • un devis de l'agence attend CETTE personne sur une fiche (la porte même du bouton : le demandeur qui a envoyé la fiche) ;
+ *   • un voyageur a des propositions et aucune n'est retenue (« Retenir celui-ci »).
+ * Un passeport manquant ne l'ouvre pas : il se joint quand on l'a, il ne retient pas le poste.
+ */
+export function voyageursAttendentLeRegard(p: {
+  peutEditer: boolean;
+  moiId: string | null | undefined;
+  voyageurs: readonly { devis: readonly DevisDeVoyageur[]; devisAgence: { statut: StatutDevisAgence; demandeurId: string } | null }[];
+}): boolean {
+  if (!p.peutEditer) return false;
+  if (p.voyageurs.length === 0) return true;
+  return p.voyageurs.some((v) => {
+    const aAccepter = v.devisAgence?.statut === "A_ACCEPTER" && p.moiId != null && v.devisAgence.demandeurId === p.moiId;
+    const vivants = v.devis.filter((d) => !d.annule);
+    return aAccepter || (vivants.length > 0 && !vivants.some((d) => d.retenu));
+  });
+}
