@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/utils";
 import { notifyRoles } from "@/lib/notify";
 import { createMedicalInfoDeclaration } from "@/lib/medical-info";
-import { EVENT_SOURCES } from "@/lib/medical-info/circuits";
+import { EVENT_SOURCES, seDeclareALInformationMedicale } from "@/lib/medical-info/circuits";
 import { loadEntity } from "@/lib/workflow/engine/entites";
 import { reporterLesPostesSurLaDeclaration } from "@/lib/workflow/engine/montants";
 import { PARENT_COLONNE, type AdProParent } from "@/lib/chemins/ad-pro";
@@ -47,7 +47,8 @@ export interface PostesPourDeclaration {
   brouillons: number;
 }
 
-const estSourceDeclaree = (type: string): type is AdProParent => EVENT_SOURCES.includes(type);
+/** La règle de `seDeclareALInformationMedicale` — une « autre demande » n'ouvre rien ici (recette 03/12/2026). */
+const estSourceDeclaree = (type: string): type is AdProParent => seDeclareALInformationMedicale(type);
 
 type PosteLu = {
   status: string; kind: string; voie: string | null; amountGranted: unknown; amountEstimated: unknown;

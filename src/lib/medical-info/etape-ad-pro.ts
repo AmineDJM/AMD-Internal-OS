@@ -2,7 +2,7 @@ import type { EntityType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/rbac";
 import { decideursInfoMedActifs } from "@/lib/medical-info";
-import { EVENT_SOURCES } from "@/lib/medical-info/circuits";
+import { seDeclareALInformationMedicale } from "@/lib/medical-info/circuits";
 import { circuitStateOf, authoritiesOpen } from "@/lib/medical-info/circuit-state";
 import { canRequestDecision, declareStage } from "@/lib/medical-info/declare-decision";
 import { chezDecideur } from "@/lib/medical-info/decideur";
@@ -38,8 +38,9 @@ import { ETAPE_DECLARATION_PARTAGEE, TITRE_ETAPE_DECLARATION, type EtapeDeclarat
 
 export { TITRE_ETAPE_DECLARATION, type EtapeDeclaration, type PieceDeDeclaration } from "./etape-ad-pro-partage";
 
+/** La règle de `seDeclareALInformationMedicale` (circuits.ts) — celle du moteur et de l'ouverture (recette 03/12/2026). */
 export function seDeclareEnInformationScientifique(type: EntityType | string): boolean {
-  return EVENT_SOURCES.includes(type);
+  return seDeclareALInformationMedicale(type);
 }
 
 /**

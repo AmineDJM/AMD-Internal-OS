@@ -20,7 +20,7 @@ import { notifyUser } from "@/lib/notify";
 import { recordAudit } from "@/lib/audit";
 import { hasGlobalView, hasRole } from "@/lib/rbac";
 import { createMedicalInfoDeclaration, pharmacienAssigne } from "@/lib/medical-info";
-import { EVENT_SOURCES } from "@/lib/medical-info/circuits";
+import { seDeclareALInformationMedicale } from "@/lib/medical-info/circuits";
 import { createExpenseOrder } from "@/modules/finances/api";
 import { toNumber } from "@/lib/utils";
 import { parcoursEffectif, seuilFranchissement, SLUG_MARKETING } from "./parcours";
@@ -46,6 +46,7 @@ export { postesPortantLaDepense, montantADeclarer, reporterLesPostesSurLaDeclara
 // LA DÉCLARATION QUI ATTEND LES POSTES ET LEURS DEVIS VALIDÉS (Direction, 19/11/2026 — recette 24/11/2026) — la porte des
 // modules métier, comme le report ci-dessus. Un poste tardif la rejoint (`signalerPostesALaDeclaration`).
 export { ouvrirDeclarationSiPostesValides, reporterLesPostesDeclares, posteCompteDansLaDeclaration, signalerPostesALaDeclaration } from "@/lib/medical-info/declaration-postes";
+export { seDeclareALInformationMedicale }; // ce qui se déclare — la même porte (recette 03/12/2026)
 export { apresModificationDeLaDemande, fermerInstance, reopenInstance } from "./engine/cycle";
 
 /**
@@ -591,11 +592,14 @@ async function emitFinancials(
 
   // LA PRÉ-VALIDATION D'UNE DEMANDE AD & PRO N'OUVRE PLUS LA DÉCLARATION (Direction, 19/11/2026) : elle s'ouvre quand TOUS
   // ses postes sont accordés et leurs devis validés (`ouvrirDeclarationSiPostesValides`, recette 24/11/2026). Rien ne part donc ici : une tenue
-  // pré-validée n'engage aucun argent (pas d'ordre), et l'information médicale attend les postes.
-  if (step.argentDecideApres && EVENT_SOURCES.includes(entityType)) return null;
+  // pré-validée n'engage aucun argent (pas d'ordre), et l'information médicale attend les postes. Une « autre demande » ne se
+  // déclare JAMAIS (recette 03/12/2026 : DIM-2026-038 et -040 naissaient ici) ; l'ordre de dépense, s'il est dû, part comme avant.
+  const declaree = seDeclareALInformationMedicale(entityType);
+  if (step.argentDecideApres && declaree) return null;
+  const emitDeclaration = step.emitDeclaration && declaree;
   // Le pharmacien désigné — le plus ancien actif, déterministe (`pharmacienAssigne`).
   const pharmacist = await pharmacienAssigne();
-  if (pharmacist && step.emitDeclaration) {
+  if (pharmacist && emitDeclaration) {
     const montantDeclare = await montantADeclarer(entityType, entityId, amount);
     const decl = await createMedicalInfoDeclaration({
       sourceType: entityType, sourceId: entityId, label: summary.label,
@@ -630,7 +634,7 @@ async function emitFinancials(
   // à l'ANPP : sans pharmacien, il ne l'était jamais, et personne ne le voyait. Elle porte l'ordre déjà
   // parti, que la validation finale ne double pas (`ordreGlobalALaValidation`) ; elle n'est pas rendue à
   // l'appelant, dont le statut suit le paiement comme avant. Best-effort : le paiement est fait.
-  if (step.emitDeclaration) {
+  if (emitDeclaration) {
     await createMedicalInfoDeclaration({
       sourceType: entityType, sourceId: entityId, label: summary.label, beneficiary: summary.beneficiary,
       amount: await montantADeclarer(entityType, entityId, amount), requesterId: requestedById, budgetCategoryId,
