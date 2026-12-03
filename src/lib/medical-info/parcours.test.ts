@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   parcoursOf, carteAction, libellePastille, nomCourt, chezPieces, joursDepuis, tonDelai, peutRelancerPiece,
-  pharmacienPeutValider, type ParcoursInput, type Spectateur,
+  pharmacienPeutValider, gesteDuDecideur, tourDeLaDeclaration, type ParcoursInput, type Spectateur,
 } from "./parcours";
+import { declareStage } from "./declare-decision";
 import { slipsSummary } from "./slips";
 
 const J = (n: number) => new Date(Date.UTC(2026, 9, n, 9));
@@ -164,6 +165,37 @@ describe("carteAction — la seule chose à faire, pour celui qui regarde", () =
   it("validé : rien à faire, pas d'attente", () => {
     const p = parcoursOf(base({ status: "VALIDATED", declare: accorde("SKIP") }));
     expect(carteAction(p, gestionnaire, regles)).toEqual({ principal: [], aussi: null, attente: null });
+  });
+});
+
+describe("gesteDuDecideur — « À vous » pour le Directeur des Opérations sur la fiche de la demande (recette 01/12/2026)", () => {
+  const dossier = { id: "d1", reference: "DIM-2026-034" };
+  const chezDo = (over: Partial<ParcoursInput>) => {
+    const p = parcoursOf(base(over));
+    const lecture = declareStage(over.declare ?? base().declare);
+    return { tour: tourDeLaDeclaration({ courante: p.courante, lecture, lot: "A_DEMANDER", bonsChezPharmacien: false }), courante: p.courante };
+  };
+  const finale = chezDo({ status: "AWAITING_DIRECTION", declare: accorde("DECLARE"), authorityRef: "ANPP-1", pharmacistValidatedAt: J(6) });
+  const lectureEnValidation = chezDo({ declare: { validationId: "v1", validationStatus: "PENDING", intent: "DECLARE", grantedAt: null }, declareRequestedAt: J(4) });
+
+  it("la validation finale : un lien NOMMÉ vers le dossier, pour qui tranche", () => {
+    expect(gesteDuDecideur({ ...finale, tranche: true, dossier, validationHref: null }))
+      .toEqual({ libelle: "Ouvrir le dossier DIM-2026-034 — validation finale", href: "/information-medicale/d1" });
+  });
+
+  it("la lecture du pharmacien en validation : la demande de validation (à défaut, le dossier)", () => {
+    expect(gesteDuDecideur({ ...lectureEnValidation, tranche: true, dossier, validationHref: "/validations/v1" }))
+      .toEqual({ libelle: "Ouvrir la demande de validation", href: "/validations/v1" });
+    expect(gesteDuDecideur({ ...lectureEnValidation, tranche: true, dossier, validationHref: null }))
+      .toEqual({ libelle: "Ouvrir le dossier DIM-2026-034", href: "/information-medicale/d1" });
+  });
+
+  it("rien pour qui ne tranche pas, ni quand le dossier n'est pas chez le Directeur des Opérations", () => {
+    expect(gesteDuDecideur({ ...finale, tranche: false, dossier, validationHref: null })).toBeNull();
+    const chezLePharmacien = chezDo({ declare: accorde("DECLARE") });
+    expect(chezLePharmacien.tour).toBe("DEPOT");
+    expect(gesteDuDecideur({ ...chezLePharmacien, tranche: true, dossier, validationHref: null })).toBeNull();
+    expect(gesteDuDecideur({ tour: null, courante: null, tranche: true, dossier, validationHref: null })).toBeNull();
   });
 });
 

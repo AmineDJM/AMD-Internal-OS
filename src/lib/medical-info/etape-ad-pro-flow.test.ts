@@ -38,12 +38,14 @@ async function actorFor(id: string): Promise<CurrentUser> {
 }
 
 suite("Ad & Pro — la dernière étape : la déclaration de l'événement (information scientifique)", () => {
-  let primId = "", delegueId = "", spoId = "", ordreId = "";
+  let primId = "", delegueId = "", doId = "", spoId = "", ordreId = "";
 
   beforeAll(async () => {
     const mk = (n: string, role: SessionUser["role"]) => prisma.user.create({ data: { name: `${TAG}${n}`, email: `${TAG}${n}@t.dz`, role, passwordHash: "x" } });
-    const [prim, delegue] = await Promise.all([mk("prim", "MEDICAL_INFO_PHARMACIST"), mk("delegue", "MEDICAL_DELEGATE")]);
-    primId = prim.id; delegueId = delegue.id;
+    const [prim, delegue, directeur] = await Promise.all([
+      mk("prim", "MEDICAL_INFO_PHARMACIST"), mk("delegue", "MEDICAL_DELEGATE"), mk("do", "OPERATIONS_DIRECTOR"),
+    ]);
+    primId = prim.id; delegueId = delegue.id; doId = directeur.id;
     // Le pharmacien lit la fiche du sponsoring (en production, c'est d'elle qu'il agit).
     await prisma.userAccess.create({ data: { userId: primId, module: "SPONSORING", canView: true, scope: "ALL" } });
     // Une demande accordée sous l'ANCIENNE règle (montant global), son ordre déjà parti, et AUCUNE déclaration.
@@ -57,7 +59,7 @@ suite("Ad & Pro — la dernière étape : la déclaration de l'événement (info
   }, 120_000);
 
   afterAll(async () => {
-    const comptes = [primId, delegueId].filter(Boolean);
+    const comptes = [primId, delegueId, doId].filter(Boolean);
     const decls = (await prisma.medicalInfoDeclaration.findMany({ where: { sourceId: spoId }, select: { id: true } })).map((d) => d.id);
     await prisma.notification.deleteMany({ where: { OR: [{ userId: { in: comptes } }, { createdAt: { gte: new Date(Date.now() - 600_000) }, body: { contains: TAG } }] } }).catch(() => {});
     await prisma.document.deleteMany({ where: { entityType: "MEDICAL_INFO_DECLARATION", entityId: { in: decls } } }).catch(() => {});
@@ -119,6 +121,14 @@ suite("Ad & Pro — la dernière étape : la déclaration de l'événement (info
     await prisma.medicalInfoDeclaration.update({ where: { id: decl.id }, data: { status: "AWAITING_DIRECTION", pharmacistValidatedAt: new Date() } });
     expect((await etapeDeclaration(prim, "SPONSORING", spoId, true))?.phrase)
       .toBe("Déclarée à l'ANPP (réf. MIP-2026-0412) — validation finale chez le Directeur des Opérations");
+    // C'EST SON TOUR (recette 01/12/2026) : le Directeur des Opérations a sa carte « À vous », avec un lien NOMMÉ vers le
+    // dossier où il valide ; le pharmacien attend, le délégué lit.
+    expect(await etapeDeclaration(await actorFor(doId), "SPONSORING", spoId, true)).toMatchObject({
+      aVous: true, peutAgir: false,
+      decideur: { libelle: `Ouvrir le dossier ${decl.reference} — validation finale`, href: `/information-medicale/${decl.id}` },
+    });
+    expect(await etapeDeclaration(prim, "SPONSORING", spoId, true)).toMatchObject({ aVous: false, decideur: null });
+    expect(await etapeDeclaration(await actorFor(delegueId), "SPONSORING", spoId, true)).toMatchObject({ aVous: false, decideur: null });
 
     // « Sans déclaration » accordée : la phrase le dit, et la référence ne se réclame pas avec un motif qui se contredit.
     await prisma.medicalInfoDeclaration.update({

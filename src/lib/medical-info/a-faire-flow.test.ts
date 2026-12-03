@@ -46,7 +46,7 @@ async function actorFor(id: string): Promise<CurrentUser> {
 
 suite("Information médicale — l'écran « À faire » d'Alaa", () => {
   let primId = "", dmId = "", doId = "", delegueId = "";
-  let autreId = "", autreSansBatId = "", posteBatId = "", defId = "", spoId = "", catId = "";
+  let autreId = "", autreSansBatId = "", posteBatId = "", defId = "", spoId = "", catId = "", lectureValId = "";
   const decls: Record<string, string> = {};
 
   beforeAll(async () => {
@@ -81,11 +81,17 @@ suite("Information médicale — l'écran « À faire » d'Alaa", () => {
       })).id;
     };
     const enValidation = await prisma.validationRequest.create({ data: { reference: `${TAG}VAL`, module: "Information médicale", title: `${TAG}lecture`, requesterId: primId } });
+    lectureValId = enValidation.id;
     await dossier("lecture");
     await dossier("chezDo", { declareValidationId: enValidation.id, declareIntent: "DECLARE", declareRequestedAt: new Date() });
     await dossier("depot", { declareGrantedAt: new Date(), declareIntent: "DECLARE" });
     await dossier("valider", { declareGrantedAt: new Date(), declareIntent: "DECLARE", authorityRef: "ANPP-2026-77" });
     await dossier("finale", { declareGrantedAt: new Date(), declareIntent: "DECLARE", authorityRef: "ANPP-2026-78", status: "AWAITING_DIRECTION", pharmacistValidatedAt: new Date() });
+    // LES PRISES EN CHARGE À LA VALIDATION FINALE (recette 03/12/2026 : DIM-2026-039, prise en charge internationale) — la même
+    // étape sur leurs fiches que sur celle d'un événement.
+    for (const [cle, sourceType] of [["finaleIntl", "CONGRESS_INTERNATIONAL"], ["finaleNat", "CONGRESS_NATIONAL"]] as const) {
+      await dossier(cle, { sourceType, declareGrantedAt: new Date(), declareIntent: "DECLARE", authorityRef: "ANPP-TEST-2027-0829", status: "AWAITING_DIRECTION", pharmacistValidatedAt: new Date() });
+    }
 
     // UNE DEMANDE ACCORDÉE dont un poste est en attente et un autre resté en brouillon. Le poste en attente est le VERSEMENT
     // d'un sponsoring direct à l'association : sans devis, il est prêt dès qu'il est accordé (recette 24/11/2026).
@@ -178,6 +184,30 @@ suite("Information médicale — l'écran « À faire » d'Alaa", () => {
     expect((await etapeDeclaration(prim, "EVENT", `${TAG}src-finale`, true))?.aVous).toBe(false);
     expect((await etapeDeclaration(prim, "EVENT", `${TAG}src-lecture`, true))?.aVous).toBe(true);
     expect((await etapeDeclaration(prim, "EVENT", `${TAG}src-depot`, true))?.aVous).toBe(true);
+  });
+
+  it("… et au Directeur des Opérations quand c'est le sien, sur chaque fiche qui montre la déclaration — un lien NOMMÉ vers là où il tranche", async () => {
+    const od = await actorFor(doId);
+    // LA VALIDATION FINALE (recette 01/12/2026 sur un événement, 03/12/2026 sur la prise en charge internationale DIM-2026-039 :
+    // aucune carte « À vous »). La phrase d'état reste celle que lisent les autres.
+    const phraseFinale = "Déclarée à l'ANPP (réf. ANPP-TEST-2027-0829) — validation finale chez le Directeur des Opérations";
+    for (const [cle, sourceType] of [["finaleIntl", "CONGRESS_INTERNATIONAL"], ["finaleNat", "CONGRESS_NATIONAL"]] as const) {
+      expect(await etapeDeclaration(od, sourceType, `${TAG}src-${cle}`, true), sourceType).toMatchObject({
+        etat: "current", aVous: true, peutAgir: false, phrase: phraseFinale,
+        decideur: { libelle: `Ouvrir le dossier ${TAG}${cle} — validation finale`, href: `/information-medicale/${decls[cle]}` },
+      });
+    }
+    expect(await etapeDeclaration(od, "EVENT", `${TAG}src-finale`, true)).toMatchObject({
+      aVous: true, decideur: { libelle: `Ouvrir le dossier ${TAG}finale — validation finale`, href: `/information-medicale/${decls.finale}` },
+    });
+    // SA DÉCISION SUR LA LECTURE DU PHARMACIEN : elle se prend sur la demande de validation.
+    expect(await etapeDeclaration(od, "EVENT", `${TAG}src-chezDo`, true)).toMatchObject({
+      aVous: true, decideur: { libelle: "Ouvrir la demande de validation", href: `/validations/${lectureValId}` },
+    });
+    // LE TOUR DU PHARMACIEN : rien pour le Directeur ; et le pharmacien, lui, attend la validation finale.
+    expect(await etapeDeclaration(od, "EVENT", `${TAG}src-depot`, true)).toMatchObject({ aVous: false, decideur: null });
+    expect(await etapeDeclaration(await actorFor(primId), "CONGRESS_INTERNATIONAL", `${TAG}src-finaleIntl`, true))
+      .toMatchObject({ aVous: false, decideur: null, phrase: phraseFinale });
   });
 
   it("UN BROUILLON RETIENT LA DÉCLARATION — « À venir » dit ce qui la retient ; supprimé, elle s'ouvre (le versement direct à l'association, sans devis, est prêt dès son accord)", async () => {

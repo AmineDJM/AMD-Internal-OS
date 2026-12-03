@@ -523,6 +523,29 @@ export function tourDeLaDeclaration(i: {
   }
 }
 
+/**
+ * LE TOUR DU DIRECTEUR DES OPÉRATIONS, SUR LA FICHE DE LA DEMANDE (recette 01/12/2026) — « À vous » ne disait que le tour du
+ * pharmacien : à la validation finale, Yacine (Directeur des Opérations) n'avait aucune carte sur la fiche de l'événement,
+ * et ne trouvait le dossier que par la notification. Quand le dossier est chez lui (`CHEZ_DO`) et qu'il est de ceux qui
+ * tranchent (`tranche` — les décideurs saisis, `decideursInfoMed`), le geste est nommé et mène là où il se fait : la
+ * demande de validation (sa décision sur la lecture du pharmacien, ou sur les bons), sinon le dossier (la validation
+ * finale). `null` : ce n'est pas à lui.
+ */
+export function gesteDuDecideur(i: {
+  tour: TourDeclaration | null;
+  courante: EtapeCle | null;
+  tranche: boolean;
+  dossier: { id: string; reference: string };
+  /** La demande de validation en cours (lecture « à déclarer ? », ou bons de versement), s'il y en a une. */
+  validationHref: string | null;
+}): { libelle: string; href: string } | null {
+  if (!i.tranche || i.tour !== "CHEZ_DO") return null;
+  const dossier = { libelle: `Ouvrir le dossier ${i.dossier.reference}`, href: `/information-medicale/${i.dossier.id}` };
+  if (i.courante === "DIRECTION") return { ...dossier, libelle: `${dossier.libelle} — validation finale` };
+  // La lecture (ou les bons) attend sa décision : elle se prend sur la demande de validation ; à défaut, depuis le dossier.
+  return i.validationHref ? { libelle: "Ouvrir la demande de validation", href: i.validationHref } : dossier;
+}
+
 /** LA PHRASE D'UNE LIGNE — ce qu'il fait maintenant, en une phrase. */
 export function consigneDuTour(t: TourDeclaration, i: { lecture: DeclareStage; intentSkip: boolean; circuit: "EVENT" | "PROMO"; chez: string | null }): string {
   switch (t) {
