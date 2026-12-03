@@ -68,8 +68,11 @@ export function controlerVisuel(m: ArtifactModel, initiales: ProportionsInitiale
       }
     }
     for (const t of m.tables) {
+      // LA LARGEUR D'UNE LIGNE SE COMPTE EN COLONNES DE GRILLE, pas en cellules (recette 01/12/2026) : chaque bon de
+      // commande portait « Le tableau 3 a des lignes de largeurs différentes. » parce que ses lignes de totaux fusionnent
+      // les colonnes (« Montant TTC » sur six, le montant sur une) — deux cellules, toute la largeur, aucun défaut.
       const parLigne = new Map<number, number>();
-      for (const c of t.cells) parLigne.set(c.row, (parLigne.get(c.row) ?? 0) + 1);
+      for (const c of t.cells) parLigne.set(c.row, (parLigne.get(c.row) ?? 0) + (c.span ?? 1));
       const tailles = new Set(parLigne.values());
       if (tailles.size > 1) ajouter(`Le tableau ${t.index} a des lignes de largeurs différentes.`);
     }
