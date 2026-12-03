@@ -6928,6 +6928,15 @@
   "annulation": "retour",
   "appelable": true
  },
+ "legal-lecture-actions:documentsLegauxDejaConnus": {
+  "risque": "R1",
+  "familles": [
+   "ECRITURES"
+  ],
+  "simulable": "inconnu",
+  "annulation": "retour",
+  "appelable": false
+ },
  "legal-lecture-actions:lireDocumentLegalPourSaisie": {
   "risque": "R0",
   "familles": [],
@@ -7419,15 +7428,6 @@
   "appelable": true
  },
  "medical-actions:fusionnerSpecialite": {
-  "risque": "R1",
-  "familles": [
-   "ECRITURES"
-  ],
-  "simulable": "oui",
-  "annulation": "retour",
-  "appelable": true
- },
- "medical-actions:logVisit": {
   "risque": "R1",
   "familles": [
    "ECRITURES"

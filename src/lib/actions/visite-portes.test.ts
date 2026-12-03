@@ -9,7 +9,8 @@ vi.mock("@/lib/session", () => ({ requireUser: async () => ACTOR, requireUserAuN
 import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
-import { logVisit, createVisit, updateVisit } from "./medical-actions";
+import { createVisit, updateVisit } from "./medical-actions";
+import { ajouterVisiteImprevue } from "./tour-visit-actions";
 import { fdDate } from "./types";
 import { refusVisiteHorsDelai } from "@/lib/sfe/tournee";
 import { produitsDeLaBu, refusProduitsHorsBu } from "@/lib/sfe/produits-bu";
@@ -44,6 +45,11 @@ const form = (fields: Record<string, string | string[]>): FormData => {
  * de « Ma journée » (que `log_visit` d'Adam appelle telle quelle) n'appliquait ni l'une ni l'autre.
  * Et une quatrième porte s'ouvrait à côté : la PLANIFICATION, qui acceptait le statut « réalisée »
  * à la création comme à la modification — une visite faite sans rapport, sans fenêtre, sans gamme.
+ *
+ * Depuis le 01/12/2026, la saisie rapide (`logVisit`) et l'opération `log_visit` d'Adam n'existent
+ * plus : « Ma journée » envoie tout par `rapporterVisite` ou `ajouterVisiteImprevue` (`envoi-visite.ts`),
+ * et un compte rendu reste une attestation réservée à un clic humain (§118.15). Les gardes se jouent
+ * donc sur la visite imprévue — la porte de « Ma journée » pour un médecin hors plan.
  *
  * Joué par les VRAIES actions, avec un délégué sans vue globale (§118.104). Chaque refus est
  * comparé à la phrase que la garde PRODUIT, pas à un mot de vocabulaire qui pourrait se trouver
@@ -105,7 +111,7 @@ suite("Visite faite — la fenêtre de 48 h et la gamme tiennent à TOUTES les p
     const il_y_a_trois_jours = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
     const avant = await visitesDe(docKam);
     const fd = form({ doctorId: docKam, date: il_y_a_trois_jours });
-    const r = await logVisit(undefined, fd);
+    const r = await ajouterVisiteImprevue(fd);
     expect(r.ok).toBe(false);
     // La phrase EXACTE de la garde, pour la date que l'action a lue.
     expect(r.ok ? null : r.error).toBe(refusVisiteHorsDelai(fdDate(fd, "date")!));
@@ -115,7 +121,7 @@ suite("Visite faite — la fenêtre de 48 h et la gamme tiennent à TOUTES les p
   it("« Ma journée » refuse un produit hors de la gamme — et n'écrit rien", async () => {
     ACTOR = await actorFor(ids.kam!);
     const avant = await visitesDe(docKam);
-    const r = await logVisit(undefined, form({ doctorId: docKam, productId: [horsGamme] }));
+    const r = await ajouterVisiteImprevue(form({ doctorId: docKam, report: `${TAG}vu`, productId: [horsGamme] }));
     expect(r.ok).toBe(false);
     expect(r.ok ? null : r.error).toBe(refusProduitsHorsBu(1, await produitsDeLaBu(ids.kam!), "vous"));
     expect(await visitesDe(docKam)).toBe(avant);
@@ -126,17 +132,30 @@ suite("Visite faite — la fenêtre de 48 h et la gamme tiennent à TOUTES les p
     const gamme = await produitsDeLaBu(ids.sansBu!);
     // PRÉMISSE : ce délégué n'a aucune gamme.
     expect(gamme.rattache).toBe(false);
-    const r = await logVisit(undefined, form({ doctorId: docSansBu, productId: [dansGamme] }));
+    const r = await ajouterVisiteImprevue(form({ doctorId: docSansBu, report: `${TAG}vu`, productId: [dansGamme] }));
     expect(r.ok ? null : r.error).toBe(refusProduitsHorsBu(1, gamme, "vous"));
     expect(r.ok ? null : r.error).toMatch(/Business Units/);
   });
 
-  it("le témoin : dans la fenêtre et dans la gamme, la visite part, terminée, avec son produit lié", async () => {
+  it("une visite faite SANS compte rendu est refusée — et n'écrit rien", async () => {
     ACTOR = await actorFor(ids.kam!);
-    const r = await logVisit(undefined, form({ doctorId: docKam, productId: [dansGamme] }));
+    const avant = await visitesDe(docKam);
+    const r = await ajouterVisiteImprevue(form({ doctorId: docKam, productId: [dansGamme] }));
+    expect(r.ok).toBe(false);
+    expect(r.ok ? null : r.error).toBe("Dictez ou écrivez le compte rendu de cette rencontre.");
+    expect(await visitesDe(docKam)).toBe(avant);
+  });
+
+  it("le témoin : dans la fenêtre et dans la gamme, la visite part, terminée, HORS PLAN, avec son produit lié", async () => {
+    ACTOR = await actorFor(ids.kam!);
+    const r = await ajouterVisiteImprevue(form({ doctorId: docKam, report: `${TAG}vu`, productId: [dansGamme] }));
     expect(r.ok, r.ok ? "" : r.error).toBe(true);
-    const v = await prisma.medicalVisit.findFirstOrThrow({ where: { doctorId: docKam }, orderBy: { createdAt: "desc" }, select: { id: true, status: true, productLinks: { select: { productId: true } } } });
+    const v = await prisma.medicalVisit.findFirstOrThrow({ where: { doctorId: docKam }, orderBy: { createdAt: "desc" }, select: { id: true, status: true, origin: true, tourPlanId: true, report: true, productLinks: { select: { productId: true } } } });
     expect(v.status).toBe("COMPLETED");
+    // Une visite hors plan se DIT hors plan : `origin` n'est jamais laissé à `PLAN` par défaut.
+    expect(v.origin).toBe("UNPLANNED");
+    expect(v.tourPlanId).toBeNull();
+    expect(v.report).toBe(`${TAG}vu`);
     expect(v.productLinks.map((p) => p.productId)).toEqual([dansGamme]);
   });
 

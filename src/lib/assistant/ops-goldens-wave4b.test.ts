@@ -204,19 +204,19 @@ suite("ops vague 4b — Annuaire médical, Gammes, Études de marché", () => {
       if ("error" in p) expect(p.error).toMatch(/Ma journée/);
     });
 
-    it("update_visit / create_visit : une visite FAITE ne passe pas par elles — le refus vient AVANT la carte et nomme log_visit", async () => {
+    it("update_visit / create_visit : une visite FAITE ne passe pas par elles — le refus vient AVANT la carte et renvoie à « Ma journée »", async () => {
       // §118.71 : l'action refuse désormais le statut « réalisée » (ni fenêtre de 48 h, ni gamme, ni
       // matériel remis). Construire la carte quand même offrirait un geste qu'on retire au clic.
       const u = await buildProposal("medical_operation", {
         op: "update_visit", doctor: "Dr Benali", date: "2026-08-18", status: "réalisée", report: "RAS, très intéressé",
       }, sa());
       expect("error" in u).toBe(true);
-      if ("error" in u) expect(u.error).toMatch(/log_visit/);
+      if ("error" in u) expect(u.error).toMatch(/dans « Ma journée »/);
       const c = await buildProposal("medical_operation", {
         op: "create_visit", doctor: "Dr Benali", date: "2026-08-18", status: "réalisée",
       }, sa());
       expect("error" in c).toBe(true);
-      if ("error" in c) expect(c.error).toMatch(/log_visit/);
+      if ("error" in c) expect(c.error).toMatch(/dans « Ma journée »/);
     });
 
     it("set_directory_access : liste RESTREINTE par noms ; « tous » lève la restriction", async () => {

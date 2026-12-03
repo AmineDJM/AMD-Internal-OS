@@ -61,6 +61,9 @@ export function classerExclusionsAttestations(): void {
   X("LIRE LA PIÈCE D'UN NOUVEAU DOCUMENT LEGAL (ou d'une nouvelle facture) PROPOSE ce que le formulaire « Nouveau document » / « Nouvelle facture » montrera, et n'écrit RIEN : la déclaration reste un geste d'écran, champ par champ vérifié devant la pièce. La lecture sert cette saisie et n'a pas d'autre objet ; Adam est en pause de développement : aucun geste neuf ne lui est ouvert. Un clic sur /legal, dans « Nouveau document » ou « Nouvelle facture ».", [
     "legal-lecture-actions:lireDocumentLegalPourSaisie",
   ]);
+  X("SAVOIR SI UN FICHIER EST DÉJÀ DANS LEGAL, AVANT DE LE DÉPOSER (b694dcc90) est une LECTURE au service du dépôt : l'écran envoie les empreintes SHA-256 calculées dans le navigateur, l'action rend les documents déjà connus que la personne peut ouvrir, et n'écrit RIEN. Elle n'a pas d'autre objet que d'éviter un doublon au moment du dépôt ; Adam est en pause de développement : aucun geste neuf ne lui est ouvert. Un dépôt sur /legal, dans « Nouveau document » ou « Nouvelle facture ».", [
+    "legal-lecture-actions:documentsLegauxDejaConnus",
+  ]);
   X("LUNA CONSEILLE OÙ RANGER UNE PIÈCE déposée sur une demande Ad & Pro : un avis CONSULTATIF, qui n'écrit rien et ne déplace aucune pièce — la carte de confirmation d'Adam n'aurait aucun objet à confirmer. Le conseil se lit à l'écran, sous la pièce qu'on vient de déposer ; c'est la personne qui range. Adam est en pause de développement : aucun geste neuf ne lui est ouvert.", [
     "ad-pro-conseil-actions:conseillerPiece",
   ]);

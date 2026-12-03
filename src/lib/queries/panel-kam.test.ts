@@ -17,7 +17,6 @@ import { loadMyFieldDay } from "@/lib/queries/my-field-day";
 import { loadCockpit } from "@/lib/queries/sfe-cockpit";
 import { getTeamMemberKpis } from "@/lib/queries/team-kpis";
 import { kamsQuiCouvrent, panelsDesKams } from "@/lib/queries/panel-kam";
-import { logVisit } from "@/lib/actions/medical-actions";
 import { ajouterVisiteImprevue } from "@/lib/actions/tour-visit-actions";
 
 let dbOk = false;
@@ -205,11 +204,11 @@ suite("Le panel du KAM — une définition, tous ses lecteurs (§118.179)", () =
     expect(await canAccessEntity(a, "DOCTOR", dHorsDeTout, "VIEW")).toBe(false);
   });
 
-  it("saisie rapide et visite imprévue : un praticien du secteur s'enregistre, un autre service est refusé", async () => {
+  it("visite imprévue : un praticien du secteur s'enregistre, un autre service est refusé", async () => {
     ACTEUR = await acteur(kam, "MEDICAL_DELEGATE");
-    const ok = await logVisit(undefined, fd({ doctorId: dEntierSansService, report: `${TAG}vu` }));
+    const ok = await ajouterVisiteImprevue(fd({ doctorId: dEntierSansService, report: `${TAG}vu` }));
     expect(ok.ok, ok.ok ? "" : ok.error).toBe(true);
-    const refus = await logVisit(undefined, fd({ doctorId: dRestreintAutre, report: `${TAG}vu` }));
+    const refus = await ajouterVisiteImprevue(fd({ doctorId: dRestreintAutre, report: `${TAG}vu` }));
     expect(refus).toEqual({ ok: false, error: "Ce praticien n'est pas dans votre panel." });
 
     const imprevue = await ajouterVisiteImprevue(fd({ doctorId: dRestreintChoisi, report: `${TAG}rencontré au couloir` }));

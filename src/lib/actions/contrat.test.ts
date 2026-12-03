@@ -77,7 +77,9 @@ import { ACTION_CLASSIFICATION } from "@/lib/assistant/action-registry";
  */
 // 24 (§118.205) : `addCongressBeneficiary` est devenue un relais qui bâtit le formulaire de l'écrivain du
 // dossier de prise en charge (une seule liste, 04/10) — illisible au chemin générique, couverte par son op.
-const PLAFOND_ILLISIBLES = 24;
+// 25 (01/12/2026) : `documentsLegauxDejaConnus` (b694dcc90) reçoit un tableau d'empreintes calculées dans le navigateur,
+// pas un formulaire — une LECTURE avant dépôt, exclue d'Adam (`exclusions-attestations.ts`), jamais appelée par lui.
+const PLAFOND_ILLISIBLES = 25;
 
 describe("CONTRAT D'ACTION — la dérivation LIT la source, elle ne l'invente pas", () => {
   // Une source ÉCRITE ICI : c'est le seul endroit où je connais la vérité indépendamment du

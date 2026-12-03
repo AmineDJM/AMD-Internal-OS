@@ -24,9 +24,9 @@ import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
  * LE RAPPORT TERRAIN D'UNE VISITE PLANIFIÉE, la visite IMPRÉVUE, et celle que la Direction
  * COMMANDE.
  *
- * ── POURQUOI CE N'EST PAS `logVisit` ────────────────────────────────────────────────────────
+ * ── POURQUOI UNE VISITE PLANIFIÉE SE MET À JOUR, ET NE SE CRÉE PAS ─────────────────────────────
  *
- * `logVisit` CRÉE une visite (statut `COMPLETED`) : c'est le geste de « Ma journée », où le KAM
+ * La visite IMPRÉVUE CRÉE une visite (statut `COMPLETED`) : c'est le geste de « Ma journée », où le KAM
  * saisit une visite qui n'était pas dans un plan. Rapporter une visite PLANIFIÉE est l'inverse —
  * la ligne existe déjà, il faut la METTRE À JOUR. L'appeler à sa place aurait laissé la visite
  * planifiée GRISE pour toujours et créé un doublon à côté : l'emploi du temps aurait affiché
