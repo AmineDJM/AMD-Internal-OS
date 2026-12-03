@@ -20,8 +20,11 @@ import { sansBloquer } from "@/lib/journal";
  * arrivé à MP-2026-013 (recette 03/12/2026) : le geste se contentait du visa DEMANDÉ, l'automatisme exigeait le visa
  * VALIDÉ — les deux lisent désormais `visaObtenu` (`promo-material/execution.ts`), et la fiche aussi.
  *
- * La clôture automatique part des événements qui peuvent achever un dossier : le règlement d'un ordre de dépense
- * (`settleExpenseOrder`), la demande de paiement et la demande à l'information médicale (`promo-execution-actions`).
+ * La clôture automatique part des événements qui peuvent achever un dossier, dans l'ordre où ils arrivent : le règlement
+ * d'un ordre de dépense (`settleExpenseOrder`) quand le paiement vient le dernier ; la VALIDATION FINALE de la demande de
+ * visa ou de déclaration (`validateDeclarationByDirection`, le seul geste qui la passe à VALIDATED) quand c'est le visa —
+ * l'ordre de la recette : payer, puis le visa (vérifié le 03/12/2026) ; et le rattrapage de la demande à l'information
+ * médicale (`adresserInfoMedicaleFacturePromo`). La demande de paiement, elle, n'achève rien : rien n'est encore réglé.
  * Elle ne lève jamais : l'argent prime, l'affichage se rattrape (et « Clore le dossier » reste offert aux pilotes).
  */
 
