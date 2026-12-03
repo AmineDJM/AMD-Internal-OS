@@ -20,6 +20,7 @@ import { ACTION_LABEL } from "@/lib/promo-material/actions-fournisseur";
 import { texteDemandeDeDevis } from "@/lib/promo-material/texte-demande-devis";
 import { deposerLettreDevis, type DepotLettreDevis } from "@/lib/demande-devis-depot";
 import { sansBloquer } from "@/lib/journal";
+import { separerIdentifiants } from "@/lib/annuaires/identifiants-tiers";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -274,7 +275,8 @@ function demandeDuBcPromo(
   return {
     type: "BON_DE_COMMANDE",
     societe,
-    tiers: { nom: f.name, adresse, rc: f.rc, nif: f.nif, rib: f.rib, telephone: f.phone, email: f.email, ...tiersCorriges(b) },
+    // Chaque identifiant à sa place : une fiche créée depuis un devis peut garder « RC … · NIF … » d'un tenant (recette 01/12/2026).
+    tiers: { ...separerIdentifiants({ nom: f.name, adresse, rc: f.rc, nif: f.nif, rib: f.rib, telephone: f.phone, email: f.email }), ...tiersCorriges(b) },
     lignes: lignesDuBonDeCommande(d),
     // Pas de TVA indiquée sur le devis = pas de TVA (jamais devinée).
     tvaDefaut: (d.tvaRate ?? 0) / 100,

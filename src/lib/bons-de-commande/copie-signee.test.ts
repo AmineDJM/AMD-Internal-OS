@@ -17,6 +17,26 @@ describe("le BC signé sur papier — ce que Luna a vu", () => {
     expect(refusCopieSignee(v, "BC-2026-0012")).toBeNull();
     expect(refusCopieSignee({ ...v, numeroLu: "BC-2026-0099" }, "BC-2026-0012")).toMatch(/pas BC-2026-0012/);
   });
+  it("recette 01/12/2026 : une lettre lue pour un chiffre (O/0, I/1, l/1) n'est pas un autre BC — dans les deux sens", () => {
+    const v = { statut: "REPEREE" as const, signature: true, cachet: true, numeroLu: "BC-RECETTE-0112-C06", note: "" };
+    // Le BC du consulting CONS-2026-002 : « CO6 » (lettre O) sur la pièce, « C06 » (zéro) lu sur la copie signée.
+    expect(refusCopieSignee(v, "BC-RECETTE-0112-CO6")).toBeNull();
+    // L'inverse : le zéro de la pièce lu comme la lettre O.
+    expect(refusCopieSignee({ ...v, numeroLu: "BC-RECETTE-O112-C06" }, "BC-RECETTE-0112-C06")).toBeNull();
+    // I et l lus pour 1, et 1 lu pour I.
+    expect(refusCopieSignee({ ...v, numeroLu: "BC-2026-OOI2" }, "BC-2026-0012")).toBeNull();
+    expect(refusCopieSignee({ ...v, numeroLu: "bc-2026-00l2" }, "BC-2026-0012")).toBeNull();
+    expect(refusCopieSignee({ ...v, numeroLu: "BC-1NT-07" }, "BC-INT-07")).toBeNull();
+  });
+  it("un numéro réellement différent reste refusé, même aux confusions de lecture près", () => {
+    const v = { statut: "REPEREE" as const, signature: true, cachet: true, numeroLu: "BC-RECETTE-0112-C07", note: "" };
+    expect(refusCopieSignee(v, "BC-RECETTE-0112-CO6")).toMatch(/porte le numéro BC-RECETTE-0112-C07, pas BC-RECETTE-0112-CO6/);
+    expect(refusCopieSignee({ ...v, numeroLu: "BC-RECETTE-0113-C06" }, "BC-RECETTE-0112-CO6")).toMatch(/ce n'est pas ce bon de commande/);
+    // Une lettre qui ne se confond pas avec un chiffre départage : G n'est pas C, Q n'est pas O.
+    expect(refusCopieSignee({ ...v, numeroLu: "BC-RECETTE-0112-G06" }, "BC-RECETTE-0112-CO6")).not.toBeNull();
+    expect(refusCopieSignee({ ...v, numeroLu: "BC-RECETTE-0112-CQ6" }, "BC-RECETTE-0112-CO6")).not.toBeNull();
+    expect(refusCopieSignee({ ...v, numeroLu: "BC-2026-0013" }, "BC-2026-OO12")).not.toBeNull();
+  });
   it("Luna indisponible : la signature n'est pas bloquée", () => {
     expect(refusCopieSignee({ statut: "NON_VERIFIEE", signature: false, cachet: false, numeroLu: null, note: "IA coupée" }, "BC-1")).toBeNull();
   });
@@ -31,6 +51,10 @@ describe("la facture contre le(s) BC — « uniquement la cohérence avec le bon
     const c = controlerFacture(lu({ montantLu: 119_000.4, bcCites: ["BC-2026-0012"], fournisseurLu: "IMPRIMERIE EL DJAZAIR" }), [BC1]);
     expect(c.coherente).toBe(true);
     expect(c.montant).toBe(119_000.4);
+  });
+  it("le BC cité, lu avec une lettre pour un chiffre (O/0), est bien le BC ; un autre numéro reste un écart", () => {
+    expect(controlerFacture(lu({ montantLu: 119_000, bcCites: ["BC-2026-OO12"] }), [BC1]).coherente).toBe(true);
+    expect(controlerFacture(lu({ montantLu: 119_000, bcCites: ["BC-2026-OO13"] }), [BC1]).ecarts.join(" ")).toMatch(/cite le bon de commande BC-2026-OO13/);
   });
   it("plusieurs BC : la facture se compare à leur SOMME", () => {
     expect(controlerFacture(lu({ montantLu: 169_000 }), [BC1, BC2]).coherente).toBe(true);

@@ -1,6 +1,7 @@
 import { cleSociete } from "@/lib/quality/model";
 import { plier } from "@/lib/utils";
 import { normaliserNif, normaliserRc } from "@/lib/pieces-lues/fournisseur";
+import { decouperValeur } from "@/lib/annuaires/identifiants-tiers";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -228,7 +229,9 @@ export function emetteurEtDestinataire(args: {
     for (const l of horsZone) {
       const m = re.exec(plier(l));
       if (!m) continue;
-      const brut = l.slice(m.index + m[0].length).split(/[—–|;]|\s-\s/)[0];
+      // La valeur s'arrête à la mention suivante : « RC 16/00-TEST-4471 · NIF 0016TEST44710 » imprimait tout dans le RC du
+      // bon de commande (recette 01/12/2026).
+      const brut = decouperValeur(l.slice(m.index + m[0].length)).valeur.split(/[—–|;]|\s-\s/)[0];
       const imprime = brut.replace(/^[\s:]+/, "").replace(/\s+/g, " ").trim();
       const v = norm(imprime);
       // Comparé normalisé, rendu TEL QU'IMPRIMÉ (« 16/00-0987654 B 12 ») — le BC le recopie.
@@ -241,7 +244,8 @@ export function emetteurEtDestinataire(args: {
   const brutIdent = (re: RegExp) => {
     for (const l of horsZone) {
       const m = re.exec(plier(l));
-      if (m) { const v = l.slice(m.index + m[0].length).split(/[—–|;]|\s-\s/)[0].replace(/\D/g, ""); if (v.length >= 8) return v; }
+      // « NIS 0016… · AI 16… » : sans coupe, les chiffres des deux faisaient un seul NIS.
+      if (m) { const v = decouperValeur(l.slice(m.index + m[0].length)).valeur.split(/[—–|;]|\s-\s/)[0].replace(/\D/g, ""); if (v.length >= 8) return v; }
     }
     return null;
   };
