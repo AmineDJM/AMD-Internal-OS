@@ -1,6 +1,8 @@
 import type { EntityType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { MARQUE_ETAPE_VALIDEE, validationsDuJournal } from "@/lib/promo-material/circuit";
 import { ETAPE_PORTE_DG, SLUG_PORTE_DG, type ApprobationEnAmont } from "../domaine/approbations-amont";
+import { origineDeLaPiece } from "../domaine/fractionnement";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -12,9 +14,11 @@ import { ETAPE_PORTE_DG, SLUG_PORTE_DG, type ApprobationEnAmont } from "../domai
  *   • une étape de circuit APPROUVÉE (`WorkflowStepEvent` APPROVE — Ad & Pro, porte DG comprise, achats) ;
  *   • la validation du TOTAL par le Directeur Général (`AdProPorteDg` VALIDEE) et le visa du centre Ad & Pro
  *     (`AdProGateVisa` APPROVED) ;
- *   • l'accord d'un poste Ad & Pro (Direction des opérations puis Direction Marketing, `AdProItem`).
+ *   • l'accord d'un poste Ad & Pro (Direction des opérations puis Direction Marketing, `AdProItem`) ;
+ *   • une étape VALIDÉE du circuit d'un matériel promotionnel — son journal seul la garde (`validationsDuJournal`).
  * On les lit sur la source de l'ordre, sur la demande de paiement qui l'accompagne et sur le dossier auquel celle-ci est
- * rattachée — et pour un poste, sur sa demande parente. Le « bon à payer » des Finances n'en est pas : il vient APRÈS le
+ * rattachée — pour un poste, sur sa demande parente ; pour une pièce Legal (la facture d'un matériel promotionnel envoyée
+ * au règlement), sur son DOSSIER (recette 03/12/2026). Le « bon à payer » des Finances n'en est pas : il vient APRÈS le
  * centre, et la règle du règlement le tient déjà.
  *
  * Lecture seule. Une source inconnue ne rend personne : la règle ne refuse rien qu'elle ne peut pas montrer.
@@ -57,10 +61,30 @@ async function lireApprobations(ordres: readonly OrdreSource[]): Promise<Map<str
 
   // La demande de paiement qui accompagne l'ordre (ou dont il est né), et le dossier auquel elle est rattachée.
   const prSources = ordres.filter((o) => o.sourceType === "PAYMENT_REQUEST" && o.sourceId).map((o) => o.sourceId as string);
-  const demandes = await prisma.paymentRequest.findMany({
-    where: { OR: [{ expenseOrderId: { in: ids } }, ...(prSources.length ? [{ id: { in: prSources } }] : [])] },
-    select: { id: true, expenseOrderId: true, entityType: true, entityId: true },
-  });
+  const pieceIds = [...new Set(ordres.filter((o) => o.sourceType === "LEGAL_DOCUMENT" && o.sourceId).map((o) => o.sourceId as string))];
+  const [demandes, pieces] = await Promise.all([
+    prisma.paymentRequest.findMany({
+      where: { OR: [{ expenseOrderId: { in: ids } }, ...(prSources.length ? [{ id: { in: prSources } }] : [])] },
+      select: { id: true, expenseOrderId: true, entityType: true, entityId: true },
+    }),
+    pieceIds.length
+      ? prisma.legalDocument.findMany({
+          where: { id: { in: pieceIds } },
+          select: { id: true, sourceType: true, sourceId: true, chainFrom: { select: { sourceType: true, sourceId: true } } },
+        })
+      : Promise.resolve([]),
+  ]);
+  // UNE PIÈCE LEGAL SE LIT AUSSI SUR SON DOSSIER (recette 03/12/2026). La facture d'un matériel promotionnel envoyée au
+  // règlement est la SOURCE de son ordre (`LEGAL_DOCUMENT`), et elle ne porte pas les validations du dossier : elles vivent
+  // sur le dossier — sa source, sinon celle du BC dont elle découle (la règle de l'anti-fractionnement, `origineDeLaPiece`).
+  // Sans ce pas, OD-2026-061/062 (MP-2026-014) disaient « Aucune validation en amont connue », et le Directeur Général qui
+  // avait validé le dossier au-dessus du seuil n'était pas écarté de l'autorisation de ses paiements. La pièce elle-même
+  // reste lue comme avant ; une pièce sans dossier connu n'ajoute rien.
+  for (const o of ordres) {
+    const piece = o.sourceType === "LEGAL_DOCUMENT" ? pieces.find((p) => p.id === o.sourceId) : undefined;
+    const dossier = piece ? origineDeLaPiece(piece) : null;
+    if (dossier) ciblesDe.get(o.id)!.push({ entityType: dossier.sourceType as EntityType, entityId: dossier.sourceId });
+  }
   for (const o of ordres) {
     for (const d of demandes.filter((d) => d.expenseOrderId === o.id || (o.sourceType === "PAYMENT_REQUEST" && o.sourceId === d.id))) {
       ciblesDe.get(o.id)!.push({ entityType: "PAYMENT_REQUEST", entityId: d.id });
@@ -102,7 +126,8 @@ async function lireApprobations(ordres: readonly OrdreSource[]): Promise<Map<str
   };
   if (toutes.length > 0) {
     const ou = toutes.map((c) => ({ entityType: c.entityType, entityId: c.entityId }));
-    const [etapes, circuits, portes, visas] = await Promise.all([
+    const promos = toutes.filter((c) => c.entityType === "PROMO_MATERIAL").map((c) => c.entityId);
+    const [etapes, circuits, portes, visas, journalPromo, dossiersPromo] = await Promise.all([
       prisma.validationStep.findMany({
         where: { status: "APPROVED", request: { OR: ou } },
         select: { validatorId: true, decidedAt: true, request: { select: { entityType: true, entityId: true, reference: true, amount: true } } },
@@ -119,6 +144,14 @@ async function lireApprobations(ordres: readonly OrdreSource[]): Promise<Map<str
         where: { status: "APPROVED", decidedById: { not: null }, OR: ou },
         select: { decidedById: true, decidedAt: true, amount: true, entityType: true, entityId: true },
       }),
+      // LE MATÉRIEL PROMOTIONNEL : son circuit ne garde qui a validé quoi que dans son journal (recette 03/12/2026).
+      promos.length
+        ? prisma.auditLog.findMany({
+            where: { entityType: "PROMO_MATERIAL", entityId: { in: promos }, summary: { contains: MARQUE_ETAPE_VALIDEE } },
+            select: { entityId: true, actorId: true, summary: true, createdAt: true },
+          })
+        : Promise.resolve([]),
+      promos.length ? prisma.promoMaterial.findMany({ where: { id: { in: promos } }, select: { id: true, chosenAmount: true } }) : Promise.resolve([]),
     ]);
     const num = (d: unknown) => (d == null ? null : Number(d));
     for (const e of etapes) {
@@ -135,6 +168,14 @@ async function lireApprobations(ordres: readonly OrdreSource[]): Promise<Map<str
     }
     for (const p of portes) note(p, { acteurId: p.decideParId, nom: null, nature: "PORTE_DG", etape: ETAPE_PORTE_DG, le: p.decideLe, montant: num(p.montant) });
     for (const v of visas) note(v, { acteurId: v.decidedById, nom: null, nature: "VISA_CENTRE", etape: "Visa du centre Ad & Pro", le: v.decidedAt, montant: num(v.amount) });
+    // Les validations du circuit (la demande, la Direction Marketing, le DG au-dessus du seuil…), pas le choix du demandeur.
+    for (const pm of promos) {
+      const lignes = journalPromo.filter((j) => j.entityId === pm).map((j) => ({ acteurId: j.actorId, resume: j.summary, le: j.createdAt }));
+      const retenu = num(dossiersPromo.find((d) => d.id === pm)?.chosenAmount);
+      for (const v of validationsDuJournal(lignes, retenu)) {
+        note({ entityType: "PROMO_MATERIAL", entityId: pm }, { acteurId: v.acteurId, nom: null, nature: "CIRCUIT", etape: v.etape, le: v.le, montant: v.montant });
+      }
+    }
   }
   for (const o of ordres) {
     const cibles = [...new Set(ciblesDe.get(o.id)!.map(cle))];

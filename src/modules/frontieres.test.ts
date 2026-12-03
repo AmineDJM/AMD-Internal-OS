@@ -461,6 +461,10 @@ const DETTE_HERITEE: Record<string, string[]> = {
     "src/modules/finances/actions-depenses.ts → src/lib/promo-cloture",
     "src/modules/finances/actions-depenses.ts → src/lib/regulatory/bv-circuit",
     "src/modules/finances/actions-depenses.ts → src/lib/regulatory/bv-reglement",
+    // QUI A VALIDÉ UN MATÉRIEL PROMOTIONNEL (recette 03/12/2026) : son circuit ne le garde que dans son journal, et la phrase
+    // s'écrit et se lit au même endroit (`phraseEtapeValidee` / `validationsDuJournal`) — la séparation des tâches du
+    // centre la relit. Cible = la porte du matériel promotionnel, quand il sera un module.
+    "src/modules/finances/infra/approbateurs-amont.ts → src/lib/promo-material/circuit",
     // Ce qui entre au centre depuis un autre métier : le bon de versement de l'information médicale (dispense
     // de facture), la ligne consulting d'un ordre, la règle des bons de commande (`blocageParLeBC`).
     "src/modules/finances/actions-demandes.ts → src/lib/medical-info",
