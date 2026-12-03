@@ -27,7 +27,12 @@ export interface FactureFaits {
   enAttente: number;
   paiementDemande: boolean;
   reglee: boolean;
+  /** Sa demande de visa (ou de déclaration) est ADRESSÉE à l'information médicale. */
   demandeIM: boolean;
+  /** …et VALIDÉE (`visaObtenu` — `faitsDuVisa`, recette 03/12/2026) : seul un visa obtenu clôt le dossier. */
+  visaObtenu: boolean;
+  /** La demande qui attend encore sa validation : sa référence, et chez qui — `null` sans demande ou visa obtenu. */
+  visaAttendu?: { reference: string; chez: string } | null;
 }
 
 /** Un devis dont une ligne est retenue — et ce qui en découle. */
@@ -104,7 +109,9 @@ function constats(f: FaitsDuDossier) {
   const paiementFait = f.chantiers.paiement
     || (factures.length > 0 && factures.every((x) => x.reglee) && engages.every((b) => b.factures.length > 0));
   const visasAttendues = factures.filter((x) => x.paiementDemande).length;
-  const visasFaites = factures.filter((x) => x.paiementDemande && x.demandeIM).length;
+  // UN VISA FAIT EST UN VISA VALIDÉ (recette 03/12/2026) : la frise et « Clore le dossier » lisent la règle de la clôture
+  // automatique — une demande seulement adressée laissait clore MP-2026-013, ses deux visas encore chez le pharmacien.
+  const visasFaites = factures.filter((x) => x.paiementDemande && x.visaObtenu).length;
   const visaFait = f.chantiers.visa || (visasAttendues > 0 && visasFaites === visasAttendues && paiementFait);
   return { engages, factures, enAttente, lignesFacturees, bcFait, receptionFaite, paiementFait, visasAttendues, visasFaites, visaFait };
 }
@@ -148,7 +155,8 @@ export function friseDuDossier(f: FaitsDuDossier): EtapeFiche[] {
     detailBc,
     c.lignesFacturees > 0 ? `${c.lignesFacturees - c.enAttente}/${c.lignesFacturees} reçue${c.lignesFacturees > 1 ? "s" : ""}` : null,
     c.factures.length > 0 ? `${payees}/${c.factures.length} payée${c.factures.length > 1 ? "s" : ""}` : null,
-    c.visasAttendues > 0 ? `${c.visasFaites}/${c.visasAttendues}` : null,
+    // Les visas VALIDÉS sur ceux qu'appellent les paiements (recette 03/12/2026) — « 2/2 » comptait des demandes adressées.
+    c.visasAttendues > 0 ? `${c.visasFaites}/${c.visasAttendues} validé${c.visasAttendues > 1 ? "s" : ""}` : null,
     null,
   ];
   return ETAPES_FICHE.map((e, i) => ({
@@ -408,6 +416,14 @@ export function ouEnEst(f: FaitsDuDossier, n: NomsFiche): OuEnEst {
   if (tous.some(({ fa }) => fa.paiementDemande && !fa.demandeIM)) return { etat: "Visa à demander", chez: demandeur, ton: "warning" };
   if (b.some((x) => x.resteAFacturer || x.factures.length === 0)) return { etat: "Factures attendues", chez: demandeur, ton: "info" };
   if (tous.some(({ fa }) => !fa.reglee)) return { etat: "Paiement", chez: "les Finances", ton: "info" };
+  // LE VISA ATTENDU (recette 03/12/2026) : tout est payé, chaque demande adressée, mais pas encore VALIDÉE — « Clore le
+  // dossier » l'attend. La fiche dit laquelle, et chez qui, au lieu d'offrir une clôture que l'action refuserait.
+  const attendus = c.visaFait ? [] : tous.filter(({ fa }) => fa.paiementDemande && fa.demandeIM && !fa.visaObtenu);
+  if (attendus.length > 0) {
+    const refs = [...new Set(attendus.flatMap(({ fa }) => (fa.visaAttendu ? [fa.visaAttendu.reference] : [])))];
+    const chez = [...new Set(attendus.map(({ fa }) => fa.visaAttendu?.chez ?? "l'information médicale"))];
+    return { etat: refs.length ? `Visa attendu — ${refs.join(", ")}` : "Visa attendu", chez: chez.join(" et "), ton: "info" };
+  }
   return { etat: "Clôture", chez: demandeur, ton: "warning" };
 }
 
@@ -475,6 +491,9 @@ export interface FactureDeCommande {
   /** L'état du règlement (`EtatReglement` : REGLE, AU_CENTRE, REFUSE, AUX_FINANCES, NON_ENVOYE). */
   etatReglement: string;
   demandeIM: boolean;
+  /** La demande VALIDÉE (`faitsDuVisa`), et sinon chez qui elle attend (recette 03/12/2026). */
+  visaObtenu: boolean;
+  visaAttendu?: { reference: string; chez: string } | null;
 }
 
 /** Une ligne du tableau « Commandes » — un devis retenu, son BC et ce qui en découle. */
@@ -554,12 +573,16 @@ function pastillePaiement(c: CommandeFaits): Pastille | null {
   return { texte: "chez les Finances", ton: "info" };
 }
 
-/** Le visa ou la déclaration — il part AVEC chaque paiement ; « à adresser » ne se voit que si son départ a échoué. */
+/**
+ * Le visa ou la déclaration — il part AVEC chaque paiement ; « à adresser » ne se voit que si son départ a échoué. Adressé, il
+ * attend sa VALIDATION, et la pastille dit chez qui ; validé, c'est fait (recette 03/12/2026 : la clôture l'attend).
+ */
 function pastilleVisa(c: CommandeFaits): Pastille | null {
   const payees = c.factures.filter((f) => f.paiementDemande);
   if (payees.length === 0) return null;
   if (payees.some((f) => !f.demandeIM)) return { texte: "à adresser", ton: "warning" };
-  return { texte: "demandée avec le paiement", ton: "info" };
+  const chez = [...new Set(payees.filter((f) => !f.visaObtenu).map((f) => f.visaAttendu?.chez ?? "l'information médicale"))];
+  return chez.length ? { texte: `chez ${chez.join(" et ")}`, ton: "info" } : { texte: "validée", ton: "success" };
 }
 
 /** LES PASTILLES D'UNE LIGNE — une par colonne, `null` : rien encore (« — »). */
@@ -613,13 +636,13 @@ export function formaliteDuDossier(demandes: readonly ({ formalite?: string | nu
 
 /**
  * LE DOSSIER EST-IL SOLDÉ ? — la condition de la CLÔTURE AUTOMATIQUE : chaque BC est signé, entièrement facturé, chaque
- * facture reçue (ou son reliquat renoncé), partie au règlement, réglée, et sa demande de visa ou de déclaration adressée.
- * Aucun BC : rien n'est soldé. Le serveur relit en plus les verdicts des chantiers (`promo-cloture.ts`).
+ * facture reçue (ou son reliquat renoncé), partie au règlement, réglée, et sa demande de visa ou de déclaration VALIDÉE
+ * (`visaObtenu`). Aucun BC : rien n'est soldé. Le serveur relit en plus les verdicts des chantiers (`promo-cloture.ts`).
  */
 export function commandesSoldees(bcs: readonly {
   etape: string | null; resteAFacturer: boolean;
-  factures: readonly Pick<FactureFaits, "enAttente" | "paiementDemande" | "reglee" | "demandeIM">[];
+  factures: readonly Pick<FactureFaits, "enAttente" | "paiementDemande" | "reglee" | "visaObtenu">[];
 }[]): boolean {
   return bcs.length > 0 && bcs.every((b) => b.etape === "SIGNE" && !b.resteAFacturer && b.factures.length > 0
-    && b.factures.every((f) => f.enAttente === 0 && f.paiementDemande && f.reglee && f.demandeIM));
+    && b.factures.every((f) => f.enAttente === 0 && f.paiementDemande && f.reglee && f.visaObtenu));
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   articlesDeLaFiche, chiffresDuDossier, comparaisonDesDevis, friseDuDossier, meilleursPrix, ouEnEst, prochainGeste,
-  type BcFaits, type FaitsDuDossier, type RegardFiche,
+  type BcFaits, type FactureFaits, type FaitsDuDossier, type RegardFiche,
 } from "./fiche";
 import type { ArticleDemandeLu } from "./achats";
 import type { DevisLu } from "./devis";
@@ -64,7 +64,7 @@ describe("la frise en huit étapes", () => {
   });
 
   it("réception et paiement se constatent sur les factures", () => {
-    const facture = { id: "f1", montant: 100, lignes: 2, enAttente: 0, paiementDemande: true, reglee: true, demandeIM: true };
+    const facture = { id: "f1", montant: 100, lignes: 2, enAttente: 0, paiementDemande: true, reglee: true, demandeIM: true, visaObtenu: true };
     const f = faits({ bcs: [bc({ etape: "SIGNE", envoye: true, resteAFacturer: false, factures: [facture] })] });
     const frise = friseDuDossier(f);
     expect(frise.map((e) => e.etat)).toEqual(["fait", "fait", "fait", "fait", "fait", "fait", "fait", "ici"]);
@@ -82,7 +82,7 @@ describe("les cinq chiffres d'argent", () => {
     const c = chiffresDuDossier({
       budget: 600_000, devis: d,
       bcs: [
-        bc({ etape: "A_SIGNER", montantBc: 474_925, factures: [{ id: "f", montant: 100_000, lignes: 1, enAttente: 0, paiementDemande: true, reglee: true, demandeIM: false }] }),
+        bc({ etape: "A_SIGNER", montantBc: 474_925, factures: [{ id: "f", montant: 100_000, lignes: 1, enAttente: 0, paiementDemande: true, reglee: true, demandeIM: false, visaObtenu: false }] }),
         bc({ quoteId: "q2", brouillon: true, montantBc: null }),
       ],
     });
@@ -181,12 +181,38 @@ describe("ce qu'il reste à faire — où, chez qui, et le geste utile", () => {
     const pilote = { ...REGARD, pilote: true, peutReceptionner: true };
     expect(prochainGeste(faits({ bcs: [bc()] }), pilote)?.cle).toBe("PREPARER_BC");
     expect(prochainGeste(faits({ bcs: [bc({ etape: "SIGNE" })] }), pilote)?.cle).toBe("ENVOYER_BC");
-    const facture = { id: "f", montant: 1, lignes: 1, enAttente: 1, paiementDemande: false, reglee: false, demandeIM: false };
+    const facture = { id: "f", montant: 1, lignes: 1, enAttente: 1, paiementDemande: false, reglee: false, demandeIM: false, visaObtenu: false };
     expect(prochainGeste(faits({ bcs: [bc({ etape: "SIGNE", envoye: true, factures: [facture] })] }), pilote)?.cle).toBe("RECEPTIONNER");
     expect(prochainGeste(faits({ bcs: [bc({ etape: "SIGNE", envoye: true, factures: [{ ...facture, enAttente: 0 }] })] }), pilote)?.cle).toBe("DEMANDER_PAIEMENT");
     expect(prochainGeste(faits({ bcs: [bc({ etape: "SIGNE", envoye: true, factures: [{ ...facture, enAttente: 0, paiementDemande: true }] })] }), pilote)?.cle).toBe("ADRESSER_IM");
     expect(prochainGeste(faits({ bcs: [bc({ etape: "SIGNE", envoye: true })] }), pilote)?.cle).toBe("DEPOSER_FACTURE");
     expect(prochainGeste(faits({ chantiers: { bc: true, paiement: true, visa: true }, bcs: [bc({ etape: "SIGNE", envoye: true, resteAFacturer: false })] }), pilote)?.cle).toBe("CLORE");
+  });
+
+  it("« Clore le dossier » attend le visa VALIDÉ — la fiche dit lequel, et chez qui (recette 03/12/2026, MP-2026-013 et -014)", () => {
+    const pilote = { ...REGARD, pilote: true, peutReceptionner: true };
+    // Tout est reçu et payé, les deux demandes de visa sont ADRESSÉES — et encore chez le pharmacien. La fiche disait
+    // « Clôture — chez le demandeur », offrait « Clore le dossier », et la frise comptait « Visa / déclaration 2/2 ».
+    const ALLA = "Alla A. (information médicale)";
+    const payee = (id: string, ref: string, chez = ALLA): FactureFaits => ({
+      id, montant: 1, lignes: 1, enAttente: 0, paiementDemande: true, reglee: true, demandeIM: true, visaObtenu: false, visaAttendu: { reference: ref, chez },
+    });
+    const dossier = (factures: FactureFaits[]) => faits({
+      chantiers: { bc: true, paiement: true, visa: false },
+      bcs: factures.map((f, i) => bc({ quoteId: `q${i}`, etape: "SIGNE", envoye: true, resteAFacturer: false, factures: [f] })),
+    });
+    const attente = dossier([payee("a", "DIM-2026-041"), payee("b", "DIM-2026-042")]);
+    expect(prochainGeste(attente, pilote), "la clôture n'est pas offerte : l'action la refuserait").toBeNull();
+    expect(ouEnEst(attente, noms)).toEqual({ etat: "Visa attendu — DIM-2026-041, DIM-2026-042", chez: ALLA, ton: "info" });
+    expect(friseDuDossier(attente)[6]).toMatchObject({ cle: "VISA", etat: "ici", detail: "0/2 validés" });
+    // À la validation finale, la demande est chez le Directeur des Opérations : la fiche le nomme.
+    expect(ouEnEst(dossier([payee("a", "DIM-2026-041"), payee("b", "DIM-2026-042", "le Directeur des Opérations")]), noms).chez)
+      .toBe(`${ALLA} et le Directeur des Opérations`);
+    // Les deux visas obtenus : la clôture est offerte.
+    const visee = dossier([{ ...payee("a", "DIM-2026-041"), visaObtenu: true, visaAttendu: null }, { ...payee("b", "DIM-2026-042"), visaObtenu: true, visaAttendu: null }]);
+    expect(prochainGeste(visee, pilote)?.cle).toBe("CLORE");
+    expect(ouEnEst(visee, noms)).toMatchObject({ etat: "Clôture", chez: "Sonia Hamidi" });
+    expect(friseDuDossier(visee)[6]).toMatchObject({ etat: "fait", detail: "2/2 validés" });
   });
 
   it("les étapes de validation : le geste n'est offert qu'à qui peut trancher", () => {

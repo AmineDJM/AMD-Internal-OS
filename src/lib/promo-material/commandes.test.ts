@@ -12,7 +12,7 @@ import {
 
 const facture = (p: Partial<FactureDeCommande> = {}): FactureDeCommande => ({
   lignes: 2, enAttente: 2, recues: 0, renoncees: 0, derniereReception: null,
-  paiementDemande: false, reglee: false, etatReglement: "NON_ENVOYE", demandeIM: false, ...p,
+  paiementDemande: false, reglee: false, etatReglement: "NON_ENVOYE", demandeIM: false, visaObtenu: false, ...p,
 });
 
 const commande = (p: Partial<CommandeFaits> = {}): CommandeFaits => ({
@@ -55,8 +55,12 @@ describe("les pastilles d'une ligne — « état — chez qui »", () => {
     expect(p({ paiementDemande: true, reglee: true, etatReglement: "REGLE", demandeIM: true }).paiement).toEqual({ texte: "payé", ton: "success" });
 
     expect(p({}).visa).toBeNull();
-    expect(p({ paiementDemande: true, demandeIM: true }).visa?.texte).toBe("demandée avec le paiement");
     expect(p({ paiementDemande: true, demandeIM: false }).visa).toEqual({ texte: "à adresser", ton: "warning" });
+    // ADRESSÉE, ELLE ATTEND SA VALIDATION — chez qui (recette 03/12/2026) ; validée, c'est fait.
+    expect(p({ paiementDemande: true, demandeIM: true }).visa).toEqual({ texte: "chez l'information médicale", ton: "info" });
+    expect(p({ paiementDemande: true, demandeIM: true, visaAttendu: { reference: "DIM-1", chez: "le Directeur des Opérations" } }).visa?.texte)
+      .toBe("chez le Directeur des Opérations");
+    expect(p({ paiementDemande: true, demandeIM: true, visaObtenu: true }).visa).toEqual({ texte: "validée", ton: "success" });
   });
 });
 
@@ -106,7 +110,7 @@ describe("le total, la formalité proposée, la clôture automatique", () => {
   });
 
   it("soldé : chaque BC signé, entièrement facturé, reçu, payé et visé — sinon rien ne se clôt", () => {
-    const fa = { enAttente: 0, paiementDemande: true, reglee: true, demandeIM: true };
+    const fa = { enAttente: 0, paiementDemande: true, reglee: true, visaObtenu: true };
     const bc = { etape: "SIGNE", resteAFacturer: false, factures: [fa] };
     expect(commandesSoldees([bc, { ...bc }])).toBe(true);
     expect(commandesSoldees([])).toBe(false);
@@ -115,7 +119,7 @@ describe("le total, la formalité proposée, la clôture automatique", () => {
     expect(commandesSoldees([{ ...bc, etape: "A_SIGNER" }])).toBe(false);
     expect(commandesSoldees([{ ...bc, factures: [{ ...fa, enAttente: 1 }] }])).toBe(false);
     expect(commandesSoldees([{ ...bc, factures: [{ ...fa, reglee: false }] }])).toBe(false);
-    // Le visa part avec le paiement : un paiement sans sa demande à l'information médicale ne solde rien.
-    expect(commandesSoldees([{ ...bc, factures: [{ ...fa, demandeIM: false }] }])).toBe(false);
+    // Le visa part avec le paiement, et « visé » veut dire VALIDÉ : une demande seulement adressée ne solde rien.
+    expect(commandesSoldees([{ ...bc, factures: [{ ...fa, visaObtenu: false }] }])).toBe(false);
   });
 });

@@ -14,6 +14,7 @@ import {
   contexteDuDossier, devisDuDossier, devisLu, peutOuvrirLeDossierPromo, validateursMarketing,
 } from "@/lib/queries/promo-circuit";
 import { executionDuDossier, verdictDuChantierPromo } from "@/lib/queries/promo-execution";
+import { faitsDuVisa } from "@/lib/promo-material/execution";
 import { listPartyOptions } from "@/lib/queries/company-contacts";
 import { lignesDuBonDeCommande, manquesDeRetranscription } from "@/lib/promo-material/devis";
 import { refusDeRangement } from "@/lib/promo-material/rangement";
@@ -447,7 +448,8 @@ export default async function PromoMaterialDetailPage(props: { params: Promise<{
       factures: e.factures.map((f) => ({
         id: f.id, montant: f.montant, lignes: f.detail?.lignes.length ?? 0,
         enAttente: f.detail ? lignesAReceptionner(f.detail.lignes).length : 0,
-        paiementDemande: f.paiementDemande, reglee: f.reglee, demandeIM: Boolean(f.demandeInfoMedicale),
+        // Le visa ADRESSÉ et VALIDÉ, lus par la règle de la clôture (`faitsDuVisa`, recette 03/12/2026).
+        paiementDemande: f.paiementDemande, reglee: f.reglee, ...faitsDuVisa(f.demandeInfoMedicale),
       })),
     }));
     const fait = (t: PromoTrack) => tracksDone.includes(t) || (verdicts.has(t) && verdicts.get(t) === null);
