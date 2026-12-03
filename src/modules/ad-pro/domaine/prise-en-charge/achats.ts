@@ -281,6 +281,39 @@ export function phraseCircuitBc(f: FaitsCircuitBc): string {
   return LIBELLE_ETAPE_CIRCUIT_BC[e];
 }
 
+// ───────────────────────────── Le prochain BC, à l'écran ─────────────────────────────
+
+/** Ce qui prend du temps, dit une fois pour l'encadré et pour le tableau. */
+const COMPOSITION = "le bon de commande se compose (numéro, Word, PDF) : quelques secondes";
+/** Où le BC naît dans son circuit (« à signer par la Direction Marketing ») — le libellé du circuit, pas une copie. */
+const NAIT_A_SIGNER = LIBELLE_ETAPE_CIRCUIT_BC.SIGNATURE_DM.charAt(0).toLowerCase() + LIBELLE_ETAPE_CIRCUIT_BC.SIGNATURE_DM.slice(1);
+
+/**
+ * « LANCER LES ACHATS » SE DIT PENDANT QU'IL TRAVAILLE (recette 03/12/2026). Le BC se compose DANS l'action — numéro, Word et
+ * PDF par la fabrique des pièces (`lancerLesAchats`) : 6,7 s en production le 01/12 sur la prise en charge internationale
+ * (BC 058/DG/2026), 7,1 s sur la nationale. Le BC naissait, la fiche était revalidée et rafraîchie 0,3 s après le retour de
+ * l'action ; mais pendant ces secondes, le tableau « Bons de commande » annonçait encore « Se créera au prochain « Lancer les
+ * achats » » — au futur, ce qui était en train de se faire — et l'encadré « À vous » reproposait le geste, un sablier dans le
+ * bouton pour seul signe : lu à ce moment-là, l'écran disait que le clic n'avait rien fait, et l'on rechargeait la page (F5).
+ * L'écran le dit désormais au présent, jusqu'à ce que le BC s'affiche.
+ */
+export function bcEnCreation(numero: number): { titre: string; phrase: string; bouton: string } {
+  const phrase = `${COMPOSITION.charAt(0).toUpperCase()}${COMPOSITION.slice(1)}. Il s'affichera dans « Bons de commande », ${NAIT_A_SIGNER} ; inutile de recharger la page.`;
+  return { titre: `Création du BC n°${numero} en cours`, phrase, bouton: `Création du BC n°${numero}…` };
+}
+
+/**
+ * LA DERNIÈRE LIGNE DU TABLEAU « BONS DE COMMANDE » — le BC qui vient (`total` : le montant tel que l'écran l'écrit). Pendant
+ * sa création (`enCreation` : le lancement est parti et ses nouvelles données ne sont pas encore à l'écran), elle le dit au
+ * présent ; sinon, ce qui l'attend : des postes validés, ou rien encore.
+ */
+export function ligneDuProchainBc(p: { postes: number; total: string; enCreation: boolean }): string {
+  if (p.enCreation) return `En cours de création — ${COMPOSITION}. Il s'affichera sur cette ligne, ${NAIT_A_SIGNER} ; inutile de recharger la page.`;
+  return p.postes > 0
+    ? `Se créera au prochain « Lancer les achats » : ${p.postes} poste(s) validé(s), ${p.total}.`
+    : "Se créera au prochain « Lancer les achats », avec ce qui sera validé et pas encore dans un BC.";
+}
+
 /** La Direction Marketing (ou le Super Admin) : qui valide les montants, lance les achats et signe le BC pour elle. */
 export function estDirectionMarketing(roles: readonly string[]): boolean {
   return roles.some((r) => r === "PRODUCT_MANAGER" || r === "SUPER_ADMIN");

@@ -209,6 +209,8 @@ suite("Prise en charge — circuit d'achat par BC numérotés (base réelle)", (
     expect((await prisma.careBeneficiary.findMany({ where: { id: { in: [P.a, P.b] } }, select: { status: true } })).every((b) => b.status === "APPROVED")).toBe(true);
     const bc = await prisma.carePecBc.findFirstOrThrow({ where: { congressNationalId: pecId, numero: 1 }, include: { lignes: true } });
     bc1 = { id: bc.id, legal: bc.legalDocumentId! };
+    // Le geste NOMME le BC qu'il a fait naître : l'écran le dit « en création » jusqu'à ce qu'il s'affiche (recette 03/12/2026).
+    expect(r.id, "le BC né du geste").toBe(bc.id);
     expect(bc.lignes).toHaveLength(3);
     const doc = await prisma.legalDocument.findUniqueOrThrow({ where: { id: bc1.legal } });
     expect(doc).toMatchObject({ kind: "PURCHASE_ORDER", sourceType: "CONGRESS_NATIONAL", sourceId: pecId, companyId });
@@ -261,6 +263,7 @@ suite("Prise en charge — circuit d'achat par BC numérotés (base réelle)", (
     expect(l.ok, msg(l)).toBe(true);
     const bc = await prisma.carePecBc.findFirstOrThrow({ where: { congressNationalId: pecId, numero: 2 }, include: { lignes: true } });
     bc2 = { id: bc.id, legal: bc.legalDocumentId! };
+    expect(l.id, "le BC n°2 né du geste").toBe(bc.id);
     expect(bc.lignes.map((x) => x.cellId)).toEqual([C.cTransport]);
     expect(await prisma.carePecBcLigne.count({ where: { bcId: bc1.id } })).toBe(3);
     expect(Number((await prisma.legalDocument.findUniqueOrThrow({ where: { id: bc1.legal } })).amount)).toBe(186_000);

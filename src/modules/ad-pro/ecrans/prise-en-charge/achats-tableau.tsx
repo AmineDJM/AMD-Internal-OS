@@ -10,6 +10,7 @@ import { useKeyedAction } from "@/components/shared/use-action";
 import { formatCurrency } from "@/lib/utils";
 import type { ActionResult } from "@/lib/actions/types";
 import type { VueAchatsPec } from "../../infra/requetes/achats-pec";
+import { bcEnCreation, ligneDuProchainBc } from "../../domaine/prise-en-charge/achats";
 import { addCareBeneficiary } from "../../actions-prise-en-charge";
 import { chercherMedecinsAnnuaire } from "../../actions-medecins";
 import { demanderChiffragePec, homonymesAnnuairePec, repondreRemboursementPec, retirerProfessionnelPec, validerProfessionnelsPec } from "../../actions-prise-en-charge-chiffrage";
@@ -68,6 +69,24 @@ export function AchatsPriseEnCharge({ scope, requestId, vue, peutAjouter, budget
   });
   const base = { scope, requestId };
   const signer = vue.bcs.find((b) => b.etape === "SIGNATURE_DM" && vue.peut.piloter) ?? null;
+  const prochainNumero = (vue.bcs.at(-1)?.numero ?? 0) + 1;
+  // LE BC EN CRÉATION SE DIT AU PRÉSENT (recette 03/12/2026) — « Lancer les achats » compose le BC dans l'action (sept
+  // secondes en production le 01/12) : l'encadré, son bouton et la dernière ligne du tableau le disent (`bcEnCreation`,
+  // `ligneDuProchainBc`) jusqu'à ce que le BC s'affiche — `busy` garde « lancer » jusqu'à l'arrivée des nouvelles données
+  // (`useKeyedAction`). Avant, ils annonçaient encore « Se créera au prochain « Lancer les achats » » : on rechargeait la page.
+  // Un lancement revenu SANS BC (refusé, ou montants validés sans achats lancés) cesse aussitôt de le dire (`sansBc`).
+  const [sansBc, setSansBc] = React.useState(false);
+  const creation = busy === "lancer" && !sansBc ? bcEnCreation(prochainNumero) : null;
+  const lancer = () => {
+    setSansBc(false);
+    return geste("lancer", async () => {
+      const r = await (vue.aValider.ids.length > 0
+        ? validerProfessionnelsPec(fd({ ...base, lancer: "oui", budgetCategoryId: budget }, { beneficiaryIds: vue.aValider.ids }))
+        : lancerAchatsPec(fd({ ...base, budgetCategoryId: budget })));
+      if (!r.ok || !r.id) setSansBc(true);
+      return r;
+    });
+  };
 
   return (
     <div className="space-y-4" id="circuit-achat">
@@ -75,15 +94,17 @@ export function AchatsPriseEnCharge({ scope, requestId, vue, peutAjouter, budget
       {info && <Retour ton="succes" onFermer={() => setInfo(null)}>{info}</Retour>}
 
       {vue.peut.piloter && (vue.aValider.ids.length > 0 || vue.prochainBc.postes > 0) && (
-        <section aria-labelledby="pec-avous" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-primary bg-card px-4 py-4">
+        <section aria-labelledby="pec-avous" aria-busy={creation ? true : undefined} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-primary bg-card px-4 py-4">
           <div className="min-w-0">
             <h3 id="pec-avous" className="text-base font-bold">
-              {vue.aValider.ids.length > 0
-                ? `À vous : ${vue.aValider.ids.length} professionnel${vue.aValider.ids.length > 1 ? "s" : ""} chiffré${vue.aValider.ids.length > 1 ? "s" : ""} à valider — ${dzd(vue.aValider.total)}`
-                : `À vous : ${vue.prochainBc.postes} poste${vue.prochainBc.postes > 1 ? "s" : ""} validé${vue.prochainBc.postes > 1 ? "s" : ""} à mettre dans un BC — ${dzd(vue.prochainBc.total)}`}
+              {creation
+                ? creation.titre
+                : vue.aValider.ids.length > 0
+                  ? `À vous : ${vue.aValider.ids.length} professionnel${vue.aValider.ids.length > 1 ? "s" : ""} chiffré${vue.aValider.ids.length > 1 ? "s" : ""} à valider — ${dzd(vue.aValider.total)}`
+                  : `À vous : ${vue.prochainBc.postes} poste${vue.prochainBc.postes > 1 ? "s" : ""} validé${vue.prochainBc.postes > 1 ? "s" : ""} à mettre dans un BC — ${dzd(vue.prochainBc.total)}`}
             </h3>
             <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              {vue.aValider.ids.length > 0 ? vue.aValider.noms.join(", ") : "« Lancer les achats » crée le bon de commande numéroté suivant."}
+              {creation ? creation.phrase : vue.aValider.ids.length > 0 ? vue.aValider.noms.join(", ") : "« Lancer les achats » crée le bon de commande numéroté suivant."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -99,11 +120,8 @@ export function AchatsPriseEnCharge({ scope, requestId, vue, peutAjouter, budget
                 {busy === "valider" && <Loader2 className="h-4 w-4 animate-spin" />} Valider seulement
               </BoutonDecisif>
             )}
-            <BoutonDecisif type="button" className="h-11" disabled={busy !== null}
-              onClick={() => geste("lancer", () => vue.aValider.ids.length > 0
-                ? validerProfessionnelsPec(fd({ ...base, lancer: "oui", budgetCategoryId: budget }, { beneficiaryIds: vue.aValider.ids }))
-                : lancerAchatsPec(fd({ ...base, budgetCategoryId: budget })))}>
-              {busy === "lancer" && <Loader2 className="h-4 w-4 animate-spin" />} {vue.aValider.ids.length > 0 ? "Valider et lancer les achats" : "Lancer les achats"}
+            <BoutonDecisif type="button" className="h-11" disabled={busy !== null} onClick={() => void lancer()}>
+              {busy === "lancer" && <Loader2 className="h-4 w-4 animate-spin" />} {creation ? creation.bouton : vue.aValider.ids.length > 0 ? "Valider et lancer les achats" : "Lancer les achats"}
             </BoutonDecisif>
           </div>
         </section>
@@ -172,7 +190,7 @@ export function AchatsPriseEnCharge({ scope, requestId, vue, peutAjouter, budget
         </div>
       </section>
 
-      <section aria-labelledby="pec-bcs" className="overflow-hidden rounded-xl border border-border bg-card">
+      <section aria-labelledby="pec-bcs" aria-busy={creation ? true : undefined} className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="px-4 py-4">
           <h3 id="pec-bcs" className="text-base font-semibold">Bons de commande</h3>
           <p className="mt-1 text-xs text-muted-foreground">Un BC signé ne se réécrit jamais : un ajout après signature part dans un BC complémentaire.</p>
@@ -197,11 +215,10 @@ export function AchatsPriseEnCharge({ scope, requestId, vue, peutAjouter, budget
                 </tr>
               ))}
               <tr className="border-t border-border text-muted-foreground">
-                <td className="px-4 py-3 font-semibold">BC n°{(vue.bcs.at(-1)?.numero ?? 0) + 1}</td>
+                <td className="px-4 py-3 font-semibold">BC n°{prochainNumero}</td>
                 <td className="px-3 py-3" colSpan={4}>
-                  {vue.prochainBc.postes > 0
-                    ? `Se créera au prochain « Lancer les achats » : ${vue.prochainBc.postes} poste(s) validé(s), ${dzd(vue.prochainBc.total)}.`
-                    : "Se créera au prochain « Lancer les achats », avec ce qui sera validé et pas encore dans un BC."}
+                  {creation && <Loader2 className="mr-1.5 inline h-4 w-4 animate-spin align-[-0.2em]" aria-hidden />}
+                  {ligneDuProchainBc({ postes: vue.prochainBc.postes, total: dzd(vue.prochainBc.total), enCreation: creation !== null })}
                 </td>
               </tr>
             </tbody>
