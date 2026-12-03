@@ -56,6 +56,17 @@ export function etatFicheVoyage(etat: string): EtatBureau {
   }
 }
 
+/**
+ * CE QUE LA FICHE DIT DE PLUS QUE L'ÉTAT COMMUN (recette 01/12/2026) — « En cours » couvre la fiche PRISE et celle dont le
+ * DEVIS EST REÇU : le bureau écrivait « En cours » sur les deux billets pendant que leur fiche disait « Devis reçu ». La
+ * prise se lit déjà dans « Chez qui » (celle qui l'a prise) ; le devis reçu ne se lisait nulle part. Le tableau écrit alors,
+ * sous l'état commun, le libellé de LA fiche (`libelleDeLaFiche` — celui que son écran affiche, `libelleEtatAssistante`) :
+ * une seule source pour les deux écrans. `null` quand l'état commun dit déjà tout.
+ */
+export function precisionFicheVoyage(etat: string, libelleDeLaFiche: string): string | null {
+  return etat === "DEVIS_RECU" ? libelleDeLaFiche : null;
+}
+
 // ─────────────────────────── Le BC d'un poste (demande de pièce) ───────────────────────────
 
 /**

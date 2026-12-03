@@ -54,6 +54,11 @@ export interface LigneBureau {
   /** Ce que la demande concerne dans le temps, déjà formaté (« 11 → 14 déc. », « Octobre »…), ou null. */
   dates: string | null;
   etat: EtatBureau;
+  /**
+   * L'étape que la fiche de la demande nomme À L'INTÉRIEUR de l'état commun (« Devis reçu » sous « En cours »), lue à la même
+   * source que sa fiche (recette 01/12/2026) ; absente ou null : l'état commun suffit. Le tableau l'écrit sous l'état.
+   */
+  precisionEtat?: string | null;
   /** Chez qui en est la demande, en une phrase courte (« Vous », « Finances · signature »…), ou null. */
   chezQui: string | null;
   /** Échéance ISO 8601, ou null. */
