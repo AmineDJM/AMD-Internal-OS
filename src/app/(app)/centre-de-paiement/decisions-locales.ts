@@ -23,6 +23,16 @@ import type { CentralStatus } from "@/modules/finances/partage";
  * que tant que le serveur montre ENCORE l'état d'où elle est partie (`depuis`) — dès que ses
  * nouvelles données arrivent, ce sont elles qui parlent, et le compteur ne compte pas deux fois.
  *
+ * ── LA FICHE SUIVANTE NE SE CONFOND PAS AVEC CELLE QU'ON VIENT DE DÉCIDER (recette 01/12/2026) ──
+ *
+ * L'ouverture de la fiche suivante est voulue (ci-dessus) — mais elle était SILENCIEUSE : le DG autorisait OD-2026-058,
+ * et moins d'une seconde après la fiche de droite montrait OD-2026-039, un autre paiement, avec son propre bouton
+ * « Autoriser le paiement » au même endroit. La phrase de succès de l'ordre décidé ne se lisait jamais, et un second
+ * clic pouvait armer l'autorisation du MAUVAIS ordre. On garde l'enchaînement, et on le rend impossible à manquer :
+ *   • un BANDEAU qui reste (jusqu'à « Fermer ») dit ce qui vient d'être décidé — la référence, l'objet, le montant ;
+ *   • la fiche ouverte d'office porte un REPÈRE : « ce n'est pas l'ordre que vous venez d'autoriser » ;
+ *   • la confirmation du bouton nomme l'ordre (« Confirmer : Autoriser le paiement OD-2026-039 ? »).
+ *
  * Module PUR : la file et la fiche le lisent, le banc l'éprouve sans navigateur.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
@@ -43,4 +53,40 @@ export type DecisionsLocales = Readonly<Record<string, DecisionLocale>>;
 export function statutAffiche(id: string, statutServeur: CentralStatus, decisions: DecisionsLocales): CentralStatus {
   const d = decisions[id];
   return d && d.depuis === statutServeur ? d.statut : statutServeur;
+}
+
+/** « OD-2026-058 » — la référence de l'ORDRE, sans celle de sa demande d'origine (« OD-2026-058 · AUT-2026-002 »). */
+export const referenceDeLOrdre = (reference: string): string => reference.split(" · ")[0].trim();
+
+/** Ce qu'on vient de décider, tel que le bandeau le garde. */
+export interface DerniereDecision {
+  id: string;
+  /** La référence de l'ordre décidé (`referenceDeLOrdre`). */
+  reference: string;
+  statut: CentralStatus;
+  texte: string;
+}
+
+const VERBE: Partial<Record<CentralStatus, string>> = { APPROVED: "d'autoriser", REFUSED: "de refuser" };
+
+/**
+ * LE BANDEAU DE LA DÉCISION — ce qui vient d'être décidé, en clair et en entier : il reste affiché quand la fiche
+ * suivante s'ouvre. `montant` arrive déjà écrit (« 120 000,00 DZD ») : ce module n'importe rien.
+ */
+export function bandeauDeDecision(
+  statut: CentralStatus, o: { id: string; reference: string; objet: string; beneficiaire: string | null }, montant: string,
+): DerniereDecision {
+  const reference = referenceDeLOrdre(o.reference);
+  const texte = statut === "APPROVED"
+    ? `Autorisé : ${reference} — ${o.objet}, ${montant}${o.beneficiaire ? ` à ${o.beneficiaire}` : ""}. Le paiement part chez les Finances (Banque & paiements).`
+    : statut === "REFUSED"
+      ? `Refusé : ${reference} — ${o.objet}, ${montant}. Le demandeur est prévenu, avec votre motif.`
+      : `Décision enregistrée : ${reference} — ${o.objet}.`;
+  return { id: o.id, reference, statut, texte };
+}
+
+/** LE REPÈRE de la fiche ouverte d'office après une décision : ce n'est PAS l'ordre décidé. */
+export function repereFicheSuivante(decidee: Pick<DerniereDecision, "reference" | "statut">, ouverte: { reference: string; objet: string }): string {
+  const verbe = VERBE[decidee.statut] ?? "de décider";
+  return `Fiche suivante : ${referenceDeLOrdre(ouverte.reference)} — ${ouverte.objet}. Ce n'est pas ${decidee.reference}, que vous venez ${verbe}.`;
 }
