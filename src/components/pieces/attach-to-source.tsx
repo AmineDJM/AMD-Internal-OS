@@ -258,6 +258,20 @@ const ICONES: Record<NaturePieceLiee, React.ReactNode> = {
   mail: <Mails className="h-3.5 w-3.5" />,
 };
 
+/**
+ * CE QUE LA FENÊTRE DIT QUAND L'ENREGISTREMENT TARDE (recette 01/12/2026). Une facture reçue est LUE avant d'être écrite
+ * — la garde des doublons (`verifierFacturesAvantDepot`) : en recette, FAC-NB-2027-0042 a mis douze secondes à revenir,
+ * sans un mot à l'écran, et la personne a cru à un échec alors que la facture s'enregistrait. La fenêtre se ferme
+ * d'elle-même au succès (`RecordForm`) : il faut le DIRE, pour qu'on ne recharge ni ne recommence.
+ */
+const PATIENCE: Record<NaturePieceLiee, string> = {
+  invoice: "Enregistrement en cours : la facture jointe est d'abord lue, pour vérifier qu'elle n'est pas déjà enregistrée ailleurs — cela peut prendre une vingtaine de secondes. Ne recliquez pas : cette fenêtre se fermera d'elle-même et la facture apparaîtra dans « Pièces liées ».",
+  quote: "Enregistrement en cours, pièces jointes comprises. Ne recliquez pas : cette fenêtre se fermera d'elle-même et le devis apparaîtra dans « Pièces liées ».",
+  order: "Enregistrement en cours, pièces jointes comprises. Ne recliquez pas : cette fenêtre se fermera d'elle-même et le bon de commande apparaîtra dans « Pièces liées ».",
+  legal: "Enregistrement en cours, pièces jointes comprises. Ne recliquez pas : cette fenêtre se fermera d'elle-même et l'engagement apparaîtra dans « Pièces liées ».",
+  mail: "Enregistrement en cours, pièces jointes comprises. Ne recliquez pas : cette fenêtre se fermera d'elle-même et le courrier apparaîtra dans « Pièces liées ».",
+};
+
 function FeuilleDeCreation({ kind, ctx, onClose }: { kind: NaturePieceLiee; ctx: ContexteFormulaire; onClose: () => void }) {
   const t = TITRES[kind];
   const description = ctx.pieceExistante
@@ -271,6 +285,7 @@ function FeuilleDeCreation({ kind, ctx, onClose }: { kind: NaturePieceLiee; ctx:
         onDone={onClose}
         onCancel={onClose}
         submitLabel={t.creer}
+        patience={PATIENCE[kind]}
       />
     </Sheet>
   );

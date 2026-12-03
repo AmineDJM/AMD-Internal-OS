@@ -192,7 +192,16 @@ interface RecordFormProps {
   /** Les champs SECONDAIRES (par nom), rangés sous « Plus de détails » : le formulaire montre d'abord l'essentiel. */
   champsReplies?: readonly string[];
   libelleReplies?: string;
+  /**
+   * CE QUE L'ON DIT QUAND L'ENREGISTREMENT TARDE (recette 01/12/2026) — montré au bout de quelques secondes d'attente.
+   * Une facture jointe est LUE avant d'être écrite (la garde des doublons) : douze secondes d'attente sans un mot, et la
+   * personne croit que rien ne se passe — elle recharge, ou recommence et crée un doublon.
+   */
+  patience?: string;
 }
+
+/** Au bout de combien d'attente le formulaire dit qu'il travaille encore (`patience`). */
+const DELAI_PATIENCE_MS = 4_000;
 
 /** Poser des fichiers dans un `<input type="file">` — le navigateur l'admet par un `DataTransfer`. */
 function poserFichiers(input: HTMLInputElement, fichiers: readonly File[]): void {
@@ -384,6 +393,7 @@ export function RecordForm({
   onTouched,
   champsReplies,
   libelleReplies = "Plus de détails",
+  patience,
 }: RecordFormProps) {
   const router = useRouter();
   const { rafraichir } = useRafraichir();
@@ -446,7 +456,8 @@ export function RecordForm({
     },
     [],
   );
-  const [state, formAction] = useActionState<ActionResult | undefined, FormData>(guarded, undefined);
+  // `actionEnCours` : vrai dès l'envoi et jusqu'au retour de l'action — React le tient lui-même (voir `occupe`).
+  const [state, formAction, actionEnCours] = useActionState<ActionResult | undefined, FormData>(guarded, undefined);
 
   // Pré-remplissage IA : valeurs extraites + compteur pour re-monter (reset) les champs.
   const [prefill, setPrefill] = React.useState<Record<string, string>>({});
@@ -501,6 +512,27 @@ export function RecordForm({
     }, 45_000);
     return () => clearTimeout(t);
   }, [submitting]);
+
+  /**
+   * LE BOUTON TOURNE DÈS LE CLIC (recette 01/12/2026).
+   *
+   * `setSubmitting(true)` était posé DANS l'action du formulaire : React l'exécute en TRANSITION, et retient toute mise à
+   * jour d'une transition jusqu'à la fin de l'action. Le bouton ne tournait donc JAMAIS pendant l'envoi — il restait
+   * « Créer la facture », cliquable (le verrou avalait le second clic en silence), et le chronomètre ne partait pas.
+   * Invisible quand l'action dure une seconde ; sur une facture LUE avant d'être écrite (douze secondes en recette,
+   * FAC-NB-2027-0042), la fenêtre semblait figée : on a cru à un échec et rechargé. L'état d'envoi se pose donc dans
+   * `onSubmit` (un événement, rendu aussitôt) ; `actionEnCours`, que React tient pendant l'action, le double.
+   */
+  const occupe = (submitting || actionEnCours) && !timedOut;
+
+  // L'ATTENTE SE DIT (`patience`) : au bout de quelques secondes, la phrase de l'appelant — le travail continue, la
+  // fenêtre se fermera d'elle-même. Elle s'efface dès que l'envoi s'achève (succès, refus ou chronomètre).
+  const [attenteLongue, setAttenteLongue] = React.useState(false);
+  React.useEffect(() => {
+    if (!occupe || !patience) return;
+    const t = setTimeout(() => setAttenteLongue(true), DELAI_PATIENCE_MS);
+    return () => { clearTimeout(t); setAttenteLongue(false); };
+  }, [occupe, patience]);
 
   React.useEffect(() => {
     if (state?.ok || state?.error) setTimedOut(false);
@@ -653,11 +685,16 @@ export function RecordForm({
       {entete}
       <form
         ref={formRef}
+        // L'ÉTAT D'ENVOI SE POSE ICI, pas dans l'action : `onSubmit` passe avant elle, hors transition — le bouton tourne
+        // aussitôt (voir `occupe`). Le verrou, lui, se lit et se prend dans l'action, au moment où l'envoi part.
+        onSubmit={() => {
+          if (lock.current) return;
+          setTimedOut(false);
+          setSubmitting(true);
+        }}
         action={(fd) => {
           if (lock.current) return;
           lock.current = true;
-          setTimedOut(false);
-          setSubmitting(true);
           formAction(fd);
         }}
         className="space-y-4"
@@ -684,6 +721,13 @@ export function RecordForm({
           </div>
         )}
 
+        {attenteLongue && occupe && patience && (
+          <div role="status" className="flex items-start gap-2 rounded-lg bg-info/10 px-3 py-2 text-sm text-foreground">
+            <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-info" />
+            <span>{patience}</span>
+          </div>
+        )}
+
         {timedOut && !state?.error && (
           <div className="flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-sm text-foreground">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
@@ -699,8 +743,8 @@ export function RecordForm({
           <Button type="button" variant="outline" onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button type="submit" disabled={submitting}>
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+          <Button type="submit" disabled={occupe}>
+            {occupe && <Loader2 className="h-4 w-4 animate-spin" />}
             {submitLabel}
           </Button>
         </div>
