@@ -42,7 +42,8 @@ import { createEvent, submitEventForApproval } from "../actions-evenements";
 import { addAdProItem, submitAdProItem, approveAdProItemOrder } from "../actions-postes";
 import { decideAdProItem, retirerDemandeBC, annulerOrdrePoste } from "../actions-postes-decision";
 import { ajouterDevisPoste, deposerFacturePoste, demanderPaiementPoste } from "../actions-postes-paiement";
-import { enregistrerLignesDuDevis, preparerBrouillonPoste } from "../actions-postes-lignes";
+import { enregistrerLignesDuDevis, preparerBrouillonPoste, apercuBcPoste, modifierApercuBcPoste } from "../actions-postes-lignes";
+import { formulaireDuComposeur } from "@/lib/bons-de-commande/composeur-test-outils";
 import { transmettreDevisAgences, retenirLignesDesAgences, soumettreBcMarketing, validerSignerBcMarketing } from "../actions-postes-agence";
 import { marquerBcEnvoye, envoyerBatConformite, deciderConformitePoste, signerReceptionPoste } from "../actions-postes-execution";
 import { valeurDeLigne } from "../domaine/choix-agences";
@@ -467,8 +468,21 @@ suite("Recette de bout en bout — le circuit agence d'un événement, phase par
   /** L'assistante soumet le BC finalisé ; la DM le valide, le signe et le cachette (mot de passe + code). Rend le BC émis. */
   async function bcSigneParLaDm(itemId: string): Promise<string> {
     await comme("ast");
+    // « ENREGISTRER LE BROUILLON » nomme le geste de SON circuit (recette 01/12/2026) : sur un poste agence, « Soumettre à la
+    // Direction Marketing » — jamais « Valider et envoyer aux Finances », un bouton que l'aperçu d'agence n'a pas.
+    const enregistrer = async () => {
+      const pieceId = (await prisma.adProExecutionPoste.findUniqueOrThrow({ where: { itemId }, select: { agenceDevisId: true } })).agenceDevisId!;
+      const ouvert = await apercuBcPoste(fd({ id: itemId, pieceId }));
+      if (!ouvert.ok) throw new Error(ouvert.error);
+      const r = await modifierApercuBcPoste(formulaireDuComposeur(ouvert.valeurs, { id: itemId, pieceId }));
+      expect(r.ok, `brouillon du BC : ${msg(r)}`).toBe(true);
+      expect(r.message ?? "").not.toMatch(/Valider et envoyer aux Finances/);
+      return r.message ?? "";
+    };
+    expect(await enregistrer()).toMatch(/« Soumettre à la Direction Marketing » sur la carte du poste/);
     const s = await soumettreBcMarketing(fd({ id: itemId }));
     expect(s.ok, `soumission du BC : ${msg(s)}`).toBe(true);
+    expect(await enregistrer(), "soumis, le geste suivant est à la Direction Marketing").toMatch(/déjà soumis à la Direction Marketing/);
     expect((await notifs("dm", { title: "BC à valider, signer et cacheter", link: lienPosteAdPro("EVENT", eventId, itemId) })).length, "la DM est prévenue").toBeGreaterThanOrEqual(1);
     await comme("dm");
     const v = await validerSignerBcMarketing(fd({ id: itemId, lu: "oui", motDePasse: MDP, code: await code("dm") }));

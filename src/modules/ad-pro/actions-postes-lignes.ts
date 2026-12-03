@@ -11,7 +11,7 @@ import { type AdProParent, sansBonDeCommande, noteApresCorrection, refusChangeme
 import { enSerie } from "@/lib/refs";
 import { fdStr, fdCase, type ActionResult } from "@/lib/actions/types";
 import { refusPorteDgDuPoste, lireLaMarcheDuBC, notificationDuCentreBC, REFUS_MARCHE_PRISE, demandesBCDesPostes, devisDesPostes, genererLesBCsDuPoste, phraseBilanGeneration, refusPlafondDuPoste, tiersDuDevis, apercuDuBC, composerApercuDuBC, lignesDuBCDuDevis, type ApercuDuBC, type PosteAGenerer } from "@/modules/ad-pro/api";
-import { motifSousLeSeuil } from "@/lib/bons-de-commande/regle";
+import { phraseBrouillonBcEnregistre, suiteDeLaMarcheDuBC } from "./domaine/phrases-bc-poste";
 import { CHEMIN_BC_A_SIGNER } from "@/lib/bons-de-commande/aiguillage";
 import { refusArgentSurPosteStock } from "@/lib/promo/reservations";
 import { Prisma } from "@prisma/client";
@@ -543,9 +543,8 @@ async function traiterLeBCDuPoste(formData: FormData, mode: "APERCU" | "VALIDER"
     revalidate(owner.parent, owner.id);
     revalidatePath(CHEMIN_BC_A_SIGNER);
     if (marche && !marche.sousLeSeuil) revalidatePath("/centre-ad-pro");
-    const suite = marche
-      ? (marche.sousLeSeuil ? ` ${motifSousLeSeuil(marche.seuilBC)}` : " Le centre de validation Ad & Pro les vise avec le poste.")
-      : "";
+    // « Sous le seuil… » UNE fois (recette 01/12/2026) : la réserve du BC émis le dit déjà, la marche ne le répète pas.
+    const suite = suiteDeLaMarcheDuBC(marche, bilan.bcs.map((b) => b.reserve));
     return { ok: true, id, message: `${phraseBilanGeneration(bilan)}${suite}` };
   });
 }
@@ -880,7 +879,12 @@ async function ecrireApercuBcPoste(formData: FormData): Promise<ActionResult> {
     if (changements.length > 0) await inscrireVersionBrouillon({ itemId: id, pieceId, geste: "MODIFIE", auteur: user, changements });
     await audit(user, owner.parent, owner.id, "UPDATE", `Aperçu du bon de commande du poste « ${item.label} » corrigé (devis « ${devis.reference ?? devis.titre} ») — aucun numéro attribué.`);
     revalidate(owner.parent, owner.id);
-    return { ok: true, id, message: "Brouillon enregistré : relisez l'aperçu, puis « Valider et envoyer aux Finances »." };
+    // LE GESTE SUIVANT DÉPEND DU CIRCUIT (recette 01/12/2026) : sur un poste « agence », c'est « Soumettre à la Direction
+    // Marketing », sur la carte — l'aperçu n'y a pas de bouton de validation.
+    const soumis = item.voie === "AGENCE"
+      ? Boolean((await prisma.adProExecutionPoste.findUnique({ where: { itemId: id }, select: { bcSoumisAt: true } }))?.bcSoumisAt)
+      : false;
+    return { ok: true, id, message: phraseBrouillonBcEnregistre({ voie: item.voie, soumis }) };
   });
 }
 
