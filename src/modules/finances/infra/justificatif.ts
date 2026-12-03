@@ -1,4 +1,4 @@
-import type { DocumentCategory, EntityType } from "@prisma/client";
+import type { DocumentCategory, EntityType, LegalDocKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { statutApresJustificatif, type CentralStatus } from "../domaine/authorization";
@@ -50,6 +50,8 @@ export interface FichierJustificatif { documentId: string; nom: string; mime: st
 
 const ABSENT: JustificatifLu = { present: false, nature: null, lieu: null, libelle: "sans justificatif", documentId: null };
 const CATEGORIES_JUSTIFIANTES = Object.keys(NATURE_DE_CATEGORIE) as DocumentCategory[];
+/** Les pièces du registre qui peuvent justifier un paiement : facture, devis (pro forma comprise), BC, contrat. */
+const KINDS_DU_REGISTRE = Object.keys(NATURE_DE_PIECE_LEGAL) as LegalDocKind[];
 /** Les pièces du registre, de celle qui fait foi d'abord : la facture, puis ce qui en tient lieu. */
 const RANG_PIECE_LEGAL: readonly string[] = ["INVOICE", "QUOTE", "PURCHASE_ORDER", "CONTRACT", "AGREEMENT", "AMENDMENT"];
 
@@ -90,10 +92,22 @@ export async function lireJustificatifs(
           select: { id: true, entityType: true, entityId: true, category: true },
         })
       : Promise.resolve([]),
-    prisma.adProItem.findMany({ where: { expenseOrderId: { in: ids } }, select: { id: true, expenseOrderId: true } }),
+    // Le POSTE Ad & Pro qui a émis l'ordre : ses fichiers (plus bas) et SES PIÈCES DU REGISTRE (§118.204) — la pro forma
+    // d'un poste payé en direct, le devis retenu, le BC, la facture. Un devis non retenu, une pièce annulée ne justifient
+    // pas ce paiement (la même lecture d'« annulée » que la carte du poste, `pieces-poste.ts`).
+    prisma.adProItem.findMany({
+      where: { expenseOrderId: { in: ids } },
+      select: {
+        id: true, expenseOrderId: true,
+        pieces: {
+          where: { nonRetenuAt: null, legalDocument: { kind: { in: KINDS_DU_REGISTRE }, status: { not: "CANCELLED" }, cancelledAt: null } },
+          orderBy: { createdAt: "asc" }, select: { legalDocument: { select: { id: true, kind: true } } },
+        },
+      },
+    }),
     prisma.legalDocument.findMany({
       where: {
-        kind: { in: Object.keys(NATURE_DE_PIECE_LEGAL) as never[] }, status: { not: "CANCELLED" },
+        kind: { in: KINDS_DU_REGISTRE }, status: { not: "CANCELLED" },
         OR: [{ expenseOrderId: { in: ids } }, ...fiches.map((f) => ({ sourceType: f.sourceType as EntityType, sourceId: f.sourceId }))],
       },
       select: { id: true, kind: true, expenseOrderId: true, sourceType: true, sourceId: true },
@@ -136,11 +150,13 @@ export async function lireJustificatifs(
     : [];
   for (const p of pieces) for (const o of ordresDuDossier.get(p.requestId) ?? []) poser(o, p.kind as NatureJustificatif, "PIECE_DOSSIER", false, p.documentId);
 
-  // Les fichiers des pièces du registre (Legal) : rattachées à l'ordre ou à sa fiche, ou source de l'ordre. Une ligne de
-  // registre sans fichier ne prouve rien (la règle de `facture-ordre.ts`) ; sauf la source, qui EST le justificatif.
-  const fichiersLegaux = registre.length || sourcesLegal.length
+  // Les fichiers des pièces du registre (Legal) : rattachées à l'ordre, à son poste ou à sa fiche, ou source de l'ordre. Une
+  // ligne de registre sans fichier ne prouve rien (la règle de `facture-ordre.ts`) ; sauf la source, qui EST le justificatif.
+  const piecesDesPostes = postes.flatMap((p) => p.pieces.map((x) => ({ ordreId: p.expenseOrderId as string, id: x.legalDocument.id, kind: x.legalDocument.kind })));
+  const legauxLus = [...new Set([...registre.map((r) => r.id), ...sourcesLegal.map((l) => l.id), ...piecesDesPostes.map((p) => p.id)])];
+  const fichiersLegaux = legauxLus.length
     ? await prisma.document.findMany({
-        where: { entityType: "LEGAL_DOCUMENT", entityId: { in: [...registre.map((r) => r.id), ...sourcesLegal.map((l) => l.id)] } },
+        where: { entityType: "LEGAL_DOCUMENT", entityId: { in: legauxLus } },
         orderBy: { createdAt: "asc" }, select: { id: true, entityId: true },
       })
     : [];
@@ -158,6 +174,16 @@ export async function lireJustificatifs(
     if (fichier && r.expenseOrderId && parId.has(r.expenseOrderId)) poser(r.expenseOrderId, NATURE_DE_PIECE_LEGAL[r.kind], "REGISTRE", false, fichier);
   }
   for (const b of bcsPec) poser(b.expenseOrderId, "INVOICE", "PIECE_SOURCE", false, b.factureDocumentId);
+  // LES PIÈCES DU REGISTRE DU POSTE dont l'ordre est né — la facture d'abord, puis ce qui en tient lieu. La pro forma d'un
+  // poste payé EN DIRECT (« Joindre la proforma et demander le paiement ») est rattachée au POSTE, jamais à l'ordre (seule
+  // une facture l'est) : sans cette lecture, un fichier général de la FICHE (étape 4) passait devant elle — la note de
+  // présentation de la demande pour l'abonnement d'AUT-2026-002 (OD-2026-058), le cahier des charges du stand pour le
+  // sponsoring direct d'un événement (OD-2026-051) — et « Banque & paiements » l'ouvrait comme la pièce du paiement
+  // (recette 03/12/2026). Lues AVANT les fichiers du poste : ce sont les pièces que le circuit tient pour lui.
+  for (const p of [...piecesDesPostes].sort((a, b) => rangLegal(a.kind) - rangLegal(b.kind))) {
+    const fichier = fichierLegal.get(p.id);
+    if (fichier && parId.has(p.ordreId)) poser(p.ordreId, NATURE_DE_PIECE_LEGAL[p.kind], "REGISTRE", false, fichier);
+  }
   const ordreDuPoste = new Map(postes.map((p) => [p.id, p.expenseOrderId as string]));
   if (ordreDuPoste.size) {
     const docsPostes = await prisma.document.findMany({

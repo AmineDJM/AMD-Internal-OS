@@ -11,7 +11,7 @@ import { retirerComptesEtSemis, retirerDocumentsEtContenu } from "@/lib/actions/
 import { getAccess, type SessionUser } from "@/lib/rbac";
 import { natureDe } from "@/lib/espace/aujourdhui";
 import { lignesQuestionsDesFinances } from "@/lib/queries/action-center-questions-finances";
-import { chargerOrdresDesFinances, chargerDossiersDesLignes, chargerTresorerie, rappelerQuestionsSansReponse } from "./api";
+import { chargerOrdresDesFinances, chargerDossiersDesLignes, chargerTresorerie, justificatifsDesOrdres, rappelerQuestionsSansReponse } from "./api";
 import { settleExpenseOrder } from "./actions-depenses";
 import { addPaymentPiece, addPaymentComment } from "./actions-demandes";
 import { ouvrirActualisationSoldes } from "./actions-soldes";
@@ -271,6 +271,75 @@ suite("Banque & paiements — défauts et circuit de la question", () => {
       expect(vues.get(rien)!.justificatif).toBeNull();
     } finally {
       await retirerDocumentsEtContenu({ where: { entityType: "LEGAL_DOCUMENT", entityId: { in: legaux } } }).catch(() => {});
+      await prisma.legalDocument.deleteMany({ where: { id: { in: legaux } } }).catch(() => {});
+    }
+  });
+
+  it("RECETTE 03/12 : le poste payé EN DIRECT sur sa pro forma nomme la pro forma — ni la note de présentation de la demande, ni la facture d'un poste voisin", async () => {
+    // AUT-2026-002 rejoué (OD-2026-058) : la fiche de la demande porte sa NOTE DE PRÉSENTATION (une pièce justificative de la
+    // fiche), un poste voisin est payé sur SA facture, et l'abonnement est payé en direct sur la pro forma déposée sur son
+    // poste — un devis du registre rattaché au POSTE, jamais à l'ordre.
+    const aut = (await prisma.adProOtherRequest.create({ data: { reference: `${TAG}-AUT`, title: `${TAG} autre demande`, requesterId: demandeurId }, select: { id: true } })).id;
+    const legaux: string[] = [];
+    const fichier = (entityType: "LEGAL_DOCUMENT" | "AD_PRO_OTHER" | "EXPENSE_ORDER", entityId: string, nom: string, category: "INVOICE" | "OTHER" | "SUPPORTING_DOC") =>
+      prisma.document.create({ data: { name: `${TAG}-${nom}.pdf`, entityType, entityId, category, confidentiality: "INTERNAL", uploadedById: demandeurId } });
+    const piece = async (nom: string, kind: "QUOTE" | "INVOICE", extra: { expenseOrderId?: string; status?: "CANCELLED" } = {}) => {
+      const l = (await prisma.legalDocument.create({ data: { title: `${TAG} ${nom}`, kind, companyId: societe, sourceType: "AD_PRO_OTHER", sourceId: aut, ...extra }, select: { id: true } })).id;
+      legaux.push(l);
+      await fichier("LEGAL_DOCUMENT", l, nom, kind === "INVOICE" ? "INVOICE" : "OTHER");
+      return l;
+    };
+    const ne = async (cle: string) => (ordres[cle] = (await prisma.expenseOrder.create({
+      data: {
+        reference: `${TAG}-${cle}`, label: `${TAG} ${cle}`, amount: 285_600, companyId: societe, status: "PENDING", centralStatus: "APPROVED",
+        requestedById: demandeurId, sourceType: "AD_PRO_OTHER", sourceId: aut,
+      },
+      select: { id: true },
+    })).id);
+    /** Le poste qui a émis l'ordre `cle`, et les pièces du registre qui lui sont rattachées (§118.204). */
+    const poste = async (cle: string, liens: { legalDocumentId: string; nature: "DEVIS" | "FACTURE"; nonRetenuAt?: Date }[]) => {
+      const itemId = (await prisma.adProItem.create({ data: { otherRequestId: aut, kind: "OTHER", label: `${TAG} ${cle}`, expenseOrderId: ordres[cle] }, select: { id: true } })).id;
+      for (const l of liens) await prisma.adProItemPiece.create({ data: { itemId, ...l } });
+    };
+    try {
+      await fichier("AD_PRO_OTHER", aut, "note-de-presentation", "SUPPORTING_DOC");
+      await ne("voisin");
+      await poste("voisin", [{ legalDocumentId: await piece("facture-voisine", "INVOICE", { expenseOrderId: ordres.voisin }), nature: "FACTURE" }]);
+      // L'abonnement : la pro forma, et rien d'autre — c'est elle que la ligne nomme.
+      await ne("abonnement");
+      await poste("abonnement", [{ legalDocumentId: await piece("proforma-abonnement", "QUOTE"), nature: "DEVIS" }]);
+      // L'ORDRE DE LECTURE autour d'elle : une facture rattachée à l'ordre, et un fichier joint à l'ordre, passent avant ;
+      // un devis non retenu et une pro forma annulée ne sont jamais la pièce du paiement.
+      await ne("avecFacture");
+      await poste("avecFacture", [
+        { legalDocumentId: await piece("proforma-2", "QUOTE"), nature: "DEVIS" },
+        { legalDocumentId: await piece("facture-2", "INVOICE", { expenseOrderId: ordres.avecFacture }), nature: "FACTURE" },
+      ]);
+      await ne("jointe");
+      await poste("jointe", [{ legalDocumentId: await piece("proforma-3", "QUOTE"), nature: "DEVIS" }]);
+      await fichier("EXPENSE_ORDER", ordres.jointe, "piece-de-l-ordre", "INVOICE");
+      await ne("nonRetenu");
+      await poste("nonRetenu", [{ legalDocumentId: await piece("devis-non-retenu", "QUOTE"), nature: "DEVIS", nonRetenuAt: new Date() }]);
+      await ne("annulee");
+      await poste("annulee", [{ legalDocumentId: await piece("proforma-annulee", "QUOTE", { status: "CANCELLED" }), nature: "DEVIS" }]);
+
+      const cles = ["voisin", "abonnement", "avecFacture", "jointe", "nonRetenu", "annulee"];
+      const vues = await chargerDossiersDesLignes(cles.map((c) => ({ id: ordres[c], beneficiary: null, sourceType: "AD_PRO_OTHER", sourceId: aut })));
+      const nomme = (cle: string) => vues.get(ordres[cle])!.justificatif?.nom;
+      expect(nomme("abonnement")).toBe(`${TAG}-proforma-abonnement.pdf`);
+      expect(vues.get(ordres.abonnement)!.justification).toBe(`Devis — ${TAG}-proforma-abonnement.pdf`);
+      expect(vues.get(ordres.abonnement)!.autresPieces).toEqual([]);
+      expect((await justificatifsDesOrdres([ordres.abonnement])).get(ordres.abonnement)).toMatchObject({ present: true, libelle: "devis — registre Legal" });
+      expect(nomme("voisin")).toBe(`${TAG}-facture-voisine.pdf`);
+      expect(nomme("avecFacture")).toBe(`${TAG}-facture-2.pdf`);
+      expect(nomme("jointe")).toBe(`${TAG}-piece-de-l-ordre.pdf`);
+      expect(nomme("nonRetenu")).not.toBe(`${TAG}-devis-non-retenu.pdf`);
+      expect(nomme("annulee")).not.toBe(`${TAG}-proforma-annulee.pdf`);
+    } finally {
+      await prisma.adProOtherRequest.deleteMany({ where: { id: aut } }).catch(() => {}); // ses postes et leurs liens partent en cascade
+      await retirerDocumentsEtContenu({
+        where: { OR: [{ entityType: "LEGAL_DOCUMENT", entityId: { in: legaux } }, { entityType: "AD_PRO_OTHER", entityId: aut }, { entityType: "EXPENSE_ORDER", entityId: { in: ordres.jointe ? [ordres.jointe] : [] } }] },
+      }).catch(() => {});
       await prisma.legalDocument.deleteMany({ where: { id: { in: legaux } } }).catch(() => {});
     }
   });
