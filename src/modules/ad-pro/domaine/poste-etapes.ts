@@ -1,7 +1,7 @@
 import type { AdProItemKind, AdProItemOrderStage, AdProItemStatus } from "@prisma/client";
 import type { EtapeBC } from "@/lib/bons-de-commande/regle";
-import type { DroitsValidation } from "./validation-poste";
-// Seul import de valeur : un module PUR, sûr pour le navigateur — la règle des fiches par personne
+import { AUTRE_DIRECTION_MARKETING, type DroitsValidation } from "./validation-poste";
+// Imports de valeur : des modules PURS, sûrs pour le navigateur — la règle des fiches par personne
 // tient en un endroit, lu par l'action et par la carte (Direction, 06/10).
 import { refusFichesPersonnes } from "./hebergements";
 import type { EtatPorteDg } from "@/lib/seuils/porte-dg-total";
@@ -390,8 +390,10 @@ const ATTENTE_BC: Partial<Record<EtapeBC, string>> = {
 export function prochainPas(p: FaitsPoste, r: RegardPoste): ProchainPas {
   const editer = r.canEdit && !r.fige;
   const arbitrer = r.canAllocate && !r.fige;
-  const droits = r.validation ?? { operations: false, marketing: false };
-  const qui2 = "la Direction Marketing";
+  const droits: DroitsValidation = r.validation ?? { operations: false, marketing: false };
+  // SA PROPRE DEMANDE (recette 03/12/2026) : la Direction Marketing qui l'a déposée n'en accepte pas les postes — on lui dit
+  // qui le fait à sa place, au lieu de « chez la Direction Marketing », elle-même.
+  const qui2 = droits.marketingSurSaDemande ? AUTRE_DIRECTION_MARKETING : "la Direction Marketing";
 
   // LE MATÉRIEL DU STOCK (§118.167) suit un ACCORD unique — soumettre, décider —, mais pas la suite
   // de l'argent : ni budget, ni bon de commande, ni paiement. Une fois accordé, son bloc le confirme.
@@ -449,7 +451,7 @@ export function prochainPas(p: FaitsPoste, r: RegardPoste): ProchainPas {
   if (p.status === "PENDING") {
     return droits.marketing && !r.fige
       ? { geste: { cle: "DECIDER", libelle: "Valider le poste (montant)" }, attente: null }
-      : { geste: null, attente: `En attente — chez ${qui2} (montant et budget).` };
+      : { geste: null, attente: `En attente — chez ${qui2} (montant et budget)${droits.marketingSurSaDemande ? " : on n'accepte pas les postes de sa propre demande" : ""}.` };
   }
 
   // ── ACCORDÉ ────────────────────────────────────────────────────────────────────────────
@@ -539,6 +541,8 @@ const capitale = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Ce que les autres lisent tant que le budget n'est pas choisi (recette 24/11/2026). */
 export const ATTENTE_BUDGET = "En attente — la Direction Marketing choisit le budget.";
+/** … et la Direction Marketing sur SA demande, dont elle ne choisit pas le budget (recette 03/12/2026). */
+export const ATTENTE_BUDGET_SA_DEMANDE = `En attente — ${AUTRE_DIRECTION_MARKETING} choisit le budget.`;
 
 /**
  * LE BUDGET, EN PARALLÈLE DU BC (recette 24/11/2026) — la Direction Marketing valide le poste (le montant), puis choisit son
@@ -549,10 +553,10 @@ export const ATTENTE_BUDGET = "En attente — la Direction Marketing choisit le 
  */
 export function pasBudget(p: Pick<FaitsPoste, "kind" | "status" | "budgetCategoryId" | "expenseOrderId">, r: RegardPoste): ProchainPas | null {
   if (p.kind === "STOCK_MATERIAL" || p.status !== "APPROVED" || p.budgetCategoryId || p.expenseOrderId) return null;
-  const droits = r.validation ?? { operations: false, marketing: false };
+  const droits: DroitsValidation = r.validation ?? { operations: false, marketing: false };
   return droits.marketing && !r.fige
     ? { geste: { cle: "BUDGET", libelle: "Choisir le budget" }, attente: null }
-    : { geste: null, attente: ATTENTE_BUDGET };
+    : { geste: null, attente: droits.marketingSurSaDemande ? ATTENTE_BUDGET_SA_DEMANDE : ATTENTE_BUDGET };
 }
 
 /**

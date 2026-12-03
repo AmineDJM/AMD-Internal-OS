@@ -10,7 +10,7 @@ import { reporterLesPostesDeclares, signalerPostesALaDeclaration, ouvrirDeclarat
 import { toNumber } from "@/lib/utils";
 import { moneyEntityOf } from "@/lib/company";
 import { notifyUser, notifyRoles, notifyModule } from "@/lib/notify";
-import { canSubmitItem, canRequestPurchaseOrder, canRemoveItem, budgetKindLocked, ITEM_KINDS, ITEM_KIND_LABELS, PIECE_SECRETARIAT, NATURES_PIECE_SECRETARIAT, peutDemanderPiece, titrePiece, TITRE_BC_A_ETABLIR, type NaturePieceSecretariat, siegeAuCentreAdPro, REFUS_BC_CENTRE_AD_PRO, lireRepartition, ecrireRepartition, sansBonDeCommande, justificatifDirectMinuscule, VERSEMENT_SANS_BC, nomComplet, porteDesVoyageurs, refusChangementNatureFiches, gesteVisaPoste, memePrestataire, opsFranchiALaSoumission, libelleTemps } from "@/modules/ad-pro/partage";
+import { canSubmitItem, canRequestPurchaseOrder, canRemoveItem, budgetKindLocked, ITEM_KINDS, ITEM_KIND_LABELS, PIECE_SECRETARIAT, NATURES_PIECE_SECRETARIAT, peutDemanderPiece, titrePiece, TITRE_BC_A_ETABLIR, type NaturePieceSecretariat, siegeAuCentreAdPro, REFUS_BC_CENTRE_AD_PRO, lireRepartition, ecrireRepartition, sansBonDeCommande, justificatifDirectMinuscule, VERSEMENT_SANS_BC, nomComplet, porteDesVoyageurs, refusChangementNatureFiches, gesteVisaPoste, memePrestataire, opsFranchiALaSoumission, libelleTemps, attenteDuTemps } from "@/modules/ad-pro/partage";
 import { createWithRetry, referenceDeSerie } from "@/lib/refs";
 import { fdStr, fdNum, type ActionResult } from "@/lib/actions/types";
 import { refusPorteDgDuPoste, signalerPorteDgSiBesoin, lireLaMarcheDuBC, notificationDuCentreBC, REFUS_MARCHE_PRISE, assistantesDeDirection, demandesBCDesPostes, creerPosteEtFiches, lireFichesDuFormulaire, bcEtablisDuPoste, refusCategoriePourLaDemande } from "@/modules/ad-pro/api";
@@ -585,7 +585,7 @@ export async function submitAdProItem(_prev: ActionResult | undefined, formData:
   await prevenirLeTemps(temps, demandeur, "Poste à valider", corps, lien);
   await audit(user, owner.parent, owner.id, "UPDATE", `Poste « ${item.label} » soumis — en attente de ${libelleTemps(temps, demandeur)}.`);
   revalidate(owner.parent, owner.id);
-  return { ok: true, id, message: `Poste soumis — en attente de ${libelleTemps(temps, demandeur)}.` };
+  return { ok: true, id, message: `Poste soumis — ${attenteDuTemps(temps, user, demandeur)}.` };
 }
 
 /** Choix du BUDGET qui portera un poste accordé (catégorie d'enveloppe) — « comme d'habitude ». */

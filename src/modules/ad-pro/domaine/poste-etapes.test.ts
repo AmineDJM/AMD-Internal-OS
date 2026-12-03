@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { lireSources } from "@/platform/source";
-import { faitsDuPoste, etapesDuPoste, prochainPas, pasBudget, budgetAffiche, ATTENTE_BUDGET, facturePourPayer, grouperParRepartition, resumeRepartition, toutEstFacture, LIBELLE_JUSTIFICATIF_DIRECT, justificatifDirect, caseDuGeste, caseAOuvrir, type FaitsPoste, type RegardPoste } from "./poste-etapes";
+import { faitsDuPoste, etapesDuPoste, prochainPas, pasBudget, budgetAffiche, ATTENTE_BUDGET, ATTENTE_BUDGET_SA_DEMANDE, facturePourPayer, grouperParRepartition, resumeRepartition, toutEstFacture, LIBELLE_JUSTIFICATIF_DIRECT, justificatifDirect, caseDuGeste, caseAOuvrir, type FaitsPoste, type RegardPoste } from "./poste-etapes";
 
 /**
  * LE GESTE SUIVANT D'UN POSTE (§118.175, §118.204) — un seul, ou ce qu'on attend et de qui.
@@ -92,6 +92,28 @@ describe("le geste suivant d'un poste", () => {
     expect(pasBudget(poste({ status: "APPROVED", amountGranted: 120_000 }), regard({ secondTempsParOperations: true })))
       .toEqual({ geste: null, attente: ATTENTE_BUDGET });
     expect(ATTENTE_BUDGET).toBe("En attente — la Direction Marketing choisit le budget.");
+  });
+
+  // RECETTE 03/12/2026 — AUT-2026-005, déposée par Assia (seule Direction Marketing en production) : son poste lui disait
+  // « En attente — chez la Direction Marketing (montant et budget). », sans bouton — elle-même. On n'accepte pas les postes de
+  // sa propre demande (`peutTenir`) : la phrase nomme qui le fait à sa place.
+  it("LA DIRECTION MARKETING SUR SA PROPRE DEMANDE : la phrase nomme un autre membre de la Direction Marketing ou le Super Admin", () => {
+    const sienne = regard({ canEdit: true, canAllocate: true, validation: { operations: false, marketing: false, marketingSurSaDemande: true } });
+    const p = poste({ status: "PENDING", amountEstimated: 285_600 });
+    expect(prochainPas(p, sienne)).toEqual({
+      geste: null,
+      attente: "En attente — chez un autre membre de la Direction Marketing ou le Super Admin (montant et budget) : on n'accepte pas les postes de sa propre demande.",
+    });
+    // Accordé : le budget, lui aussi, se choisit par un autre.
+    const accorde = poste({ status: "APPROVED", amountGranted: 285_600 });
+    expect(pasBudget(accorde, sienne)).toEqual({ geste: null, attente: ATTENTE_BUDGET_SA_DEMANDE });
+    expect(ATTENTE_BUDGET_SA_DEMANDE).toBe("En attente — un autre membre de la Direction Marketing ou le Super Admin choisit le budget.");
+    expect(prochainPas(poste({ status: "APPROVED", amountGranted: null }), sienne).attente).toBe("Un autre membre de la Direction Marketing ou le Super Admin affecte le montant accordé à ce poste.");
+    expect(prochainPas(poste({ kind: "INDIRECT_SUPPORT", status: "PENDING" }), sienne).attente)
+      .toBe("En attente — un autre membre de la Direction Marketing ou le Super Admin répartit ce sponsoring indirect par nature, puis accorde chaque poste.");
+    // Le TÉMOIN : tout autre regard garde « chez la Direction Marketing », mot pour mot.
+    expect(prochainPas(p, DEMANDEUR).attente).toBe("En attente — chez la Direction Marketing (montant et budget).");
+    expect(pasBudget(accorde, DEMANDEUR)?.attente).toBe(ATTENTE_BUDGET);
   });
 
   it("la frise d'un poste n'a plus d'étape « Direction des opérations » : « Direction Marketing » est EN COURS dès la soumission", () => {

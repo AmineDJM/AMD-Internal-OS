@@ -92,12 +92,41 @@ export function libelleTemps(temps: TempsValidation, _demandeur: Porteur | null)
   return temps === "OPERATIONS" ? "le Directeur des opérations" : "la Direction Marketing (montant et budget)";
 }
 
+/**
+ * LA DIRECTION MARKETING SUR SA PROPRE DEMANDE (recette 03/12/2026) — la personne porte le rôle qui accepte les postes, mais la
+ * demande est la sienne : elle n'en accepte pas les postes (`peutTenir`). Sa carte lui disait « En attente — chez la Direction
+ * Marketing », sans bouton : elle-même. Ce sont un AUTRE membre de la Direction Marketing, ou le Super Admin, qui les acceptent
+ * (le Super Admin seul quand elle est la seule à porter ce rôle). Jamais vrai du Super Admin, qui accepte partout.
+ */
+export function estMarketingSurSaDemande(personne: Porteur, demandeur: Porteur | null): boolean {
+  return peutTenir("MARKETING", personne, null) && !peutTenir("MARKETING", personne, demandeur);
+}
+
+/** Qui accepte ses postes — et choisit leur budget — à sa place : la phrase d'attente de sa carte (`prochainPas`, `pasBudget`). */
+export const AUTRE_DIRECTION_MARKETING = "un autre membre de la Direction Marketing ou le Super Admin";
+
+/**
+ * « En attente de … » — ce que lit la personne qui SOUMET un poste (`submitAdProItem`). La Direction Marketing qui soumet un
+ * poste de sa propre demande ne l'attend pas d'elle-même : un autre membre de la Direction Marketing, ou le Super Admin.
+ */
+export function attenteDuTemps(temps: TempsValidation, personne: Porteur, demandeur: Porteur | null): string {
+  return temps === "MARKETING" && estMarketingSurSaDemande(personne, demandeur)
+    ? "en attente d'un autre membre de la Direction Marketing ou du Super Admin (montant et budget) : on n'accepte pas les postes de sa propre demande"
+    : `en attente de ${libelleTemps(temps, demandeur)}`;
+}
+
 /** Ce que la personne qui regarde peut trancher sur les postes d'une demande — calculé au serveur. */
 export interface DroitsValidation {
   operations: boolean;
   marketing: boolean;
+  /** Elle porte la Direction Marketing, mais la demande est la sienne (`estMarketingSurSaDemande`). Absent : non. */
+  marketingSurSaDemande?: boolean;
 }
 
 export function droitsValidation(personne: Porteur, demandeur: Porteur | null): DroitsValidation {
-  return { operations: peutTenir("OPERATIONS", personne, demandeur), marketing: peutTenir("MARKETING", personne, demandeur) };
+  return {
+    operations: peutTenir("OPERATIONS", personne, demandeur),
+    marketing: peutTenir("MARKETING", personne, demandeur),
+    marketingSurSaDemande: estMarketingSurSaDemande(personne, demandeur),
+  };
 }
