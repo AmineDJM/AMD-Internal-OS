@@ -579,6 +579,28 @@ export function budgetAffiche(
  */
 const gesteGenerer = (n: number): Geste => ({ cle: "GENERER_BC", libelle: n > 1 ? `Vérifier et valider les BC (${n})` : "Vérifier et valider le BC" });
 
+/** Les cases de la chaîne des pièces où un geste se fait (« Pièces du poste »). */
+export type CaseDeGeste = "bc" | "paiement";
+
+/**
+ * LA CASE OÙ VIT UN GESTE — « Vérifier et valider le BC » dans la case « Bon de commande », « Demander le paiement » (facture
+ * déjà là) dans la case « Paiement » : ces gestes n'ont pas de bouton en tête de carte, ils mènent à leur case. `null` : le
+ * geste a son bouton (ou il n'y a pas de geste).
+ */
+export function caseDuGeste(cle: CleGeste | null | undefined): CaseDeGeste | null {
+  return cle === "GENERER_BC" ? "bc" : cle === "PAIEMENT_A_DEMANDER" ? "paiement" : null;
+}
+
+/**
+ * LE GESTE QUI NAÎT D'UN AUTRE Y CONDUIT (recette 01/12/2026) — la case à ouvrir quand le prochain geste CHANGE : « Tout valider
+ * (2) » fait naître « Vérifier et valider le BC », et la chaîne des pièces restait sur l'onglet ouvert à la main pour valider
+ * les lignes (« Devis ») ; le nouveau geste ne se voyait qu'après F5, qui rouvre la chaîne sur l'étape en cours. Rien quand le
+ * geste ne change pas (un simple rafraîchissement ne déplace pas la carte), ni pour un geste qui a son bouton.
+ */
+export function caseAOuvrir(avant: CleGeste | null, apres: CleGeste | null): CaseDeGeste | null {
+  return avant === apres ? null : caseDuGeste(apres);
+}
+
 /**
  * LES POSTES REGROUPÉS PAR RÉPARTITION — dans l'ordre où ils apparaissent. Un poste né d'une
  * répartition rejoint le groupe de ses frères, même si d'autres postes ont été ajoutés entre eux :

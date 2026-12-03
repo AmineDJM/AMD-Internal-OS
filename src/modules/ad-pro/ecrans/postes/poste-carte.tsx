@@ -18,7 +18,7 @@ import { ChampReference } from "@/components/references/champ-reference";
 import { deleteDocument } from "@/lib/actions/document-actions";
 import { decideDocumentRequest } from "@/lib/actions/document-request-actions";
 import { NATURES_PIECE_SECRETARIAT, PIECE_SECRETARIAT, peutDemanderPiece, type NaturePieceSecretariat } from "../../domaine/pieces-secretariat";
-import { etapesDuPoste, prochainPas, pasBudget, budgetAffiche, faitsDuPoste, sansBonDeCommande, justificatifDirect, type CleGeste, type EtatEtape, type RegardPoste } from "../../domaine/poste-etapes";
+import { etapesDuPoste, prochainPas, pasBudget, budgetAffiche, faitsDuPoste, sansBonDeCommande, justificatifDirect, caseDuGeste, caseAOuvrir, type CleGeste, type EtatEtape, type RegardPoste } from "../../domaine/poste-etapes";
 import { porteDesVoyageurs, voyageursAttendentLeRegard } from "../../domaine/voyageurs";
 import { porteDesHebergements } from "../../domaine/hebergements";
 import { DocumentUpload } from "@/components/documents/document-upload";
@@ -165,11 +165,22 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
     }
     if (cle === "SOUMETTRE") void run(`submit:${item.id}`, () => submitAdProItem(undefined, fdOf()), "Poste soumis pour validation.");
     // « Vérifier et valider le BC » (Direction, 11/2026) : le BC est né avec la validation des lignes — le geste ouvre la
-    // case « Bon de commande », où il se télécharge et où sa version signée se dépose.
-    if (cle === "GENERER_BC") ouvrirPieces("bc");
-    // « Demander le paiement » (la facture est là, recette du 23/11/2026) : la case « Paiement » porte la demande.
-    if (cle === "PAIEMENT_A_DEMANDER") ouvrirPieces("paiement");
+    // case « Bon de commande », où il se télécharge et où sa version signée se dépose. « Demander le paiement » (la facture
+    // est là, recette du 23/11/2026) : la case « Paiement » porte la demande.
+    const cas = caseDuGeste(cle);
+    if (cas) ouvrirPieces(cas);
   };
+  // LE GESTE QUI NAÎT D'UN AUTRE Y CONDUIT (recette 01/12/2026) — un geste de case qui APPARAÎT après un rafraîchissement
+  // (« Tout valider (2) » → « Vérifier et valider le BC ») mène à sa case comme son clic : la chaîne restait sur l'onglet
+  // « Devis », et le geste ne se voyait qu'après F5 (`caseAOuvrir`). Jamais au premier rendu.
+  const gesteDuPas = agence ? null : pas.geste?.cle ?? null;
+  const gesteAvant = React.useRef(gesteDuPas);
+  React.useEffect(() => {
+    const cas = caseAOuvrir(gesteAvant.current, gesteDuPas);
+    gesteAvant.current = gesteDuPas;
+    if (cas) ouvrirPieces(cas);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seul le changement de geste compte (`ouvrirPieces` change à chaque rendu)
+  }, [gesteDuPas]);
 
   // ── LE MENU « ⋯ » — ce qui ne crie pas, mais reste là. Chaque entrée n'apparaît que si
   //    l'action l'acceptera : un geste offert puis refusé est une fausse promesse (§118.83).

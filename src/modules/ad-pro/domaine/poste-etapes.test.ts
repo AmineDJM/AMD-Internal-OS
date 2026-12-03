@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { lireSources } from "@/platform/source";
-import { faitsDuPoste, etapesDuPoste, prochainPas, pasBudget, budgetAffiche, ATTENTE_BUDGET, facturePourPayer, grouperParRepartition, resumeRepartition, toutEstFacture, LIBELLE_JUSTIFICATIF_DIRECT, justificatifDirect, type FaitsPoste, type RegardPoste } from "./poste-etapes";
+import { faitsDuPoste, etapesDuPoste, prochainPas, pasBudget, budgetAffiche, ATTENTE_BUDGET, facturePourPayer, grouperParRepartition, resumeRepartition, toutEstFacture, LIBELLE_JUSTIFICATIF_DIRECT, justificatifDirect, caseDuGeste, caseAOuvrir, type FaitsPoste, type RegardPoste } from "./poste-etapes";
 
 /**
  * LE GESTE SUIVANT D'UN POSTE (§118.175, §118.204) — un seul, ou ce qu'on attend et de qui.
@@ -295,6 +295,24 @@ describe("le geste suivant d'un poste", () => {
     expect(prochainPas(avec(2, { orderStage: "DIRECTION_OK", demandeBC: { etat: "DEPOSE" as const } }), DEMANDEUR).geste?.cle).not.toBe("GENERER_BC");
     // Un poste dont la marche est prise par une génération (« demandé », sans demande chez l'assistante) : la suite se génère encore.
     expect(prochainPas(avec(1, { orderStage: "DIRECTION_OK" }), DEMANDEUR).geste?.cle).toBe("GENERER_BC");
+  });
+
+  // RECETTE 01/12/2026 — après « Tout valider (2) », « Vérifier et valider le BC » ne se voyait qu'après F5 : le geste n'a pas de
+  // bouton en tête de carte, et la chaîne des pièces restait sur l'onglet « Devis » ouvert pour valider les lignes.
+  it("LE GESTE QUI NAÎT D'UN AUTRE Y CONDUIT : un geste de case qui apparaît ouvre sa case ; un rafraîchissement sans changement ne déplace rien", () => {
+    expect(caseDuGeste("GENERER_BC")).toBe("bc");
+    expect(caseDuGeste("PAIEMENT_A_DEMANDER")).toBe("paiement");
+    for (const cle of ["DEMANDER_BC", "DEMANDER_PAIEMENT", "SOUMETTRE", "BUDGET"] as const) expect(caseDuGeste(cle), cle).toBeNull();
+    expect(caseDuGeste(null)).toBeNull();
+    // La validation des lignes fait naître le BC à vérifier : la carte va à la case « Bon de commande ».
+    expect(caseAOuvrir("DEMANDER_BC", "GENERER_BC")).toBe("bc");
+    expect(caseAOuvrir(null, "GENERER_BC")).toBe("bc");
+    expect(caseAOuvrir("GENERER_BC", "PAIEMENT_A_DEMANDER")).toBe("paiement");
+    // Le même geste après un rafraîchissement : la personne reste où elle est.
+    expect(caseAOuvrir("GENERER_BC", "GENERER_BC")).toBeNull();
+    // Un geste qui a son bouton, ou plus de geste : rien ne s'ouvre.
+    expect(caseAOuvrir("GENERER_BC", "DEMANDER_BC")).toBeNull();
+    expect(caseAOuvrir("GENERER_BC", null)).toBeNull();
   });
 
   it("un sponsoring DIRECT se paie sur facture, sans BC — et jamais avant que l'opération soit accordée", () => {
