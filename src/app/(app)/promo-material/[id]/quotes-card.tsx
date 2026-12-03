@@ -294,7 +294,7 @@ function EditeurDevis({ id, devis, articles, parties, canCreateContact, onDone }
         {appliquee && lecture && <input type="hidden" name="lectureId" value={lecture.lectureId} />}
         <div className="sm:col-span-2">
           <Label>Fournisseur (annuaire) *</Label>
-          <div className="mt-1"><PartyPicker key={`fournisseur-${fournisseur.cle}`} name="supplierId" arity={1} options={parties} canCreate={canCreateContact} defaultValue={fournisseur.ids} placeholder="Choisir l'agence ou le partenaire" /></div>
+          <div className="mt-1"><PartyPicker key={`fournisseur-${fournisseur.cle}`} name="supplierId" arity={1} options={parties} canCreate={canCreateContact} identiteFiscale defaultValue={fournisseur.ids} placeholder="Choisir l'agence ou le partenaire" /></div>
         </div>
         <div><Label htmlFor={`dv-ref-${devis?.id ?? "n"}`}>N° du devis</Label><Input id={`dv-ref-${devis?.id ?? "n"}`} name="reference" value={entete.reference} onChange={(e) => majEntete("reference", e.target.value)} placeholder="26/0576" /></div>
         <div><Label htmlFor={`dv-date-${devis?.id ?? "n"}`}>Date du devis</Label><Input id={`dv-date-${devis?.id ?? "n"}`} name="quoteDate" type="date" value={entete.quoteDate} onChange={(e) => majEntete("quoteDate", e.target.value)} /></div>
@@ -497,7 +497,7 @@ export function PromoQuotesCard({
                     action={(f: FormData) => { f.set("promoMaterialId", id); f.set("documentId", d.id); run(() => rangerDevisPromo(f)); }}
                   >
                     <div className="w-full min-w-0 sm:w-auto sm:min-w-[14rem] sm:flex-1">
-                      <PartyPicker name="supplierId" arity={1} options={parties} canCreate={canCreateContact} placeholder="L'agence ou le partenaire de ce devis" />
+                      <PartyPicker name="supplierId" arity={1} options={parties} canCreate={canCreateContact} identiteFiscale placeholder="L'agence ou le partenaire de ce devis" />
                     </div>
                     <Button type="submit" size="sm" className={`w-full sm:w-auto ${aLaLigne}`} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Ranger comme devis de cette agence</Button>
                   </form>

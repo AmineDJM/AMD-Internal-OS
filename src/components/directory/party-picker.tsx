@@ -67,7 +67,7 @@ export interface PartiesProposees {
 }
 
 export function PartyPicker({
-  name, options, defaultValue = [], arity = "many", canCreate = false, placeholder, propose, signalerVidage = false,
+  name, options, defaultValue = [], arity = "many", canCreate = false, placeholder, propose, signalerVidage = false, identiteFiscale = false,
 }: {
   /** Le nom du champ : le serveur lit `formData.getAll(name)`. */
   name: string;
@@ -89,6 +89,12 @@ export function PartyPicker({
    * le dit au serveur, qui efface alors. Opt-in : seuls les écrans qui fusionnent le lisent.
    */
   signalerVidage?: boolean;
+  /**
+   * « CRÉER UN CONTACT » DEMANDE AUSSI LE NIF, LE RC ET L'ADRESSE — facultatifs. Pour un FOURNISSEUR dont la plateforme
+   * imprimera le bon de commande : ces trois lignes vont sur le BC, et un fournisseur créé d'ici sans elles donnait un
+   * BC qui ne les portait pas (recette 01/12/2026). Opt-in : un expéditeur de courrier n'en a que faire.
+   */
+  identiteFiscale?: boolean;
 }) {
   const [connus, setConnus] = React.useState<PartyOption[]>(options ?? []);
   const [creationPermise, setCreationPermise] = React.useState(canCreate);
@@ -235,6 +241,7 @@ export function PartyPicker({
           }}
           nomPropose={q || propose?.contact?.nom || ""}
           lu={q ? null : propose?.contact ?? null}
+          identiteFiscale={identiteFiscale}
         />
       )}
     </div>
@@ -272,14 +279,17 @@ function FicheContact({ p }: { p: PartyOption }) {
  *
  * Volontairement COURTE : seul le nom est obligatoire, le reste se complète dans l'annuaire.
  * Exiger le RC et le NIF au moment où l'on saisit un contrat ferait renoncer — et l'on
- * réécrirait le nom à la main.
+ * réécrirait le nom à la main. PROPOSÉS (jamais exigés) quand une pièce les a lus, ou quand
+ * l'appelant le demande (`identiteFiscale`) : le fournisseur d'un bon de commande.
  */
 export function CreerContact({
-  onClose, onCreated, nomPropose, lu,
+  onClose, onCreated, nomPropose, lu, identiteFiscale = false,
 }: {
   onClose: () => void; onCreated: (p: PartyOption) => void; nomPropose: string;
   /** Ce que la lecture d'une pièce a lu de cette partie — proposé, modifiable, jamais créé d'office. */
   lu?: ContactPropose | null;
+  /** Proposer le NIF, le RC et l'adresse même sans lecture — facultatifs (voir `PartyPicker`). */
+  identiteFiscale?: boolean;
 }) {
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
@@ -331,9 +341,11 @@ export function CreerContact({
           <Champ id="pp-email" label="E-mail" value={v.email} onChange={set("email")} type="email" />
           <Champ id="pp-phone" label="Téléphone" value={v.phone} onChange={set("phone")} type="tel" />
         </div>
-        {lu && (
-          <div className="grid grid-cols-1 gap-3 rounded-lg bg-luna-soft p-2.5 sm:grid-cols-2">
-            <p className="text-xs text-muted-foreground sm:col-span-2">Lu sur la pièce — vérifiez avant de créer.</p>
+        {(lu || identiteFiscale) && (
+          <div className={cn("grid grid-cols-1 gap-3 rounded-lg p-2.5 sm:grid-cols-2", lu ? "bg-luna-soft" : "bg-secondary/40")}>
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              {lu ? "Lu sur la pièce — vérifiez avant de créer." : "Facultatifs — ils figureront sur les bons de commande de ce fournisseur."}
+            </p>
             <Champ id="pp-nif" label="NIF" value={v.nif} onChange={set("nif")} />
             <Champ id="pp-rc" label="RC" value={v.rc} onChange={set("rc")} />
             <div className="sm:col-span-2">
