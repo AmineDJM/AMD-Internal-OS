@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { clausePanelDuKam, getAccess, scopeMedicalDoctors, type SessionUser } from "@/lib/rbac";
 import { canAccessEntity } from "@/lib/entity-access";
-import { loadPanelPlanifiable } from "@/lib/queries/tour-schedule";
+import { loadPanelPlanifiable } from "@/modules/visite-medicale/api";
 import { loadMyFieldDay } from "@/lib/queries/my-field-day";
 import { loadCockpit } from "@/lib/queries/sfe-cockpit";
 import { getTeamMemberKpis } from "@/lib/queries/team-kpis";

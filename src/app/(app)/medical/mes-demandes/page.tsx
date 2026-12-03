@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { requireModule } from "@/lib/session";
 import { userCan } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
-import { aiguillerVisite } from "@/lib/queries/aiguillage-visite";
+import { aiguillerVisite } from "@/modules/visite-medicale/api";
 import { lienMaDemandeRh } from "@/lib/chemins/rh";
 import { etapesDemandeRh, etapesPriseEnCharge, type Etape } from "@/lib/sfe/mes-demandes";
 import { PageHeader } from "@/components/shared/page-header";

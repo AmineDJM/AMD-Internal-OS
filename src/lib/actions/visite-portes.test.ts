@@ -14,7 +14,7 @@ import { createVisit, updateVisit } from "./medical-actions";
 import { ajouterVisiteImprevue } from "@/modules/visite-medicale/actions-visites";
 import { fdDate } from "./types";
 import { refusVisiteHorsDelai } from "@/modules/visite-medicale/partage";
-import { produitsDeLaBu, refusProduitsHorsBu } from "@/lib/sfe/produits-bu";
+import { produitsDeLaBu, refusProduitsHorsBu } from "@/modules/visite-medicale/api";
 
 let dbOk = false;
 try { await prisma.$queryRaw`SELECT 1`; dbOk = true; } catch { dbOk = false; }

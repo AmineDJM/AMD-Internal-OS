@@ -55,7 +55,7 @@ export {
 // LE RÉGLAGE EN VIGUEUR — le même lecteur que l'action et les écrans (§118.5) : sans lui, l'op
 // « open_tour_plan » forçait MONTH quand la phrase ne nommait pas de maille, et Adam ouvrait un
 // plan mensuel dans une entreprise réglée au trimestre.
-export { lireReglageTournee } from "@/lib/sfe/tournee-reglage";
+export { lireReglageTournee } from "@/modules/visite-medicale/api";
 
 // ── LES ÉCRITURES ─────────────────────────────────────────────────────────────────────────
 // Les server actions de l'écran, telles quelles. Les quatre qui restent réservées à un clic

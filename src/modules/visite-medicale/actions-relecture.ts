@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser } from "@/lib/notify";
-import { equipeDuDelegue } from "@/lib/queries/equipe-delegue";
+import { equipeDuDelegue } from "@/modules/visite-medicale/api";
 import { fdStr, type ActionResult } from "@/lib/actions/types";
 import { COMMENTAIRE_RELECTURE_MAX, peutRelireRapport } from "@/modules/visite-medicale/partage";
 import { CHEMIN_RAPPORTS_TERRAIN } from "@/lib/chemins/rapports-terrain";

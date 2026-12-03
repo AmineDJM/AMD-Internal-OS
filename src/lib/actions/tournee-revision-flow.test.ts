@@ -20,7 +20,7 @@ import {
 import { direVisiteNonTenue, rapporterVisite } from "@/modules/visite-medicale/actions-visites";
 import { deleteVisit, updateVisit } from "@/lib/actions/medical-actions";
 import { getActionCenter } from "@/lib/queries/action-center";
-import { loadEmploiDuTemps, loadPlanTournee } from "@/lib/queries/tour-schedule";
+import { loadEmploiDuTemps, loadPlanTournee } from "@/modules/visite-medicale/api";
 import { periodeDe } from "@/modules/visite-medicale/partage";
 
 /**

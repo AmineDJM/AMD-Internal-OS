@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { requireModule } from "@/lib/session";
-import { aiguillerVisite } from "@/lib/queries/aiguillage-visite";
+import { aiguillerVisite } from "@/modules/visite-medicale/api";
 
 /**
  * `/medical` N'EST PAS UN ÉCRAN — c'est l'AIGUILLAGE de « Visite médicale », et l'entrée du menu y mène (11/2026).

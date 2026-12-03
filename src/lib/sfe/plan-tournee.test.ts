@@ -20,9 +20,9 @@ import {
 import { rapporterVisite, ajouterVisiteImprevue, commanderVisite } from "@/modules/visite-medicale/actions-visites";
 import { createPromoMessage } from "@/lib/actions/promo-message-actions";
 import { saveTourPlanningSettings } from "@/lib/actions/sales-planning-actions";
-import { loadEmploiDuTemps, loadPanelPlanifiable, loadPlanTournee, loadTourneeDirection } from "@/lib/queries/tour-schedule";
+import { loadEmploiDuTemps, loadPanelPlanifiable, loadPlanTournee, loadTourneeDirection } from "@/modules/visite-medicale/api";
 import { avancementTournee, echeanceDeSoumission, periodeSuivante } from "@/modules/visite-medicale/partage";
-import { lireReglageTournee } from "@/lib/sfe/tournee-reglage";
+import { lireReglageTournee } from "@/modules/visite-medicale/api";
 
 let dbOk = false;
 try { await prisma.$queryRaw`SELECT 1`; dbOk = true; } catch { dbOk = false; }

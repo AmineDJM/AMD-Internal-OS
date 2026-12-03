@@ -38,7 +38,7 @@ import { standInForUserIds } from "@/lib/hr/stand-in-resolve";
 import { recruitmentScope, recruitmentViewer } from "@/lib/recruitment/access";
 import { accesAuPlan, type StatutPlan } from "@/modules/visite-medicale/partage";
 import { clauseDemandeLisible } from "@/lib/queries/admin-requests";
-import { loadPlanTournee } from "@/lib/queries/tour-schedule";
+import { loadPlanTournee } from "@/modules/visite-medicale/api";
 import { getMyTeam, type MyTeam } from "@/lib/queries/my-team";
 import { NO_JOB_KPI_NOTE, type TeamKpi } from "@/modules/rh/partage";
 import { teamMemberKpis } from "./my-team-actions";

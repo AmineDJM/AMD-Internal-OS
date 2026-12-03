@@ -2,7 +2,7 @@ import type { CurrentUser } from "@/lib/session";
 import { userCan, hasGlobalView } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
-import { loadPlanTournee } from "@/lib/queries/tour-schedule";
+import { loadPlanTournee } from "@/modules/visite-medicale/api";
 import { accesAuPlan, estJourOuvrePourTournee, type StatutPlan } from "@/modules/visite-medicale/partage";
 import { jourIso } from "@/modules/visite-medicale/partage";
 import { standInForUserIds } from "@/lib/hr/stand-in-resolve";

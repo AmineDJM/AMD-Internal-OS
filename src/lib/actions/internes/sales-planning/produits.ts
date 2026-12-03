@@ -8,7 +8,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { fdStr } from "@/lib/actions/types";
-import { DOSSIERS_PROPOSABLES_BU } from "@/lib/sfe/produits-bu";
+import { DOSSIERS_PROPOSABLES_BU } from "@/modules/visite-medicale/api";
 import { ensureProduitDuDossier } from "@/lib/products/canonique";
 import { sansBloquer } from "@/lib/journal";
 import { parseChannel } from "@/lib/actions/internes/sales-planning/business-units";

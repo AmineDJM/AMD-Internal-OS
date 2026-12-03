@@ -10,3 +10,12 @@
  */
 
 export * from "./partage";
+
+export { aiguillerVisite } from "./infra/aiguillage-visite";
+export { encadrantDuDelegue, equipeDuDelegue } from "./infra/equipe-delegue";
+export { chargerEquipeTerrain, chargerRapportARelire, lignesDeLEquipe } from "./infra/equipe-terrain";
+export { dernieresVisites, planDuJour } from "./infra/journee-delegue";
+export { DOSSIERS_PROPOSABLES_BU, produitsDeLaBu, refusProduitsHorsBu } from "./infra/produits-bu";
+export { clePaire, diagnostiquerPanelVide, loadEmploiDuTemps, loadJourneeDuDelegue, loadPanelPlanifiable, loadPlanTournee, loadTourneeDirection, loadVisitesDuPlan } from "./infra/tour-schedule";
+export { lireReglageTournee } from "./infra/tournee-reglage";
+export { analyserComptesRendusEnAttente, type DependancesPvVisite, etatDetectionPv, faitsDetectionPv } from "./infra/visite-pv-ia";

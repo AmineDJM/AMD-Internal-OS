@@ -16,7 +16,7 @@ import { getAccess, type SessionUser } from "@/lib/rbac";
 import {
   ouvrirPlanTournee, planifierVisites, soumettrePlanTournee, deciderPlanTournee, escaladerPlanTournee,
 } from "@/modules/visite-medicale/actions-plan-tournee";
-import { loadPlanTournee } from "@/lib/queries/tour-schedule";
+import { loadPlanTournee } from "@/modules/visite-medicale/api";
 import { accesAuPlan, periodeSuivante, type StatutPlan } from "@/modules/visite-medicale/partage";
 
 /**

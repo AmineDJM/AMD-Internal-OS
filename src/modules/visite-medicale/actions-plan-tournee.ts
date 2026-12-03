@@ -14,8 +14,8 @@ import {
   estJourOuvrePourTournee, gestesPossibles, limiteResoumission, periodeDe, retraitInterditApresRevision, reviseurDuPlan,
   type Granularite, type StatutPlan, accesAuPlan,
 } from "@/modules/visite-medicale/partage";
-import { lireReglageTournee } from "@/lib/sfe/tournee-reglage";
-import { loadPanelPlanifiable } from "@/lib/queries/tour-schedule";
+import { lireReglageTournee } from "@/modules/visite-medicale/api";
+import { loadPanelPlanifiable } from "@/modules/visite-medicale/api";
 import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**

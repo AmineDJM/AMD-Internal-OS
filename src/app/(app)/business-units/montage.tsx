@@ -7,7 +7,7 @@ import { ROLES_QUI_TRANCHENT, porteLeRoleQuiTranche } from "@/lib/personnes/refe
 import { BusinessUnitsManager } from "./bu-manager";
 import type { Etape } from "./etapes";
 import { EnteteBu } from "./entete";
-import { DOSSIERS_PROPOSABLES_BU } from "@/lib/sfe/produits-bu";
+import { DOSSIERS_PROPOSABLES_BU } from "@/modules/visite-medicale/api";
 import { chargerOrganigramme, lectureBuParOrganigramme } from "@/lib/org/coherence-donnees";
 
 /**

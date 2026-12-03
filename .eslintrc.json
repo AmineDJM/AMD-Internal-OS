@@ -302,6 +302,11 @@
               "@/lib/actions/visite-medicale-actions",
               "@/lib/actions/visite-pv-ecart-actions",
               "@/lib/medical/module-visite",
+              "@/lib/queries/aiguillage-visite",
+              "@/lib/queries/equipe-delegue",
+              "@/lib/queries/equipe-terrain",
+              "@/lib/queries/journee-delegue",
+              "@/lib/queries/tour-schedule",
               "@/lib/sfe/aiguillage-visite",
               "@/lib/sfe/brouillons-visite",
               "@/lib/sfe/compte-rendu-envoye",
@@ -309,8 +314,11 @@
               "@/lib/sfe/journee-visite",
               "@/lib/sfe/panel-diagnostic",
               "@/lib/sfe/plan-pdf",
+              "@/lib/sfe/produits-bu",
               "@/lib/sfe/rapport-visite",
-              "@/lib/sfe/tournee"
+              "@/lib/sfe/tournee",
+              "@/lib/sfe/tournee-reglage",
+              "@/lib/visite-pv-ia"
             ],
             "message": "Ce fichier a déménagé dans src/modules/visite-medicale/ (lot 4 du plan CRM & délégués) : importer la porte du module (/api, /partage ou /actions-<cas>). L'ancien chemin n'est qu'une adresse de réexpédition (tsconfig.json) pour les autres branches."
           }
@@ -630,6 +638,11 @@
                   "@/lib/actions/visite-medicale-actions",
                   "@/lib/actions/visite-pv-ecart-actions",
                   "@/lib/medical/module-visite",
+                  "@/lib/queries/aiguillage-visite",
+                  "@/lib/queries/equipe-delegue",
+                  "@/lib/queries/equipe-terrain",
+                  "@/lib/queries/journee-delegue",
+                  "@/lib/queries/tour-schedule",
                   "@/lib/sfe/aiguillage-visite",
                   "@/lib/sfe/brouillons-visite",
                   "@/lib/sfe/compte-rendu-envoye",
@@ -637,8 +650,11 @@
                   "@/lib/sfe/journee-visite",
                   "@/lib/sfe/panel-diagnostic",
                   "@/lib/sfe/plan-pdf",
+                  "@/lib/sfe/produits-bu",
                   "@/lib/sfe/rapport-visite",
-                  "@/lib/sfe/tournee"
+                  "@/lib/sfe/tournee",
+                  "@/lib/sfe/tournee-reglage",
+                  "@/lib/visite-pv-ia"
                 ],
                 "message": "Ce fichier a déménagé dans src/modules/visite-medicale/ (lot 4 du plan CRM & délégués) : importer la porte du module (/api, /partage ou /actions-<cas>). L'ancien chemin n'est qu'une adresse de réexpédition (tsconfig.json) pour les autres branches."
               }
@@ -834,6 +850,11 @@
                   "@/lib/actions/visite-medicale-actions",
                   "@/lib/actions/visite-pv-ecart-actions",
                   "@/lib/medical/module-visite",
+                  "@/lib/queries/aiguillage-visite",
+                  "@/lib/queries/equipe-delegue",
+                  "@/lib/queries/equipe-terrain",
+                  "@/lib/queries/journee-delegue",
+                  "@/lib/queries/tour-schedule",
                   "@/lib/sfe/aiguillage-visite",
                   "@/lib/sfe/brouillons-visite",
                   "@/lib/sfe/compte-rendu-envoye",
@@ -841,8 +862,11 @@
                   "@/lib/sfe/journee-visite",
                   "@/lib/sfe/panel-diagnostic",
                   "@/lib/sfe/plan-pdf",
+                  "@/lib/sfe/produits-bu",
                   "@/lib/sfe/rapport-visite",
-                  "@/lib/sfe/tournee"
+                  "@/lib/sfe/tournee",
+                  "@/lib/sfe/tournee-reglage",
+                  "@/lib/visite-pv-ia"
                 ],
                 "message": "Ce fichier a déménagé dans src/modules/visite-medicale/ (lot 4 du plan CRM & délégués) : importer la porte du module (/api, /partage ou /actions-<cas>). L'ancien chemin n'est qu'une adresse de réexpédition (tsconfig.json) pour les autres branches."
               }
@@ -1018,6 +1042,11 @@
                   "@/lib/actions/visite-medicale-actions",
                   "@/lib/actions/visite-pv-ecart-actions",
                   "@/lib/medical/module-visite",
+                  "@/lib/queries/aiguillage-visite",
+                  "@/lib/queries/equipe-delegue",
+                  "@/lib/queries/equipe-terrain",
+                  "@/lib/queries/journee-delegue",
+                  "@/lib/queries/tour-schedule",
                   "@/lib/sfe/aiguillage-visite",
                   "@/lib/sfe/brouillons-visite",
                   "@/lib/sfe/compte-rendu-envoye",
@@ -1025,8 +1054,11 @@
                   "@/lib/sfe/journee-visite",
                   "@/lib/sfe/panel-diagnostic",
                   "@/lib/sfe/plan-pdf",
+                  "@/lib/sfe/produits-bu",
                   "@/lib/sfe/rapport-visite",
-                  "@/lib/sfe/tournee"
+                  "@/lib/sfe/tournee",
+                  "@/lib/sfe/tournee-reglage",
+                  "@/lib/visite-pv-ia"
                 ],
                 "message": "Ce fichier a déménagé dans src/modules/visite-medicale/ (lot 4 du plan CRM & délégués) : importer la porte du module (/api, /partage ou /actions-<cas>). L'ancien chemin n'est qu'une adresse de réexpédition (tsconfig.json) pour les autres branches."
               }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireModule } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { aiguillerVisite } from "@/lib/queries/aiguillage-visite";
+import { aiguillerVisite } from "@/modules/visite-medicale/api";
 import { lecteurCoaching } from "@/lib/coaching/serveur";
 import { listerFichesVisibles } from "@/lib/coaching/fiches";
 import { FENETRE_RELECTURE_JOURS, appelleUnHumain } from "@/modules/visite-medicale/partage";

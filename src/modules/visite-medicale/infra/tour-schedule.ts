@@ -6,7 +6,7 @@ import {
   retardDeSoumission, retraitInterditApresRevision,
   type AvancementTournee, type EtatVisite, type RetardDeSoumission, type StatutPlan, type VueTournee,
 } from "@/modules/visite-medicale/partage";
-import { lireReglageTournee } from "@/lib/sfe/tournee-reglage";
+import { lireReglageTournee } from "./tournee-reglage";
 import { planDejaValide } from "@/modules/visite-medicale/partage";
 import { diagnosticPanelVide, type CausePanelVide } from "@/modules/visite-medicale/partage";
 import { remisesDesVisites, type RemisesDeVisite } from "@/lib/queries/promo-remises";

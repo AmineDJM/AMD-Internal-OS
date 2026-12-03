@@ -18,8 +18,8 @@ import { getAccess, type SessionUser } from "@/lib/rbac";
 import { ajouterVisiteImprevue, rapporterVisite } from "@/modules/visite-medicale/actions-visites";
 import { signalerCasPv } from "./pharmacovigilance-actions";
 import { relireRapportVisite } from "@/modules/visite-medicale/actions-relecture";
-import { analyserComptesRendusEnAttente, faitsDetectionPv, type DependancesPvVisite } from "@/lib/visite-pv-ia";
-import { chargerEquipeTerrain } from "@/lib/queries/equipe-terrain";
+import { analyserComptesRendusEnAttente, faitsDetectionPv, type DependancesPvVisite } from "@/modules/visite-medicale/api";
+import { chargerEquipeTerrain } from "@/modules/visite-medicale/api";
 import type { LigneDelegue } from "@/lib/queries/force-de-vente";
 import type { ModelReply } from "@/lib/models/contract";
 

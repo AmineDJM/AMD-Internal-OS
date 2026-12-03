@@ -11,7 +11,7 @@ import { recordAudit } from "@/lib/audit";
 import { notifyUser } from "@/lib/notify";
 import { fdStr, fdDate, type ActionResult } from "@/lib/actions/types";
 import { fenetreRapport, refusVisiteHorsDelai } from "@/modules/visite-medicale/partage";
-import { produitsDeLaBu, refusProduitsHorsBu } from "@/lib/sfe/produits-bu";
+import { produitsDeLaBu, refusProduitsHorsBu } from "@/modules/visite-medicale/api";
 import { sousVerrous } from "@/lib/promo/stock-ecriture";
 import { lirePotentielDuRapport } from "@/lib/segmentation/potentiel-rapport";
 import { lireBesoinsDuRapport } from "@/lib/besoins-services/regles";

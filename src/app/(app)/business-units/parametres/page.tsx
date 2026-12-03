@@ -1,7 +1,7 @@
 import { requireModule } from "@/lib/session";
 import { userCan } from "@/lib/rbac";
 import { getSfeConfig } from "@/lib/sfe";
-import { lireReglageTournee } from "@/lib/sfe/tournee-reglage";
+import { lireReglageTournee } from "@/modules/visite-medicale/api";
 import { EnteteBu } from "../entete";
 import { SettingsForm } from "./settings-form";
 import { TourPlanningForm } from "./tour-planning-form";
