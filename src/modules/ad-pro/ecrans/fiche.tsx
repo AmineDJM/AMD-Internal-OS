@@ -171,15 +171,19 @@ export function SectionPieces({ pieces, children }: { pieces: PiecesJointesDeLaD
  * LA DÉCLARATION À SON ÉTAPE (information scientifique) : rien tant que `etapeDeclaration` la dit « à venir » — la barre la
  * montre grisée —, ni quand c'est à la personne qui regarde (elle est alors dans « À vous ») ; sinon une section, ouverte
  * sur un clic. La logique qui décide quand elle s'ouvre reste celle de `etapeDeclaration`.
+ *
+ * FERMÉE, ELLE DIT OÙ EN EST LA DÉCLARATION — sa phrase d'état, celle du panneau (recette 03/12/2026) : après « Valider et
+ * transmettre », la ligne ne disait plus que « réf. … » (le `detail`, fait pour la case de la barre), et la validation finale
+ * chez le Directeur des Opérations ne se lisait qu'en ouvrant la section.
  */
 export function SectionDeclaration({ etape, children }: {
-  etape: { titre: string; detail: string | null; etat: "done" | "current" | "todo"; aVous: boolean } | null;
+  etape: { titre: string; phrase: string; etat: "done" | "current" | "todo"; aVous: boolean } | null;
   children: React.ReactNode;
 }) {
   if (!etape || etape.etat === "todo" || etape.aVous) return null;
   return (
     <Sections>
-      <SectionRepliable titre={etape.titre} resume={etape.detail ?? undefined}>{children}</SectionRepliable>
+      <SectionRepliable titre={etape.titre} resume={<span title={etape.phrase}>{etape.phrase}</span>}>{children}</SectionRepliable>
     </Sections>
   );
 }
