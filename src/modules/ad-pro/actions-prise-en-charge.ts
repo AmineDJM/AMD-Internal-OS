@@ -718,21 +718,18 @@ export async function sendCareToFinance(_prev: ActionResult | undefined, formDat
   if (!canDecide(user, scopeRaw)) return { ok: false, error: "Seule la Direction envoie aux Finances." };
   // UNE SEULE FOIS (recette 03/12/2026) : le bouton restait là après l'envoi, et chaque clic prévenait les Finances à nouveau.
   // Deux envois de la même demande se suivent sous un verrou de la base ; le second lit la trace du premier et s'arrête.
-  const r = await envoyerAuxFinancesUneFois(scopeRaw, requestId, () => transmettreAuxFinances(user, scopeRaw, requestId));
-  return "deja" in r ? { ok: false, error: refusDejaTransmise(r.deja) } : r.fait;
-}
+  // L'envoi est écrit ICI, dans le corps de l'action (pas dans une fonction passée au verrou) : le contrat des actions lit
+  // ses écritures (avis, trace d'audit) dans ce corps — rangées ailleurs, il la croyait en lecture seule.
+  const r = await envoyerAuxFinancesUneFois(scopeRaw, requestId, async (): Promise<ActionResult> => {
+    const req = await loadRequest(scopeRaw, requestId);
+    if (!req) return { ok: false, error: "Demande introuvable." };
 
-/** L'ENVOI LUI-MÊME — sous le verrou de la demande, une fois écartée la trace d'un envoi précédent (`sendCareToFinance`). */
-async function transmettreAuxFinances(user: SessionUser, scopeRaw: Scope, requestId: string): Promise<ActionResult> {
-  const req = await loadRequest(scopeRaw, requestId);
-  if (!req) return { ok: false, error: "Demande introuvable." };
-
-  const beneficiaries = await prisma.careBeneficiary.findMany({
-    where: parentWhere(scopeRaw, requestId),
-    select: {
-      status: true, doctorId: true, firstName: true, lastName: true,
-      cells: { select: { id: true, kind: true, status: true, label: true, amountDzd: true } },
-    },
+    const beneficiaries = await prisma.careBeneficiary.findMany({
+      where: parentWhere(scopeRaw, requestId),
+      select: {
+        status: true, doctorId: true, firstName: true, lastName: true,
+        cells: { select: { id: true, kind: true, status: true, label: true, amountDzd: true } },
+      },
   });
   const quotes = await prisma.careQuote.findMany({
     where: parentWhere(scopeRaw, requestId),
@@ -777,6 +774,8 @@ async function transmettreAuxFinances(user: SessionUser, scopeRaw: Scope, reques
   }).catch(sansBloquer("care-actions.sendCareToFinance.recordAudit"));
   revalidate(scopeRaw, requestId);
   return { ok: true, message: "Les Finances sont prévenues — le dossier est complet." };
+  });
+  return "deja" in r ? { ok: false, error: refusDejaTransmise(r.deja) } : r.fait;
 }
 
 /**
