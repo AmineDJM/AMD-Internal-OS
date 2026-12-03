@@ -21,6 +21,8 @@ import {
 } from "@/lib/queries/promo-circuit";
 import { totauxDeLaSelection, formatDzd } from "@/lib/promo-material/devis";
 import { executionDuDossier } from "@/lib/queries/promo-execution";
+import { chezQuiLeVisa, visaObtenu } from "@/lib/promo-material/execution";
+import { decideursInfoMedActifs } from "@/lib/medical-info";
 import { refusDuChantierPromo } from "@/lib/promo-cloture";
 import { notifierSignatairesBC } from "@/lib/bons-de-commande/signataires";
 import { lienBonDeCommande } from "@/lib/chemins/bons-de-commande";
@@ -582,7 +584,8 @@ const DELAI_RELANCE_MS = 24 * 60 * 60 * 1000;
  * RELANCER — la fiche dit « En attente — chez X » ; la personne (ou le service) attendue reçoit un rappel, nommé, avec
  * le lien du dossier. Une fois par jour au plus, par le demandeur, l'assistante, les pilotes de l'exécution ou la Direction.
  * Le destinataire se lit sur l'étape, par les MÊMES règles que les avis du circuit : le validateur de la demande, l'assistante,
- * la Direction Marketing, le Directeur Général ; en exécution, les signataires des BC, le centre, les Finances ou le demandeur.
+ * la Direction Marketing, le Directeur Général ; en exécution, les signataires des BC, le centre, les Finances, qui tient un
+ * visa attendu (le pharmacien, ou le Directeur des Opérations — recette 03/12/2026) ou le demandeur.
  */
 export async function relancerPromo(formData: FormData): Promise<ActionResult> {
   const user = await requireUser();
@@ -602,6 +605,8 @@ export async function relancerPromo(formData: FormData): Promise<ActionResult> {
   /** Le BC à signer dont on relance la signature : la relance arrive sur sa ligne. */
   let bcASigner: string | null = null;
   let qui = "";
+  /** Les visas attendus qu'on relance (recette 03/12/2026) : nommés dans l'avis, qui mène à l'information médicale. */
+  let visas: { refs: string; lien: string } | null = null;
   const etat = pm.circuitState as PromoState;
   if (attendSaCorrection({ circuitState: etat, returnedAt: pm.returnedAt })) {
     ids = pm.requesterId ? [pm.requesterId] : []; qui = "le demandeur";
@@ -625,6 +630,22 @@ export async function relancerPromo(formData: FormData): Promise<ActionResult> {
     if (bcs.some((e) => e.bc?.etape === "A_SIGNER")) { signataires = true; bcASigner = bcs.find((e) => e.bc?.etape === "A_SIGNER")?.bc?.id ?? null; qui = "les Finances (signature des BC)"; }
     else if (bcs.some((e) => e.bc?.etape === "A_VALIDER" || e.bc?.etape === "SANS_PORTE")) { roles = ["GENERAL_MANAGER", "SUPER_ADMIN"]; qui = "le centre de validation"; }
     else if (factures.some((f) => f.paiementDemande && !f.reglee)) { roles = ["FINANCE_BUDGET_MANAGER"]; qui = "les Finances (paiement)"; }
+    else if (factures.some((f) => f.paiementDemande && f.demandeInfoMedicale && !visaObtenu(f.demandeInfoMedicale))) {
+      // LE VISA ATTENDU (recette 03/12/2026) : la fiche dit chez qui (le pharmacien qui l'instruit, ou le Directeur des
+      // Opérations à la validation finale) — la relance va à qui tient chaque demande, plus au demandeur.
+      const attente = await prisma.medicalInfoDeclaration.findMany({
+        where: { sourceType: "LEGAL_DOCUMENT", sourceId: { in: factures.map((f) => f.id) }, status: { not: "VALIDATED" } },
+        select: { id: true, reference: true, status: true, pharmacistId: true, pharmacist: { select: { name: true } } },
+      });
+      const chezLePharmacien = attente.filter((d) => d.status !== "AWAITING_DIRECTION");
+      if (attente.some((d) => d.status === "AWAITING_DIRECTION")) ids.push(...(await decideursInfoMedActifs(pm.requesterId)).validatorIds);
+      ids.push(...chezLePharmacien.flatMap((d) => (d.pharmacistId ? [d.pharmacistId] : [])));
+      if (chezLePharmacien.some((d) => !d.pharmacistId)) roles = ["MEDICAL_INFO_PHARMACIST"];
+      ids = [...new Set(ids)];
+      qui = [...new Set(attente.map((d) => chezQuiLeVisa({ statut: d.status, pharmacien: d.pharmacist?.name })))].join(" et ");
+      // Le lien ouvre LEUR module (la porte des notifications retire qui ne l'a pas) : la demande, ou leur liste s'il y en a plusieurs.
+      visas = { refs: attente.map((d) => d.reference).join(", "), lien: attente.length === 1 ? `/information-medicale/${attente[0].id}` : "/information-medicale" };
+    }
     else { ids = pm.requesterId ? [pm.requesterId] : []; qui = "le demandeur"; }
   } else {
     return { ok: false, error: "Cette étape ne se relance pas d'ici." };
@@ -639,7 +660,10 @@ export async function relancerPromo(formData: FormData): Promise<ActionResult> {
   });
   if (pris.count === 0) return { ok: false, error: "Ce dossier a déjà été relancé aujourd'hui, ou vient de changer d'étape." };
 
-  const avis = { type: "LATE" as const, title: `Relance — ${pm.reference}`, body: `${user.name ?? "Le demandeur"} relance : ${pm.title}`, link: path(id) };
+  const avis = {
+    type: "LATE" as const, title: `Relance — ${pm.reference}`,
+    body: `${user.name ?? "Le demandeur"} relance : ${pm.title}${visas ? ` — visa attendu : ${visas.refs}` : ""}`, link: visas?.lien ?? path(id),
+  };
   for (const userId of ids) await notifyUser({ userId, ...avis });
   if (roles.length) await notifyRoles(roles, avis);
   if (signataires) await notifierSignatairesBC({ ...avis, link: lienBonDeCommande(bcASigner) });

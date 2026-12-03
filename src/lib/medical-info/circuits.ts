@@ -49,6 +49,19 @@ export const EVENT_SOURCES: readonly string[] = [
   "SPONSORING", "CONGRESS_NATIONAL", "CONGRESS_INTERNATIONAL", "EVENT",
 ];
 
+/**
+ * CETTE DEMANDE AD & PRO SE DÉCLARE-T-ELLE À L'INFORMATION MÉDICALE ? — les ÉVÉNEMENTS (sponsoring, prises en charge
+ * nationales et internationales, événements), et eux seuls (Direction, 19/11/2026). Une « autre demande » (AD_PRO_OTHER)
+ * n'ouvre jamais de dossier `DIM-…` — ni à sa prévalidation, ni sur ses postes, ni à la main : l'information médicale n'y
+ * contrôle que la conformité du BAT de chaque poste. Recette 03/12/2026 : DIM-2026-038 et -040 étaient nés de la
+ * prévalidation de deux autres demandes, la garde du moteur ne couvrant que les événements. Le moteur (`emitFinancials`),
+ * l'ouverture sur les postes prêts, l'ouverture à la main, l'étape « Déclaration » et les messages qui disent que
+ * l'information médicale attend lisent cette fonction (§118.5).
+ */
+export function seDeclareALInformationMedicale(sourceType: string): boolean {
+  return EVENT_SOURCES.includes(sourceType);
+}
+
 /** Ce qui relève du circuit MATÉRIEL PROMOTIONNEL — les bons de versement, un par matériel. */
 export const PROMO_SOURCES: readonly string[] = ["PROMO_MATERIAL"];
 

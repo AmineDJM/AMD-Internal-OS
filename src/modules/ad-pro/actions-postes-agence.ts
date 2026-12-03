@@ -16,10 +16,10 @@ import { CHEMIN_BC_A_SIGNER } from "@/lib/bons-de-commande/aiguillage";
 import { etatDuBC } from "@/lib/bons-de-commande/etat";
 import { controleRenforce, REFUS_VUE_EXACTE } from "@/lib/signature-en-ligne/second-facteur";
 import { apposerSignatureEnLigne, enSuppleance, titreSignataire } from "@/lib/signature-en-ligne/signer-bc";
-import { PARENTS, revalidate, audit, loadItem, REFUS_HISTORIQUE, peutTrancherSur, refusAvantPrevalidation, refusDemandeFermee, devisDuPoste, estAssistanteDuPoste, ouvrirDeclarationSiPostesValides, signalerPostesALaDeclaration, refusSiClos, reprojeterMontantDemande } from "./infra/postes/commun";
+import { PARENTS, revalidate, audit, loadItem, REFUS_HISTORIQUE, peutTrancherSur, refusAvantPrevalidation, refusDemandeFermee, devisDuPoste, estAssistanteDuPoste, ouvrirDeclarationSiPostesValides, signalerPostesALaDeclaration, seDeclareALInformationMedicale, refusSiClos, reprojeterMontantDemande } from "./infra/postes/commun";
 import { ecrireChoixDesAgences, defaireLesLignesRetenues, RefusChoixAgences } from "./infra/postes/scission-agence";
 import { devisDesPostes, refusCategoriePourLaDemande } from "@/modules/ad-pro/api";
-import { libellePosteScinde, lireLignesCochees, nomAgence, planDuChoix } from "./domaine/choix-agences";
+import { libellePosteScinde, lireLignesCochees, nomAgence, planDuChoix, suiteBudgetAChoisir } from "./domaine/choix-agences";
 import { decideAdProItem } from "./actions-postes-decision";
 import { preparerBrouillonPoste, validerEtEnvoyerBcPoste } from "./actions-postes-lignes";
 
@@ -261,9 +261,10 @@ async function retenirLesAgences(formData: FormData, lire: LectureDuChoix): Prom
   revalidatePath("/agences");
   revalidatePath("/demandes");
   const tete = scission ? `Poste scindé en ${plan.retenues.length} postes, un BC par agence.` : "";
-  // LE BUDGET RESTE À CHOISIR (recette 24/11/2026) — en parallèle du BC : c'est lui que l'information médicale attend.
-  const suiteBudget = sansBudget > 0 ? [`À choisir aussi : le budget ${sansBudget > 1 ? "de chaque poste" : "du poste"} (« Choisir le budget ») — l'information médicale l'attend.`] : [];
-  const message = [tete, ...faits, ...(scission && faits.length ? ["Chaque BC prêt est chez l'assistante pour finalisation."] : []), ...suiteBudget].filter(Boolean).join(" ");
+  // LE BUDGET RESTE À CHOISIR (recette 24/11/2026) — en parallèle du BC ; qui l'attend se lit sur la nature : l'information
+  // médicale n'attend que d'une demande qui se déclare, pas d'une « autre demande » (recette 03/12/2026).
+  const suiteBudget = suiteBudgetAChoisir(sansBudget, seDeclareALInformationMedicale(owner.parent));
+  const message = [tete, ...faits, ...(scission && faits.length ? ["Chaque BC prêt est chez l'assistante pour finalisation."] : []), suiteBudget].filter(Boolean).join(" ");
   if (echecs.length > 0) return { ok: false, error: [message, ...echecs].filter(Boolean).join(" ") };
   return { ok: true, id: item.id, message };
 }

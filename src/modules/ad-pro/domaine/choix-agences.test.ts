@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { libellePosteScinde, lireLignesCochees, nomAgence, phraseDuChoix, planDuChoix, totalDesLignes, valeurDeLigne } from "./choix-agences";
+import { libellePosteScinde, lireLignesCochees, nomAgence, phraseDuChoix, planDuChoix, suiteBudgetAChoisir, totalDesLignes, valeurDeLigne } from "./choix-agences";
+
+describe("après « Retenir ces lignes », le budget qui manque — et qui l'attend (recette 03/12/2026)", () => {
+  it("l'information médicale n'attend que d'une demande qui se déclare ; une autre demande, c'est le paiement", () => {
+    expect(suiteBudgetAChoisir(0, true)).toBeNull();
+    expect(suiteBudgetAChoisir(1, true)).toBe("À choisir aussi : le budget du poste (« Choisir le budget ») — l'information médicale l'attend.");
+    expect(suiteBudgetAChoisir(2, false)).toBe("À choisir aussi : le budget de chaque poste (« Choisir le budget ») — le paiement l'attend.");
+  });
+});
 
 const ligne = (id: string, quantity: number | null, unitPrice: number | null, extra: { valideeAilleurs?: string; refusValidation?: string } = {}) => ({
   id, position: Number(id.replace(/\D/g, "")) || 0, reference: `Article ${id}`, unit: null, quantity, unitPrice, lue: null, aVerifier: null,

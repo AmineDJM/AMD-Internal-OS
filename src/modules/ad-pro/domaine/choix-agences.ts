@@ -141,3 +141,14 @@ export function phraseDuChoix(retenues: readonly { agence: string; nombre: numbe
   }
   return `${n} agences retenues : le poste sera scindé en ${n} postes, un BC par agence (${retenues.map((r) => r.agence).join(", ")}). Les devis sans ligne cochée sont « non retenus ».`;
 }
+
+/**
+ * LA SUITE QUAND DES POSTES RETENUS N'ONT PAS LEUR BUDGET (recette 24/11/2026) — il se choisit en parallèle du BC, et le
+ * PAIEMENT l'attend ; l'information médicale aussi, mais seulement pour une demande qui se DÉCLARE
+ * (`seDeclareALInformationMedicale`). Une « autre demande » ne se déclare pas (recette 03/12/2026) : lui annoncer que
+ * l'information médicale attend, c'était lui promettre un dossier qui ne s'ouvre pas. `null` : tous ont leur budget.
+ */
+export function suiteBudgetAChoisir(sansBudget: number, declaree: boolean): string | null {
+  if (sansBudget <= 0) return null;
+  return `À choisir aussi : le budget ${sansBudget > 1 ? "de chaque poste" : "du poste"} (« Choisir le budget ») — ${declaree ? "l'information médicale l'attend" : "le paiement l'attend"}.`;
+}

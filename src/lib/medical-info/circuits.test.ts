@@ -3,8 +3,16 @@ import {
   circuitOf, circuitOfKind, circuitOfDeclaration, usesPaymentSlips, usesDeclareDecision,
   splitByCircuit, isDeclarationKind, EVENT_SOURCES, PROMO_SOURCES,
   CIRCUIT_LABEL, DECLARATION_KIND_LABEL, DECLARATION_KINDS,
-  OPENABLE_DECLARATION_KINDS, isOpenableDeclarationKind,
+  OPENABLE_DECLARATION_KINDS, isOpenableDeclarationKind, seDeclareALInformationMedicale,
 } from "./circuits";
+
+describe("ce qui se déclare à l'information médicale — les événements, et eux seuls (Direction, 19/11/2026)", () => {
+  it("une AUTRE DEMANDE ne se déclare pas (recette 03/12/2026 : DIM-2026-038 et -040 nés de sa prévalidation)", () => {
+    for (const s of ["SPONSORING", "CONGRESS_NATIONAL", "CONGRESS_INTERNATIONAL", "EVENT"]) expect(seDeclareALInformationMedicale(s), s).toBe(true);
+    expect(seDeclareALInformationMedicale("AD_PRO_OTHER")).toBe(false);
+    expect(seDeclareALInformationMedicale("PROMO_MATERIAL"), "le matériel a son propre circuit, par la facture").toBe(false);
+  });
+});
 
 describe("deux circuits, et la nature décide", () => {
   it("LE MATÉRIEL PROMOTIONNEL EST LE SEUL À VERSER", () => {

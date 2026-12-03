@@ -4,7 +4,7 @@ import { hasRole, type SessionUser } from "@/lib/rbac";
 import { recordAudit } from "@/lib/audit";
 import { canAccessEntity } from "@/lib/entity-access";
 import { createMedicalInfoDeclaration } from "@/lib/medical-info";
-import { EVENT_SOURCES } from "@/lib/medical-info/circuits";
+import { seDeclareALInformationMedicale } from "@/lib/medical-info/circuits";
 import { loadEntity } from "@/lib/workflow/engine/entites";
 import type { ActionResult } from "@/lib/actions/types";
 import { canManage } from "./acces";
@@ -31,8 +31,11 @@ export async function ouvrirDeclarationAdPro(
   user: SessionUser, sourceType: string, sourceId: string,
 ): Promise<ActionResult & { id?: string }> {
   if (!tientLaDeclarationAdPro(user)) return { ok: false, error: "Réservé au pharmacien responsable de l'information médicale." };
-  if (!EVENT_SOURCES.includes(sourceType)) {
-    return { ok: false, error: "Cette demande ne se déclare pas ici : le matériel promotionnel a son propre circuit, avec ses bons de versement." };
+  if (!seDeclareALInformationMedicale(sourceType)) {
+    // Le refus dit la vraie raison (recette 03/12/2026) : une autre demande ne se déclare pas, seul le BAT de ses postes passe ici.
+    return { ok: false, error: sourceType === "AD_PRO_OTHER"
+      ? "Une autre demande ne se déclare pas à l'information médicale : seul le BAT de chacun de ses postes y passe, pour sa conformité."
+      : "Cette demande ne se déclare pas ici : le matériel promotionnel a son propre circuit, avec ses bons de versement." };
   }
   const type = sourceType as EntityType;
   if (!sourceId || !(await canAccessEntity(user, type, sourceId, "VIEW"))) return { ok: false, error: "Demande introuvable, ou hors de votre accès." };

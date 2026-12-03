@@ -5,6 +5,7 @@ import { etatsDesBC } from "@/lib/bons-de-commande/etat";
 import { chantierBCClos } from "@/lib/bons-de-commande/regle";
 import { chantierPaiementClos, etatDeLOrdre, type PieceDeReglement } from "@/modules/finances/partage";
 import { executionDuDossier, verdictDuChantierPromo, type ExecutionDevis } from "@/lib/queries/promo-execution";
+import { visaObtenu } from "@/lib/promo-material/execution";
 import { PROMO_TRACKS, type PromoTrack } from "@/lib/promo-material/circuit";
 import { lignesAReceptionner, resteAFacturer } from "@/lib/promo-material/achats";
 import { commandesSoldees } from "@/lib/promo-material/fiche";
@@ -15,10 +16,15 @@ import { sansBloquer } from "@/lib/journal";
  *
  * Maquette validée (Direction, 10/2026, étape 4) : « le dossier se clôt seul quand tout est payé et visé ». Les
  * vérifications sont CELLES de `completePromoTrack` (sorties ici, sans changer d'un mot) : un geste manuel et la clôture
- * automatique qui jugeraient différemment finiraient par terminer un dossier que le geste aurait refusé (§118.5).
+ * automatique qui jugeraient différemment finiraient par terminer un dossier que le geste aurait refusé (§118.5). C'est
+ * arrivé à MP-2026-013 (recette 03/12/2026) : le geste se contentait du visa DEMANDÉ, l'automatisme exigeait le visa
+ * VALIDÉ — les deux lisent désormais `visaObtenu` (`promo-material/execution.ts`), et la fiche aussi.
  *
- * La clôture automatique part des événements qui peuvent achever un dossier : le règlement d'un ordre de dépense
- * (`settleExpenseOrder`), la demande de paiement et la demande à l'information médicale (`promo-execution-actions`).
+ * La clôture automatique part des événements qui peuvent achever un dossier, dans l'ordre où ils arrivent : le règlement
+ * d'un ordre de dépense (`settleExpenseOrder`) quand le paiement vient le dernier ; la VALIDATION FINALE de la demande de
+ * visa ou de déclaration (`validateDeclarationByDirection`, le seul geste qui la passe à VALIDATED) quand c'est le visa —
+ * l'ordre de la recette : payer, puis le visa (vérifié le 03/12/2026) ; et le rattrapage de la demande à l'information
+ * médicale (`adresserInfoMedicaleFacturePromo`). La demande de paiement, elle, n'achève rien : rien n'est encore réglé.
  * Elle ne lève jamais : l'argent prime, l'affichage se rattrape (et « Clore le dossier » reste offert aux pilotes).
  */
 
@@ -127,8 +133,9 @@ function faitsDeCloture(execution: readonly ExecutionDevis[]) {
     factures: e.factures.map((f) => ({
       enAttente: f.detail ? lignesAReceptionner(f.detail.lignes).length : 0,
       // « VISÉ » VEUT DIRE VALIDÉ (audit 10/2026), pas « demandé » : le dossier ne se clôt « payé et visé »
-      // que quand la déclaration d'information médicale de chaque paiement est VALIDÉE.
-      paiementDemande: f.paiementDemande, reglee: f.reglee, demandeIM: Boolean(f.demandeInfoMedicale?.validee),
+      // que quand la déclaration d'information médicale de chaque paiement est VALIDÉE — la règle `visaObtenu`,
+      // celle du geste « Clore le dossier » et de la fiche (recette 03/12/2026).
+      paiementDemande: f.paiementDemande, reglee: f.reglee, visaObtenu: visaObtenu(f.demandeInfoMedicale),
     })),
   }));
 }

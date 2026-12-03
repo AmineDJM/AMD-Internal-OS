@@ -12,7 +12,8 @@
  *     SIGNÉ par les Finances : un BC validé mais pas signé ne part pas chez le fournisseur (§118.149) ;
  *   • FACTURES ET PAIEMENTS — chaque BC porte au moins une facture, et chaque facture est RÉGLÉE :
  *     un paiement passe par le centre de paiement, puis les Finances (§118.148) ;
- *   • VISA OU DÉCLARATION — chaque paiement demandé a sa demande à l'information médicale.
+ *   • VISA OU DÉCLARATION — chaque paiement demandé a sa demande à l'information médicale, et elle
+ *     est VALIDÉE (`visaObtenu`, recette 03/12/2026).
  *
  * Chaque verdict dit TOUT ce qui manque, nommé : « en exécution » tout seul ne dit pas quoi relancer.
  *
@@ -20,6 +21,58 @@
  */
 
 import { LIBELLE_ETAPE_BC, type EtapeBC } from "@/lib/bons-de-commande/regle";
+import { DECIDEUR_INFO_MED_LABEL } from "@/lib/medical-info/decideur";
+import { nomCourt } from "@/lib/medical-info/parcours";
+
+/** La demande de visa publicitaire (ou de déclaration à l'ANPP) partie avec un paiement. */
+export interface DemandeDeVisa {
+  reference: string;
+  nature: string;
+  formalite?: string | null;
+  /** La déclaration est-elle VALIDÉE (visa obtenu / dépôt fait) ? */
+  validee?: boolean;
+  /** Son état à l'information médicale (`MedicalInfoStatus`) — il dit chez qui elle attend. */
+  statut?: string | null;
+  /** Le pharmacien responsable qui l'instruit (son nom), s'il est assigné. */
+  pharmacien?: string | null;
+}
+
+/**
+ * LE VISA D'UN PAIEMENT EST-IL OBTENU ? — la règle UNIQUE de la clôture (recette 03/12/2026, défaut n° 25).
+ *
+ * « Visé » veut dire VALIDÉ par l'information médicale (audit 10/2026), pas « demandé ». La clôture automatique le
+ * lisait ainsi ; le geste « Clore le dossier » (`completePromoTrack` → `verdictVisas`) et la fiche se contentaient de la
+ * DEMANDE : MP-2026-013 a été clos à la main, ses deux visas encore chez le pharmacien. Le geste, la fiche et la clôture
+ * automatique lisent désormais cette fonction (§118.5).
+ */
+export function visaObtenu(demande: Pick<DemandeDeVisa, "validee"> | null | undefined): boolean {
+  return demande?.validee === true;
+}
+
+/**
+ * CHEZ QUI ATTEND une demande pas encore validée : le Directeur des Opérations à la validation finale ; avant, le pharmacien
+ * qui l'instruit, nommé comme l'écrit l'information médicale (« Alla A. »), à défaut le service.
+ */
+export function chezQuiLeVisa(demande: Pick<DemandeDeVisa, "statut" | "pharmacien">): string {
+  if (demande.statut === "AWAITING_DIRECTION") return `le ${DECIDEUR_INFO_MED_LABEL}`;
+  const nom = nomCourt(demande.pharmacien);
+  return nom ? `${nom} (information médicale)` : "l'information médicale";
+}
+
+/**
+ * LES FAITS DU VISA D'UNE FACTURE — adressé, VALIDÉ (`visaObtenu`), et sinon lequel attend, et chez qui : ce que lisent la
+ * fiche (frise, « Clore le dossier », pastille) et la clôture automatique, construits ici pour qu'aucun ne les relise autrement.
+ */
+export function faitsDuVisa(demande: DemandeDeVisa | null | undefined): {
+  demandeIM: boolean; visaObtenu: boolean; visaAttendu: { reference: string; chez: string } | null;
+} {
+  const obtenu = visaObtenu(demande);
+  return {
+    demandeIM: Boolean(demande),
+    visaObtenu: obtenu,
+    visaAttendu: demande && !obtenu ? { reference: demande.reference, chez: chezQuiLeVisa(demande) } : null,
+  };
+}
 
 export interface FactureDuBC {
   id: string;
@@ -32,7 +85,7 @@ export interface FactureDuBC {
   /** Un paiement a-t-il été DEMANDÉ pour elle (ordre de dépense créé) ? */
   paiementDemande: boolean;
   /** Sa demande de visa publicitaire ou de déclaration à l'ANPP, si elle existe. */
-  demandeInfoMedicale: { reference: string; nature: string; formalite?: string | null; /** La déclaration est-elle VALIDÉE (visa obtenu / dépôt fait) ? */ validee?: boolean } | null;
+  demandeInfoMedicale: DemandeDeVisa | null;
   /**
    * Les lignes de la facture DÉTAILLÉE qui attendent encore leur réception (§118.165) — le paiement
    * les attend. 0 (ou absent) pour une facture d'avant le détail ligne à ligne.
@@ -91,12 +144,20 @@ export function verdictPaiements(devis: readonly BCDuDevis[]): Verdict {
   return manques.length ? { ok: false, raison: `Chantier « factures et paiements » ouvert — ${manques.join(" ; ")}.` } : { ok: true };
 }
 
-/** LE CHANTIER « VISA OU DÉCLARATION » : chaque paiement demandé a sa demande à l'information médicale. */
+/**
+ * LE CHANTIER « VISA OU DÉCLARATION » : chaque paiement demandé a sa demande à l'information médicale, et elle est VALIDÉE
+ * (`visaObtenu`, recette 03/12/2026) — la demande qui attend encore est nommée, avec qui la tient.
+ */
 export function verdictVisas(devis: readonly BCDuDevis[]): Verdict {
   const payees = devisEngages(devis).flatMap((d) => d.factures.filter((f) => f.paiementDemande).map((f) => ({ d, f })));
   if (payees.length === 0) return { ok: false, raison: "Aucun paiement n'est encore demandé : la demande de visa (ou de déclaration) part avec chaque paiement." };
   const sans = payees.filter(({ f }) => !f.demandeInfoMedicale).map(({ d, f }) => `${nomFacture(f)} (${d.fournisseur})`);
-  return sans.length
-    ? { ok: false, raison: `Chantier « visa ou déclaration » ouvert — demande à adresser à l'information médicale pour : ${sans.join(", ")}.` }
-    : { ok: true };
+  const attendus = payees.flatMap(({ d, f }) => (f.demandeInfoMedicale && !visaObtenu(f.demandeInfoMedicale)
+    ? [`${f.demandeInfoMedicale.reference} (${nomFacture(f)}, ${d.fournisseur}) chez ${chezQuiLeVisa(f.demandeInfoMedicale)}`]
+    : []));
+  const manques = [
+    ...(sans.length ? [`demande à adresser à l'information médicale pour : ${sans.join(", ")}`] : []),
+    ...(attendus.length ? [`en attente de validation : ${attendus.join(" ; ")}`] : []),
+  ];
+  return manques.length ? { ok: false, raison: `Chantier « visa ou déclaration » ouvert — ${manques.join(" ; ")}.` } : { ok: true };
 }

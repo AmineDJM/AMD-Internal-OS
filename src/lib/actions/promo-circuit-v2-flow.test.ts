@@ -18,7 +18,8 @@ import { canAccessEntity } from "@/lib/entity-access";
 import { canEditCompanyId, getMyCompanies } from "@/lib/company";
 import { resolveDriveAccess, canViewDrive, canEditDrive } from "@/lib/drive";
 import { createPromoMaterial, submitQuotes, cancelPromoMaterial } from "./promo-material-actions";
-import { validatePromoStep, refusePromoStep, completePromoTrack } from "./promo-circuit-actions";
+import { validatePromoStep, refusePromoStep, completePromoTrack, relancerPromo } from "./promo-circuit-actions";
+import { validateDeclarationByDirection } from "./medical-info-actions";
 import {
   demanderDevisPromo, enregistrerDevisPromo, supprimerDevisPromo, terminerRetranscriptionPromo, choisirLignesPromo, demanderCorrectionDevisPromo,
 } from "./promo-devis-actions";
@@ -102,6 +103,8 @@ suite("Matériel promotionnel — circuit 2 de bout en bout", () => {
     await mk("dg", "GENERAL_MANAGER");
     await mk("fin", "FINANCE_BUDGET_MANAGER");
     await mk("pharma", "MEDICAL_INFO_PHARMACIST");
+    // Le décideur de l'information médicale : sa validation finale obtient le visa (recette 03/12/2026).
+    await mk("dop", "OPERATIONS_DIRECTOR");
     await mk("ns", "NATIONAL_SALES");
     await mk("ns2", "NATIONAL_SALES");
     await mk("kam", "MEDICAL_DELEGATE");
@@ -816,11 +819,15 @@ suite("Matériel promotionnel — circuit 2 de bout en bout", () => {
     const tot = await completePromoTrack(form({ id: pmId, track: "PAYMENT" }));
     expect(tot.ok).toBe(false);
     expect(tot.ok ? "" : tot.error).toMatch(/pas encore réglé/);
-    // Le visa, lui, est constaté : une demande par paiement.
+    // LE VISA NE SE CLÔT PAS SUR UNE DEMANDE (recette 03/12/2026, MP-2026-013 clos à la main, ses visas chez le pharmacien) :
+    // « visé » veut dire VALIDÉ par l'information médicale — la règle de la clôture automatique. Le refus nomme chaque demande.
     const visa = await completePromoTrack(form({ id: pmId, track: "AD_VISA" }));
-    expect(visa.ok, visa.ok ? "" : visa.error).toBe(true);
+    expect(visa.ok, "une demande de visa seulement adressée ne clôt pas le chantier").toBe(false);
+    for (const d of decls) expect(visa.ok ? "" : visa.error).toContain(`${d.reference} (`);
+    // Chez qui : le pharmacien assigné, nommé (« Alla A. (information médicale) »), à défaut le service.
+    expect(visa.ok ? "" : visa.error).toMatch(/en attente de validation.*chez .*information médicale/s);
 
-    // Le centre autorise (la Direction générale, 24/11/2026), les Finances règlent : le chantier se clôt, et le dossier avec.
+    // Le centre autorise (la Direction générale, 24/11/2026), les Finances règlent : le chantier se clôt…
     for (const o of ordres) {
       ACTOR = await actorFor(u.dg);
       const d = await decidePayment(form({ id: o.id, decision: "APPROVE" }));
@@ -830,7 +837,35 @@ suite("Matériel promotionnel — circuit 2 de bout en bout", () => {
     ACTOR = await actorFor(u.cp);
     const paye = await completePromoTrack(form({ id: pmId, track: "PAYMENT" }));
     expect(paye.ok, paye.ok ? "" : paye.error).toBe(true);
-    expect((await etatDe(pmId)).circuitState).toBe("COMPLETED");
+    // …mais le dossier attend ses visas : tout payé n'est pas « payé et visé ».
+    expect((await etatDe(pmId)).circuitState).toBe("IN_EXECUTION");
+    // « En attente — chez le pharmacien » : la relance va à qui tient les visas, plus au demandeur lui-même.
+    const relance = await relancerPromo(form({ id: pmId }));
+    expect(relance.ok ? relance.message : relance.error).toMatch(/^Relance envoyée à .*information médicale\)?\.$/);
+    const { reference } = await prisma.promoMaterial.findUniqueOrThrow({ where: { id: pmId }, select: { reference: true } });
+    const pharmacien = decls[0].pharmacistId;
+    if (pharmacien) {
+      const avis = await prisma.notification.findFirst({ where: { userId: pharmacien, title: `Relance — ${reference}` }, select: { id: true, body: true, link: true } });
+      expect(avis?.body).toMatch(new RegExp(`visa attendu : .*${decls[0].reference}`));
+      expect(avis?.link, "l'avis ouvre SON module").toBe("/information-medicale");
+      if (avis) await prisma.notification.delete({ where: { id: avis.id } });
+    }
+
+    // LE VISA VALIDÉ APRÈS LE DERNIER PAIEMENT — l'ordre de la recette (MP21 : payer, puis le visa) : la validation finale
+    // de l'information médicale relance la clôture automatique, et le dossier se clôt SEUL, sans « Clore le dossier ».
+    // Le pharmacien a instruit (posé ici) ; le Directeur des Opérations valide, par le vrai point d'entrée.
+    await prisma.medicalInfoDeclaration.updateMany({ where: { id: { in: decls.map((d) => d.id) } }, data: { status: "AWAITING_DIRECTION" } });
+    ACTOR = await actorFor(u.dop);
+    const premier = await validateDeclarationByDirection(form({ id: decls[0].id }));
+    expect(premier.ok, premier.ok ? "" : premier.error).toBe(true);
+    expect((await etatDe(pmId)).circuitState, "un visa sur deux : le dossier attend encore").toBe("IN_EXECUTION");
+    const second = await validateDeclarationByDirection(form({ id: decls[1].id }));
+    expect(second.ok, second.ok ? "" : second.error).toBe(true);
+    const clos = await etatDe(pmId);
+    expect(clos.circuitState, "le dernier visa validé clôt le dossier").toBe("COMPLETED");
+    expect(clos.tracksDone?.split(",").sort()).toEqual(["AD_VISA", "PAYMENT", "PURCHASE_ORDER"]);
+    expect(await prisma.auditLog.count({ where: { entityType: "PROMO_MATERIAL", entityId: pmId, summary: { startsWith: "Dossier TERMINÉ automatiquement" } } })).toBe(1);
+    expect(await prisma.notification.count({ where: { userId: u.cp, title: "Matériel promotionnel terminé", link: `/promo-material/${pmId}` } }), "le demandeur l'apprend").toBe(1);
   }, 120_000);
 
   it("LE N+1 D'UN DÉLÉGUÉ : il ouvre la fiche et ses pièces hors de sa portée de module, et c'est lui seul qui tranche", async () => {

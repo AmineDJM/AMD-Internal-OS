@@ -14,6 +14,7 @@ import { familleAValidite, familleQuantifiee } from "@/lib/promo/catalogue";
 import {
   formaliteDuDossier, gesteDeLaCommande, jourMois, pastillesDeLaCommande, totalDesCommandes, type CommandeFaits, type Pastille,
 } from "@/lib/promo-material/fiche";
+import { faitsDuVisa, type DemandeDeVisa } from "@/lib/promo-material/execution";
 import { lienFichierEmis } from "@/lib/legal/fichiers-emis";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -79,7 +80,7 @@ export interface FactureAffichee {
   etat: string;
   reglee: boolean;
   paiementDemande: boolean;
-  demandeInfoMedicale: { reference: string; nature: string; formalite?: string | null } | null;
+  demandeInfoMedicale: DemandeDeVisa | null;
   /** Le fichier déposé (table `Document`) — ouvert par `/api/documents/<id>`. */
   fichierId: string | null;
   /** Le détail ligne à ligne — nul pour une facture d'avant (§118.165). */
@@ -732,7 +733,7 @@ function faitsDeLaCommande(e: ExecutionAffichee): CommandeFaits {
         recues: lignes.filter((l) => l.quantiteRecue != null).length,
         renoncees: lignes.filter((l) => l.renonce).length,
         derniereReception: dates.length ? dates[dates.length - 1] : null,
-        paiementDemande: f.paiementDemande, reglee: f.reglee, etatReglement: f.etat, demandeIM: Boolean(f.demandeInfoMedicale),
+        paiementDemande: f.paiementDemande, reglee: f.reglee, etatReglement: f.etat, ...faitsDuVisa(f.demandeInfoMedicale),
       };
     }),
   };

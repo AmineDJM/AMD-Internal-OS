@@ -7,7 +7,7 @@ import {
   totalLigneHT, totauxDuDevis, totauxDeLaSelection, ecartDeRetranscription, manquesDeRetranscription,
   lignesDuBonDeCommande, type DevisLu,
 } from "./devis";
-import { verdictBonsDeCommande, verdictPaiements, verdictVisas, type BCDuDevis } from "./execution";
+import { faitsDuVisa, verdictBonsDeCommande, verdictPaiements, verdictVisas, visaObtenu, type BCDuDevis } from "./execution";
 import {
   etapesDuDossier, initialStep, nextStep, canValidate, progress, waitingOn, libelleEtape, libelleCourt,
   demandeLesDevis, retranscritLesDevis, choisitLesLignes, piloteLExecution,
@@ -151,7 +151,8 @@ const bcd = (fournisseur: string, over: Partial<BCDuDevis> = {}): BCDuDevis => (
   quoteId: fournisseur, fournisseur, lignesRetenues: 1, bc: { id: `bc-${fournisseur}`, reference: `BC-${fournisseur}`, etape: "SIGNE", montant: 1000 }, factures: [], ...over,
 });
 const facture = (ref: string, over: Partial<BCDuDevis["factures"][number]> = {}) => ({
-  id: ref, reference: ref, montant: 1000, reglee: true, etatReglement: "réglé", paiementDemande: true, demandeInfoMedicale: { reference: `IM-${ref}`, nature: "Demande de visa publicitaire" }, ...over,
+  id: ref, reference: ref, montant: 1000, reglee: true, etatReglement: "réglé", paiementDemande: true,
+  demandeInfoMedicale: { reference: `IM-${ref}`, nature: "Demande de visa publicitaire", validee: true, statut: "VALIDATED" }, ...over,
 });
 
 describe("les chantiers — chacun se CONSTATE sur ses pièces, et dit ce qui manque", () => {
@@ -174,6 +175,27 @@ describe("les chantiers — chacun se CONSTATE sur ses pièces, et dit ce qui ma
     expect(sans.ok).toBe(false);
     if (!sans.ok) expect(sans.raison).toMatch(/F2/);
     expect(verdictVisas([bcd("A", { factures: [facture("F1")] })]).ok).toBe(true);
+  });
+
+  it("visa : « visé » veut dire VALIDÉ — une demande seulement adressée ne clôt pas le chantier, et le verdict dit laquelle, chez qui (recette 03/12/2026)", () => {
+    const enCours = (statut: string) => ({ reference: "DIM-2026-036", nature: "Demande de visa publicitaire", validee: false, statut });
+    const v = verdictVisas([
+      bcd("Atlas", { factures: [facture("FA-AP-27-0102", { demandeInfoMedicale: { ...enCours("AWAITING_REVIEW"), pharmacien: "Alla Eddine Atmani" } })] }),
+      bcd("Numidia", { factures: [facture("FNPC-27-0031", { demandeInfoMedicale: { ...enCours("AWAITING_DIRECTION"), reference: "DIM-2026-037" } })] }),
+    ]);
+    expect(v.ok).toBe(false);
+    if (!v.ok) {
+      // Le pharmacien qui l'instruit est nommé comme l'écrit l'information médicale ; à la validation finale, le Directeur des Opérations.
+      expect(v.raison).toMatch(/DIM-2026-036 \(facture FA-AP-27-0102, Atlas\) chez Alla A\. \(information médicale\)/);
+      expect(v.raison).toMatch(/DIM-2026-037 \(facture FNPC-27-0031, Numidia\) chez le Directeur des Opérations/);
+    }
+    // La règle unique et les faits qu'en tirent la fiche et la clôture automatique.
+    expect(visaObtenu(null)).toBe(false);
+    expect(visaObtenu({ validee: false })).toBe(false);
+    expect(visaObtenu({ validee: true })).toBe(true);
+    expect(faitsDuVisa(null)).toEqual({ demandeIM: false, visaObtenu: false, visaAttendu: null });
+    expect(faitsDuVisa(enCours("READY"))).toEqual({ demandeIM: true, visaObtenu: false, visaAttendu: { reference: "DIM-2026-036", chez: "l'information médicale" } });
+    expect(faitsDuVisa({ ...enCours("VALIDATED"), validee: true })).toEqual({ demandeIM: true, visaObtenu: true, visaAttendu: null });
   });
 });
 

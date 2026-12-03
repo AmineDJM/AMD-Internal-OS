@@ -204,6 +204,10 @@ suite("Ad & Pro — la demande « autre » suit le circuit commun (27/10/2026)",
     expect(Number(d.amount), "le montant DEMANDÉ ne bouge pas : aucun argent n'est accordé ici").toBe(300_000);
     expect(inst.amount, "aucun montant de travail n'est fixé par la prévalidation").toBeNull();
     expect(await prisma.expenseOrder.count({ where: { sourceType: "AD_PRO_OTHER", sourceId: parKam } }), "aucun ordre global").toBe(0);
+    // UNE AUTRE DEMANDE NE SE DÉCLARE PAS (Direction, 19/11/2026) : ni dossier d'information médicale, ni « (déclaration info
+    // médicale) » au journal de la prévalidation — recette 03/12/2026, DIM-2026-038 naissait à cette étape même.
+    expect(await prisma.medicalInfoDeclaration.count({ where: { sourceType: "AD_PRO_OTHER", sourceId: parKam } }), "aucune déclaration").toBe(0);
+    expect(await prisma.auditLog.count({ where: { entityId: parKam, summary: { contains: "déclaration info médicale" } } })).toBe(0);
     expect((await recues("kam", parKam)).some((n) => /prévalidée/.test(n.title)), "le demandeur l'apprend").toBe(true);
   }, 90_000);
 
@@ -225,6 +229,8 @@ suite("Ad & Pro — la demande « autre » suit le circuit commun (27/10/2026)",
     expect(Number(poste.amountGranted)).toBe(400_000);
     expect(poste.budgetCategoryId).toBe(catId);
     expect(poste.addedAfterDecision, "une demande prévalidée sans montant : ses postes ne sont pas « tardifs »").toBe(false);
+    // Son seul poste est prêt (accordé, budget choisi) : chez un événement, la déclaration s'ouvrirait ; ici, rien.
+    expect(await prisma.medicalInfoDeclaration.count({ where: { sourceType: "AD_PRO_OTHER", sourceId: parKam } }), "ni sur ses postes").toBe(0);
   }, 90_000);
 
   it("LE DG SUR LE TOTAL : au-dessus du seuil, ni bon de commande — jusqu'à ce que le DG valide le total", async () => {
@@ -260,6 +266,8 @@ suite("Ad & Pro — la demande « autre » suit le circuit commun (27/10/2026)",
     const ligne = await prisma.workflowStepEvent.findFirst({ where: { instanceId: inst.id, action: "APPROVE" } });
     expect(ligne?.note).toMatch(/^Prévalidée d'office/);
     expect(ligne?.actorId).toBe(u.dm);
+    // Prévalidée d'office à la création, elle n'ouvre pas de déclaration non plus (recette 03/12/2026 : DIM-2026-040, AUT-2026-005).
+    expect(await prisma.medicalInfoDeclaration.count({ where: { sourceType: "AD_PRO_OTHER", sourceId: id } }), "aucune déclaration").toBe(0);
   }, 60_000);
 
   it("REFUS DÉFINITIF puis APPEL : la Direction Marketing refuse, le demandeur fait appel, l'étape réexamine", async () => {
