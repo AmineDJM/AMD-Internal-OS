@@ -335,6 +335,8 @@ suite("Billetterie — la même pro forma pour plusieurs voyageurs : comptée un
     const r = await validerEtEnvoyerBcPoste(fd({ id: posteId, pieceId: piece }));
     expect(r.ok, r.ok ? "" : r.error).toBe(true);
     expect(r.message).toMatch(/1 bon de commande généré/);
+    // « Sous le seuil de validation… » UNE fois (recette 01/12/2026) : la réserve du BC le dit, la marche ne le répète plus.
+    expect((r.message ?? "").split("Sous le seuil de validation").length - 1, r.message).toBe(1);
     const bcs = await prisma.legalDocument.findMany({ where: { kind: "PURCHASE_ORDER", sourceType: "AD_PRO_ITEM", sourceId: posteId, status: { not: "CANCELLED" } } });
     expect(bcs, "UN BC, pas un par copie").toHaveLength(1);
     const bc = bcs[0]!;

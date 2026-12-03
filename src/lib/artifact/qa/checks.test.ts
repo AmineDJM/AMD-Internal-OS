@@ -73,6 +73,20 @@ describe("Word", () => {
     expect(controlerVisuel(m).join(" ")).toMatch(/lignes de largeurs différentes/);
   });
 
+  it("une ligne de total FUSIONNÉE (« Montant TTC » sur deux colonnes, le montant sur la troisième) n'est PAS signalée — recette 01/12/2026", () => {
+    const m = docx({
+      paragraphs: [para(1, "BON DE COMMANDE")],
+      tables: [{ id: "t1", index: 1, rows: 2, cols: 3, header: ["Désignation", "Qte", "Total HT"], cells: [
+        { id: "t1.r1.c1", row: 1, col: 1, text: "Désignation" }, { id: "t1.r1.c2", row: 1, col: 2, text: "Qte" }, { id: "t1.r1.c3", row: 1, col: 3, text: "Total HT" },
+        { id: "t1.r2.c1", row: 2, col: 1, text: "Montant TTC", span: 2 }, { id: "t1.r2.c2", row: 2, col: 2, text: "1 000,00 DZD" },
+      ] }],
+    });
+    expect(controlerVisuel(m)).toEqual([]);
+    // Sans la fusion, la même ligne ne couvre que deux colonnes sur trois : elle est tronquée, et signalée.
+    m.tables[0].cells[3] = { ...m.tables[0].cells[3], span: undefined };
+    expect(controlerVisuel(m).join(" ")).toMatch(/lignes de largeurs différentes/);
+  });
+
   it("une image DÉFORMÉE par rapport à ses proportions d'origine est signalée", () => {
     const avant = docx({ paragraphs: [para(1, "T")], images: [{ id: "img1", index: 1, widthCm: 8, heightCm: 6, description: null }] });
     const ref = proportionsInitiales(avant);

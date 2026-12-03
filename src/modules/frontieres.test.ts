@@ -97,7 +97,6 @@ const DETTE_HERITEE: Record<string, string[]> = {
     "src/modules/ad-pro/actions-postes-decision.ts → src/lib/bons-de-commande/aiguillage",
     "src/modules/ad-pro/actions-postes-lignes.ts → src/lib/bons-de-commande/aiguillage",
     "src/modules/ad-pro/actions-postes-lignes.ts → src/lib/bons-de-commande/brouillon",
-    "src/modules/ad-pro/actions-postes-lignes.ts → src/lib/bons-de-commande/regle",
     "src/modules/ad-pro/actions-postes-lignes.ts → src/lib/bons-de-commande/saisie-composeur",
     "src/modules/ad-pro/actions-postes-paiement.ts → src/lib/bons-de-commande/aiguillage",
     "src/modules/ad-pro/actions-postes-paiement.ts → src/lib/bons-de-commande/copie-signee",
@@ -109,6 +108,8 @@ const DETTE_HERITEE: Record<string, string[]> = {
     "src/modules/ad-pro/actions-rattacher-legal.ts → src/lib/bons-de-commande/regle",
     "src/modules/ad-pro/domaine/bc-poste.ts → src/lib/bons-de-commande/regle",
     "src/modules/ad-pro/domaine/devis-poste.ts → src/lib/bons-de-commande/regle",
+    // Déménagé de `actions-postes-lignes.ts` (recette 01/12/2026) : la phrase « sous le seuil » est devenue une règle pure.
+    "src/modules/ad-pro/domaine/phrases-bc-poste.ts → src/lib/bons-de-commande/regle",
     "src/modules/ad-pro/domaine/poste-etapes.ts → src/lib/bons-de-commande/regle",
     "src/modules/ad-pro/ecrans/apercu-bc-poste.tsx → src/lib/bons-de-commande/brouillon",
     "src/modules/ad-pro/ecrans/devis-bc-poste.tsx → src/lib/bons-de-commande/brouillon",

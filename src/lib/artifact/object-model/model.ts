@@ -98,6 +98,12 @@ export interface CellNode {
   row: number;
   col: number;
   text: string;
+  /**
+   * Les colonnes de la GRILLE que la cellule couvre (`w:gridSpan`) — absent = 1. Une cellule fusionnée horizontalement
+   * (la ligne « Montant TTC » d'un bon de commande) occupe toute la largeur avec moins de cellules : sans ce nombre, le
+   * contrôle visuel la prenait pour une ligne tronquée (recette 01/12/2026).
+   */
+  span?: number;
 }
 
 export interface TableNode {

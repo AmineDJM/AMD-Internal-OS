@@ -198,6 +198,23 @@ describe("le constructeur de pièces commerciales — la mise en page des pièce
     expect(texte).not.toContain("RC N° :");
   });
 
+  it("les lignes de totaux FUSIONNÉES ne valent plus « Le tableau 3 a des lignes de largeurs différentes. » — sur papier en-tête ou non (recette 01/12/2026)", async () => {
+    for (const r of [
+      await construireDocumentCommercial(bonDeCommande(), { base: papierEnTeteDeDemonstration() }),
+      await construireDocumentCommercial(bonDeCommande()),
+      await construireDocumentCommercial(facture()),
+    ]) {
+      expect(r.verification.ok).toBe(true);
+      expect(r.verification.avertissements.filter((a) => /largeurs différentes/.test(a))).toEqual([]);
+    }
+    // La fusion est LUE : « Montant TTC » couvre toutes les colonnes moins celle du montant.
+    const m = await modele((await construireDocumentCommercial(bonDeCommande())).octets);
+    const lignes = m.tables.find((t) => t.header[0] === "Désignation")!;
+    const ttc = lignes.cells.find((c) => c.text === "Montant TTC")!;
+    expect(ttc.span).toBe(lignes.header.length - 1);
+    expect(lignes.cells.filter((c) => c.row === 1).every((c) => c.span === undefined)).toBe(true);
+  });
+
   it("refuse une facture dont l'émetteur n'a pas ses mentions — rien n'est composé", async () => {
     const r = await construireDocumentCommercial(facture({ emetteur: { ...pharmagene, nif: null, nis: null } }));
     expect(r.verification.ok).toBe(false);

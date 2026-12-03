@@ -211,6 +211,18 @@ function estimerPages(
   return pages;
 }
 
+/**
+ * LA FUSION HORIZONTALE D'UNE CELLULE (recette 01/12/2026) — `w:gridSpan="6"` : elle couvre six colonnes de la grille.
+ * `col` reste le RANG de la cellule dans sa ligne (les identifiants `t3.r9.c2` ne bougent pas) ; `span` dit sa largeur, et
+ * n'est posé que sur une cellule fusionnée.
+ */
+function fusionDe(tc: XmlNode): { span?: number } {
+  const tcPr = child(tc, "w:tcPr");
+  const grille = tcPr ? child(tcPr, "w:gridSpan") : null;
+  const n = grille ? Number(attr(grille, "w:val")) : NaN;
+  return Number.isInteger(n) && n > 1 ? { span: n } : {};
+}
+
 function lireTable(t: XmlNode, index: number): TableNode {
   const lignes = children(t, "w:tr");
   const cells: TableNode["cells"] = [];
@@ -219,7 +231,7 @@ function lireTable(t: XmlNode, index: number): TableNode {
     const tcs = children(tr, "w:tc");
     cols = Math.max(cols, tcs.length);
     tcs.forEach((tc, j) => {
-      cells.push({ id: `t${index}.r${i + 1}.c${j + 1}`, row: i + 1, col: j + 1, text: textOf(tc).trim() });
+      cells.push({ id: `t${index}.r${i + 1}.c${j + 1}`, row: i + 1, col: j + 1, text: textOf(tc).trim(), ...fusionDe(tc) });
     });
   });
   return {
