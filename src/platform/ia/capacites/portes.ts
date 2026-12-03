@@ -30,7 +30,6 @@ export const SURFACES_HORS_ASSISTANT: Readonly<Record<string, string>> = {
   "assistant-actions": "Adam, l'assistant du Super Admin — un autre produit",
   "adam-settings-actions": "les garde-fous d'Adam",
   "mission-runtime-actions": "le pilotage des missions d'Adam",
-  "delegate-plan-actions": "les plans délégués d'Adam",
   "auth-actions": "la connexion d'une personne",
   "impersonation-actions": "la « Vue exacte » du Super Admin",
   "supplier-portal-actions": "le portail des fournisseurs — une autre session, un autre public",

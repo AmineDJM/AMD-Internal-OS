@@ -41,7 +41,6 @@ let delegateId = "";
 let doctorId = "";
 let visitId = "";
 let directoryId = "";
-let planId = "";
 let companyId = "";
 let rangeId = "";
 let productId = "";
@@ -80,7 +79,6 @@ suite("ops vague 4b — Annuaire médical, Gammes, Études de marché", () => {
     await prisma.medicalVisit.deleteMany({ where: { doctor: { name: { startsWith: PREFIXE } } } }).catch(() => {});
     await prisma.medicalDoctor.deleteMany({ where: { name: { startsWith: PREFIXE } } }).catch(() => {});
     await prisma.medicalDirectory.deleteMany({ where: { name: { startsWith: PREFIXE } } }).catch(() => {});
-    await prisma.medicalDelegatePlan.deleteMany({ where: { delegate: { email: { startsWith: PREFIXE } } } }).catch(() => {});
     await prisma.regulatoryProduct.deleteMany({ where: { reference: { startsWith: PREFIXE } } }).catch(() => {});
     await prisma.productRange.deleteMany({ where: { name: { startsWith: PREFIXE } } }).catch(() => {});
     await prisma.company.deleteMany({ where: { name: { startsWith: PREFIXE } } }).catch(() => {});
@@ -111,10 +109,6 @@ suite("ops vague 4b — Annuaire médical, Gammes, Études de marché", () => {
     visitId = visit.id;
     const directory = await prisma.medicalDirectory.create({ data: { name: `${TAG} Cardiologues Centre` } });
     directoryId = directory.id;
-    const plan = await prisma.medicalDelegatePlan.create({
-      data: { delegateId: d.id, weekStart: new Date("2026-08-03T00:00:00Z"), region: "Centre", productTarget: "Bisoprolol", visitsTarget: 40, keyDoctorsTarget: 8 },
-    });
-    planId = plan.id;
 
     const company = await prisma.company.create({ data: { name: `${TAG} Adventum Test` } });
     companyId = company.id;
@@ -236,18 +230,11 @@ suite("ops vague 4b — Annuaire médical, Gammes, Études de marché", () => {
       if (!("error" in open)) expect(domainArgs(open).userIds).toBe("");
     });
 
-    it("update_plan : FUSION — changer les visites cibles rejoue région, produit et médecins clés", async () => {
-      const p = await buildProposal("medical_operation", {
-        op: "update_plan", person: `${TAG} Yacine`, quantity: "50",
-      }, sa());
-      expect("error" in p).toBe(false);
-      if ("error" in p) return;
-      const a = domainArgs(p);
-      expect(a.id).toBe(planId);
-      expect(a.visitsTarget).toBe("50");
-      expect(a.region).toBe("Centre");
-      expect(a.productTarget).toBe("Bisoprolol");
-      expect(a.keyDoctorsTarget).toBe("8");
+    it("les « plans » hebdomadaires du délégué ne sont plus une opération d'Adam (retirés le 03/12/2026, lot 3)", async () => {
+      for (const op of ["create_plan", "update_plan", "delete_plan", "duplicate_plan"]) {
+        const p = await buildProposal("medical_operation", { op, person: `${TAG} Yacine`, quantity: "50" }, sa());
+        expect("error" in p, op).toBe(true);
+      }
     });
   });
 

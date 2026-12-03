@@ -4347,42 +4347,6 @@
   "annulation": "compensation",
   "appelable": false
  },
- "delegate-plan-actions:createDelegatePlan": {
-  "risque": "R4",
-  "familles": [
-   "ECRITURES"
-  ],
-  "simulable": "oui",
-  "annulation": "compensation",
-  "appelable": false
- },
- "delegate-plan-actions:deleteDelegatePlan": {
-  "risque": "R4",
-  "familles": [
-   "ECRITURES"
-  ],
-  "simulable": "oui",
-  "annulation": "compensation",
-  "appelable": false
- },
- "delegate-plan-actions:duplicateDelegatePlan": {
-  "risque": "R4",
-  "familles": [
-   "ECRITURES"
-  ],
-  "simulable": "oui",
-  "annulation": "retour",
-  "appelable": false
- },
- "delegate-plan-actions:updateDelegatePlan": {
-  "risque": "R4",
-  "familles": [
-   "ECRITURES"
-  ],
-  "simulable": "oui",
-  "annulation": "retour",
-  "appelable": false
- },
  "demande-stocks-actions:cloreDemandeStocks": {
   "risque": "R1",
   "familles": [

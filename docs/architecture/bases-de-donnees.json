@@ -1,5 +1,5 @@
 {
- "schemaModeles": 549,
+ "schemaModeles": 548,
  "bases": [
   {
    "cle": "personnel",
@@ -3042,7 +3042,7 @@
      "Gammes attribuées (`UserProductRange`)"
     ]
    },
-   "nombreTables": 44,
+   "nombreTables": 43,
    "tables": [
     {
      "modele": "MedicalSpecialty",
@@ -3123,16 +3123,7 @@
      "sensibilite": "restreint",
      "ecritePar": [
       "field-report-actions",
-      "medical-actions",
       "tour-visit-actions"
-     ]
-    },
-    {
-     "modele": "MedicalDelegatePlan",
-     "libelle": "Plan de visite d'un délégué",
-     "sensibilite": "restreint",
-     "ecritePar": [
-      "delegate-plan-actions"
      ]
     },
     {
@@ -3713,6 +3704,7 @@
       "bd-project-actions",
       "budget-campagne-actions",
       "budget-depense-poste-actions",
+      "budget-envelope-actions",
       "candidatures-site-actions",
       "care-actions",
       "comment-actions",
@@ -5939,7 +5931,6 @@
       "document-actions",
       "document-request-actions",
       "dossier-actions",
-      "doublons-factures-actions",
       "drive-actions",
       "drive-space-actions",
       "enrichissement-actions",
@@ -6079,6 +6070,7 @@
       "ad-pro-pieces-actions",
       "admin-delete-actions",
       "bd-project-actions",
+      "budget-envelope-actions",
       "document-actions",
       "drive-actions",
       "drive-space-actions",
@@ -6249,6 +6241,7 @@
       "admin-delete-actions",
       "admin-request-actions",
       "bd-project-actions",
+      "budget-envelope-actions",
       "comment-actions",
       "conge-discussion-actions",
       "consulting-actions",

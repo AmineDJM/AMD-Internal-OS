@@ -69,9 +69,9 @@ par base :
    du coffre et est journalisée (`AccesDonneeSensible`) ; aucun modèle d'IA ne le lit jamais.
 
 <!-- BASES:DEBUT -->
-_Généré par `npm run bases:generer` — 549 tables, 30 bases. Ne pas éditer à la main._
+_Généré par `npm run bases:generer` — 548 tables, 30 bases. Ne pas éditer à la main._
 
-### Bases métier (410 tables)
+### Bases métier (409 tables)
 
 | Base | Tables | Sensibilité | Modules qui l'ouvrent aujourd'hui |
 |---|---:|---|---|
@@ -92,7 +92,7 @@ _Généré par `npm run bases:generer` — 549 tables, 30 bases. Ne pas éditer 
 | Développement & études de marché (`developpement`) | 9 | Confidentiel | Market Intelligence, Projets |
 | Marchés publics, ventes & logistique (`ventes`) | 23 | Restreint | Marchés PCH, Ventes PCH, Ventes, Logistique |
 | Stocks (`stocks`) | 10 | Restreint | Stocks PCH |
-| Force de vente, médecins & segmentation (`terrain`) | 44 | Restreint (jusqu'à confidentiel) | Visite médicale, Rapports terrain, Prévisions & Force de vente, Segmentation Studio, Segmentation — potentiel forcé à la main, Consumption Intelligence, Marketing cockpit |
+| Force de vente, médecins & segmentation (`terrain`) | 43 | Restreint (jusqu'à confidentiel) | Visite médicale, Rapports terrain, Prévisions & Force de vente, Segmentation Studio, Segmentation — potentiel forcé à la main, Consumption Intelligence, Marketing cockpit |
 | Information médicale & pharmacovigilance (`info-medicale`) | 6 | Confidentiel (jusqu'à secret) | Information médicale, Pharmacovigilance |
 | Drive & documents (`documents`) | 28 | Restreint (jusqu'à confidentiel) | Drive, Documents |
 | Messagerie, courriels & agenda (`communication`) | 22 | Confidentiel | Messagerie, Espace de travail, Notifications |
@@ -624,7 +624,7 @@ Les états de stock datés chez les établissements, les niveaux d'ouverture, mo
 | `StockRequestRecurrence` | Récurrence d'une demande d'inventaire | Restreint | stock-recurrence-actions |
 | `StockRequestRecurrenceHospital` | Établissement d'une récurrence d'inventaire | Restreint | stock-recurrence-actions |
 
-#### Force de vente, médecins & segmentation — `terrain` (44 tables, restreint)
+#### Force de vente, médecins & segmentation — `terrain` (43 tables, restreint)
 
 Les médecins et établissements visités, les visites, plans de tournée, secteurs, rapports terrain, coaching, segmentation et consommation.
 
@@ -644,8 +644,7 @@ Les médecins et établissements visités, les visites, plans de tournée, secte
 | `MedicalVisit` | Visite médicale | Restreint | custom-field-actions, medical-actions, medical-directory-crud-actions, relecture-visite-actions +3 |
 | `MedicalVisitProduct` | Produit présenté en visite | Restreint | tour-visit-actions |
 | `MedicalVisitMessage` | Message promotionnel délivré en visite | Restreint | tour-visit-actions |
-| `MedicalVisitSupportNumerique` | Support numérique utilisé en visite | Restreint | field-report-actions, medical-actions, tour-visit-actions |
-| `MedicalDelegatePlan` | Plan de visite d'un délégué | Restreint | delegate-plan-actions |
+| `MedicalVisitSupportNumerique` | Support numérique utilisé en visite | Restreint | field-report-actions, tour-visit-actions |
 | `FieldReport` | Rapport terrain | Restreint | field-report-actions, medical-directory-crud-actions, tour-visit-actions |
 | `FieldReportAttachment` | Pièce d'un rapport terrain | Restreint | field-report-actions |
 | `BusinessUnitSpecialty` | Spécialité ciblée par une business unit | Restreint | medical-actions, sales-planning-actions |
@@ -725,7 +724,7 @@ Les fichiers de l'entreprise : Drive, versions, partages, pièces classées et l
 | `FileBlobChunk` | Morceau du contenu d'un fichier | Confidentiel — contenu brut de tous les fichiers | — |
 | `StoredFile` | Fichier stocké | Restreint | ad-pro-pieces-actions, admin-delete-actions, care-actions, database-admin-actions +5 |
 | `DirectUpload` | Dépôt de fichier en cours | Restreint | — |
-| `Document` | Document | Restreint | ad-pro-discussion-actions, ad-pro-execution-actions, ad-pro-item-actions, ad-pro-other-actions +53 |
+| `Document` | Document | Restreint | ad-pro-discussion-actions, ad-pro-execution-actions, ad-pro-item-actions, ad-pro-other-actions +54 |
 | `DocumentVersion` | Version d'un document | Restreint | admin-delete-actions, database-admin-actions |
 | `EntityMention` | Mention d'un sujet dans un document | Restreint | — |
 | `Piece` | Pièce (fichier classé, une fois pour toutes) | Confidentiel — pièces d'identité, passeports, RIB classés | feedback-actions, kpi-actions, messaging-actions |
@@ -1048,10 +1047,10 @@ Qui a fait quoi et quand : journal d'audit, activité, corbeille, appels d'API, 
 
 | Table | Libellé | Sensibilité | Écrite par (actions) |
 |---|---|---|---|
-| `AuditLog` | Journal d'audit | Secret — les valeurs avant / après de toute écriture, paie comprise | acces-bases-actions, access-actions, actualisation-soldes-actions, ad-pro-centre-actions +167 |
+| `AuditLog` | Journal d'audit | Secret — les valeurs avant / après de toute écriture, paie comprise | acces-bases-actions, access-actions, actualisation-soldes-actions, ad-pro-centre-actions +166 |
 | `ActivityLog` | Journal d'activité | Confidentiel | adoption-actions |
 | `SessionEvent` | Événement de session | Confidentiel | — |
-| `DeletedRecord` | Élément en corbeille | Secret — copie complète de chaque ligne supprimée, de toutes les bases | ad-pro-item-actions, ad-pro-pieces-actions, admin-delete-actions, bd-project-actions +11 |
+| `DeletedRecord` | Élément en corbeille | Secret — copie complète de chaque ligne supprimée, de toutes les bases | ad-pro-item-actions, ad-pro-pieces-actions, admin-delete-actions, bd-project-actions +12 |
 | `ApiCall` | Appel de l'API externe | Confidentiel | — |
 | `IncidentRepete` | Incident répété | Confidentiel | — |
 | `ObservationAccesBase` | Ce que la garde de l'accès par base aurait refusé (observation) | Confidentiel | — |
@@ -1074,7 +1073,7 @@ Les réglages de l'application, les champs personnalisés, les tâches de fond, 
 | `FeatureFlag` | Interrupteur de fonctionnalité | Restreint | feature-actions |
 | `CustomFieldDef` | Champ personnalisé | Restreint | custom-field-actions |
 | `EntityLink` | Lien entre deux sujets | Restreint | link-actions, pch-actions |
-| `Comment` | Commentaire | Restreint | ad-pro-discussion-actions, ad-pro-item-actions, ad-pro-other-actions, ad-pro-pieces-actions +30 |
+| `Comment` | Commentaire | Restreint | ad-pro-discussion-actions, ad-pro-item-actions, ad-pro-other-actions, ad-pro-pieces-actions +31 |
 | `Feedback` | Retour d'un utilisateur | Restreint | feedback-actions |
 | `FeedbackAttachment` | Pièce jointe d'un retour | Restreint | feedback-actions |
 | `PushSubscription` | Abonnement aux notifications poussées | Restreint | — |
