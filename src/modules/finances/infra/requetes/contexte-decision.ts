@@ -12,8 +12,9 @@ import {
   type AlerteDecision, type BudgetDecision, type ContexteDecision, type EtapeChaine, type JalonLu, type PieceDecision,
 } from "../../domaine/contexte-decision";
 import { phraseFractionnement, type SignalFractionnement } from "../../domaine/fractionnement";
+import { etapesDesApprobations, type ApprobationEnAmont } from "../../domaine/approbations-amont";
 import { ordresAvecFacture } from "../facture-ordre";
-import { approbateursEnAmontDesOrdres } from "../approbateurs-amont";
+import { approbationsEnAmontDesOrdres } from "../approbateurs-amont";
 import { signauxDeFractionnement } from "./fractionnement";
 import { paymentDossierHref } from "../expense-orders";
 
@@ -269,7 +270,8 @@ export async function contexteDecisionDesOrdres(
     briques.doublons ? essayer("doublons", manques, new Map<string, string>(), () => briques.doublons!(ordreIds)) : Promise.resolve(new Map<string, string>()),
     briques.liens ? essayer("liens", manques, new Map<string, string | null>(), () => briques.liens!(pourBriques)) : Promise.resolve(new Map<string, string | null>()),
     essayer("factures", manques, null as Set<string> | null, () => ordresAvecFacture(ordres.map((o) => ({ id: o.id, sourceType: o.sourceType, sourceId: o.sourceId })))),
-    essayer("approbations en amont", manques, new Map<string, string[]>(), () => approbateursEnAmontDesOrdres(ordres.map(garde))),
+    // UNE lecture pour la garde ET pour « Déjà validé » : la fiche nomme ce qui écarte un siège (recette 01/12/2026).
+    essayer("approbations en amont", manques, new Map<string, ApprobationEnAmont[]>(), () => approbationsEnAmontDesOrdres(ordres.map(garde))),
     essayer("fractionnement", manques, new Map<string, SignalFractionnement>(), () => signauxDeFractionnement(ordreIds)),
   ]);
   const apportDe = (id: string): ApportContexte => {
@@ -418,7 +420,10 @@ export async function contexteDecisionDesOrdres(
       alertes.push({ titre: "Sans facture", detail: "la facture est exigée avant le règlement et n'est pas jointe", niveau: "BLOQUANT" });
       pieces.push({ nom: "Facture", present: false, documentId: null });
     }
-    const refusAutoriser = refusSeparationDesTaches("AUTORISER", { ...o, approbateursEnAmont: enAmont.get(o.id) ?? [] }, user.id, reglages.separationTachesPaiement, user.role === "SUPER_ADMIN");
+    const approbations = enAmont.get(o.id) ?? [];
+    const refusAutoriser = refusSeparationDesTaches(
+      "AUTORISER", { ...o, approbateursEnAmont: [...new Set(approbations.map((a) => a.acteurId))] }, user.id, reglages.separationTachesPaiement, user.role === "SUPER_ADMIN",
+    );
     if (refusAutoriser) alertes.push({ titre: o.requestedById === user.id ? "Demandeur = décideur" : "Approbateur = décideur", detail: refusAutoriser, niveau: "BLOQUANT" });
     const fractionnement = fractionnements.get(o.id);
     if (fractionnement) alertes.push({ titre: "Possible fractionnement", detail: phraseFractionnement(fractionnement), niveau: "ATTENTION" });
@@ -460,6 +465,17 @@ export async function contexteDecisionDesOrdres(
       vues.add(p.documentId);
       return true;
     });
+    // LA CHAÎNE « DÉJÀ VALIDÉ » : ce que la garde connaît, NOMMÉ D'ABORD (le circuit de la demande, la porte du DG, les
+    // visas) — sauf ce qu'une brique dit déjà avec sa `cle` —, puis la chaîne d'achat des briques et du module ; une étape
+    // lue deux fois (un BC de prise en charge rattaché aussi à l'ordre) ne se dit qu'une fois (recette 01/12/2026).
+    const chaineDesBriques = [...(apport.chaine ?? []), ...chaine];
+    const etapesVues = new Set<string>();
+    const chaineLue = [...etapesDesApprobations(approbations, chaineDesBriques), ...chaineDesBriques].filter((e) => {
+      const k = `${e.etape}|${e.detail ?? ""}`;
+      if (etapesVues.has(k)) return false;
+      etapesVues.add(k);
+      return true;
+    });
 
     return {
       id: o.id,
@@ -474,7 +490,7 @@ export async function contexteDecisionDesOrdres(
       demandeur,
       demandeLe: demandeLe.toISOString(),
       alertes,
-      chaine: [...(apport.chaine ?? []), ...chaine],
+      chaine: chaineLue,
       pieces: toutes,
       montants,
       budget,

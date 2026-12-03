@@ -36,6 +36,11 @@ export interface EtapeChaine {
   etape: string;
   detail: string | null;
   etat: EtatEtape;
+  /**
+   * Ce que l'étape DIT, quand une approbation lue en amont dirait la même chose (« POSTE », « PORTE_DG ») : celle-ci ne se
+   * répète pas (`etapesDesApprobations`, recette 01/12/2026). Absente : l'étape ne couvre aucune approbation.
+   */
+  cle?: string;
 }
 
 /** Une pièce attendue ou jointe — `documentId` posé quand elle s'ouvre en aperçu, `fichier` (son nom) dit comment la rendre. */

@@ -306,4 +306,45 @@ suite("la fiche de décision du centre : une famille par ordre, en lot", () => {
     expect(dossier).toMatch(/\} Annuler la demande\n/);
     expect(dossier, "le geste qui ANNULE l'ordre ne se nomme plus comme le refus du centre").not.toMatch(/<X className="h-4 w-4" \/>\} Refuser/);
   });
+
+  it("RECETTE 01/12 : « Déjà validé » nomme ce que la garde connaît — le Directeur des opérations du circuit, la validation du total par le DG ; le BC de prise en charge et sa facture", async () => {
+    const spo = await prisma.sponsoringRequest.findFirstOrThrow({ where: { reference: `${TAG}SPO-041` }, select: { id: true } });
+    const item = await prisma.adProItem.findFirstOrThrow({ where: { label: `${TAG}Stand` }, select: { id: true } });
+    const cg = await prisma.congressNational.findFirstOrThrow({ where: { name: `${TAG}Congrès diabétologie` }, select: { id: true } });
+    const bcPec = await prisma.legalDocument.findFirstOrThrow({ where: { title: `${TAG}BC PEC` }, select: { id: true } });
+    const ops = (await prisma.user.create({ data: { name: `${TAG}ops`, email: `${TAG}ops@t.dz`, passwordHash: "x", role: "OPERATIONS_DIRECTOR" }, select: { id: true } })).id;
+    const def = await prisma.workflowDefinition.create({ data: { category: `${TAG}circuit`, name: `${TAG}circuit` }, select: { id: true } });
+    const inst = await prisma.workflowInstance.create({ data: { definitionId: def.id, entityType: "SPONSORING", entityId: spo.id, category: `${TAG}circuit`, status: "APPROVED" }, select: { id: true } });
+    try {
+      // L'AUTRE DEMANDE : le « premier temps » du poste porté par quelqu'un qui n'est PAS Directeur des opérations (la
+      // Direction Marketing qui lance la prospection) ; le Directeur des opérations a validé la DEMANDE, dans son circuit.
+      await prisma.adProItem.update({ where: { id: item.id }, data: { opsDecidedAt: new Date(Date.now() - 6 * JOUR), opsDecidedById: u.demandeur } });
+      await prisma.workflowStepEvent.create({ data: { instanceId: inst.id, stepSlug: "final", stepTitle: "Validation (Directeur des opérations)", action: "APPROVE", actorId: ops, actorName: `${TAG}ops`, createdAt: new Date(Date.now() - 8 * JOUR) } });
+      // LA PRISE EN CHARGE : le DG a validé le total ; l'ordre paie le BC n°1, facture jointe.
+      await prisma.adProPorteDg.create({ data: { entityType: "CONGRESS_NATIONAL", entityId: cg.id, statut: "VALIDEE", montant: 232_000, decideParId: u.siege, decideLe: new Date(Date.now() - 2 * JOUR) } });
+      const facture = await prisma.document.create({ data: { name: `${TAG}facture-bc1.pdf`, entityType: "CONGRESS_NATIONAL", entityId: cg.id, category: "INVOICE" }, select: { id: true } });
+      await prisma.carePecBc.create({ data: { congressNationalId: cg.id, numero: 1, legalDocumentId: bcPec.id, fournisseur: "Agence Voyages Sahel", expenseOrderId: o.pec, factureDocumentId: facture.id } });
+
+      const lues = new Map((await contexteDuCentre([o.poste, o.pec], siege, aId)).map((f) => [f.id, f]));
+      const poste = lues.get(o.poste)!;
+      expect(poste.chaine.some((c) => /directeur des opérations/i.test(c.etape) && (c.detail ?? "").includes(`${TAG}demandeur`)), "la Direction Marketing n'est pas « directeur des opérations »").toBe(false);
+      expect(poste.chaine.find((c) => c.etape === "Validation (Directeur des opérations)")?.detail).toMatch(new RegExp(`^${TAG}ops · `));
+      expect(poste.chaine.filter((c) => c.etape === "Poste accordé")).toHaveLength(1);
+
+      const pec = lues.get(o.pec)!;
+      expect(pec.chaine.find((c) => c.etape === "Validation du total (Directeur Général)")?.detail).toMatch(new RegExp(`^${TAG}siege · .* · 232\\s000 DZD$`));
+      // LA GARDE ET LA FICHE DISENT LA MÊME CHOSE : le DG qui a validé le total n'autorise pas, et la fiche le nomme.
+      expect(pec.refusAutoriser).toMatch(/approuvé cette demande en amont/);
+      // Le BC lu par deux briques (rattaché à l'ordre, et BC n°1 du circuit d'achat) ne se dit qu'une fois sous sa forme
+      // signatures + montant (la ligne courte « signé le … » du module reste celle d'avant).
+      expect(pec.chaine.filter((c) => c.etape.startsWith("BC n°") && /DZD/.test(c.detail ?? ""))).toHaveLength(1);
+      expect(pec.pieces.find((p) => p.nom === "Facture du BC n°1")).toMatchObject({ present: true, documentId: facture.id });
+    } finally {
+      await prisma.carePecBc.deleteMany({ where: { congressNationalId: cg.id } }).catch(() => {});
+      await prisma.adProPorteDg.deleteMany({ where: { entityType: "CONGRESS_NATIONAL", entityId: cg.id } }).catch(() => {});
+      await prisma.workflowInstance.deleteMany({ where: { id: inst.id } }).catch(() => {});
+      await prisma.workflowDefinition.deleteMany({ where: { id: def.id } }).catch(() => {});
+      await prisma.adProItem.update({ where: { id: item.id }, data: { opsDecidedAt: null, opsDecidedById: null } }).catch(() => {});
+    }
+  });
 });
