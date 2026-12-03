@@ -11,7 +11,7 @@ import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess } from "@/lib/rbac";
 import { createCongressRequest } from "./actions-congres";
 import { addCareBeneficiary, decideCareBeneficiary, marquerPriseEnChargeRealisee, sendCareToFinance } from "./actions-prise-en-charge";
-import { envoiAuxFinances } from "./infra/prise-en-charge/realisation";
+import { ENVOI_FINANCES_CHAMP, envoiAuxFinances } from "./infra/prise-en-charge/realisation";
 import { peutMarquerRealisee } from "./domaine/prise-en-charge/fiches";
 
 /**
@@ -97,11 +97,28 @@ suite("Prise en charge — « Marquer réalisée » après l'envoi aux Finances"
     expect(d.requestStatus).toBe("APPROVED");
   });
 
-  it("l'envoi aux Finances laisse sa trace relisible", async () => {
+  it("l'envoi aux Finances laisse sa trace relisible — deux clics simultanés n'envoient qu'une fois (recette 03/12/2026)", async () => {
     ACTOR = SA;
-    const r = await sendCareToFinance(undefined, fdOf({ scope: "NATIONAL", requestId: natId }));
-    expect(r.ok, r.ok ? "" : r.error).toBe(true);
+    const [a, b] = await Promise.all([
+      sendCareToFinance(undefined, fdOf({ scope: "NATIONAL", requestId: natId })),
+      sendCareToFinance(undefined, fdOf({ scope: "NATIONAL", requestId: natId })),
+    ]);
+    expect([a, b].filter((r) => r.ok), JSON.stringify([a, b])).toHaveLength(1);
     expect(await envoiAuxFinances("NATIONAL", natId)).toBeInstanceOf(Date);
+  });
+
+  // RECETTE 03/12/2026 — « Transmettre aux Finances » restait cliquable après l'envoi : chaque clic prévenait les Finances.
+  it("UNE SEULE FOIS : un second envoi — fût-ce deux clics simultanés — est refusé, sans nouvelle trace ni nouvel avis", async () => {
+    ACTOR = SA;
+    const avis = () => prisma.notification.count({ where: { title: "Prise en charge transmise aux Finances", body: { contains: TAG } } });
+    const avant = await avis();
+    const [a, b] = await Promise.all([
+      sendCareToFinance(undefined, fdOf({ scope: "NATIONAL", requestId: natId })),
+      sendCareToFinance(undefined, fdOf({ scope: "NATIONAL", requestId: natId })),
+    ]);
+    for (const r of [a, b]) expect(r.ok === false && r.error).toMatch(/^Ce dossier est déjà transmis aux Finances \(le .+\) : les Finances sont prévenues, rien n'est renvoyé\.$/);
+    expect(await prisma.auditLog.count({ where: { entityId: natId, field: ENVOI_FINANCES_CHAMP } }), "une seule trace d'envoi").toBe(1);
+    expect(await avis(), "le demandeur n'est pas prévenu une seconde fois").toBe(avant);
   });
 
   it("une personne étrangère au circuit est refusée, même après l'envoi", async () => {

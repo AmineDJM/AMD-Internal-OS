@@ -109,8 +109,11 @@ export default async function CongressIntlDetailPage(props: { params: Promise<{ 
   );
 
   // « Marquer réalisée » (Direction, 27/10) : après l'envoi aux Finances, le demandeur ou la Direction Marketing.
+  // L'envoi aux Finances DATÉ (recette 03/12/2026) : le panneau dit quand il est parti, au lieu de reproposer « Transmettre ».
+  const envoi = await envoiAuxFinances("INTERNATIONAL", detail.id);
   const realisation = {
-    envoyee: Boolean(await envoiAuxFinances("INTERNATIONAL", detail.id)),
+    envoyee: Boolean(envoi),
+    envoyeeLe: envoi ? envoi.toISOString() : null,
     realisee: detail.requestStatus === "COMPLETED",
     peutMarquer: peutMarquerRealisee(
       { id: user.id, roles: [user.role, user.secondaryRole].filter((r): r is NonNullable<typeof r> => Boolean(r)) },

@@ -50,7 +50,7 @@ export { casesDeLaCategorie, type CellRow, detailsStockes, type DetailTrajet, de
 export { cleLivret, natureDuLivret, peutLirePiecePriseEnCharge } from "./domaine/prise-en-charge/pieces-acces";
 export { estDirectionMarketing, etatDuPoste, etatDuProfessionnel, jugerNouveauPrix, LIBELLE_ETAPE_CIRCUIT_BC, MARGE_PRIX, refusAchatDeLaLigne, refusPaiementDuBc, resteAMettreEnBc, tientLesMontants, totalAPayer, type EtapeCircuitBc, type EtatAchat, type EtatLu, type StatutLigneAchat } from "./domaine/prise-en-charge/achats";
 export { etatApresRetrait, fichiersDeLaCase, phraseDepot, principalApresDepot } from "./domaine/prise-en-charge/pieces";
-export { beneficiaryName, careProgress, defaultCells, financeReadiness, OPINION_LABELS, piecesADemander, piecesAttendues, quoteConflicts, SERVICE_KIND_LABELS } from "./domaine/prise-en-charge/regles";
+export { beneficiaryName, careProgress, defaultCells, financeReadiness, OPINION_LABELS, piecesADemander, piecesAttendues, quoteConflicts, refusDejaTransmise, SERVICE_KIND_LABELS } from "./domaine/prise-en-charge/regles";
 export { ecrireRepartition } from "./domaine/repartition-ecriture";
 export { lireRepartition } from "./domaine/repartition";
 export { estDemandeAdProSupprimable, REFUS_SUPPRESSION_AD_PRO } from "./domaine/suppression";

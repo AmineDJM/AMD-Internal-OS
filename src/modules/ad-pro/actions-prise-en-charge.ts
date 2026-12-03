@@ -10,8 +10,8 @@ import { toNumber } from "@/lib/utils";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser, notifyRoles } from "@/lib/notify";
 import { createExpenseOrder } from "@/modules/finances/api";
-import { careProgress, defaultCells, financeReadiness, quoteConflicts, OPINION_LABELS, SERVICE_KIND_LABELS, casesDeLaCategorie, deviseDuDevis, deviseDuPoste, hotelPrerempli, libelleNouveauPoste, lireMontant, montantLisible, typePoste, versDzd, peutMarquerRealisee, TAUX_USD_DZD_DEFAUT } from "@/modules/ad-pro/partage";
-import { envoiAuxFinances, ENVOI_FINANCES_CHAMP, ENVOI_FINANCES_RESUME, peutSaisirLesDevis, demandePrevalidee, prendreLesCasesDuDevis, refusEngagementPriseEnCharge, rendreLaReserveDuDevis, REFUS_NON_PREVALIDEE, refusSiPorteDgFermee, signalerPorteDgSiBesoin } from "@/modules/ad-pro/api";
+import { careProgress, defaultCells, financeReadiness, quoteConflicts, OPINION_LABELS, SERVICE_KIND_LABELS, casesDeLaCategorie, deviseDuDevis, deviseDuPoste, hotelPrerempli, libelleNouveauPoste, lireMontant, montantLisible, typePoste, versDzd, peutMarquerRealisee, refusDejaTransmise, TAUX_USD_DZD_DEFAUT } from "@/modules/ad-pro/partage";
+import { envoiAuxFinances, envoyerAuxFinancesUneFois, ENVOI_FINANCES_CHAMP, ENVOI_FINANCES_RESUME, peutSaisirLesDevis, demandePrevalidee, prendreLesCasesDuDevis, refusEngagementPriseEnCharge, rendreLaReserveDuDevis, REFUS_NON_PREVALIDEE, refusSiPorteDgFermee, signalerPorteDgSiBesoin } from "@/modules/ad-pro/api";
 import { fdStr, fdNum, type ActionResult } from "@/lib/actions/types";
 import { canAccessEntity } from "@/lib/entity-access";
 import { creerProfilMedecin } from "@/lib/medical/profil-rapide";
@@ -716,7 +716,14 @@ export async function sendCareToFinance(_prev: ActionResult | undefined, formDat
   const requestId = fdStr(formData, "requestId");
   if (!isScope(scopeRaw) || !requestId) return { ok: false, error: "Demande non précisée." };
   if (!canDecide(user, scopeRaw)) return { ok: false, error: "Seule la Direction envoie aux Finances." };
+  // UNE SEULE FOIS (recette 03/12/2026) : le bouton restait là après l'envoi, et chaque clic prévenait les Finances à nouveau.
+  // Deux envois de la même demande se suivent sous un verrou de la base ; le second lit la trace du premier et s'arrête.
+  const r = await envoyerAuxFinancesUneFois(scopeRaw, requestId, () => transmettreAuxFinances(user, scopeRaw, requestId));
+  return "deja" in r ? { ok: false, error: refusDejaTransmise(r.deja) } : r.fait;
+}
 
+/** L'ENVOI LUI-MÊME — sous le verrou de la demande, une fois écartée la trace d'un envoi précédent (`sendCareToFinance`). */
+async function transmettreAuxFinances(user: SessionUser, scopeRaw: Scope, requestId: string): Promise<ActionResult> {
   const req = await loadRequest(scopeRaw, requestId);
   if (!req) return { ok: false, error: "Demande introuvable." };
 

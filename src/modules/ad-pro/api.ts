@@ -56,7 +56,7 @@ export {
 } from "./infra/requetes/achats-pec";
 export { demandePrevalidee, prendreLesCasesDuDevis, REFUS_NON_PREVALIDEE, refusEngagementPriseEnCharge, rendreLaReserveDuDevis } from "./infra/prise-en-charge/engagement";
 export { deposerFichiersSurLaPiece, retirerFichierDeLaPiece } from "./infra/prise-en-charge/pieces-db";
-export { ENVOI_FINANCES_CHAMP, ENVOI_FINANCES_RESUME, envoiAuxFinances } from "./infra/prise-en-charge/realisation";
+export { ENVOI_FINANCES_CHAMP, ENVOI_FINANCES_RESUME, envoiAuxFinances, envoyerAuxFinancesUneFois } from "./infra/prise-en-charge/realisation";
 export { referentAInscrire } from "./infra/referent-de-la-gamme";
 // LE REGISTRE DES AVANTAGES AUX PROFESSIONNELS DE SANTÉ (Super Admin seul, 24/11/2026) — ce que l'Ad & Pro leur a accordé.
 export { avantagesAdPro } from "./infra/requetes/avantages";

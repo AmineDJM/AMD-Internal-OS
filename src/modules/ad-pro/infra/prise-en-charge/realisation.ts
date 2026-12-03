@@ -25,3 +25,18 @@ export async function envoiAuxFinances(scope: "NATIONAL" | "INTERNATIONAL", requ
   });
   return e?.createdAt ?? null;
 }
+
+/**
+ * L'ENVOI AUX FINANCES, UNE SEULE FOIS (recette 03/12/2026) — `envoyer` ne s'exécute que si la demande n'a encore aucune trace
+ * d'envoi, sous un verrou de la base propre à la demande : deux clics, deux onglets ou deux processus se suivent, et le second
+ * lit la trace que le premier a laissée. Rend `{ deja }` (la date du premier envoi) sans rien exécuter, sinon `{ fait }`.
+ */
+export async function envoyerAuxFinancesUneFois<T>(
+  scope: "NATIONAL" | "INTERNATIONAL", requestId: string, envoyer: () => Promise<T>,
+): Promise<{ deja: Date } | { fait: T }> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('pec-finances'), hashtext(${requestId}))`;
+    const deja = await envoiAuxFinances(scope, requestId);
+    return deja ? { deja } : { fait: await envoyer() };
+  }, { timeout: 60_000, maxWait: 15_000 });
+}
