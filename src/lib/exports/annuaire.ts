@@ -7,7 +7,7 @@ import { buildAnnuaireWorkbook } from "@/lib/medical/directory-workbook";
 import { directoryExportFilename } from "@/lib/medical/directory-sheet";
 import { ligneAnnuaire } from "@/lib/medical/directory-grid";
 import { exporte, MIME_XLSX, refusExport, type ResultatExport } from "@/lib/exports/types";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /** Une vue exportée tient dans une requête : au-delà, c'est l'annuaire entier qu'on veut. */
 const MAX_IDS_VUE = 20_000;

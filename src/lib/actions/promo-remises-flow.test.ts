@@ -11,7 +11,7 @@ import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { attendreBloques, poserBarriere } from "@/lib/actions/internes/bancs-concurrents";
 import { getAccess, moduleScope, userCan, type SessionUser } from "@/lib/rbac";
 import { rapporterVisite, ajouterVisiteImprevue } from "./tour-visit-actions";
-import { REFUS_SANS_PRODUIT } from "@/lib/sfe/rapport-visite";
+import { REFUS_SANS_PRODUIT } from "@/modules/visite-medicale/partage";
 import { annulerMouvement } from "./promo-stock-actions";
 import { createPromoMessage } from "./promo-message-actions";
 import { entrerLot, sousVerrou, trouverOuCreerArticle } from "@/lib/promo/stock-ecriture";

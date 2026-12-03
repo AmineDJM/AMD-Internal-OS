@@ -8,9 +8,9 @@ import { diagnostiquerPanelVide, loadEmploiDuTemps, loadJourneeDuDelegue } from 
 import { dernieresVisites, planDuJour } from "@/lib/queries/journee-delegue";
 import { aiguillerVisite } from "@/lib/queries/aiguillage-visite";
 import { stockPourVisite } from "@/lib/queries/promo-remises";
-import { estVue, VUES, VUE_LABELS, type VueTournee } from "@/lib/sfe/tournee";
-import { etatDuPlanPourJournee, fusionnerJournee, jourLocal } from "@/lib/sfe/journee-visite";
-import { comptesRendusEnRetard } from "@/lib/sfe/compte-rendu-envoye";
+import { estVue, VUES, VUE_LABELS, type VueTournee } from "@/modules/visite-medicale/partage";
+import { etatDuPlanPourJournee, fusionnerJournee, jourLocal } from "@/modules/visite-medicale/partage";
+import { comptesRendusEnRetard } from "@/modules/visite-medicale/partage";
 import type { Lettre } from "@/lib/segmentation/regles";
 import { PageHeader } from "@/components/shared/page-header";
 import { ModuleTabs } from "@/components/shared/module-tabs";

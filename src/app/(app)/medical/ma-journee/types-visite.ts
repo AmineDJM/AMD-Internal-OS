@@ -1,6 +1,6 @@
-import type { EtatVisite } from "@/lib/sfe/tournee";
+import type { EtatVisite } from "@/modules/visite-medicale/partage";
 import type { Lettre } from "@/lib/segmentation/regles";
-import type { LectureDuCompteRendu } from "@/lib/sfe/compte-rendu-envoye";
+import type { LectureDuCompteRendu } from "@/modules/visite-medicale/partage";
 import type { RemisesInitiales } from "./materiel-remis";
 import type { BesoinVue, PotentielVue } from "./formulaire-rapport";
 

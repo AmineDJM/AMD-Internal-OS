@@ -22,7 +22,7 @@ import {
   toucheLeStock, verrousDuRapport,
 } from "@/lib/promo/remises-visite";
 import { remisesDuRapport } from "@/lib/queries/promo-remises";
-import { fenetreRapport } from "@/lib/sfe/tournee";
+import { fenetreRapport } from "@/modules/visite-medicale/partage";
 import { CHEMIN_STOCK_PROMO } from "@/lib/chemins/stock-promo";
 
 /** Un manager / la Direction **gère** tous les rapports ; un délégué les siens. */

@@ -10,7 +10,7 @@
  * Module PUR (un import de type seulement) : les adresses arrivent en fonctions, la date du jour en paramètre.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
-import type { CausePanelVide } from "@/lib/sfe/panel-diagnostic";
+import type { CausePanelVide } from "@/modules/visite-medicale/partage";
 
 /**
  * LE DIAGNOSTIC D'UN PANEL VIDE, DIT AU SUPERVISEUR — la cause que `diagnosticPanelVide` a trouvée, à la troisième

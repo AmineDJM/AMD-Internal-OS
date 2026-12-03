@@ -18,9 +18,9 @@ import { aiguillerVisite } from "@/lib/queries/aiguillage-visite";
 import { loadJourneeDuDelegue } from "@/lib/queries/tour-schedule";
 import { loadMyFieldDay } from "@/lib/queries/my-field-day";
 import { dernieresVisites, planDuJour } from "@/lib/queries/journee-delegue";
-import { fusionnerJournee, jourLocal, prochaineVisite } from "@/lib/sfe/journee-visite";
-import { periodeDe } from "@/lib/sfe/tournee";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { fusionnerJournee, jourLocal, prochaineVisite } from "@/modules/visite-medicale/partage";
+import { periodeDe } from "@/modules/visite-medicale/partage";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════

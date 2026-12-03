@@ -78,6 +78,13 @@ export const CARTE = {
    * Informatique de chaque société (journal `ModelCallLog` → `BudgetExpenseLine`). Ne lit aucun module.
    */
   informatique: [],
+  /**
+   * Visite médicale (lot 4 du plan CRM & délégués, 12/2026) : la tournée du délégué (plan, grille, validation), le
+   * rapport de visite (planifiée ou hors plan), « Ma journée », la relecture du superviseur et la lecture IA des comptes
+   * rendus (pharmacovigilance). Ne lit aucun module ; le périmètre de la force de vente (`lib/sfe`), les territoires et
+   * le panel restent dans `src/lib/` (dette nommée dans `frontieres.test.ts`).
+   */
+  "visite-medicale": [],
 } as const satisfies Record<string, readonly string[]>;
 
 export type NomModule = keyof typeof CARTE;

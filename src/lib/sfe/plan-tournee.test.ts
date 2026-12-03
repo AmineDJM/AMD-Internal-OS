@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { REFUS_SANS_MESSAGE } from "@/lib/sfe/rapport-visite";
+import { REFUS_SANS_MESSAGE } from "@/modules/visite-medicale/partage";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
@@ -21,7 +21,7 @@ import { rapporterVisite, ajouterVisiteImprevue, commanderVisite } from "@/lib/a
 import { createPromoMessage } from "@/lib/actions/promo-message-actions";
 import { saveTourPlanningSettings } from "@/lib/actions/sales-planning-actions";
 import { loadEmploiDuTemps, loadPanelPlanifiable, loadPlanTournee, loadTourneeDirection } from "@/lib/queries/tour-schedule";
-import { avancementTournee, echeanceDeSoumission, periodeSuivante } from "@/lib/sfe/tournee";
+import { avancementTournee, echeanceDeSoumission, periodeSuivante } from "@/modules/visite-medicale/partage";
 import { lireReglageTournee } from "@/lib/sfe/tournee-reglage";
 
 let dbOk = false;

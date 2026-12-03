@@ -17,7 +17,7 @@ import {
   ouvrirPlanTournee, planifierVisites, soumettrePlanTournee, deciderPlanTournee, escaladerPlanTournee,
 } from "@/lib/actions/tour-plan-actions";
 import { loadPlanTournee } from "@/lib/queries/tour-schedule";
-import { accesAuPlan, periodeSuivante, type StatutPlan } from "@/lib/sfe/tournee";
+import { accesAuPlan, periodeSuivante, type StatutPlan } from "@/modules/visite-medicale/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════

@@ -18,7 +18,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 
-import type { AvancementTournee, EtatVisite } from "@/lib/sfe/tournee";
+import type { AvancementTournee, EtatVisite } from "./tournee";
 
 /** Ce qu'une carte peut offrir : commencer le rapport, le corriger dans sa fenêtre, ou rien. */
 export type GesteCarte = "COMMENCER" | "CORRIGER" | "AUCUN";

@@ -8,14 +8,14 @@ import { notifyUser } from "@/lib/notify";
 import { encadrantDuDelegue } from "@/lib/queries/equipe-delegue";
 import {
   CONSIGNE_PV_VISITE, LIBELLE_PV, SCHEMA_PV_VISITE, appelleUnHumain, lireLecturePv, texteAAnalyser, type LecturePv,
-} from "@/lib/sfe/rapport-visite";
+} from "@/modules/visite-medicale/partage";
 import { lienRelireRapport, lienSignalerPv } from "@/lib/chemins/rapports-terrain";
 import { ignoree, bilan, type BilanTexte, type TacheIgnoree } from "@/lib/taches-de-fond/executer";
 import { sansBloquer } from "@/lib/journal";
 import type { Prisma } from "@prisma/client";
 import {
   diagnostiquerDetectionPv, type EtatDetectionPv, type FaitsDetectionPv, type StatutTache,
-} from "@/lib/sfe/rapport-visite";
+} from "@/modules/visite-medicale/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════

@@ -5,7 +5,7 @@ import { cleParPersonne } from "@/lib/vue-exacte-ui";
 import {
   aEnvoyer, apresEnvoi, CLE_BROUILLONS_VISITE, lireBrouillons, rangerBrouillon,
   type BrouillonVisite, type IssueEnvoiBrouillon,
-} from "@/lib/sfe/brouillons-visite";
+} from "@/modules/visite-medicale/partage";
 import { REFUS_SANS_MOTIF } from "@/components/shared/use-action";
 import { envoyerAvecDelai } from "./envoi-visite";
 

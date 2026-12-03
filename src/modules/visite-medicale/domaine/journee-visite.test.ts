@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avancementTournee, type EtatVisite } from "@/lib/sfe/tournee";
+import { avancementTournee, type EtatVisite } from "./tournee";
 import {
   cibleDuPraticien, etatDuPlanPourJournee, fusionnerJournee, gesteDeVisite, jourLocal, ligneDeChiffres, prochaineVisite,
 } from "./journee-visite";

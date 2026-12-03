@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus } from "lucide-react";
 import { ouvrirPlanTournee } from "@/lib/actions/tour-plan-actions";
-import { GRANULARITE_LABELS, type Granularite } from "@/lib/sfe/tournee";
+import { GRANULARITE_LABELS, type Granularite } from "@/modules/visite-medicale/partage";
 import { Button } from "@/components/ui/button";
 import { Retour } from "@/components/ui/retour";
 import { useAction } from "@/components/shared/use-action";

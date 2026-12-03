@@ -51,7 +51,7 @@ export {
   GRANULARITES, GRANULARITE_LABELS, JOURS_AVANT_ECHEANCE_MAX, STATUT_PLAN_LABELS, avancementTournee, estGranularite, etatVisite,
   periodeDe, periodeSuivante,
   type Granularite, type ReglageTournee, type StatutPlan,
-} from "@/lib/sfe/tournee";
+} from "@/modules/visite-medicale/partage";
 // LE RÉGLAGE EN VIGUEUR — le même lecteur que l'action et les écrans (§118.5) : sans lui, l'op
 // « open_tour_plan » forçait MONTH quand la phrase ne nommait pas de maille, et Adam ouvrait un
 // plan mensuel dans une entreprise réglée au trimestre.

@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/input";
 import { Retour } from "@/components/ui/retour";
 import { useAction } from "@/components/shared/use-action";
 import { relireRapportVisite } from "@/lib/actions/relecture-visite-actions";
-import { COMMENTAIRE_RELECTURE_MAX } from "@/lib/sfe/rapport-visite";
+import { COMMENTAIRE_RELECTURE_MAX } from "@/modules/visite-medicale/partage";
 
 /**
  * « RELU » — le geste du superviseur sur un rapport de son équipe (Visite médicale 11/2026). Le mot au délégué est

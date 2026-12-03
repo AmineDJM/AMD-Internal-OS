@@ -8,7 +8,7 @@ import {
   managementChainOf, type DepartmentNodeLite, type EmployeeNode, avecLiens, commonKpis, jobKpis, jobOf,
   JOB_LABEL, NO_JOB_KPI_NOTE, type CommonCounts, type JobCounts, type LiensKpi, type TeamJob, type TeamKpi,
 } from "@/modules/rh/partage";
-import { accesAuPlan, type StatutPlan } from "@/lib/sfe/tournee";
+import { accesAuPlan, type StatutPlan } from "@/modules/visite-medicale/partage";
 import { peutOuvrirModule } from "@/lib/queries/lien-ouvrable";
 
 /**

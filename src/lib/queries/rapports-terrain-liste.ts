@@ -9,7 +9,7 @@ import { clauseCasPvVisibles, signaleDesCasPv, voitTousLesCasPv } from "@/lib/ph
 import { STATUT_PV, estStatutPv, lecteurDuCasPv } from "@/lib/pharmacovigilance/regles";
 import { lecteurPv } from "@/lib/pharmacovigilance/acces";
 import { lienCasPvKam, lienRapportTerrain, lienSignalerPv } from "@/lib/chemins/rapports-terrain";
-import { LIBELLE_PV, appelleUnHumain, estNiveauPv } from "@/lib/sfe/rapport-visite";
+import { LIBELLE_PV, appelleUnHumain, estNiveauPv } from "@/modules/visite-medicale/partage";
 import { sansBloquer } from "@/lib/journal";
 import { plier } from "@/lib/utils";
 

@@ -12,7 +12,7 @@ import { useAction } from "@/components/shared/use-action";
 import { cn } from "@/lib/utils";
 import { ecarterAlertePvVisite } from "@/lib/actions/visite-pv-ecart-actions";
 import { lienCasPvKam, lienSignalerPv } from "@/lib/chemins/rapports-terrain";
-import { etatLectureIa, etatRelecture } from "@/lib/sfe/compte-rendu-envoye";
+import { etatLectureIa, etatRelecture } from "@/modules/visite-medicale/partage";
 import type { LigneVue } from "./types-visite";
 
 const jourCourt = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });

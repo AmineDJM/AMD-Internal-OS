@@ -16,7 +16,7 @@ import {
 } from "@/lib/coaching/acces";
 import { clesDejaEmployees, peutCoacherLeCollaborateur, grilleCourante, lecteurCoaching, publierVersion } from "@/lib/coaching/serveur";
 import { formaterJour, jourAlger, jourDe, lireJour } from "@/lib/coaching/dates";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════

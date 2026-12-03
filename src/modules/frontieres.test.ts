@@ -40,6 +40,13 @@ import { CARTE, SOCLE_METIER } from "./carte";
 
 /** Les imports d'un module vers `src/lib/` hors socle, connus et nommés. Ne peut que rétrécir. */
 const DETTE_HERITEE: Record<string, string[]> = {
+  "visite-medicale": [
+    // LOT 4 DU PLAN CRM & DÉLÉGUÉS (12/2026) — deux règles PURES restées dans src/lib/ parce que d'autres métiers les lisent :
+    // les familles de la voix du terrain (`lib/voix-terrain/pur`, lues aussi par les rapports vocaux) et le calendrier de la
+    // journée de la force de vente (`lib/sfe-day`). Cible : un module `force-de-vente` le jour où le périmètre sfe migre.
+    "src/modules/visite-medicale/domaine/rapport-visite.ts → src/lib/voix-terrain/pur",
+    "src/modules/visite-medicale/domaine/tournee.ts → src/lib/sfe-day",
+  ],
   "ad-pro": [
     // LE PARCOURS AGENCE (15/11/2026) — mêmes cibles que les autres gestes de poste : les bons de commande (cible
     // `@/modules/bons-de-commande/api`), les notifications et les pièces (socle à terme), et la SIGNATURE EN LIGNE, transverse

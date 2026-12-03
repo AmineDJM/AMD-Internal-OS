@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { InfoBulle } from "@/components/ui/info-bulle";
 import type { StockPourVisite } from "@/lib/queries/promo-remises";
-import { manqueAuRapport } from "@/lib/sfe/rapport-visite";
+import { manqueAuRapport } from "@/modules/visite-medicale/partage";
 import { BlocMaterielRemis, type RemisesInitiales } from "./materiel-remis";
 
 /** Le service du décideur, l'an annoncé et les produits classés, avec ce qui est déjà saisi. */

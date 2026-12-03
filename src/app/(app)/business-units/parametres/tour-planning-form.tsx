@@ -5,7 +5,7 @@ import { Check, Loader2, Save } from "lucide-react";
 import { saveTourPlanningSettings } from "@/lib/actions/sales-planning-actions";
 import {
   GRANULARITES, GRANULARITE_LABELS, JOURS_AVANT_ECHEANCE_MAX, type Granularite, type ReglageTournee,
-} from "@/lib/sfe/tournee";
+} from "@/modules/visite-medicale/partage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Retour } from "@/components/ui/retour";
 import { useAction } from "@/components/shared/use-action";

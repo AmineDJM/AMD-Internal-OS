@@ -8,7 +8,7 @@ import { construireClasseurFiche, construireClasseurSuivi, nomDeFichier, type Li
 import { formaterJour } from "@/lib/coaching/dates";
 import { estIdentifiant } from "@/lib/exports/filtres";
 import { exporte, MIME_XLSX, refusExport, type ResultatExport } from "@/lib/exports/types";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * LES EXPORTS DU COACHING (§118.157) — le suivi (toutes les fiches VISIBLES + la synthèse) et une fiche au format du

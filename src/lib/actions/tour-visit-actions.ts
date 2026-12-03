@@ -1,7 +1,7 @@
 "use server";
 
 import { CHEMIN_STOCK_PROMO } from "@/lib/chemins/stock-promo";
-import { REFUS_SANS_MESSAGE, REFUS_SANS_PRODUIT, exigencesDuRapport } from "@/lib/sfe/rapport-visite";
+import { REFUS_SANS_MESSAGE, REFUS_SANS_PRODUIT, exigencesDuRapport } from "@/modules/visite-medicale/partage";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
 import { userCan, hasGlobalView } from "@/lib/rbac";
@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser } from "@/lib/notify";
 import { fdStr, fdDate, type ActionResult } from "@/lib/actions/types";
-import { fenetreRapport, refusVisiteHorsDelai } from "@/lib/sfe/tournee";
+import { fenetreRapport, refusVisiteHorsDelai } from "@/modules/visite-medicale/partage";
 import { produitsDeLaBu, refusProduitsHorsBu } from "@/lib/sfe/produits-bu";
 import { sousVerrous } from "@/lib/promo/stock-ecriture";
 import { lirePotentielDuRapport } from "@/lib/segmentation/potentiel-rapport";
@@ -19,7 +19,7 @@ import { ecrireBesoinsDuRapport } from "@/lib/besoins-services/service";
 import {
   dejaDansLaVisite, ecrireRemises, lireMaterielRemis, motifDeRemise, phraseMateriel, RefusRemise, toucheLeStock, verrousDuRapport,
 } from "@/lib/promo/remises-visite";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * LE RAPPORT TERRAIN D'UNE VISITE PLANIFIÉE, la visite IMPRÉVUE, et celle que la Direction

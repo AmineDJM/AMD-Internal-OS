@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Clock, FileDown, Lock, Plus, ShieldAlert } f
 import {
   ETAT_CELLULE_LABELS, etatCellule, gesteCellule, lireCellule, praticiensParJour, semaineInitiale, semainesDuPlan,
   tonEtatCellule, type EtatCellule,
-} from "@/lib/sfe/grille-tournee";
+} from "@/modules/visite-medicale/partage";
 import { SEGMENT_LEVEL } from "@/lib/labels";
 import type { Lettre } from "@/lib/segmentation/regles";
 import type { LigneVue } from "../ma-journee/emploi-du-temps";

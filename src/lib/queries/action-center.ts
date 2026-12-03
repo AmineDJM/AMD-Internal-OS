@@ -6,7 +6,7 @@ import { getLeavesToDecide } from "@/modules/rh/api";
 import { lignesFormationsAAutoriser } from "@/lib/queries/action-center-formations";
 import { tachesAgence, totauxEnAttenteDuDg } from "@/modules/ad-pro/api";
 import { dedoublonner, trierConges, PREFIXE_CONGE, PREFIXE_DEMANDE_ADMIN, PREFIXE_RESTE } from "@/lib/queries/mes-decisions";
-import { clausePlansADecider } from "@/lib/sfe/tournee";
+import { clausePlansADecider } from "@/modules/visite-medicale/partage";
 import { userCan, hasGlobalView, hasRole, scopeRegulatory, scopeDirectives, type SessionUser } from "@/lib/rbac";
 import { lignesInformationMedicale } from "@/lib/queries/action-center-info-med";
 import { lignesQuestionsDesFinances } from "@/lib/queries/action-center-questions-finances";
@@ -30,7 +30,7 @@ import {
   type BadgeTone, TASK_STATUS, ADMIN_REQUEST_STATUS, REGULATORY_STATUS, EXPENSE_ORDER_STATUS, CONGRESS_REQUEST_STATUS, PROMO_MATERIAL_STATUS, DIRECTIVE_STATUS, SUPPORT_STATUS, DOSSIER_STATUS, libelleNatureValidation, posteDeLOrdre,
 } from "@/lib/labels";
 import { sansBloquer } from "@/lib/journal";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * Les préfixes d'identité que relisent les consommateurs du centre : l'outil de file d'Adam écarte les

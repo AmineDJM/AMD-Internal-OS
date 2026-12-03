@@ -20,7 +20,7 @@ import { EnteteFdv, lireParametres, lienFdv } from "./entete";
 import { RangeeLien, PanneauAdresse, BoutonEcrire, LienAction } from "./pilotage-client";
 import { BandeauDetectionPv, FileActionsEquipe, RapportEnRelecture, TableauEquipe } from "./mon-equipe";
 import { etatDetectionPv } from "@/lib/visite-pv-ia";
-import { phraseBandeauSuperviseur } from "@/lib/sfe/rapport-visite";
+import { phraseBandeauSuperviseur } from "@/modules/visite-medicale/partage";
 
 export const dynamic = "force-dynamic";
 

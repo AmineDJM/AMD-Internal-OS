@@ -5,7 +5,7 @@ import { aiguillerVisite } from "@/lib/queries/aiguillage-visite";
 import { loadMyFieldDay } from "@/lib/queries/my-field-day";
 import { loadJourneeDuDelegue } from "@/lib/queries/tour-schedule";
 import { chargerBilanKpi } from "@/lib/kpi/service";
-import { ligneDeChiffres } from "@/lib/sfe/journee-visite";
+import { ligneDeChiffres } from "@/modules/visite-medicale/partage";
 import { PageHeader } from "@/components/shared/page-header";
 import { ModuleTabs } from "@/components/shared/module-tabs";
 import { EmptyState } from "@/components/shared/empty-state";

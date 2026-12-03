@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { kamsSansTerritoire, nomDuTerritoire } from "./territoire-kam";
-import { diagnosticPanelVide } from "./panel-diagnostic";
+import { diagnosticPanelVide } from "@/modules/visite-medicale/partage";
 import { choixDepuisLiens, etablissementsSansService, remplirFormulaire } from "@/app/(app)/business-units/choix-etablissements";
 
 /**

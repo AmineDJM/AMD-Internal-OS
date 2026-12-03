@@ -14,7 +14,7 @@ import { updateDoctor } from "@/lib/actions/medical-actions";
 import { CHAMPS_FUSION, COLONNE_FORMULAIRE_FUSION } from "@/modules/referentiels/partage";
 import { peutDeciderFusionMedecins, propositionDeLaPaire } from "@/modules/referentiels/api";
 import { repointerInfluence } from "@/modules/pilotage/api";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * LES ANNUAIRES DE PRATICIENS — plusieurs listes nommées, pas une seule.

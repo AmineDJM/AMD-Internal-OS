@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { refusSuppressionRapportDeVisite } from "@/lib/sfe/tournee";
+import { refusSuppressionRapportDeVisite } from "@/modules/visite-medicale/partage";
 import {
   gestesDeRemise, lireNumeriques, lireRemises, refusRemise, remisNetParArticle, resumeRemises,
   type GesteDeRemise,

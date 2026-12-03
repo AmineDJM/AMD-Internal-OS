@@ -21,7 +21,7 @@ import { direVisiteNonTenue, rapporterVisite } from "@/lib/actions/tour-visit-ac
 import { deleteVisit, updateVisit } from "@/lib/actions/medical-actions";
 import { getActionCenter } from "@/lib/queries/action-center";
 import { loadEmploiDuTemps, loadPlanTournee } from "@/lib/queries/tour-schedule";
-import { periodeDe } from "@/lib/sfe/tournee";
+import { periodeDe } from "@/modules/visite-medicale/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════

@@ -16,7 +16,7 @@ import { ecarterAlertePvVisite } from "./visite-pv-ecart-actions";
 import { signalerCasPv } from "./pharmacovigilance-actions";
 import { chargerEquipeTerrain, chargerRapportARelire } from "@/lib/queries/equipe-terrain";
 import { loadJourneeDuDelegue } from "@/lib/queries/tour-schedule";
-import { etatLectureIa } from "@/lib/sfe/compte-rendu-envoye";
+import { etatLectureIa } from "@/modules/visite-medicale/partage";
 import { lignesARelire } from "@/lib/force-de-vente/file-actions";
 import type { LigneDelegue } from "@/lib/queries/force-de-vente";
 

@@ -15,11 +15,11 @@ import { Badge } from "@/components/ui/badge";
 import { InfoBulle } from "@/components/ui/info-bulle";
 import { clePaire, diagnostiquerPanelVide, loadPanelPlanifiable, loadPlanTournee, loadVisitesDuPlan } from "@/lib/queries/tour-schedule";
 import { stockPourVisite, type StockPourVisite } from "@/lib/queries/promo-remises";
-import { jourIso } from "@/lib/sfe/grille-tournee";
+import { jourIso } from "@/modules/visite-medicale/partage";
 import {
   GRANULARITE_LABELS, STATUT_PLAN_LABELS, aResoumettre, accesAuPlan, clausePlansADecider, estJourOuvrePourTournee, gestesPossibles, periodeSuivante,
   retardDeSoumission, type StatutPlan,
-} from "@/lib/sfe/tournee";
+} from "@/modules/visite-medicale/partage";
 import { lireReglageTournee } from "@/lib/sfe/tournee-reglage";
 import { isManagerOfUser } from "@/lib/departments";
 import { canEditRep } from "@/lib/sfe";

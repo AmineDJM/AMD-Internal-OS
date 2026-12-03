@@ -13,7 +13,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 
-import type { EtatVisite } from "@/lib/sfe/tournee";
+import type { EtatVisite } from "./tournee";
 
 /** Ce que la base sait de la lecture d'un compte rendu par l'IA, et de ce qui en a suivi. */
 export interface LectureDuCompteRendu {

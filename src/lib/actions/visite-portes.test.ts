@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { REFUS_SANS_MESSAGE, REFUS_SANS_PRODUIT } from "@/lib/sfe/rapport-visite";
+import { REFUS_SANS_MESSAGE, REFUS_SANS_PRODUIT } from "@/modules/visite-medicale/partage";
 import type { CurrentUser } from "@/lib/session";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -13,7 +13,7 @@ import { getAccess, type SessionUser } from "@/lib/rbac";
 import { createVisit, updateVisit } from "./medical-actions";
 import { ajouterVisiteImprevue } from "./tour-visit-actions";
 import { fdDate } from "./types";
-import { refusVisiteHorsDelai } from "@/lib/sfe/tournee";
+import { refusVisiteHorsDelai } from "@/modules/visite-medicale/partage";
 import { produitsDeLaBu, refusProduitsHorsBu } from "@/lib/sfe/produits-bu";
 
 let dbOk = false;

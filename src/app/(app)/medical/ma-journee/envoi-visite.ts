@@ -1,6 +1,6 @@
 import { ajouterVisiteImprevue, rapporterVisite } from "@/lib/actions/tour-visit-actions";
 import type { ActionResult } from "@/lib/actions/types";
-import type { SorteBrouillon } from "@/lib/sfe/brouillons-visite";
+import type { SorteBrouillon } from "@/modules/visite-medicale/partage";
 
 /**
  * L'ENVOI D'UN RAPPORT DE VISITE — le SEUL endroit de l'écran qui appelle les deux actions (11/2026).

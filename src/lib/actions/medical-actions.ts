@@ -16,8 +16,8 @@ import { fdStr, fdDate, fdCase, type ActionResult } from "@/lib/actions/types";
 import { canonicalWilaya } from "@/lib/medical/wilaya";
 import { gradeDuTexte } from "@/lib/medical/directory-grid";
 import { reposerWilayaCode } from "@/modules/lieux/api";
-import { gestesPossibles, retraitInterditApresRevision, type StatutPlan } from "@/lib/sfe/tournee";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { gestesPossibles, retraitInterditApresRevision, type StatutPlan } from "@/modules/visite-medicale/partage";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 const SECTORS: MedicalSector[] = ["HOSPITAL", "LIBERAL", "BOTH"];
 const TITLES: DoctorTitle[] = [

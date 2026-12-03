@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { remisesDesVisites } from "@/lib/queries/promo-remises";
-import { jour } from "@/lib/sfe/tournee";
+import { jour } from "@/modules/visite-medicale/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
