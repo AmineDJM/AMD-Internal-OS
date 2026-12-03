@@ -21,6 +21,8 @@ export {
 } from "./domaine/avantages";
 export { barreDesEtapes } from "./domaine/barre-etapes";
 export { beneficiaireDuPaiement, gesteVisaPoste, memePrestataire } from "./domaine/bc-poste";
+// LES NATURES QU'UNE ENVELOPPE NE SAIT PORTER NULLE PART — la règle de « Choisir le budget », lue par Budget Marketing › Réglages (recette 01/12/2026).
+export { type CategorieDeLEnveloppe, type NatureSansCategorie, naturesSansCategorie } from "./domaine/categorie-budgetaire";
 export { estFormeBC, type FormeBC, type FormePorte, type LigneCentre, REFUS_BC_CENTRE_AD_PRO, REFUS_CENTRE_AD_PRO, siegeAuCentreAdPro, trierCentre } from "./domaine/centre";
 export { type AlerteCentre, alertesDeLaLigne, alerteCourte, type ChoixCentre, cleLigne, CONTEXTE_VIDE, type ContexteLigneCentre, type DecisionCentre, DORMANTE_JOURS, type EtatDecide, etatApresDecision, gestesDeLaForme, joursDAttente, montantsDuBC, type PieceCentre, type PosteCentre, natureDeLaDemande, natureDeLaLigne, natureDeLaLigneCourte, phraseApresDecision, phraseAttente, phraseSeuils, societesDuCentre } from "./domaine/centre-vue";
 export { bilanCloture, type BilanCloture, etatPostesSponsoring, LIBELLE_QUI_CLOTURE, peutCloturer, quiCloture, type QuiCloture, refusCloture } from "./domaine/cloture-sponsoring";

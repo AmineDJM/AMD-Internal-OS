@@ -150,6 +150,66 @@ export function categoriesQuiConviennent<T extends { id: string }>(
   });
 }
 
+/** Une catégorie d'une enveloppe, telle que la lisent les réglages du budget : sa parente se retrouve par identifiant. */
+export interface CategorieDeLEnveloppe extends NoeudCategorieControle {
+  id: string;
+  parentId: string | null;
+}
+
+/** Une nature qu'aucune catégorie de l'enveloppe n'accepte, et le module budgétaire qui la couvrirait. */
+export interface NatureSansCategorie {
+  nature: NatureDemandeAdPro;
+  module: string;
+  /** Le nom du module, tel que les refus le citent (« Autres demandes Ad & Pro »). */
+  libelle: string;
+}
+
+const NATURES = Object.keys(MODULE_BUDGET_DE_LA_NATURE) as NatureDemandeAdPro[];
+const FAMILLE = new Set(Object.values(MODULE_BUDGET_DE_LA_NATURE));
+/** Profondeur maximale des parentes — la même garde que la lecture serveur, contre une boucle de rattachement. */
+const PROFONDEUR = 8;
+
+function ancetresDe(c: CategorieDeLEnveloppe, parId: ReadonlyMap<string, CategorieDeLEnveloppe>): NoeudCategorieControle[] {
+  const ancetres: NoeudCategorieControle[] = [];
+  const vus = new Set<string>([c.id]);
+  let p = c.parentId ? parId.get(c.parentId) : undefined;
+  while (p && !vus.has(p.id) && ancetres.length < PROFONDEUR) {
+    vus.add(p.id);
+    ancetres.push({ nom: p.nom, module: p.module, businessUnitId: p.businessUnitId });
+    p = p.parentId ? parId.get(p.parentId) : undefined;
+  }
+  return ancetres;
+}
+
+/**
+ * LES NATURES QUE L'ENVELOPPE NE SAIT PORTER NULLE PART (recette 01/12/2026) — « Ad & Pro 2026 » a été créée avant que
+ * la famille ne compte « Autres » : elle couvre cinq modules sur six, aucune de ses catégories n'était liée à
+ * `AD_PRO_OTHER`, et « Choisir le budget » d'une autre demande refusait chacune d'elles — sans qu'aucun écran ne le dise
+ * ni ne sache le réparer. La question est posée à LA RÈGLE elle-même (`refusCategoriePourDemande`), catégorie par
+ * catégorie : une nature est « sans catégorie » quand aucune ne l'accepterait. Ce qui ne tient pas à l'enveloppe est
+ * neutralisé — la date est le premier jour de son exercice, la Business Unit de la demande est inconnue —, de sorte que
+ * seule la NATURE décide (couverture de l'enveloppe, ou catégorie liée au module).
+ *
+ * Rien à dire d'une enveloppe désactivée (elle ne reçoit plus rien : une catégorie de plus n'y changerait rien), ni
+ * d'une enveloppe qui ne porte aucun module de la famille, ni sur elle ni sur ses catégories : on ne prête pas Ad & Pro
+ * à une enveloppe Marketing qui ne l'est pas.
+ */
+export function naturesSansCategorie(
+  enveloppe: CategoriePourControle["enveloppe"],
+  categories: readonly CategorieDeLEnveloppe[],
+): NatureSansCategorie[] {
+  if (!enveloppe.isActive) return [];
+  const portes = [...enveloppe.modules, enveloppe.module, ...categories.map((c) => c.module)];
+  if (!portes.some((m) => m != null && FAMILLE.has(m))) return [];
+  const parId = new Map(categories.map((c) => [c.id, c]));
+  const faits: CategoriePourControle[] = categories.map((c) => ({
+    nom: c.nom, module: c.module, businessUnitId: c.businessUnitId, ancetres: ancetresDe(c, parId), enveloppe,
+  }));
+  return NATURES
+    .filter((nature) => !faits.some((cat) => refusCategoriePourDemande(cat, { nature, date: enveloppe.periodStart, businessUnitId: null }) === null))
+    .map((nature) => ({ nature, module: MODULE_BUDGET_DE_LA_NATURE[nature], libelle: libelleModule(MODULE_BUDGET_DE_LA_NATURE[nature]) }));
+}
+
 /** Aucune catégorie ne convient : la phrase qui le dit, et où l'ajouter — au lieu d'un menu vide. Une enveloppe Ad & Pro ancienne peut ne pas couvrir toute la famille (« Ad & Pro 2026 » sans « Autres », recette 01/12/2026) et Budget Marketing ne règle pas la couverture : une catégorie liée au module de la nature suffit, et Budget Marketing sait la créer. */
 export function phraseAucuneCategorie(nature: NatureDemandeAdPro): string {
   return `Aucune catégorie de budget ne couvre les dépenses « ${libelleModule(MODULE_BUDGET_DE_LA_NATURE[nature])} » de cette demande : en ajouter une dans Budget Marketing › Réglages (« Nouvelle catégorie », module associé à cette nature).`;
