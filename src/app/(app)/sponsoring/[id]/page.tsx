@@ -26,7 +26,7 @@ import { InvolvementConversations } from "@/modules/ad-pro/ecrans/involvement-co
 import { getInvolvementThreads } from "@/lib/queries/involvement";
 import { SupprimerDemandeAdPro } from "@/modules/ad-pro/ecrans/supprimer-demande";
 import { SupprimerDefinitivementDemandeAdPro } from "@/modules/ad-pro/ecrans/supprimer-definitivement";
-import { peutSupprimerUneDemandeAdPro, loadAdProItems, adProBudgetOptions, contexteMaterielStock, postesPourCloture, contextePostes, adProEditValues, requireModuleOuAgences } from "@/modules/ad-pro/api";
+import { peutSupprimerUneDemandeAdPro, loadAdProItems, adProBudgetOptions, contexteMaterielStock, postesPourCloture, contextePostes, adProEditValues, droitsSurLesPostes, requireModuleOuAgences } from "@/modules/ad-pro/api";
 import { promoMaterialOptions } from "@/modules/ad-pro/actions-postes";
 import { AdProItemsPanel } from "@/modules/ad-pro/ecrans/items-panel";
 import { PiecesLegalDeLaDemande } from "@/modules/ad-pro/ecrans/pieces-legal-demande";
@@ -63,6 +63,8 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
 
   // Rôles dans le circuit
   const canDirection = hasGlobalView(user) || userCan(user, "SPONSORING", "VALIDATE");
+  // LES POSTES SE LISENT SUR LA RÈGLE DES ACTIONS (recette 03/12/2026) — décrire, arbitrer : `droitsSurLesPostes`.
+  const surLesPostes = droitsSurLesPostes(user, "SPONSORING");
   // Étape préliminaire (attribuer la Direction Marketing) : réservée au National Sales
   // (la demande émane d'un délégué). Ni la Direction ni la Direction Marketing n'y interviennent.
   const canPreliminary = hasRole(user, "NATIONAL_SALES") || user.role === "SUPER_ADMIN";
@@ -126,7 +128,7 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
   // (§118.167) : la MÊME lecture que l'action et que l'op d'Adam.
   const bilan = bilanCloture(req.status, await postesPourCloture(req.id));
   // LE MAGASIN où un poste « Matériel du stock » pioche, et qui confirme après l'événement (§118.167).
-  const materielStock = await contexteMaterielStock(user, "SPONSORING", req.id, canDirection);
+  const materielStock = await contexteMaterielStock(user, "SPONSORING", req.id, surLesPostes.canAllocate);
   const peutAgirSurLaCloture = peutCloturer({
     estSuperAdmin: user.role === "SUPER_ADMIN",
     porteLeRoleQuiTranche: porteLeRoleQuiTranche(user),
@@ -249,10 +251,7 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
 
   // ── LA FICHE SIMPLIFIÉE (maquette « Fiche Ad & Pro » validée, 24/11/2026) : la barre d'étapes, la carte « À vous », la
   // demande, le tableau des postes, puis « Plus d'informations ». Mêmes données, mêmes composants, mêmes gestes. ──
-  const droitsPostes = droitsDesPostes(user, {
-    canEdit: userCan(user, "SPONSORING", "CREATE") || userCan(user, "SPONSORING", "UPDATE") || canDirection,
-    canAllocate: canDirection, fige: etatPostes.clos, decided, contexte,
-  });
+  const droitsPostes = droitsDesPostes(user, { surLesPostes, fige: etatPostes.clos, decided, contexte });
   const postes = gestesDesPostes(items, droitsPostes);
   const suitePostes = suite.find((x) => x.cle === "__postes__");
   const suiteFinale = suite.find((x) => x.cle === "__validation_finale__");
@@ -342,7 +341,7 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
           tardif={etatPostes.tardif}
           fige={etatPostes.clos}
           canEdit={droitsPostes.canEdit}
-          canAllocate={canDirection}
+          canAllocate={droitsPostes.canAllocate}
           promoOptions={promoOptions}
           budgetOptions={budgetOptions}
           materiel={materielStock}

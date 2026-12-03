@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { userCan, hasGlobalView, hasRole } from "@/lib/rbac";
 import { canAccessEntity } from "@/lib/entity-access";
 import { prisma } from "@/lib/prisma";
-import { getCongressDetail, peutSupprimerUneDemandeAdPro, loadAdProItems, adProBudgetOptions, categoriesQuiConviennentALaDemande, contexteMaterielStock, contextePostes, getCareDossier, envoiAuxFinances, adProEditValues, requireModuleOuAgences, vueAchatsPec } from "@/modules/ad-pro/api";
+import { getCongressDetail, peutSupprimerUneDemandeAdPro, loadAdProItems, adProBudgetOptions, categoriesQuiConviennentALaDemande, contexteMaterielStock, contextePostes, droitsSurLesPostes, getCareDossier, envoiAuxFinances, adProEditValues, requireModuleOuAgences, vueAchatsPec } from "@/modules/ad-pro/api";
 import { getEntityMissions } from "@/lib/queries/missions";
 import { getWorkflowForEntity } from "@/lib/queries/workflow";
 import { PageHeader } from "@/components/shared/page-header";
@@ -106,8 +106,11 @@ export default async function CongressNatDetailPage(props: { params: Promise<{ i
   const budgetPostes = await categoriesQuiConviennentALaDemande(budgetOptions, "CONGRESS_NATIONAL", detail.id);
   // L'enveloppe d'un congrès, c'est le montant accordé par la Direction à la décision définitive.
   const canAllocate = hasGlobalView(user) || userCan(user, "CONGRESS_NATIONAL", "VALIDATE");
+  // LES POSTES SE LISENT SUR LA RÈGLE DES ACTIONS (recette 03/12/2026) — décrire, arbitrer : `droitsSurLesPostes`. Le dossier de
+  // prise en charge (`CarePanel`) garde ses droits.
+  const surLesPostes = droitsSurLesPostes(user, "CONGRESS_NATIONAL");
   // LE MAGASIN où un poste « Matériel du stock » pioche, et qui confirme après l'événement (§118.167).
-  const materielStock = await contexteMaterielStock(user, "CONGRESS_NATIONAL", detail.id, canAllocate);
+  const materielStock = await contexteMaterielStock(user, "CONGRESS_NATIONAL", detail.id, surLesPostes.canAllocate);
 
   // Le dossier de prise en charge : les personnes, ce qu'il faut pour chacune, et les devis.
   const [care, directory, carePromo] = await Promise.all([getCareDossier("NATIONAL", detail.id), careDirectoryOptions(), carePromoOptions()]);
@@ -145,10 +148,8 @@ export default async function CongressNatDetailPage(props: { params: Promise<{ i
   // ── LE CADRE COMMUN DES FICHES (maquette « Fiche Ad & Pro » validée, 24/11/2026) : la barre d'étapes et la carte « À
   // vous ». Le bloc des professionnels et « Ce que couvre la prise en charge » (`CartePriseEnCharge`) ne changent pas. ──
   const postesDecides = ["APPROVED", "COMPLETED"].includes(congress?.requestStatus ?? "");
-  const postes = gestesDesPostes(items, droitsDesPostes(user, {
-    canEdit: userCan(user, "CONGRESS_NATIONAL", "CREATE") || userCan(user, "CONGRESS_NATIONAL", "UPDATE") || canAllocate,
-    canAllocate: canAllocate, decided: postesDecides, contexte,
-  }));
+  const droitsPostes = droitsDesPostes(user, { surLesPostes, decided: postesDecides, contexte });
+  const postes = gestesDesPostes(items, droitsPostes);
   const panneauDeclaration = declaration ? <EtapeDeclarationAdPro etape={declaration} sourceType="CONGRESS_NATIONAL" sourceId={detail.id} /> : null;
   const barre = barreDesEtapes({
     nature: "CONGRESS_NATIONAL",
@@ -236,8 +237,8 @@ export default async function CongressNatDetailPage(props: { params: Promise<{ i
             items={items}
             amountGranted={congress?.finalAmount != null ? toNumber(congress.finalAmount) : null}
             decided={["APPROVED", "COMPLETED"].includes(congress?.requestStatus ?? "")}
-            canEdit={userCan(user, "CONGRESS_NATIONAL", "CREATE") || userCan(user, "CONGRESS_NATIONAL", "UPDATE") || canAllocate}
-            canAllocate={canAllocate}
+            canEdit={droitsPostes.canEdit}
+            canAllocate={droitsPostes.canAllocate}
             promoOptions={promoOptions}
             plan={{ hasBooth: congress?.hasBooth, hasSymposium: congress?.hasSymposium }}
             budgetOptions={budgetPostes}

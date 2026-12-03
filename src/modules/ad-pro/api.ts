@@ -37,6 +37,8 @@ export { ecrireAuFil } from "./infra/fil";
 export { lireLaMarcheDuBC, notificationDuCentreBC, REFUS_MARCHE_PRISE, relacherLesPostesSousLeSeuil } from "./infra/marche-bc";
 export { peutLirePasseportDuSujet, peutLirePieceDePriseEnCharge } from "./infra/passeport-acces";
 export { peutLireFichierDuPosteConfie } from "./infra/postes/discussion";
+// LES DROITS DE LA FICHE SUR SES POSTES — la règle des actions (`canEditItems`, `canAllocate`), lue par les cinq fiches (recette 03/12/2026).
+export { droitsSurLesPostes, type DroitsSurLesPostes, porteurDeCles } from "./infra/postes/commun";
 // LE POSTE DU SPONSORING NAÎT À SA PRÉVALIDATION (recette 24/11/2026) — appelé par le moteur du circuit.
 export { naitrePosteDuSponsoring, type NaissancePoste } from "./infra/postes/naissance-sponsoring";
 export { lienDuPostePour, requireModuleOuAgences } from "./infra/porte-assistante";

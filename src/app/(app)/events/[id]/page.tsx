@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Video } from "lucide-react";
 import { userCan, hasGlobalView, hasRole } from "@/lib/rbac";
 import { canAccessEntity } from "@/lib/entity-access";
-import { porteeModificationEvenement, canEditAdProRequest, isAdProDecided, breakdown, AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, attachHint, barreDesEtapes, postesTousRegles, refusSuppressionDefinitive } from "@/modules/ad-pro/partage";
+import { porteeModificationEvenement, canEditAdProRequest, isAdProDecided, breakdown, AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, attachHint, barreDesEtapes, postesTousRegles, refusSuppressionDefinitive, trancheLaDemande } from "@/modules/ad-pro/partage";
 import { prisma } from "@/lib/prisma";
-import { getEventDetail, peutSupprimerUneDemandeAdPro, adProEditValues, loadAdProItems, adProBudgetOptions, contexteMaterielStock, contextePostes, getAdProCreateData, requireModuleOuAgences } from "@/modules/ad-pro/api";
+import { getEventDetail, peutSupprimerUneDemandeAdPro, adProEditValues, loadAdProItems, adProBudgetOptions, contexteMaterielStock, contextePostes, droitsSurLesPostes, getAdProCreateData, porteurDeCles, requireModuleOuAgences } from "@/modules/ad-pro/api";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { MenuDossier } from "@/components/shared/menu-dossier";
@@ -67,8 +67,10 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
   // SOUMETTRE — ET RELANCER APRÈS UN REFUS (§118.186) — : l'organisateur, ou qui modifie l'événement en
   // entier. La même règle que l'action : un bouton offert à qui l'action refusera fait chercher une
   // panne qui n'existe pas (§118.83).
+  // « QUI TRANCHE » SE LIT SUR LES CLÉS D'UN GESTE (recette 03/12/2026, `trancheLaDemande`) : les clés Ad & Pro de l'assistante
+  // de direction lui ouvrent la fiche, elles ne lui donnent pas la carte « À vous : soumettre » de l'événement d'un autre.
   const sonEvenement = e.requesterId === user.id || (!e.requesterId && e.createdById === user.id);
-  const canSubmit = userCan(user, "EVENTS", "CREATE") && (sonEvenement || hasGlobalView(user) || userCan(user, "EVENTS", "VALIDATE"));
+  const canSubmit = userCan(user, "EVENTS", "CREATE") && (sonEvenement || trancheLaDemande(porteurDeCles(user, "EVENTS")));
   // LES MÊMES RÉFÉRENTIELS QU'À LA CRÉATION. Le formulaire de modification porte les mêmes champs
   // obligatoires (`champsManquants` est lu par les deux actions) : sans les menus, la personne
   // devrait ressaisir en texte libre ce qu'elle avait choisi dans l'annuaire — et l'action la
@@ -81,7 +83,9 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
     canManage ? getAdProCreateData(user.id, ["EVENT"]) : Promise.resolve(null),
     contextePostes(user, "EVENT", e.id),
   ]);
-  const canAllocateItems = hasGlobalView(user) || userCan(user, "EVENTS", "VALIDATE");
+  // LES POSTES SE LISENT SUR LA RÈGLE DES ACTIONS (recette 03/12/2026) — décrire, arbitrer : `droitsSurLesPostes`.
+  const surLesPostes = droitsSurLesPostes(user, "EVENT");
+  const canAllocateItems = surLesPostes.canAllocate;
   // LE MAGASIN où un poste « Matériel du stock » pioche, et qui confirme après l'événement (§118.167).
   const materielStock = await contexteMaterielStock(user, "EVENT", e.id, canAllocateItems);
 
@@ -152,10 +156,7 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
   // ── LA FICHE SIMPLIFIÉE (maquette « Fiche Ad & Pro » validée, 24/11/2026) : la barre d'étapes, la carte « À vous », la
   // demande, le tableau des postes, puis « Plus d'informations ». Mêmes données, mêmes composants, mêmes gestes. ──
   const postesDecides = e.requestStatus ? ["APPROVED", "COMPLETED"].includes(e.requestStatus) : e.status !== "DRAFT" && e.status !== "CANCELLED";
-  const droitsPostes = droitsDesPostes(user, {
-    canEdit: userCan(user, "EVENTS", "CREATE") || canManage || canAllocateItems,
-    canAllocate: canAllocateItems, decided: postesDecides, contexte,
-  });
+  const droitsPostes = droitsDesPostes(user, { surLesPostes, decided: postesDecides, contexte });
   const postes = gestesDesPostes(items, droitsPostes);
   const panneauDeclaration = declaration ? <EtapeDeclarationAdPro etape={declaration} sourceType="EVENT" sourceId={e.id} /> : null;
   const suiteDeclaration = declaration ? [{ cle: "__declaration__", titre: declaration.titre, detail: declaration.detail, etat: declaration.etat }] : [];
