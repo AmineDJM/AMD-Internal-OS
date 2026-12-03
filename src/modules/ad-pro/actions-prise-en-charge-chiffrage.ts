@@ -236,14 +236,18 @@ export async function validerProfessionnelsPec(formData: FormData): Promise<Acti
     }
     if (noms.length) await audit(user, d.scope, d.requestId, "UPDATE", `Montants validés par la Direction Marketing : ${noms.join(", ")}.`);
     let message = noms.length ? `${noms.length} professionnel${noms.length > 1 ? "s" : ""} validé${noms.length > 1 ? "s" : ""} (${noms.join(", ")}).` : "";
+    let bcId: string | null = null;
     if (lancer) {
       const r = await lancerLesAchats(user as never, d.scope, d.requestId, { fournisseur: fdStr(formData, "fournisseur"), budgetCategoryId: fdStr(formData, "budgetCategoryId") });
       revalidate(d.scope, d.requestId);
       if (!r.ok) return noms.length ? { ok: true, message: `${message} Les achats ne sont pas lancés : ${r.error}` } : { ok: false, error: r.error };
+      bcId = r.bcId;
       message = `${message} BC n°${r.numero} (${r.reference}) lancé — ${r.lignes} poste(s), ${montantLisible(r.total)}. Signez-le pour l'envoyer au centre Ad & Pro.`.trim();
     }
     revalidate(d.scope, d.requestId);
-    return { ok: true, message: message || "Rien à valider." };
+    // Le BC né de ce geste, comme `lancerAchatsPec` : l'écran sait qu'un BC arrive et le dit jusqu'à ce qu'il s'affiche
+    // (recette 03/12/2026, `achats-tableau.tsx`) ; sans lui, des montants validés sans achats lancés.
+    return { ok: true, ...(bcId ? { id: bcId } : {}), message: message || "Rien à valider." };
   });
 }
 

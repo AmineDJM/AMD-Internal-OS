@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  achatsApresCorrection, etapeDuCircuitBc, etatDuPoste, etatDuProfessionnel, jugerNouveauPrix, montantEngage, phraseCircuitBc,
-  prixAValider, refusAchatDeLaLigne, refusAchatHorsBc, refusPaiementDuBc, resteAMettreEnBc, totalAPayer, type LigneAchat,
+  achatsApresCorrection, bcEnCreation, etapeDuCircuitBc, etatDuPoste, etatDuProfessionnel, jugerNouveauPrix, ligneDuProchainBc, montantEngage,
+  phraseCircuitBc, prixAValider, refusAchatDeLaLigne, refusAchatHorsBc, refusPaiementDuBc, resteAMettreEnBc, totalAPayer, type LigneAchat,
 } from "./achats";
 
 const ligne = (p: Partial<LigneAchat> = {}): LigneAchat => ({
@@ -120,5 +120,34 @@ describe("circuit d'achat — le circuit d'un BC se lit", () => {
     expect(phraseCircuitBc({ ...f, signeDm: true, etapeBc: "SIGNE", lignesActives: 0, paiementDemande: true })).toMatch(/paiement demandé/);
     expect(etapeDuCircuitBc({ ...f, signeDm: true, etapeBc: "SIGNE", lignesActives: 0, paiementDemande: true, paye: true })).toBe("PAYE");
     expect(etapeDuCircuitBc({ ...f, annule: true })).toBe("ANNULE");
+  });
+});
+
+/**
+ * LE BC EN CRÉATION SE DIT AU PRÉSENT (recette 03/12/2026, prise en charge internationale, BC 058/DG/2026) — « Lancer les
+ * achats » compose le BC dans l'action (6,7 s en production) ; pendant ce temps, la dernière ligne du tableau annonçait encore
+ * « Se créera au prochain « Lancer les achats » », et l'on rechargeait la page pour voir le BC.
+ */
+describe("circuit d'achat — le prochain BC, à l'écran", () => {
+  it("pendant la création, la dernière ligne le dit au présent — jamais « Se créera »", () => {
+    const l = ligneDuProchainBc({ postes: 6, total: "1 370 000 DZD", enCreation: true });
+    expect(l).toMatch(/^En cours de création — le bon de commande se compose \(numéro, Word, PDF\) : quelques secondes\. /);
+    expect(l).toContain("à signer par la Direction Marketing");
+    expect(l).toContain("inutile de recharger la page");
+    expect(l).not.toMatch(/Se créera/);
+  });
+
+  it("hors création, la ligne dit ce qui attend le prochain BC — mots inchangés", () => {
+    expect(ligneDuProchainBc({ postes: 6, total: "1 370 000 DZD", enCreation: false }))
+      .toBe("Se créera au prochain « Lancer les achats » : 6 poste(s) validé(s), 1 370 000 DZD.");
+    expect(ligneDuProchainBc({ postes: 0, total: "0 DZD", enCreation: false }))
+      .toBe("Se créera au prochain « Lancer les achats », avec ce qui sera validé et pas encore dans un BC.");
+  });
+
+  it("l'encadré « À vous » et son bouton nomment le BC qui se crée, et où il apparaîtra", () => {
+    const c = bcEnCreation(2);
+    expect(c.titre).toBe("Création du BC n°2 en cours");
+    expect(c.bouton).toBe("Création du BC n°2…");
+    expect(c.phrase).toBe("Le bon de commande se compose (numéro, Word, PDF) : quelques secondes. Il s'affichera dans « Bons de commande », à signer par la Direction Marketing ; inutile de recharger la page.");
   });
 });
