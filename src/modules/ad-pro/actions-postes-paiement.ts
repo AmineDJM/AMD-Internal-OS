@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/utils";
 import { moneyEntityOf } from "@/lib/company";
 import { createExpenseOrder } from "@/modules/finances/api";
-import { canEmitOrder, ITEM_KIND_LABELS, PARENT_ENTITE, sansBonDeCommande, LIBELLE_JUSTIFICATIF_DIRECT, facturePourPayer, etatDuPaiement, phrasePaiementBloque, nomComplet, beneficiaireDuPaiement, gesteVisaPoste } from "@/modules/ad-pro/partage";
+import { canEmitOrder, ITEM_KIND_LABELS, PARENT_ENTITE, sansBonDeCommande, justificatifDirect, justificatifDirectMinuscule, VERSEMENT_SANS_BC, facturePourPayer, etatDuPaiement, phrasePaiementBloque, nomComplet, beneficiaireDuPaiement, gesteVisaPoste } from "@/modules/ad-pro/partage";
 import { enSerie } from "@/lib/refs";
 import { fdStr, fdNum, fdCase, type ActionResult } from "@/lib/actions/types";
 import { refusPorteDgDuPoste, rattacherPieceAuPoste, piecesDesPostes, devisDesPostes, empreintesDesDevis, refusPlafondDuPoste, lireFactureDuPoste } from "@/modules/ad-pro/api";
@@ -336,7 +336,7 @@ export async function demanderPaiementPoste(_prev: ActionResult | undefined, for
       return {
         ok: false,
         error: direct
-          ? `Joignez la ${LIBELLE_JUSTIFICATIF_DIRECT.toLocaleLowerCase("fr")} : elle est exigée pour demander le paiement d'un sponsoring direct (la facture, elle, est facultative).`
+          ? `Joignez la ${justificatifDirectMinuscule(item)} : elle est exigée pour demander le paiement d'un ${VERSEMENT_SANS_BC.includes(item.kind) ? "sponsoring direct" : "poste réglé sans bon de commande"} (la facture, elle, est facultative).`
           : "Joignez la facture : elle est obligatoire pour demander le paiement.",
       };
     }
@@ -344,7 +344,7 @@ export async function demanderPaiementPoste(_prev: ActionResult | undefined, for
     const refusFichier = await validateAttachments([...fichiers, ...facturesFacultatives]);
     if (refusFichier) return { ok: false, error: refusFichier };
     const montant = fdNum(formData, "montant");
-    const piece = direct ? LIBELLE_JUSTIFICATIF_DIRECT.toLocaleLowerCase("fr") : "facture";
+    const piece = direct ? justificatifDirectMinuscule(item) : "facture";
     if (montant === null || !(montant > 0)) return { ok: false, error: `Indiquez le montant de la ${piece}.` };
     if (montantAccorde !== null && montant > montantAccorde) {
       return { ok: false, error: `La ${piece} (${montant.toLocaleString("fr-FR")} DZD) dépasse le montant accordé (${montantAccorde.toLocaleString("fr-FR")} DZD) : demandez une révision du poste.` };
@@ -388,7 +388,7 @@ export async function demanderPaiementPoste(_prev: ActionResult | undefined, for
       if (direct && fichiers.length > 0) {
         const justificatif = await prisma.legalDocument.create({
           data: {
-            title: `${LIBELLE_JUSTIFICATIF_DIRECT} — ${ITEM_KIND_LABELS[item.kind]} : ${item.label} (${info.ref})`,
+            title: `${justificatifDirect(item)} — ${ITEM_KIND_LABELS[item.kind]} : ${item.label} (${info.ref})`,
             kind: "QUOTE",
             reference: fdStr(formData, "reference"),
             amount: montant,
@@ -396,7 +396,7 @@ export async function demanderPaiementPoste(_prev: ActionResult | undefined, for
             companyId,
             sourceType: PARENT_ENTITE[owner.parent], sourceId: owner.id,
             createdById: user.id, updatedById: user.id,
-            notes: `${LIBELLE_JUSTIFICATIF_DIRECT} du poste « ${item.label} » de ${info.ref}.`,
+            notes: `${justificatifDirect(item)} du poste « ${item.label} » de ${info.ref}.`,
           },
           select: { id: true },
         });
@@ -440,20 +440,20 @@ export async function demanderPaiementPoste(_prev: ActionResult | undefined, for
         budgetCategoryId: item.budgetCategoryId ?? null,
         // La facture n'est exigée avant le règlement que là où elle est la pièce du paiement.
         requiresInvoice: facturePourPayer(item),
-        notes: `Poste de l'opération ${info.ref} — ${direct ? `${LIBELLE_JUSTIFICATIF_DIRECT.toLocaleLowerCase("fr")} jointe${factureId ? " ; facture jointe" : ""}` : "facture jointe"}.`,
+        notes: `Poste de l'opération ${info.ref} — ${direct ? `${justificatifDirectMinuscule(item)} jointe${factureId ? " ; facture jointe" : ""}` : "facture jointe"}.`,
       });
       ordreNe = true;
       await prisma.adProItem.update({ where: { id }, data: { expenseOrderId: order.id, orderStage: "ISSUED", updatedById: user.id } });
       if (factureId) await prisma.legalDocument.update({ where: { id: factureId }, data: { expenseOrderId: order.id } });
       for (const p of gardeFactures.probables) await marquerDoublonPossible({ marque: p.marque, legalDocumentId: factureId, ordreIds: [order.id], acteurId: user.id });
       await audit(user, owner.parent, owner.id, "UPDATE",
-        `${direct ? `${LIBELLE_JUSTIFICATIF_DIRECT} jointe` : "Facture déposée"} et paiement demandé pour le poste « ${item.label} » — ${montant.toLocaleString("fr-FR")} DZD (ordre ${order.reference}, au centre de paiement).`);
+        `${direct ? `${justificatifDirect(item)} jointe` : "Facture déposée"} et paiement demandé pour le poste « ${item.label} » — ${montant.toLocaleString("fr-FR")} DZD (ordre ${order.reference}, au centre de paiement).`);
       revalidate(owner.parent, owner.id);
       revalidatePath("/finances/paiements-a-faire");
       const avertissement = gardeFactures.probables.map((p) => p.phrase).join(" ");
       return {
         ok: true, id: order.id,
-        message: `${direct ? `${LIBELLE_JUSTIFICATIF_DIRECT} jointe` : "Facture déposée"} — paiement de ${montant.toLocaleString("fr-FR")} DZD demandé au centre de paiement (${order.reference}).${avertissement ? ` ${avertissement}` : ""}`,
+        message: `${direct ? `${justificatifDirect(item)} jointe` : "Facture déposée"} — paiement de ${montant.toLocaleString("fr-FR")} DZD demandé au centre de paiement (${order.reference}).${avertissement ? ` ${avertissement}` : ""}`,
         ...(avertissement ? { avertissement } : {}),
       };
     } catch (err) {

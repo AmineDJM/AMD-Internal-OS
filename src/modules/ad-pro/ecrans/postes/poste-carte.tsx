@@ -18,8 +18,8 @@ import { ChampReference } from "@/components/references/champ-reference";
 import { deleteDocument } from "@/lib/actions/document-actions";
 import { decideDocumentRequest } from "@/lib/actions/document-request-actions";
 import { NATURES_PIECE_SECRETARIAT, PIECE_SECRETARIAT, peutDemanderPiece, type NaturePieceSecretariat } from "../../domaine/pieces-secretariat";
-import { etapesDuPoste, prochainPas, pasBudget, budgetAffiche, faitsDuPoste, sansBonDeCommande, LIBELLE_JUSTIFICATIF_DIRECT, type CleGeste, type EtatEtape, type RegardPoste } from "../../domaine/poste-etapes";
-import { porteDesVoyageurs } from "../../domaine/voyageurs";
+import { etapesDuPoste, prochainPas, pasBudget, budgetAffiche, faitsDuPoste, sansBonDeCommande, justificatifDirect, caseDuGeste, caseAOuvrir, type CleGeste, type EtatEtape, type RegardPoste } from "../../domaine/poste-etapes";
+import { porteDesVoyageurs, voyageursAttendentLeRegard } from "../../domaine/voyageurs";
 import { porteDesHebergements } from "../../domaine/hebergements";
 import { DocumentUpload } from "@/components/documents/document-upload";
 import { AD_PRO_DOC_CATEGORIES } from "../../domaine/doc-categories";
@@ -113,6 +113,8 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
 
   const stock = estPosteStock(item);
   const direct = sansBonDeCommande(item);
+  // « Proforma / lettre de demande de sponsoring » pour un sponsoring direct, « Proforma » sinon (recette 01/12/2026).
+  const justificatif = justificatifDirect(item);
   const editer = regard.canEdit && !regard.fige;
   const arbitrer = regard.canAllocate && !regard.fige;
   const droits = regard.validation ?? { operations: false, marketing: false };
@@ -163,11 +165,22 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
     }
     if (cle === "SOUMETTRE") void run(`submit:${item.id}`, () => submitAdProItem(undefined, fdOf()), "Poste soumis pour validation.");
     // « Vérifier et valider le BC » (Direction, 11/2026) : le BC est né avec la validation des lignes — le geste ouvre la
-    // case « Bon de commande », où il se télécharge et où sa version signée se dépose.
-    if (cle === "GENERER_BC") ouvrirPieces("bc");
-    // « Demander le paiement » (la facture est là, recette du 23/11/2026) : la case « Paiement » porte la demande.
-    if (cle === "PAIEMENT_A_DEMANDER") ouvrirPieces("paiement");
+    // case « Bon de commande », où il se télécharge et où sa version signée se dépose. « Demander le paiement » (la facture
+    // est là, recette du 23/11/2026) : la case « Paiement » porte la demande.
+    const cas = caseDuGeste(cle);
+    if (cas) ouvrirPieces(cas);
   };
+  // LE GESTE QUI NAÎT D'UN AUTRE Y CONDUIT (recette 01/12/2026) — un geste de case qui APPARAÎT après un rafraîchissement
+  // (« Tout valider (2) » → « Vérifier et valider le BC ») mène à sa case comme son clic : la chaîne restait sur l'onglet
+  // « Devis », et le geste ne se voyait qu'après F5 (`caseAOuvrir`). Jamais au premier rendu.
+  const gesteDuPas = agence ? null : pas.geste?.cle ?? null;
+  const gesteAvant = React.useRef(gesteDuPas);
+  React.useEffect(() => {
+    const cas = caseAOuvrir(gesteAvant.current, gesteDuPas);
+    gesteAvant.current = gesteDuPas;
+    if (cas) ouvrirPieces(cas);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seul le changement de geste compte (`ouvrirPieces` change à chaque rendu)
+  }, [gesteDuPas]);
 
   // ── LE MENU « ⋯ » — ce qui ne crie pas, mais reste là. Chaque entrée n'apparaît que si
   //    l'action l'acceptera : un geste offert puis refusé est une fausse promesse (§118.83).
@@ -553,11 +566,11 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
       )}
       {panneau === "DEMANDER_PAIEMENT" && paiementOuvert && direct && (
         <FormulairePiece
-          titre={direct ? `Joindre la ${LIBELLE_JUSTIFICATIF_DIRECT.toLocaleLowerCase("fr")} et demander le paiement` : "Déposer la facture du bon de commande et demander le paiement"}
+          titre={direct ? `Joindre la ${justificatif.toLocaleLowerCase("fr")} et demander le paiement` : "Déposer la facture du bon de commande et demander le paiement"}
           aide={direct
-            ? `La ${LIBELLE_JUSTIFICATIF_DIRECT.toLocaleLowerCase("fr")} est exigée${(item.pieces?.devis ?? []).some((d) => !d.annulee && d.fichiers > 0) ? " — elle est déjà sur le poste, il n'y a rien à joindre de plus" : ""} ; la facture est facultative. Le montant ne dépasse pas l'accordé${item.amountGranted != null ? ` (${formatCurrency(item.amountGranted)})` : ""}.`
+            ? `La ${justificatif.toLocaleLowerCase("fr")} est exigée${(item.pieces?.devis ?? []).some((d) => !d.annulee && d.fichiers > 0) ? " — elle est déjà sur le poste, il n'y a rien à joindre de plus" : ""} ; la facture est facultative. Le montant ne dépasse pas l'accordé${item.amountGranted != null ? ` (${formatCurrency(item.amountGranted)})` : ""}.`
             : `La facture est obligatoire. Son montant ne dépasse pas l'accordé${item.amountGranted != null ? ` (${formatCurrency(item.amountGranted)})` : ""}.`}
-          libelleFichier={direct ? LIBELLE_JUSTIFICATIF_DIRECT : undefined}
+          libelleFichier={direct ? justificatif : undefined}
           fichierObligatoire={!(direct && (item.pieces?.devis ?? []).some((d) => !d.annulee && d.fichiers > 0))}
           factureFacultative={direct}
           montantObligatoire montantMax={item.amountGranted} montantInitial={item.amountGranted} lirePoste={item.id}
@@ -570,7 +583,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
               const r = await demanderPaiementPoste(undefined, fd);
               if (r.ok) setDepose({ case: "FACTURE", id: null, avant });
               return r;
-            }, direct ? `${LIBELLE_JUSTIFICATIF_DIRECT} jointe — paiement demandé au centre de paiement.` : "Facture déposée — paiement demandé au centre de paiement.").then(fermer);
+            }, direct ? `${justificatif} jointe — paiement demandé au centre de paiement.` : "Facture déposée — paiement demandé au centre de paiement.").then(fermer);
           }}
         />
       )}
@@ -598,7 +611,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
       {/* LES DEVIS, UNE CARTE PAR FICHIER (recette 24/11/2026) : chacun lu, relu et déposé à part (`ajouterDevisPoste`). */}
       {panneau === "DEVIS" && peutDeposerDevis && (
         <DepotDevis
-          titre={direct ? `Joindre la ${LIBELLE_JUSTIFICATIF_DIRECT.toLocaleLowerCase("fr")}` : "Joindre un devis ou une facture pro forma"}
+          titre={direct ? `Joindre la ${justificatif.toLocaleLowerCase("fr")}` : "Joindre un devis ou une facture pro forma"}
           aide="Le fichier est obligatoire. Un même devis peut couvrir d'autres postes de cette demande."
           itemId={item.id} fournisseurInitial={item.supplier ?? ""} proforma={direct ? "imposee" : "choix"} freres={freres}
           busy={busy} run={run} onClose={fermer} deposer={(fd) => ajouterDevisPoste(undefined, fd)}
@@ -734,7 +747,11 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
         {porteDesVoyageurs(item.kind) && (
           <SectionRepliable dense sansCadre titre="Voyageurs" compte={item.voyageurs.length}
             resume={item.reservation ? `réservation ${item.reservation.reference}` : undefined}
-            aVous={regard.canEdit && item.status !== "REJECTED" && item.voyageurs.length === 0}>
+            // Ouverte quand elle porte le geste qui attend (« Accepter le devis »…), pas seulement sans voyageur (recette 01/12/2026).
+            aVous={item.status !== "REJECTED" && voyageursAttendentLeRegard({
+              peutEditer: regard.canEdit, moiId: regard.moiId,
+              voyageurs: item.voyageurs.map((v) => ({ devis: v.devis, devisAgence: item.envois?.[v.id]?.devisAgence ?? null })),
+            })}>
           <BlocVoyageurs
             itemId={item.id}
             voyageurs={item.voyageurs}
@@ -815,7 +832,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
               cle: "devis", libelle: direct ? "Justificatif" : "Devis",
               etat: direct ? etatDe("FACTURE") : item.pieces.devis.some((d) => !d.annulee) ? "FAIT" : "A_VENIR",
               contenu: (
-                <CasePiece titre={direct ? LIBELLE_JUSTIFICATIF_DIRECT : "Devis / pro forma"} ajouter={peutDeposerDevis && !enCours ? () => basculer("DEVIS") : undefined}>
+                <CasePiece titre={direct ? justificatif : "Devis / pro forma"} ajouter={peutDeposerDevis && !enCours ? () => basculer("DEVIS") : undefined}>
                   {item.pieces.devis.length === 0 ? (
                     <p className="text-muted-foreground">Aucun pour l&apos;instant.</p>
                   ) : item.pieces.devis.map((d) => {

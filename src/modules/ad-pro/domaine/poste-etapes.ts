@@ -1,7 +1,7 @@
 import type { AdProItemKind, AdProItemOrderStage, AdProItemStatus } from "@prisma/client";
 import type { EtapeBC } from "@/lib/bons-de-commande/regle";
-import type { DroitsValidation } from "./validation-poste";
-// Seul import de valeur : un module PUR, sûr pour le navigateur — la règle des fiches par personne
+import { AUTRE_DIRECTION_MARKETING, type DroitsValidation } from "./validation-poste";
+// Imports de valeur : des modules PURS, sûrs pour le navigateur — la règle des fiches par personne
 // tient en un endroit, lu par l'action et par la carte (Direction, 06/10).
 import { refusFichesPersonnes } from "./hebergements";
 import type { EtatPorteDg } from "@/lib/seuils/porte-dg-total";
@@ -279,6 +279,18 @@ export const VERSEMENT_SANS_BC: readonly AdProItemKind[] = ["ASSOCIATION_SUPPORT
 export const LIBELLE_JUSTIFICATIF_DIRECT = "Proforma / lettre de demande de sponsoring";
 
 /**
+ * LE JUSTIFICATIF D'UN PAIEMENT DIRECT, NOMMÉ SELON LA NATURE DU POSTE (recette 01/12/2026). Seul le versement à l'association
+ * (le sponsoring direct) a une « lettre de demande de sponsoring ». Un poste que sa VOIE fait payer en direct — l'abonnement
+ * d'une autre demande, réglé sur la pro forma du prestataire — n'en a pas : « Joindre la proforma / lettre de demande de
+ * sponsoring » lui demandait une pièce qui n'existe pas. La pièce, l'action et l'ordre de dépense lisent tous ce libellé.
+ */
+export const justificatifDirect = (p: { kind: AdProItemKind }): string =>
+  VERSEMENT_SANS_BC.includes(p.kind) ? LIBELLE_JUSTIFICATIF_DIRECT : "Proforma";
+
+/** Le justificatif dans une phrase : « la proforma / lettre de demande de sponsoring », « la proforma ». */
+export const justificatifDirectMinuscule = (p: { kind: AdProItemKind }): string => justificatifDirect(p).toLocaleLowerCase("fr");
+
+/**
  * CE POSTE SE PAIE-T-IL SANS BON DE COMMANDE ? (parcours agence, 15/11/2026) — la VOIE choisie sur le poste décide
  * (« le principal se paie directement ou par BC, selon le cas ») ; un poste sans voie garde la règle d'avant : le seul
  * versement à l'association. UNE fonction, lue par la frise, le geste, les actions et l'ordre de dépense.
@@ -341,7 +353,8 @@ export function etapesDuPoste(p: FaitsPoste): Etape[] {
   // facture : la frise nomme ce qui est exigé, et le dit FAIT dès qu'il est là.
   etapes.push(sansBC
     ? {
-        cle: "FACTURE", libelle: "Pro forma / lettre",
+        // La « lettre » n'est que celle d'un sponsoring (`justificatifDirect`, recette 01/12/2026).
+        cle: "FACTURE", libelle: VERSEMENT_SANS_BC.includes(p.kind) ? "Pro forma / lettre" : "Pro forma",
         etat: justificatifPose ? "FAIT" : factureOuverte || p.expenseOrderId ? "EN_COURS" : "A_VENIR",
       }
     : {
@@ -377,8 +390,10 @@ const ATTENTE_BC: Partial<Record<EtapeBC, string>> = {
 export function prochainPas(p: FaitsPoste, r: RegardPoste): ProchainPas {
   const editer = r.canEdit && !r.fige;
   const arbitrer = r.canAllocate && !r.fige;
-  const droits = r.validation ?? { operations: false, marketing: false };
-  const qui2 = "la Direction Marketing";
+  const droits: DroitsValidation = r.validation ?? { operations: false, marketing: false };
+  // SA PROPRE DEMANDE (recette 03/12/2026) : la Direction Marketing qui l'a déposée n'en accepte pas les postes — on lui dit
+  // qui le fait à sa place, au lieu de « chez la Direction Marketing », elle-même.
+  const qui2 = droits.marketingSurSaDemande ? AUTRE_DIRECTION_MARKETING : "la Direction Marketing";
 
   // LE MATÉRIEL DU STOCK (§118.167) suit un ACCORD unique — soumettre, décider —, mais pas la suite
   // de l'argent : ni budget, ni bon de commande, ni paiement. Une fois accordé, son bloc le confirme.
@@ -436,7 +451,7 @@ export function prochainPas(p: FaitsPoste, r: RegardPoste): ProchainPas {
   if (p.status === "PENDING") {
     return droits.marketing && !r.fige
       ? { geste: { cle: "DECIDER", libelle: "Valider le poste (montant)" }, attente: null }
-      : { geste: null, attente: `En attente — chez ${qui2} (montant et budget).` };
+      : { geste: null, attente: `En attente — chez ${qui2} (montant et budget)${droits.marketingSurSaDemande ? " : on n'accepte pas les postes de sa propre demande" : ""}.` };
   }
 
   // ── ACCORDÉ ────────────────────────────────────────────────────────────────────────────
@@ -465,14 +480,16 @@ export function prochainPas(p: FaitsPoste, r: RegardPoste): ProchainPas {
     };
   }
   const direct = sansBonDeCommande(p);
+  // La lettre de demande n'est nommée que pour un sponsoring direct (`justificatifDirect`, recette 01/12/2026).
+  const lettre = VERSEMENT_SANS_BC.includes(p.kind);
   const payer: ProchainPas = r.canEdit
-    ? { geste: { cle: "DEMANDER_PAIEMENT", libelle: direct ? "Joindre la proforma / lettre de demande et demander le paiement" : "Déposer la facture et demander le paiement" }, attente: null }
-    : { geste: null, attente: direct ? "Le demandeur joint la proforma ou la lettre de demande de sponsoring pour demander le paiement." : "Le demandeur dépose la facture pour demander le paiement." };
+    ? { geste: { cle: "DEMANDER_PAIEMENT", libelle: direct ? `Joindre la proforma${lettre ? " / lettre de demande" : ""} et demander le paiement` : "Déposer la facture et demander le paiement" }, attente: null }
+    : { geste: null, attente: direct ? `Le demandeur joint la proforma${lettre ? " ou la lettre de demande de sponsoring" : ""} pour demander le paiement.` : "Le demandeur dépose la facture pour demander le paiement." };
 
   // SPONSORING DIRECT : pas de bon de commande, et pas de facture exigée — la pro forma ou la lettre
   // de demande de sponsoring suffit à demander le paiement (Direction, 05/10).
   if (direct && p.orderStage === "NONE" && !p.bc) {
-    if (!r.operationDecidee) return { geste: null, attente: "La proforma ou la lettre de demande se joindra quand l'opération sera accordée." };
+    if (!r.operationDecidee) return { geste: null, attente: `La proforma${lettre ? " ou la lettre de demande" : ""} se joindra quand l'opération sera accordée.` };
     return budget ?? payer;
   }
 
@@ -524,6 +541,8 @@ const capitale = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Ce que les autres lisent tant que le budget n'est pas choisi (recette 24/11/2026). */
 export const ATTENTE_BUDGET = "En attente — la Direction Marketing choisit le budget.";
+/** … et la Direction Marketing sur SA demande, dont elle ne choisit pas le budget (recette 03/12/2026). */
+export const ATTENTE_BUDGET_SA_DEMANDE = `En attente — ${AUTRE_DIRECTION_MARKETING} choisit le budget.`;
 
 /**
  * LE BUDGET, EN PARALLÈLE DU BC (recette 24/11/2026) — la Direction Marketing valide le poste (le montant), puis choisit son
@@ -534,10 +553,10 @@ export const ATTENTE_BUDGET = "En attente — la Direction Marketing choisit le 
  */
 export function pasBudget(p: Pick<FaitsPoste, "kind" | "status" | "budgetCategoryId" | "expenseOrderId">, r: RegardPoste): ProchainPas | null {
   if (p.kind === "STOCK_MATERIAL" || p.status !== "APPROVED" || p.budgetCategoryId || p.expenseOrderId) return null;
-  const droits = r.validation ?? { operations: false, marketing: false };
+  const droits: DroitsValidation = r.validation ?? { operations: false, marketing: false };
   return droits.marketing && !r.fige
     ? { geste: { cle: "BUDGET", libelle: "Choisir le budget" }, attente: null }
-    : { geste: null, attente: ATTENTE_BUDGET };
+    : { geste: null, attente: droits.marketingSurSaDemande ? ATTENTE_BUDGET_SA_DEMANDE : ATTENTE_BUDGET };
 }
 
 /**
@@ -563,6 +582,28 @@ export function budgetAffiche(
  * devis, « Vérifier et valider les BC (N) » pour plusieurs.
  */
 const gesteGenerer = (n: number): Geste => ({ cle: "GENERER_BC", libelle: n > 1 ? `Vérifier et valider les BC (${n})` : "Vérifier et valider le BC" });
+
+/** Les cases de la chaîne des pièces où un geste se fait (« Pièces du poste »). */
+export type CaseDeGeste = "bc" | "paiement";
+
+/**
+ * LA CASE OÙ VIT UN GESTE — « Vérifier et valider le BC » dans la case « Bon de commande », « Demander le paiement » (facture
+ * déjà là) dans la case « Paiement » : ces gestes n'ont pas de bouton en tête de carte, ils mènent à leur case. `null` : le
+ * geste a son bouton (ou il n'y a pas de geste).
+ */
+export function caseDuGeste(cle: CleGeste | null | undefined): CaseDeGeste | null {
+  return cle === "GENERER_BC" ? "bc" : cle === "PAIEMENT_A_DEMANDER" ? "paiement" : null;
+}
+
+/**
+ * LE GESTE QUI NAÎT D'UN AUTRE Y CONDUIT (recette 01/12/2026) — la case à ouvrir quand le prochain geste CHANGE : « Tout valider
+ * (2) » fait naître « Vérifier et valider le BC », et la chaîne des pièces restait sur l'onglet ouvert à la main pour valider
+ * les lignes (« Devis ») ; le nouveau geste ne se voyait qu'après F5, qui rouvre la chaîne sur l'étape en cours. Rien quand le
+ * geste ne change pas (un simple rafraîchissement ne déplace pas la carte), ni pour un geste qui a son bouton.
+ */
+export function caseAOuvrir(avant: CleGeste | null, apres: CleGeste | null): CaseDeGeste | null {
+  return avant === apres ? null : caseDuGeste(apres);
+}
 
 /**
  * LES POSTES REGROUPÉS PAR RÉPARTITION — dans l'ordre où ils apparaissent. Un poste né d'une

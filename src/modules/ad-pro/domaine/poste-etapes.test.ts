@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { lireSources } from "@/platform/source";
-import { faitsDuPoste, etapesDuPoste, prochainPas, pasBudget, budgetAffiche, ATTENTE_BUDGET, facturePourPayer, grouperParRepartition, resumeRepartition, toutEstFacture, LIBELLE_JUSTIFICATIF_DIRECT, type FaitsPoste, type RegardPoste } from "./poste-etapes";
+import { faitsDuPoste, etapesDuPoste, prochainPas, pasBudget, budgetAffiche, ATTENTE_BUDGET, ATTENTE_BUDGET_SA_DEMANDE, facturePourPayer, grouperParRepartition, resumeRepartition, toutEstFacture, LIBELLE_JUSTIFICATIF_DIRECT, justificatifDirect, caseDuGeste, caseAOuvrir, type FaitsPoste, type RegardPoste } from "./poste-etapes";
 
 /**
  * LE GESTE SUIVANT D'UN POSTE (§118.175, §118.204) — un seul, ou ce qu'on attend et de qui.
@@ -92,6 +92,28 @@ describe("le geste suivant d'un poste", () => {
     expect(pasBudget(poste({ status: "APPROVED", amountGranted: 120_000 }), regard({ secondTempsParOperations: true })))
       .toEqual({ geste: null, attente: ATTENTE_BUDGET });
     expect(ATTENTE_BUDGET).toBe("En attente — la Direction Marketing choisit le budget.");
+  });
+
+  // RECETTE 03/12/2026 — AUT-2026-005, déposée par Assia (seule Direction Marketing en production) : son poste lui disait
+  // « En attente — chez la Direction Marketing (montant et budget). », sans bouton — elle-même. On n'accepte pas les postes de
+  // sa propre demande (`peutTenir`) : la phrase nomme qui le fait à sa place.
+  it("LA DIRECTION MARKETING SUR SA PROPRE DEMANDE : la phrase nomme un autre membre de la Direction Marketing ou le Super Admin", () => {
+    const sienne = regard({ canEdit: true, canAllocate: true, validation: { operations: false, marketing: false, marketingSurSaDemande: true } });
+    const p = poste({ status: "PENDING", amountEstimated: 285_600 });
+    expect(prochainPas(p, sienne)).toEqual({
+      geste: null,
+      attente: "En attente — chez un autre membre de la Direction Marketing ou le Super Admin (montant et budget) : on n'accepte pas les postes de sa propre demande.",
+    });
+    // Accordé : le budget, lui aussi, se choisit par un autre.
+    const accorde = poste({ status: "APPROVED", amountGranted: 285_600 });
+    expect(pasBudget(accorde, sienne)).toEqual({ geste: null, attente: ATTENTE_BUDGET_SA_DEMANDE });
+    expect(ATTENTE_BUDGET_SA_DEMANDE).toBe("En attente — un autre membre de la Direction Marketing ou le Super Admin choisit le budget.");
+    expect(prochainPas(poste({ status: "APPROVED", amountGranted: null }), sienne).attente).toBe("Un autre membre de la Direction Marketing ou le Super Admin affecte le montant accordé à ce poste.");
+    expect(prochainPas(poste({ kind: "INDIRECT_SUPPORT", status: "PENDING" }), sienne).attente)
+      .toBe("En attente — un autre membre de la Direction Marketing ou le Super Admin répartit ce sponsoring indirect par nature, puis accorde chaque poste.");
+    // Le TÉMOIN : tout autre regard garde « chez la Direction Marketing », mot pour mot.
+    expect(prochainPas(p, DEMANDEUR).attente).toBe("En attente — chez la Direction Marketing (montant et budget).");
+    expect(pasBudget(accorde, DEMANDEUR)?.attente).toBe(ATTENTE_BUDGET);
   });
 
   it("la frise d'un poste n'a plus d'étape « Direction des opérations » : « Direction Marketing » est EN COURS dès la soumission", () => {
@@ -244,7 +266,8 @@ describe("le geste suivant d'un poste", () => {
   it("CLIQUET — la carte d'un poste direct demande la proforma / lettre (fichier exigé), et la facture n'y est qu'un second champ facultatif", async () => {
     const { readFileSync } = await import("node:fs");
     const src = lireSources("src/modules/ad-pro/ecrans/items-panel.tsx", "src/modules/ad-pro/ecrans/postes/").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
-    expect(src, "le libellé vient de la source unique").toMatch(/libelleFichier=\{direct \? LIBELLE_JUSTIFICATIF_DIRECT : undefined\}/);
+    expect(src, "le libellé vient de la source unique, selon la nature du poste").toMatch(/libelleFichier=\{direct \? justificatif : undefined\}/);
+    expect(src).toMatch(/const justificatif = justificatifDirect\(item\);/);
     expect(src, "le fichier de la proforma est exigé sauf s'il est déjà sur le poste").toMatch(/fichierObligatoire=\{!\(direct && /);
     expect(src, "la facture est un champ facultatif propre au sponsoring direct").toMatch(/factureFacultative=\{direct\}/);
     expect(src, "un second champ fichier porte la facture facultative").toContain('name="facture"');
@@ -256,6 +279,23 @@ describe("le geste suivant d'un poste", () => {
     expect(facturePourPayer("ASSOCIATION_SUPPORT")).toBe(false);
     for (const k of ["OTHER", "TRAVEL", "CATERING", "PRINTING"] as const) expect(facturePourPayer(k), k).toBe(true);
     expect(LIBELLE_JUSTIFICATIF_DIRECT).toBe("Proforma / lettre de demande de sponsoring");
+  });
+
+  // RECETTE 01/12/2026 — l'abonnement d'une autre demande, payé en direct sur pro forma : « Joindre la proforma / lettre de
+  // demande de sponsoring » lui demandait une pièce qui n'existe pas. La lettre n'est nommée que pour le sponsoring direct.
+  it("un poste payé en direct par sa VOIE (pas un sponsoring) demande la proforma — jamais la lettre de demande de sponsoring", () => {
+    expect(justificatifDirect({ kind: "ASSOCIATION_SUPPORT" })).toBe(LIBELLE_JUSTIFICATIF_DIRECT);
+    expect(justificatifDirect({ kind: "OTHER" })).toBe("Proforma");
+    const abonnement = pret({ kind: "OTHER", voie: "DIRECT", amountGranted: 285_600 });
+    expect(prochainPas(abonnement, DEMANDEUR).geste).toEqual({ cle: "DEMANDER_PAIEMENT", libelle: "Joindre la proforma et demander le paiement" });
+    expect(prochainPas(abonnement, regard({ canAllocate: true })).attente).toBe("Le demandeur joint la proforma pour demander le paiement.");
+    expect(prochainPas(abonnement, regard({ canEdit: true, operationDecidee: false })).attente).toBe("La proforma se joindra quand l'opération sera accordée.");
+    expect(etapesDuPoste(abonnement).find((e) => e.cle === "FACTURE")?.libelle).toBe("Pro forma");
+    // Le TÉMOIN : le sponsoring direct garde sa lettre, mot pour mot.
+    const sponsoring = pret({ kind: "ASSOCIATION_SUPPORT", voie: "DIRECT", amountGranted: 300_000 });
+    expect(prochainPas(sponsoring, DEMANDEUR).geste?.libelle).toBe("Joindre la proforma / lettre de demande et demander le paiement");
+    expect(prochainPas(sponsoring, regard({ canEdit: true, operationDecidee: false })).attente).toBe("La proforma ou la lettre de demande se joindra quand l'opération sera accordée.");
+    expect(etapesDuPoste(sponsoring).find((e) => e.cle === "FACTURE")?.libelle).toBe("Pro forma / lettre");
   });
 
   it("DES LIGNES DE DEVIS VALIDÉES : le BC est né, le geste est « Vérifier et valider le BC » (« les BC (N) » pour plusieurs devis, Direction 11/2026), jamais « demander » — et il cède à une demande déjà chez l'assistante (§118.206)", () => {
@@ -277,6 +317,24 @@ describe("le geste suivant d'un poste", () => {
     expect(prochainPas(avec(2, { orderStage: "DIRECTION_OK", demandeBC: { etat: "DEPOSE" as const } }), DEMANDEUR).geste?.cle).not.toBe("GENERER_BC");
     // Un poste dont la marche est prise par une génération (« demandé », sans demande chez l'assistante) : la suite se génère encore.
     expect(prochainPas(avec(1, { orderStage: "DIRECTION_OK" }), DEMANDEUR).geste?.cle).toBe("GENERER_BC");
+  });
+
+  // RECETTE 01/12/2026 — après « Tout valider (2) », « Vérifier et valider le BC » ne se voyait qu'après F5 : le geste n'a pas de
+  // bouton en tête de carte, et la chaîne des pièces restait sur l'onglet « Devis » ouvert pour valider les lignes.
+  it("LE GESTE QUI NAÎT D'UN AUTRE Y CONDUIT : un geste de case qui apparaît ouvre sa case ; un rafraîchissement sans changement ne déplace rien", () => {
+    expect(caseDuGeste("GENERER_BC")).toBe("bc");
+    expect(caseDuGeste("PAIEMENT_A_DEMANDER")).toBe("paiement");
+    for (const cle of ["DEMANDER_BC", "DEMANDER_PAIEMENT", "SOUMETTRE", "BUDGET"] as const) expect(caseDuGeste(cle), cle).toBeNull();
+    expect(caseDuGeste(null)).toBeNull();
+    // La validation des lignes fait naître le BC à vérifier : la carte va à la case « Bon de commande ».
+    expect(caseAOuvrir("DEMANDER_BC", "GENERER_BC")).toBe("bc");
+    expect(caseAOuvrir(null, "GENERER_BC")).toBe("bc");
+    expect(caseAOuvrir("GENERER_BC", "PAIEMENT_A_DEMANDER")).toBe("paiement");
+    // Le même geste après un rafraîchissement : la personne reste où elle est.
+    expect(caseAOuvrir("GENERER_BC", "GENERER_BC")).toBeNull();
+    // Un geste qui a son bouton, ou plus de geste : rien ne s'ouvre.
+    expect(caseAOuvrir("GENERER_BC", "DEMANDER_BC")).toBeNull();
+    expect(caseAOuvrir("GENERER_BC", null)).toBeNull();
   });
 
   it("un sponsoring DIRECT se paie sur facture, sans BC — et jamais avant que l'opération soit accordée", () => {

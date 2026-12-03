@@ -13,7 +13,7 @@ import { useConfirmer } from "@/components/ui/dialogue";
 import { actionFailureMessage } from "@/lib/action-outcome";
 import { formatCurrency } from "@/lib/utils";
 import {
-  careProgress, financeReadiness, piecesDuProfessionnel, ETAT_PIECE_LABELS, CELL_STATUS_LABELS, QUOTE_STATUS_LABELS, SERVICE_KIND_LABELS,
+  careProgress, financeReadiness, phraseTransmiseAuxFinances, piecesDuProfessionnel, ETAT_PIECE_LABELS, CELL_STATUS_LABELS, QUOTE_STATUS_LABELS, SERVICE_KIND_LABELS,
 } from "../../domaine/prise-en-charge/regles";
 import {
   depassementEnveloppe, deviseDuPoste, etatBilletterie, etatHotellerie, montantLisible, montantPosteGroupe, personneVivante,
@@ -59,8 +59,9 @@ interface Props {
   /**
    * « Marquer réalisée » (Direction, 27/10) : la demande est-elle partie aux Finances (`envoyee`), déjà réalisée, et
    * ce lecteur peut-il la marquer (`peutMarquer`, le demandeur ou la Direction Marketing) ? L'action revérifie tout.
+   * `envoyeeLe` (ISO) : quand elle est partie — « Transmettre aux Finances » ne se repropose plus (recette 03/12/2026).
    */
-  realisation?: { envoyee: boolean; realisee: boolean; peutMarquer: boolean };
+  realisation?: { envoyee: boolean; envoyeeLe?: string | null; realisee: boolean; peutMarquer: boolean };
   /**
    * LE CIRCUIT D'ACHAT PAR BC NUMÉROTÉS (24/11/2026) — la demande le suit : la liste devient le tableau des professionnels
    * (chiffrage, validation, BC, retrait), et les devis du circuit d'avant disparaissent de l'écran.
@@ -368,20 +369,29 @@ export function CarePanel({
       {/* ── Finances ── */}
       {canDecide && beneficiaries.length > 0 && (
         <section className="space-y-2 border-t border-border pt-4">
-          {!readiness.ready && (
-            <div className="rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm">
-              <p className="flex items-center gap-2 font-medium text-foreground">
-                <AlertTriangle className="h-4 w-4 text-warning" /> Le dossier n&apos;est pas complet
-              </p>
-              <ul className="mt-1 space-y-0.5">
-                {readiness.blockers.map((x, i) => <li key={i} className="text-xs text-muted-foreground">• {x}</li>)}
-              </ul>
-            </div>
-          )}
-          <Button size="sm" disabled={!readiness.ready || busy !== null}
-            onClick={() => void run("fin", () => sendCareToFinance(undefined, fd({ scope, requestId })))}>
-            {busy === "fin" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Transmettre aux Finances
-          </Button>
+          {realisation?.envoyee ? (
+            // TRANSMISE, UNE FOIS (recette 03/12/2026) : le bouton restait là après l'envoi — chaque clic prévenait les Finances à
+            // nouveau. Le panneau dit quand le dossier est parti ; l'action refuse un second envoi.
+            <p className="flex items-center gap-2 text-sm text-success">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              {realisation.envoyeeLe ? phraseTransmiseAuxFinances(realisation.envoyeeLe) : "Dossier transmis aux Finances : les Finances sont prévenues."}
+            </p>
+          ) : (<>
+            {!readiness.ready && (
+              <div className="rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm">
+                <p className="flex items-center gap-2 font-medium text-foreground">
+                  <AlertTriangle className="h-4 w-4 text-warning" /> Le dossier n&apos;est pas complet
+                </p>
+                <ul className="mt-1 space-y-0.5">
+                  {readiness.blockers.map((x, i) => <li key={i} className="text-xs text-muted-foreground">• {x}</li>)}
+                </ul>
+              </div>
+            )}
+            <Button size="sm" disabled={!readiness.ready || busy !== null}
+              onClick={() => void run("fin", () => sendCareToFinance(undefined, fd({ scope, requestId })))}>
+              {busy === "fin" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Transmettre aux Finances
+            </Button>
+          </>)}
         </section>
       )}
 

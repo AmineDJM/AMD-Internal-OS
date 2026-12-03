@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   beneficiaryName, beneficiarySubtitle, defaultCells, careProgress, caseReglee, piecesDuProfessionnel, piecesADemander,
-  quoteConflicts, quoteSummary, financeReadiness, type CellLike, type LigneBcDeLaCase, type QuoteLike,
+  quoteConflicts, quoteSummary, financeReadiness, phraseTransmiseAuxFinances, refusDejaTransmise, type CellLike, type LigneBcDeLaCase, type QuoteLike,
 } from "./regles";
 
 /**
@@ -302,5 +302,22 @@ describe("financeReadiness — une prise en charge passée par un BC (recette du
       [],
     );
     expect(r.ready).toBe(true);
+  });
+});
+
+/**
+ * TRANSMISE AUX FINANCES, UNE FOIS (recette 03/12/2026) — « Transmettre aux Finances » restait affiché et cliquable après
+ * l'envoi (cmx4lw3oz03wdnrva04grt9m9, cmx4oysf406gknrvanfa04foz) : le panneau dit désormais quand le dossier est parti, et
+ * l'action refuse le second envoi en le disant.
+ */
+describe("transmise aux Finances — la date de l'envoi, et le refus du second", () => {
+  // 01/12/2026 13:41 UTC = 14:41 à Alger (le fuseau de la société, `formatDateTime`).
+  const le = "2026-12-01T13:41:00.000Z";
+  it("le panneau dit QUAND le dossier est parti", () => {
+    expect(phraseTransmiseAuxFinances(le)).toMatch(/^Dossier transmis aux Finances le 01 déc\. 2026.*14:41 : les Finances sont prévenues\.$/);
+    expect(phraseTransmiseAuxFinances(new Date(le))).toBe(phraseTransmiseAuxFinances(le));
+  });
+  it("le second envoi est refusé, avec la date du premier — rien n'est renvoyé", () => {
+    expect(refusDejaTransmise(le)).toMatch(/^Ce dossier est déjà transmis aux Finances \(le 01 déc\. 2026.*14:41\) : les Finances sont prévenues, rien n'est renvoyé\.$/);
   });
 });

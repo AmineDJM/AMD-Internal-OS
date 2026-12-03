@@ -41,7 +41,7 @@ export { CHEMIN_DEMANDE, demandeAbandonnee, estTypeMedecinsConcernes, LIBELLE_NA
 export { availableProductOptions, CHAMPS_MEDECINS, doctorOptions, type DoctorRow, lireMedecinsDemande, type ProductRow, readMultiField, repartirMedecins, specialtyOptions, type SpecialtyRow, splitMulti } from "./domaine/pickers";
 export { estDemandeBcAEtablir, type NaturePieceSecretariat, NATURES_PIECE_SECRETARIAT, peutDemanderPiece, PIECE_SECRETARIAT, TITRE_BC_A_ETABLIR, titrePiece } from "./domaine/pieces-secretariat";
 export { type DemandeDuPoste, POSTE_DE_LA_NATURE, posteDuSponsoring } from "./domaine/poste-du-sponsoring";
-export { etatDuPaiement, facturePourPayer, LIBELLE_JUSTIFICATIF_DIRECT, phrasePaiementBloque, sansBonDeCommande, STATUTS_EDITABLES, VERSEMENT_SANS_BC } from "./domaine/poste-etapes";
+export { etatDuPaiement, facturePourPayer, justificatifDirect, justificatifDirectMinuscule, LIBELLE_JUSTIFICATIF_DIRECT, phrasePaiementBloque, sansBonDeCommande, STATUTS_EDITABLES, VERSEMENT_SANS_BC } from "./domaine/poste-etapes";
 export { conformiteParDefaut, etapeAgence, type EtapeAgence, type EtapeFriseAgence, type FaitsAgence, type FaitsPosteAgence, friseAgence, type GesteAgence, LIBELLE_ETAPE_AGENCE, lireStatutConformite, pasAgence, type PasAgence, type RegardAgence, type StatutConformite, STATUTS_CONFORMITE, voieAgencePossible, voieParDefaut } from "./domaine/parcours-agence";
 export { type LigneSaisie, NATURES_DU_FICHIER, type NatureDuFichier, natureLaPlusProche, nomDuCahier, type PosteDuFichier, posteDepuisLaSaisie, versFormulaireDuPoste } from "./domaine/postes-fichier";
 export { type PostePropose, versFormulairePoste } from "./domaine/postes-luna";
@@ -50,11 +50,11 @@ export { casesDeLaCategorie, type CellRow, detailsStockes, type DetailTrajet, de
 export { cleLivret, natureDuLivret, peutLirePiecePriseEnCharge } from "./domaine/prise-en-charge/pieces-acces";
 export { estDirectionMarketing, etatDuPoste, etatDuProfessionnel, jugerNouveauPrix, LIBELLE_ETAPE_CIRCUIT_BC, MARGE_PRIX, refusAchatDeLaLigne, refusPaiementDuBc, resteAMettreEnBc, tientLesMontants, totalAPayer, type EtapeCircuitBc, type EtatAchat, type EtatLu, type StatutLigneAchat } from "./domaine/prise-en-charge/achats";
 export { etatApresRetrait, fichiersDeLaCase, phraseDepot, principalApresDepot } from "./domaine/prise-en-charge/pieces";
-export { beneficiaryName, careProgress, defaultCells, financeReadiness, OPINION_LABELS, piecesADemander, piecesAttendues, quoteConflicts, SERVICE_KIND_LABELS } from "./domaine/prise-en-charge/regles";
+export { beneficiaryName, careProgress, defaultCells, financeReadiness, OPINION_LABELS, piecesADemander, piecesAttendues, quoteConflicts, refusDejaTransmise, SERVICE_KIND_LABELS } from "./domaine/prise-en-charge/regles";
 export { ecrireRepartition } from "./domaine/repartition-ecriture";
 export { lireRepartition } from "./domaine/repartition";
 export { estDemandeAdProSupprimable, REFUS_SUPPRESSION_AD_PRO } from "./domaine/suppression";
 export { estNatureSuppressionDefinitive, NATURES_SUPPRESSION_DEFINITIVE, type NatureSuppressionDefinitive, referenceConfirmee, referenceDeLaDemande, REFUS_REFERENCE, REFUS_SOUS_VUE_EXACTE, REFUS_SUPPRESSION_DEFINITIVE, refusSuppressionDefinitive } from "./domaine/suppression-definitive";
 export { AD_PRO_ENTITY_TYPE, AD_PRO_KINDS, AD_PRO_STATE, type AdProKind, type AdProRequest, adProState, type AdProState, countByState, creatableKinds, dejaPorteParSaFiche, kindSpec, type KindSpec, TYPES_ENTITE_AD_PRO } from "./domaine/unified";
-export { estDirectionMarketingPoste, estDirectionOperations, libelleTemps, opsFranchiALaSoumission, peutTenir, tempsEnAttente } from "./domaine/validation-poste";
+export { attenteDuTemps, estDirectionMarketingPoste, estDirectionOperations, libelleTemps, opsFranchiALaSoumission, peutTenir, tempsEnAttente } from "./domaine/validation-poste";
 export { changementsVoyageur, type EtapeTrajet, ligneVoyageur, lireEtapes, lireVoyageur, manquesPourReserver, nomComplet, porteDesVoyageurs, type SaisieVoyageur, TRAJET_LIBELLE, TRANSPORT_LIBELLE, type VoyageurLu } from "./domaine/voyageurs";

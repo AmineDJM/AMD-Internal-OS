@@ -83,7 +83,7 @@ describe("C. ON N'ARBITRE PAS SA PROPRE DEMANDE — par la personne, pas seuleme
   it("une personne Direction des opérations ET Direction Marketing : son premier temps est franchi d'office, mais elle ne tient PAS le second sur SA demande", () => {
     expect(opsFranchiALaSoumission(dual)).toBe(true);
     expect(peutTenir("MARKETING", dual, dual)).toBe(false);
-    expect(droitsValidation(dual, dual)).toEqual({ operations: false, marketing: false });
+    expect(droitsValidation(dual, dual)).toEqual({ operations: false, marketing: false, marketingSurSaDemande: true });
   });
 
   it("la même personne accepte les postes de la demande d'un AUTRE ; une AUTRE Direction Marketing accepte les siens ; le Super Admin supplée", () => {

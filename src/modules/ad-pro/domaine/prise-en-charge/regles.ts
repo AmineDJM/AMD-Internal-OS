@@ -2,6 +2,7 @@ import type {
   CareBeneficiaryStatus, CareCellKind, CareCellStatus, CareOpinion, CareQuoteStatus, CareServiceKind,
 } from "@prisma/client";
 import { ligneVivante, type LigneAchat } from "./achats";
+import { formatDateTime } from "@/lib/utils";
 
 /**
  * PRISE EN CHARGE — la logique métier, en fonctions PURES.
@@ -371,4 +372,18 @@ export function financeReadiness(
   }
 
   return { ready: blockers.length === 0, blockers };
+}
+
+/**
+ * TRANSMISE AUX FINANCES, UNE FOIS (recette 03/12/2026) — « Transmettre aux Finances » restait affiché et cliquable après
+ * l'envoi, même la prise en charge marquée réalisée : un second clic prévenait les Finances une seconde fois. L'envoi se lit
+ * sur sa trace (`envoiAuxFinances`) ; l'écran dit quand il est parti, l'action refuse le second.
+ */
+export function phraseTransmiseAuxFinances(le: Date | string): string {
+  return `Dossier transmis aux Finances le ${formatDateTime(le)} : les Finances sont prévenues.`;
+}
+
+/** Le refus d'un second envoi — rien n'est renvoyé, personne n'est prévenu deux fois. */
+export function refusDejaTransmise(le: Date | string): string {
+  return `Ce dossier est déjà transmis aux Finances (le ${formatDateTime(le)}) : les Finances sont prévenues, rien n'est renvoyé.`;
 }

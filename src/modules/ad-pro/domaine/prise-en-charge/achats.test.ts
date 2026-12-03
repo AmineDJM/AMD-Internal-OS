@@ -92,7 +92,9 @@ describe("circuit d'achat — l'argent", () => {
     expect(refusPaiementDuBc({ ...base, facture: false })).toMatch(/facture/);
     expect(refusPaiementDuBc({ ...base, signeFinances: false })).toMatch(/Finances/);
     expect(refusPaiementDuBc({ ...base, paiementDemande: true })).toMatch(/un seul ordre/);
-    expect(refusPaiementDuBc({ ...base, lignes: [ligne()] })).toMatch(/pas encore achetée/);
+    expect(refusPaiementDuBc({ ...base, lignes: [ligne()] })).toMatch(/pas encore achetée : achetez-la \(/);
+    // « achetez-las » (recette 01/12/2026) : le pronom s'accorde, il ne prend pas un « s » collé.
+    expect(refusPaiementDuBc({ ...base, lignes: [ligne(), ligne()] })).toMatch(/pas encore achetées : achetez-les \(/);
     expect(refusPaiementDuBc({ ...base, lignes: [ligne({ statut: "RETIREE_APRES_ACHAT" })] })).toMatch(/Remboursé/);
     expect(refusPaiementDuBc({ ...base, lignes: [ligne({ statut: "RETIREE_AVANT_ACHAT" })] })).toMatch(/Rien/);
   });
