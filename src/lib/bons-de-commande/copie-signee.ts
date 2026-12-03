@@ -33,6 +33,14 @@ export interface VerdictSignature {
 const alnum = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /**
+ * UN NUMÉRO TEL QU'UNE LECTURE D'IMAGE PEUT LE RENDRE (recette 01/12/2026) — le BC « BC-RECETTE-0112-CO6 » (lettre O)
+ * était lu « …C06 » (chiffre zéro) sur sa copie signée, et la copie refusée comme celle d'« un autre bon de commande ».
+ * Les confusions classiques de l'OCR — O et 0, I et 1, l et 1 — se plient vers le chiffre, des DEUX côtés ; un caractère
+ * qui ne se confond pas (6 et 7, C et G, 2 et 3) départage toujours : un autre numéro reste un autre numéro.
+ */
+export const numeroCompare = (s: string): string => alnum(s).replace(/O/g, "0").replace(/[IL]/g, "1");
+
+/**
  * LE VERDICT DE LUNA, LU EN RÈGLE : une copie où Luna ne voit AUCUNE signature est refusée ; une copie dont le
  * numéro lu est celui d'un AUTRE bon de commande aussi (on signerait le mauvais). Luna indisponible ne bloque
  * pas les Finances — la signature est alors enregistrée « non vérifiée par Luna », et l'écran le dit.
@@ -41,8 +49,8 @@ export function refusCopieSignee(v: VerdictSignature, reference: string | null):
   if (v.statut === "ABSENTE") {
     return `Luna ne repère aucune signature au bas de ce bon de commande${v.note ? ` (${v.note.replace(/[.\s]+$/, "")})` : ""}. Téléversez la copie SIGNÉE — scan ou photo nette de la page signée.`;
   }
-  const ref = reference?.trim() ? alnum(reference) : "";
-  const lu = v.numeroLu ? alnum(v.numeroLu) : "";
+  const ref = reference?.trim() ? numeroCompare(reference) : "";
+  const lu = v.numeroLu ? numeroCompare(v.numeroLu) : "";
   if (ref && lu && lu.length >= 4 && !lu.includes(ref) && !ref.includes(lu)) {
     return `Cette copie porte le numéro ${v.numeroLu}, pas ${reference} : ce n'est pas ce bon de commande.`;
   }
@@ -143,8 +151,9 @@ export function controlerFacture(f: FactureLue, bcs: readonly BcControle[]): Con
     ecarts.push(`Luna lit ${dzd(f.montantLu)} sur la facture, le montant saisi est ${dzd(f.montantSaisi)}.`);
   }
   if (f.bcCites.length > 0) {
-    const refs = bcs.map((b) => (b.reference ? alnum(b.reference) : "")).filter(Boolean);
-    const cites = f.bcCites.map(alnum).filter((c) => c.length >= 4);
+    // Le numéro cité est LU sur la facture : il se compare aux confusions de lecture près, comme celui de la copie signée.
+    const refs = bcs.map((b) => (b.reference ? numeroCompare(b.reference) : "")).filter(Boolean);
+    const cites = f.bcCites.map(numeroCompare).filter((c) => c.length >= 4);
     const inconnus = f.bcCites.filter((_, i) => cites[i] && !refs.some((r) => r.includes(cites[i]) || cites[i].includes(r)));
     if (refs.length > 0 && inconnus.length > 0 && inconnus.length === f.bcCites.length) {
       ecarts.push(`La facture cite le bon de commande ${inconnus.join(", ")}, pas ${noms}.`);
