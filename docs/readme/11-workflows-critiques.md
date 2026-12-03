@@ -642,7 +642,7 @@ La saisie ne se décrète pas — elle s'obtient en rendant l'écran **utile ava
   fréquence cible** (pas au potentiel seul — sinon on renvoie toujours chez les mêmes), puis au
   potentiel, puis au plus anciennement vu ; un palier à fréquence nulle n'est **jamais** proposé,
   la liste est **bornée** (8), et **chaque ligne porte sa raison chiffrée** (« 3 attendues, 1 faite
-  — vu il y a 12 j »). La **saisie** (`logVisit`) est en 3 gestes : praticien (pré-rempli), produits
+  — vu il y a 12 j »). La **saisie** (`ajouterVisiteImprevue` pour un médecin hors plan, `rapporterVisite` pour une visite planifiée, toutes deux par `envoyerVisite` — l'ancienne `logVisit` a été retirée le 01/12/2026) est en 3 gestes : praticien (pré-rempli), produits
   **de sa mallette** dans l'ordre P1/P2/P3 (**seuls les P1 pré-cochés** — un chiffre faux vaut moins
   qu'un chiffre absent), un mot libre (le micro du clavier y dicte nativement). La visite est
   **TERMINÉE par construction**, créditée à **celui qui saisit**, refusée hors de son panel et
@@ -664,10 +664,8 @@ La saisie ne se décrète pas — elle s'obtient en rendant l'écran **utile ava
 - **UN SEUL CALCUL** : `queries/sfe-cockpit.ts` sert l'écran de pilotage, le balayage d'alertes et
   l'archivage. Trois copies d'une même formule finissent par donner trois taux, et le superviseur
   ne sait plus lequel croire.
-- **Adam** : `medical_operation` op **`log_visit`** — « j'ai vu le professeur Benali, je lui ai
-  présenté l'Atorvastatine » depuis la voiture ; la résolution se fait **dans son propre panel**
-  (une visite se saisit par celui qui l'a faite), les produits sont résolus **au catalogue** et un
-  nom inconnu est **dit**, jamais enregistré en texte libre.
+- **Adam ne saisit pas de visite faite** (01/12/2026) : l'op `log_visit` a été retirée — un compte rendu est une
+  attestation réservée à un clic humain (§118.15, `exclusions-attestations.ts`). Adam renvoie vers « Ma journée ».
 
 ### Promotion médicale — la fiche de coaching (tournée en double)
 

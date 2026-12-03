@@ -14,8 +14,8 @@ export const DOSSIERS_PROPOSABLES_BU = { isLocked: false } satisfies Prisma.Regu
  *
  * ── POURQUOI CE MODULE EXISTE ─────────────────────────────────────────────────────────────
  *
- * Trois portes enregistrent une visite FAITE : le rapport d'une visite planifiée, la visite
- * imprévue, et la saisie rapide de « Ma journée » (que l'opération `log_visit` d'Adam appelle
+ * Trois portes enregistraient une visite FAITE : le rapport d'une visite planifiée, la visite
+ * imprévue, et la saisie rapide `logVisit` (retirée le 01/12/2026 avec l'opération `log_visit` d'Adam qui l'appelait
  * telle quelle). Les deux premières n'acceptaient que les produits de la BU du KAM ; la troisième
  * acceptait n'importe quel produit canonique. Une règle tenue à deux portes sur trois est une
  * règle qu'on contourne par la troisième (§118.71) : l'effort par produit d'une BU se serait

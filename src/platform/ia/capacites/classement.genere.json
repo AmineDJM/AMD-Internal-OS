@@ -7436,15 +7436,6 @@
   "annulation": "retour",
   "appelable": true
  },
- "medical-actions:logVisit": {
-  "risque": "R1",
-  "familles": [
-   "ECRITURES"
-  ],
-  "simulable": "oui",
-  "annulation": "retour",
-  "appelable": true
- },
  "medical-actions:rattacherLibelleSpecialite": {
   "risque": "R1",
   "familles": [

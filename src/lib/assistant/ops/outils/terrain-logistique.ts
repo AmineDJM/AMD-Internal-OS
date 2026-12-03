@@ -195,7 +195,7 @@ export const OUTILS_TERRAIN_LOGISTIQUE: Record<string, DomainToolSpec> = {
         "ANNUAIRE MÉDICAL — praticiens (fiche complète ou cellule de la feuille, suppressions bornées par la portée), visites (planification et compte rendu champ-par-champ), établissements, spécialités, annuaires nommés (rangement + accès désignés), plans de tournée — par les actions canoniques. "
         + `Champ « op » : ${opsSummary("medical_operation")}. `
         + "Le praticien se donne par NOM (« doctor »), la visite par praticien + date, le plan par délégué + date de début. "
-        + "log_visit : la visite QUI A EU LIEU — « products » liste les produits présentés (noms exacts, résolus au catalogue), « followUp » ce qu'il reste à faire. "
+        + "Une visite QUI A EU LIEU ne s'enregistre PAS ici : son compte rendu est une attestation que le délégué signe d'un clic dans « Ma journée » (/medical/ma-journee) — y renvoyer, sans rien écrire. "
         + "order_visit : « demain va voir Achour » — la Direction COMMANDE une visite à un KAM (« person »), chez un praticien (« doctor »), un jour donné (« date ») : elle arrive dans son emploi du temps comme une visite À FAIRE, hors de son plan validé, et le compte rendu reste à sa charge.",
       input_schema: {
         type: "object",
@@ -224,10 +224,10 @@ export const OUTILS_TERRAIN_LOGISTIQUE: Record<string, DomainToolSpec> = {
           date: { type: "string", description: "Visites / plans : la date (AAAA-MM-JJ)." },
           newDate: { type: "string", description: "duplicate_plan : début de la nouvelle période (défaut : mois suivant)." },
           objective: { type: "string", description: "order_visit : la raison de la visite commandée (« point sur le Nivolex »)." },
-          status: { type: "string", description: "update_visit : planifiée seulement — réalisée passe par log_visit, reportée ou annulée se dit depuis « Ma journée »." },
+          status: { type: "string", description: "update_visit : planifiée seulement — réalisée, reportée ou annulée se dit par le délégué dans « Ma journée »." },
           report: { type: "string", description: "update_visit : compte rendu." },
           feedback: { type: "string", description: "update_visit : retour du médecin." },
-          followUp: { type: "string", description: "Actions de suivi : update_visit (compte rendu) ou log_visit (ce qu'il reste à faire après la visite)." },
+          followUp: { type: "string", description: "Actions de suivi : update_visit (ce qu'il reste à faire après la visite)." },
           products: { type: "string", description: "Produits (cibles de la fiche, présentés en visite, cible du plan)." },
           quantity: { type: "string", description: "create/update_plan : visites cibles." },
           keyTargets: { type: "string", description: "create/update_plan : médecins clés cibles." },

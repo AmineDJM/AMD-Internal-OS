@@ -7,8 +7,8 @@ import type { SorteBrouillon } from "@/lib/sfe/brouillons-visite";
  *
  * La règle tient en une ligne : une visite PLANIFIÉE se rapporte (`rapporterVisite`, la ligne existe et se met à
  * jour) ; tout autre médecin est une visite HORS PLAN (`ajouterVisiteImprevue`, elle se crée). La saisie directe et
- * la file hors ligne passent par ici : elles ne peuvent pas diverger. `logVisit` n'est plus appelé par l'écran — il
- * reste pour Adam et l'API.
+ * la file hors ligne passent par ici : elles ne peuvent pas diverger. L'ancienne saisie rapide `logVisit` a été retirée
+ * le 01/12/2026, avec l'opération `log_visit` d'Adam qui l'appelait : un compte rendu est un clic humain (§118.15).
  */
 export function envoyerVisite(sorte: SorteBrouillon, fd: FormData): Promise<ActionResult> {
   return sorte === "RAPPORT" ? rapporterVisite(fd) : ajouterVisiteImprevue(fd);

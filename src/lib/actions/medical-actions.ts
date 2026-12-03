@@ -1,6 +1,5 @@
 "use server";
 
-import { CHEMIN_STOCK_PROMO } from "@/lib/chemins/stock-promo";
 import { revalidatePath } from "next/cache";
 import type { DoctorTitle, InfluenceLevel, InstitutionSector, InstitutionType, MedicalSector, Priority, SegmentLevel, VisitStatus } from "@prisma/client";
 import { requireUser } from "@/lib/session";
@@ -17,10 +16,7 @@ import { fdStr, fdDate, fdCase, type ActionResult } from "@/lib/actions/types";
 import { canonicalWilaya } from "@/lib/medical/wilaya";
 import { gradeDuTexte } from "@/lib/medical/directory-grid";
 import { reposerWilayaCode } from "@/modules/lieux/api";
-import { sousVerrous } from "@/lib/promo/stock-ecriture";
-import { dejaDansLaVisite, ecrireRemises, lireMaterielRemis, motifDeRemise, phraseMateriel, RefusRemise, toucheLeStock, verrousDuRapport } from "@/lib/promo/remises-visite";
-import { fenetreRapport, gestesPossibles, refusVisiteHorsDelai, retraitInterditApresRevision, type StatutPlan } from "@/lib/sfe/tournee";
-import { produitsDeLaBu, refusProduitsHorsBu } from "@/lib/sfe/produits-bu";
+import { gestesPossibles, retraitInterditApresRevision, type StatutPlan } from "@/lib/sfe/tournee";
 import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
 
 const SECTORS: MedicalSector[] = ["HOSPITAL", "LIBERAL", "BOTH"];
@@ -724,130 +720,15 @@ export async function updateDoctor(formData: FormData): Promise<ActionResult> {
 }
 
 /**
- * SAISIR UNE VISITE FAITE — le geste du terrain, en trois champs.
+ * LA SAISIE RAPIDE `logVisit` A ÉTÉ RETIRÉE (01/12/2026, lot 1 du plan CRM & délégués).
  *
- * ── POURQUOI UNE ACTION À PART DE `createVisit` ─────────────────────────────────────────────
- *
- * `createVisit` sert à PLANIFIER depuis un bureau : elle accepte un délégué, un statut, une
- * région. Ici on enregistre ce qui VIENT D'AVOIR LIEU, depuis un téléphone, entre deux
- * rendez-vous. Les deux gestes n'ont ni les mêmes champs obligatoires, ni le même auteur, ni le
- * même risque : mélanger les deux dans une action « polyvalente » aurait imposé au terrain de
- * choisir un statut, c'est-à-dire un champ de plus à comprendre pour un homme qui saisit debout.
- *
- * ── CE QUI EST TENU ICI ─────────────────────────────────────────────────────────────────────
- *
- *  1. **La visite est TERMINÉE par construction** — on ne saisit pas une visite qu'on n'a pas
- *     faite. C'est ce qui rend le cockpit juste sans demander un statut à personne.
- *  2. **Le délégué est CELUI QUI SAISIT.** Jamais un champ du formulaire : laisser choisir
- *     l'auteur ferait entrer les visites d'un autre dans son propre compteur.
- *  3. **Le praticien doit appartenir à SON panel.** Un identifiant forgé enregistrerait une
- *     visite chez le praticien d'un collègue — et fausserait deux tableaux à la fois.
- *  4. **Les produits présentés sont des LIENS** (`MedicalVisitProduct`), pas une chaîne de
- *     texte : c'est ce qui permet de croiser l'effort et les ventes par produit. Le texte
- *     `presentedProducts` reste renseigné pour les écrans hérités qui le lisent encore.
- *  5. **La date peut être ANTÉRIEURE** (saisie le soir, ou le lendemain), jamais future : on
- *     n'enregistre pas une visite qui n'a pas eu lieu. Et jamais au-delà de la fenêtre de 48 h —
- *     la même que la visite imprévue et le rapport d'une visite planifiée : sans elle, cette
- *     porte était le moyen de contourner le verrou en datant une visite d'il y a trois semaines
- *     (§118.71). « Le soir, ou le lendemain », c'est-à-dire dans la fenêtre.
- *  6. **Les produits sont ceux de SA Business Unit** — la règle des deux autres portes, lue au
- *     même endroit (`sfe/produits-bu.ts`).
+ * Plus aucun écran ne l'appelait : « Ma journée » envoie tout par `envoyerVisite` (`ma-journee/envoi-visite.ts`),
+ * c'est-à-dire `rapporterVisite` pour une visite planifiée et `ajouterVisiteImprevue` pour tout autre médecin. Son
+ * dernier appelant était l'opération `log_visit` d'Adam, retirée avec elle : un compte rendu de visite est une
+ * ATTESTATION réservée à un clic humain (§118.15, `exclusions-attestations.ts`). Elle laissait de plus passer une
+ * visite faite SANS compte rendu (jamais lue par l'IA, jamais relue par le superviseur) et ne posait pas `origin`,
+ * qui restait `PLAN` sur une visite hors plan.
  */
-export async function logVisit(
-  _prev: ActionResult | undefined,
-  formData: FormData,
-): Promise<ActionResult> {
-  const user = await requireUser();
-  if (!userCan(user, "MEDICAL", "CREATE")) return { ok: false, error: "Non autorisé." };
-
-  const doctorId = fdStr(formData, "doctorId");
-  if (!doctorId) return { ok: false, error: "Choisissez le praticien visité." };
-
-  // Règle 3 : le praticien doit être dans le panel de celui qui saisit. La seule exception est
-  // le compte à vue globale, qui peut saisir pour rattraper une absence.
-  const doctor = await prisma.medicalDoctor.findUnique({
-    where: { id: doctorId },
-    select: { id: true, name: true, delegateId: true },
-  });
-  if (!doctor) return { ok: false, error: "Praticien introuvable." };
-  if (doctor.delegateId !== user.id && !(await canAccessEntity(user, "DOCTOR", doctorId, "UPDATE"))) {
-    return { ok: false, error: "Ce praticien n'est pas dans votre panel." };
-  }
-
-  // Règle 5 : jamais dans le futur — une visite « faite » demain n'existe pas — et jamais hors de
-  // la fenêtre de 48 h.
-  const now = new Date();
-  const saisie = fdDate(formData, "date");
-  const date = saisie && saisie <= now ? saisie : now;
-  if (!fenetreRapport(date, now).ouvert) return { ok: false, error: refusVisiteHorsDelai(date) };
-
-  // Règles 4 et 6 : les produits arrivent en identifiants, et ce sont ceux de SA gamme.
-  const productIds = [...new Set(formData.getAll("productId").map(String).filter(Boolean))];
-  if (productIds.length > 0) {
-    const gamme = await produitsDeLaBu(user.id);
-    const horsBu = productIds.filter((id) => !gamme.admis.has(id));
-    if (horsBu.length > 0) return { ok: false, error: refusProduitsHorsBu(horsBu.length, gamme, "vous") };
-  }
-  const products = productIds.length
-    ? await prisma.product.findMany({ where: { id: { in: productIds } }, select: { id: true, canonicalName: true } })
-    : [];
-
-  // Règle 6 (§118.166) : LE MATÉRIEL REMIS sort du stock de celui qui saisit, dans la MÊME
-  // transaction que la visite — au-delà de son stock, rien n'est enregistré. C'est le même écrivain
-  // que le rapport d'une visite planifiée : un stock juste ou faux selon le bouton pris serait pire
-  // qu'un bouton de moins.
-  const deja = await dejaDansLaVisite(null);
-  const lu = await lireMaterielRemis(formData, deja, now);
-  if (!lu.ok) return { ok: false, error: lu.error };
-
-  let created: { id: string };
-  try {
-    created = await sousVerrous(verrousDuRapport(lu.materiel, deja), async (tx, verrouilles) => {
-      const v = await tx.medicalVisit.create({
-        data: {
-          date,
-          doctorId,
-          // Règle 2 : l'auteur de la saisie, jamais un champ du formulaire.
-          delegateId: user.id,
-          // Règle 1 : ce qu'on saisit a eu lieu.
-          status: "COMPLETED",
-          report: fdStr(formData, "report"),
-          followUpActions: fdStr(formData, "followUpActions"),
-          // Le texte hérité reste renseigné pour les écrans qui le lisent encore ; la VÉRITÉ
-          // exploitable, elle, est dans les liens.
-          presentedProducts: products.map((p) => p.canonicalName).join(", ") || null,
-          createdById: user.id,
-          updatedById: user.id,
-          productLinks: products.length
-            ? { create: products.map((p) => ({ productId: p.id })) }
-            : undefined,
-        },
-        select: { id: true },
-      });
-      // La fiche du praticien porte sa dernière visite : sans cette mise à jour, la tournée du
-      // lendemain le reproposerait en tête, et l'écran perdrait la confiance du terrain.
-      await tx.medicalDoctor.update({ where: { id: doctorId }, data: { lastVisit: date } });
-      await ecrireRemises(tx, lu.materiel, verrouilles, {
-        ancre: { visitId: v.id }, doctorId, detenteurId: user.id, auteurId: user.id, maintenant: now, motif: motifDeRemise(date, doctor.name),
-      });
-      return v;
-    });
-  } catch (e) {
-    if (e instanceof RefusRemise) return { ok: false, error: e.message };
-    throw e;
-  }
-
-  await recordAudit({
-    actorId: user.id, action: "CREATE", module: MODULE_AUDIT_VISITE,
-    entityType: "VISIT", entityId: created.id,
-    summary: `Visite saisie — ${doctor.name}${products.length ? ` (${products.length} produit${products.length > 1 ? "s" : ""})` : ""}${phraseMateriel(lu.materiel)}`,
-  });
-  revalidatePath("/medical/ma-journee");
-  revalidatePath("/medical");
-  revalidatePath("/planning");
-  if (toucheLeStock(lu.materiel, deja)) revalidatePath(CHEMIN_STOCK_PROMO);
-  return { ok: true, id: created.id };
-}
 
 /**
  * UNE VISITE FAITE NE NAÎT ET NE SE RÉÉCRIT QUE PAR SES PORTES (§118.71).

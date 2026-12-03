@@ -11,7 +11,6 @@ import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { attendreBloques, poserBarriere } from "@/lib/actions/internes/bancs-concurrents";
 import { getAccess, moduleScope, userCan, type SessionUser } from "@/lib/rbac";
 import { rapporterVisite, ajouterVisiteImprevue } from "./tour-visit-actions";
-import { logVisit } from "./medical-actions";
 import { annulerMouvement } from "./promo-stock-actions";
 import { createPromoMessage } from "./promo-message-actions";
 import { entrerLot, sousVerrou, trouverOuCreerArticle } from "@/lib/promo/stock-ecriture";
@@ -43,7 +42,7 @@ const form = (fields: Record<string, string | string[]>): FormData => {
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  * LE MATÉRIEL REMIS EN VISITE, DE BOUT EN BOUT (§118.166) — par les VRAIES actions du rapport
- * (planifiée, imprévue, saisie rapide), avec un délégué SANS vue globale (§118.104).
+ * (planifiée, imprévue — la saisie rapide a été retirée le 01/12/2026), avec un délégué SANS vue globale (§118.104).
  *
  *   kam   délégué : il tient le stock, il rapporte         k2    autre délégué (hors de kam)
  *   dm    directrice de la Direction Marketing (magasin)    ops   Directeur des Opérations (vue globale)
@@ -313,35 +312,31 @@ suite("Matériel remis en visite — déduit du stock du délégué, bloqué au-
     expect(rv[0]!.transcript).toBe("Dictée corrigée.");
   });
 
-  it("LES TROIS PORTES remettent pareil : la visite IMPRÉVUE et la saisie RAPIDE déduisent, et bloquent sans rien créer", async () => {
+  // La saisie RAPIDE (`logVisit`) a été retirée le 01/12/2026 : il ne reste que deux portes, le rapport de la
+  // visite planifiée et la visite IMPRÉVUE — c'est cette dernière que « Ma journée » prend pour un médecin hors plan.
+  it("LES DEUX PORTES remettent pareil : la visite IMPRÉVUE déduit, et bloque sans rien créer", async () => {
     await comme("kam");
     const visitesAvant = await prisma.medicalVisit.count({ where: { doctorId: doc2 } });
     const tropImprevue = await ajouterVisiteImprevue(form({ doctorId: doc2, report: "Croisé en sortant.", materielItemId: [stylo], materielQuantite: ["6"] }));
     expect(tropImprevue.ok).toBe(false);
     expect(tropImprevue.ok ? "" : tropImprevue.error).toMatch(/Il ne reste que 5 de distribuable/);
-    const tropRapide = await logVisit(undefined, form({ doctorId: doc2, materielItemId: [stylo], materielQuantite: ["6"] }));
-    expect(tropRapide.ok).toBe(false);
     expect(await prisma.medicalVisit.count({ where: { doctorId: doc2 } }), "une visite bloquée n'est pas créée").toBe(visitesAvant);
 
     const imprevue = await ajouterVisiteImprevue(form({ doctorId: doc2, report: "Croisé en sortant.", materielItemId: [stylo], materielQuantite: ["2"] }));
     expect(imprevue.ok, imprevue.ok ? "" : imprevue.error).toBe(true);
-    const rapide = await logVisit(undefined, form({ doctorId: doc2, materielItemId: [stylo], materielQuantite: ["1"] }));
-    expect(rapide.ok, rapide.ok ? "" : rapide.error).toBe(true);
+    const seconde = await ajouterVisiteImprevue(form({ doctorId: doc2, report: "Revu à la cafétéria.", materielItemId: [stylo], materielQuantite: ["1"] }));
+    expect(seconde.ok, seconde.ok ? "" : seconde.error).toBe(true);
     expect(await solde(stylo)).toBe(2);
     const ms = await prisma.promoStockMovement.findMany({ where: { itemId: stylo, kind: "DISTRIBUTION", doctorId: doc2 }, select: { visitId: true } });
-    expect(new Set(ms.map((m) => m.visitId))).toEqual(new Set([imprevue.ok ? imprevue.id : "", rapide.ok ? rapide.id : ""]));
+    expect(new Set(ms.map((m) => m.visitId))).toEqual(new Set([imprevue.ok ? imprevue.id : "", seconde.ok ? seconde.id : ""]));
   });
 
-  it("CORRIGER N'EXIGE PAS PLUS QUE LA CRÉATION : une imprévue ou une saisie rapide se corrigent sans produit ni message", async () => {
+  it("CORRIGER N'EXIGE PAS PLUS QUE LA CRÉATION : une imprévue se corrige sans produit ni message", async () => {
     await comme("kam");
     const imprevue = await ajouterVisiteImprevue(form({ doctorId: doc4, report: "Rencontre.", materielItemId: [stylo], materielQuantite: ["1"] }));
     expect(imprevue.ok).toBe(true);
     const r1 = await rapporterVisite(form({ visitId: imprevue.ok ? imprevue.id! : "", report: "Rencontre.", materielItemId: [stylo], materielQuantite: ["2"] }));
     expect(r1.ok, r1.ok ? "" : r1.error).toBe(true);
-    const rapide = await logVisit(undefined, form({ doctorId: doc4 }));
-    expect(rapide.ok).toBe(true);
-    const r2 = await rapporterVisite(form({ visitId: rapide.ok ? rapide.id! : "", report: "Saisie du soir.", materielItemId: [stylo], materielQuantite: ["0"] }));
-    expect(r2.ok, r2.ok ? "" : r2.error).toBe(true);
     // Le témoin : une visite PLANIFIÉE garde ses obligations — sans lui, une règle trop large passerait.
     const v = await visitePlanifiee(doc4);
     const r3 = await rapporterVisite(form({ visitId: v, report: "x" }));
