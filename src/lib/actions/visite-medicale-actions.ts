@@ -5,6 +5,7 @@ import { clausePanelDuKam, userCan } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser } from "@/lib/notify";
+import { lienAdmis } from "@/lib/notifications/admission";
 import { getManagerOfUser } from "@/lib/departments";
 import { diagnostiquerPanelVide } from "@/lib/queries/tour-schedule";
 import { reviseurDuPlan } from "@/lib/sfe/tournee";
@@ -29,6 +30,13 @@ import type { ActionResult } from "@/lib/actions/types";
 /** Où le superviseur répare : le territoire d'un KAM se règle dans Business Units. */
 const LIEN_REMEDE = "/business-units";
 
+/**
+ * Si le destinataire N'OUVRE PAS Business Units (un National Sales superviseur, par exemple) : l'écran de son
+ * équipe. Depuis caea5effb, une notification dont le lien mène à un module fermé n'est PAS écrite — l'alerte
+ * partait dans le vide pendant que le délégué lisait « votre superviseur est prévenu » (01/12/2026).
+ */
+const lienEquipe = (buId: string | null | undefined) => (buId ? `/planning?bu=${encodeURIComponent(buId)}` : "/planning");
+
 export async function prevenirSuperviseurPanelVide(): Promise<ActionResult> {
   const user = await requireUser();
   if (!userCan(user, "MEDICAL", "CREATE")) {
@@ -39,7 +47,7 @@ export async function prevenirSuperviseurPanelVide(): Promise<ActionResult> {
   if (unPraticien) return { ok: false, error: "Votre panel n'est plus vide : rechargez « Ma journée »." };
 
   const [profil, managerRh, diagnostic] = await Promise.all([
-    prisma.salesRepProfile.findUnique({ where: { repId: user.id }, select: { businessUnit: { select: { supervisorId: true } } } }),
+    prisma.salesRepProfile.findUnique({ where: { repId: user.id }, select: { businessUnit: { select: { id: true, supervisorId: true } } } }),
     getManagerOfUser(user.id),
     diagnostiquerPanelVide(user.id),
   ]);
@@ -67,10 +75,27 @@ export async function prevenirSuperviseurPanelVide(): Promise<ActionResult> {
   });
   if (deja) return { ok: true, message: `${nom} a déjà été prévenu(e) aujourd'hui.` };
 
+  // LE LIEN QU'IL OUVRE, sinon la notification n'est pas écrite (même règle que `notifyUser`, lue AVANT d'écrire :
+  // « prévenu » ne se dit que si la notification lui parvient — §118.30, pas de faux succès).
+  const origine = "prevenirSuperviseurPanelVide";
+  let lien = LIEN_REMEDE;
+  let suite = "";
+  if (!(await lienAdmis(destinataire.id, LIEN_REMEDE, origine))) {
+    lien = lienEquipe(profil?.businessUnit?.id);
+    suite = " Le territoire se règle dans Business Units, que vous n'ouvrez pas : demandez la correction à la Direction.";
+    if (!(await lienAdmis(destinataire.id, lien, origine))) {
+      return {
+        ok: false,
+        error: `${nom} n'ouvre ni Business Units ni l'écran de son équipe : une notification ne lui parviendrait pas. `
+          + "Prévenez la Direction, qui règle les territoires dans Business Units.",
+      };
+    }
+  }
+
   await notifyUser({
     userId: destinataire.id, type: "MEDICAL_TOUR", title: titre,
-    body: `${user.name} ne peut ni planifier ni rapporter de visite : ${diagnostic.phrase}`,
-    link: LIEN_REMEDE,
+    body: `${user.name} ne peut ni planifier ni rapporter de visite : ${diagnostic.phrase}${suite}`,
+    link: lien,
   });
   await recordAudit({
     actorId: user.id, action: "UPDATE", module: MODULE_AUDIT_VISITE,

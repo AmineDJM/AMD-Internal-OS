@@ -167,8 +167,11 @@ suite("Visite médicale — aiguillage, liste du jour, une seule porte par visit
     expect(r.ok ? r.message : "").toMatch(new RegExp(`${TAG}sup est prévenu`));
     const notes = await prisma.notification.findMany({ where: { userId: u.sup }, select: { title: true, body: true, link: true } });
     expect(notes).toHaveLength(1);
-    expect(notes[0]).toMatchObject({ title: `Panel vide — ${TAG}vide`, link: "/business-units" });
+    // Ce superviseur (National Sales) n'ouvre pas Business Units : une notification vers ce module ne serait pas
+    // écrite (caea5effb). Il reçoit l'écran de SON équipe, et la phrase lui dit à qui demander la correction.
+    expect(notes[0]).toMatchObject({ title: `Panel vide — ${TAG}vide`, link: `/planning?bu=${encodeURIComponent(buId)}` });
     expect(notes[0]!.body).toMatch(/ne peut ni planifier ni rapporter/);
+    expect(notes[0]!.body).toMatch(/demandez la correction à la Direction/);
     expect(await prisma.auditLog.count({ where: { actorId: u.vide, module: MODULE_AUDIT_VISITE } })).toBe(1);
 
     const encore = await prevenirSuperviseurPanelVide();
