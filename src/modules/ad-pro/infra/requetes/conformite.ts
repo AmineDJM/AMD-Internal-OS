@@ -3,6 +3,7 @@ import { userCan, type SessionUser } from "@/lib/rbac";
 import { lienPosteAdPro, type AdProParent } from "@/lib/chemins/ad-pro";
 import { ITEM_KIND_LABELS } from "../../domaine/postes";
 import { lireStatutConformite, type StatutConformite } from "../../domaine/parcours-agence";
+import { demandeEnUneLigne } from "../../domaine/libelle-demande";
 import { PARENTS, parentOf, demandeVisible } from "../postes/commun";
 import { ETAPE_BAT } from "./agence";
 
@@ -41,6 +42,11 @@ export interface LigneBat {
   /** La référence de la demande et son nom (événement, institution, titre de la demande « autre »). */
   ref: string;
   demande: string;
+  /**
+   * Les deux en une ligne, le nom UNE fois (`demandeEnUneLigne`, recette 01/12/2026) : un événement ou une prise en charge
+   * n'a que son nom pour référence, et la carte écrivait « nom — nom ».
+   */
+  titreDemande: string;
   agence: string | null;
   produits: string | null;
   cahierDesCharges: string | null;
@@ -162,9 +168,10 @@ export async function fileConformite(user: SessionUser): Promise<FileConformite 
     }).reverse();
     const demande = demandes.get(owner.id);
     const module = PARENTS[owner.parent].module;
+    const ref = refs.get(`${owner.parent}:${owner.id}`) ?? "—";
     return {
-      itemId: e.itemId, poste: e.item.label, nature: ITEM_KIND_LABELS[e.item.kind], ref: refs.get(`${owner.parent}:${owner.id}`) ?? "—",
-      demande: demande?.nom ?? "—", agence: e.agenceDevisId ? agenceDe.get(e.agenceDevisId) ?? null : null, produits: demande?.produits ?? null,
+      itemId: e.itemId, poste: e.item.label, nature: ITEM_KIND_LABELS[e.item.kind], ref,
+      demande: demande?.nom ?? "—", titreDemande: demandeEnUneLigne(ref, demande?.nom), agence: e.agenceDevisId ? agenceDe.get(e.agenceDevisId) ?? null : null, produits: demande?.produits ?? null,
       cahierDesCharges: e.cahierDesCharges, statut,
       depuis: ((statut === "EN_CONTROLE" ? e.conformiteDemandeeAt : e.conformiteDecideeAt) ?? e.updatedAt).toISOString(),
       envoyePar: e.conformiteDemandeeParId ? nomDe.get(e.conformiteDemandeeParId) ?? null : null,

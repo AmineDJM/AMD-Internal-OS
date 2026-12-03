@@ -133,7 +133,7 @@ suite("Information médicale — l'écran « À faire » d'Alaa", () => {
   it("la file des BAT : tous les fichiers, le plus récent d'abord, le premier avec son « non conforme » ; la demande et son produit", async () => {
     const file = await fileConformite(await actorFor(primId));
     const ligne = file?.aControler.find((l) => l.itemId === posteBatId);
-    expect(ligne).toMatchObject({ ref: `${TAG}AUT`, demande: `${TAG}Brochure`, produits: "Produit X", cahierDesCharges: "500 brochures A5", statut: "EN_CONTROLE", lienPoste: null });
+    expect(ligne).toMatchObject({ ref: `${TAG}AUT`, demande: `${TAG}Brochure`, titreDemande: `${TAG}AUT — ${TAG}Brochure`, produits: "Produit X", cahierDesCharges: "500 brochures A5", statut: "EN_CONTROLE", lienPoste: null });
     expect(ligne?.fichiers.map((f) => f.nom)).toEqual([`${TAG}bat-v2.pdf`, `${TAG}bat-v1.pdf`]);
     expect(ligne?.fichiers[0]).toMatchObject({ tour: 2, verdict: null });
     expect(ligne?.fichiers[1]).toMatchObject({ tour: 1, verdict: { conforme: false, note: "logo trop petit" } });
