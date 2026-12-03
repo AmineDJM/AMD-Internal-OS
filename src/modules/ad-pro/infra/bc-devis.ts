@@ -1,6 +1,7 @@
 import { Prisma, type AdProItemKind } from "@prisma/client";
 import { texteDeLaLecture } from "@/lib/pieces-lues/lecture-fichier";
 import { identiteEmetteurDuTexte, identiteUtilisable } from "@/lib/pieces-lues/emetteur";
+import { separerIdentifiants } from "@/lib/annuaires/identifiants-tiers";
 import { prisma } from "@/lib/prisma";
 import type { CurrentUser } from "@/lib/session";
 import {
@@ -75,7 +76,12 @@ export interface BilanGeneration {
   echecs: string[];
 }
 
-/** Le fournisseur tel que le BC l'imprime : la fiche de l'annuaire quand le devis la désigne, sinon le nom seul. */
+/**
+ * Le fournisseur tel que le BC l'imprime : la fiche de l'annuaire quand le devis la désigne, sinon le nom seul.
+ *
+ * CHAQUE IDENTIFIANT À SA PLACE (recette 01/12/2026) : le BC 062/DG/2026 imprimait « 16/00-TEST-4471 · NIF 0016TEST44710 »
+ * dans son RC — l'identité lue avant le correctif (et la fiche créée depuis elle) garde ce RC d'un seul tenant.
+ */
 export async function tiersDuDevis(
   d: Pick<DevisDePosteVue, "fournisseurId" | "fournisseur" | "fournisseurLu" | "pieceId"> & { entete: { lectureId: string | null } },
   itemSupplier: string | null,
@@ -87,7 +93,7 @@ export async function tiersDuDevis(
     });
     if (f) {
       const adresse = [f.address, [f.city, f.wilaya].filter(Boolean).join(", ")].filter((x) => x && x.trim()).join("\n") || null;
-      return { ok: true as const, tiers: { nom: f.name, adresse, rc: f.rc, nif: f.nif, rib: f.rib, telephone: f.phone, email: f.email }, annuaire: true };
+      return { ok: true as const, tiers: separerIdentifiants({ nom: f.name, adresse, rc: f.rc, nif: f.nif, rib: f.rib, telephone: f.phone, email: f.email }), annuaire: true };
     }
   }
   // SANS FICHE D'ANNUAIRE : l'identité RECOPIÉE DU DEVIS (raison sociale, adresse, NIF, RC, RIB…) — c'est ce que le
@@ -113,7 +119,7 @@ export async function tiersDuDevis(
   if (lu?.nom) {
     return {
       ok: true as const,
-      tiers: { nom: lu.nom, adresse: lu.adresse, rc: lu.rc, nif: lu.nif, rib: lu.rib, telephone: lu.telephone, email: lu.email },
+      tiers: separerIdentifiants({ nom: lu.nom, adresse: lu.adresse, rc: lu.rc, nif: lu.nif, rib: lu.rib, telephone: lu.telephone, email: lu.email }),
       annuaire: false,
     };
   }

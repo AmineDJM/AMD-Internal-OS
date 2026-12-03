@@ -8,6 +8,7 @@ import { etatsDesBC, type EtatBC } from "@/lib/bons-de-commande/etat";
 import { emettreDocumentDrive, previsualiserDocument, type ApercuDocument, type DemandeDocument } from "@/platform/ia/artifact/factory";
 import { appliquerCorrections, type SaisieBc } from "@/lib/bons-de-commande/brouillon";
 import { prevenirLeSecretariat } from "@/lib/secretariat/annulation";
+import { separerIdentifiants } from "@/lib/annuaires/identifiants-tiers";
 import {
   lireDevisNatif, bcsAGenerer, tvaParDefaut, totauxDesLignes, enLignesCommerciales,
   type DevisNatif, type DevisDeLaDemande, type BcAGenerer,
@@ -122,7 +123,8 @@ async function tiersDuFournisseur(g: Pick<BcAGenerer, "fournisseurId" | "fournis
     });
     if (f) {
       const adresse = [f.address, [f.city, f.wilaya].filter(Boolean).join(", ")].filter((x) => x && x.trim()).join("\n") || null;
-      return { nom: f.name, adresse, rc: f.rc, nif: f.nif, rib: f.rib, telephone: f.phone, email: f.email };
+      // Chaque identifiant à sa place : une fiche créée depuis un devis peut garder « RC … · NIF … » d'un tenant (recette 01/12/2026).
+      return separerIdentifiants({ nom: f.name, adresse, rc: f.rc, nif: f.nif, rib: f.rib, telephone: f.phone, email: f.email });
     }
   }
   return { nom: g.fournisseur };

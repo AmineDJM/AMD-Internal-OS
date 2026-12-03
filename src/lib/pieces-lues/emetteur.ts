@@ -1,5 +1,6 @@
 import { plier } from "@/lib/utils";
 import { zoneDuClient } from "@/lib/pieces-lues/emetteur-destinataire";
+import { decouperValeur, separerIdentifiants } from "@/lib/annuaires/identifiants-tiers";
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  * L'IDENTITÉ DE L'ÉMETTEUR, RECOPIÉE DU PAPIER — raison sociale, adresse, NIF, RC, RIB, téléphone, e-mail.
@@ -70,30 +71,51 @@ function nettoyer(champ: Champ, brut: string): string | null {
   return v.slice(0, 200);
 }
 
+/**
+ * LES CHAMPS DONT LA VALEUR S'ARRÊTE À LA MENTION SUIVANTE DE LA LIGNE (recette 01/12/2026) : « RC 16/00-TEST-4471 · NIF
+ * 0016TEST44710 » donnait un RC qui avalait le NIF. Un identifiant s'arrête au séparateur ou à l'étiquette suivante, et la
+ * suite se relit ; un téléphone ne s'arrête qu'au séparateur (« Tél/Fax : 021 … » garde son numéro).
+ */
+const COUPES: Partial<Record<Champ, { separateursSeuls?: boolean }>> = { nif: {}, rc: {}, rib: {}, telephone: { separateursSeuls: true } };
+
 export function identiteEmetteurDuTexte(texte: string): IdentiteEmetteur {
   const id: IdentiteEmetteur = { ...IDENTITE_VIDE };
   const lignes = texte.split(/\r?\n/);
   // LE BLOC CLIENT (lot B1) : « Client : / ADVENTUM PHARMA / NIF : … » — ses étiquettes ne sont pas celles de l'émetteur.
   const zone = zoneDuClient(lignes);
   for (let i = 0; i < lignes.length; i++) {
-    const brute = lignes[i].trim();
+    let brute = lignes[i].trim();
     if (!brute || zone.has(i)) continue;
-    const p = plier(brute);
-    if (estLigneClient(p)) continue;
-    for (const { champ, re } of ETIQUETTES) {
-      if (id[champ] !== null) continue;
-      const m = p.match(re);
-      if (!m) continue;
-      // La valeur sur la MÊME ligne (même longueur : le pli ne change pas les positions)…
-      let valeur = brute.slice(m[0].length);
-      // …sinon sur la ligne suivante, si elle n'est pas elle-même une étiquette.
-      if (!valeur.trim()) {
-        const suivante = lignes.slice(i + 1).find((x) => x.trim() !== "");
-        if (suivante && !estEtiquette(suivante) && !estLigneClient(plier(suivante.trim()))) valeur = suivante;
+    if (estLigneClient(plier(brute))) continue;
+    // Une ligne peut porter plusieurs mentions : chacune se lit, de gauche à droite. La ligne suivante ne prête sa valeur
+    // qu'UNE fois — sa propre suite ne la relit pas.
+    let suivanteLue = false;
+    while (brute) {
+      const p = plier(brute);
+      let suite = "";
+      for (const { champ, re } of ETIQUETTES) {
+        const m = p.match(re);
+        if (!m) continue;
+        const coupe = COUPES[champ];
+        // La valeur sur la MÊME ligne (même longueur : le pli ne change pas les positions)…
+        let valeur = brute.slice(m[0].length);
+        if (coupe) ({ valeur, suite } = decouperValeur(valeur, coupe));
+        // Déjà lu plus haut : la suite de la ligne se lit quand même.
+        if (id[champ] !== null) break;
+        // …sinon sur la ligne suivante, si elle n'est pas elle-même une étiquette.
+        if (!valeur.trim() && !suite && !suivanteLue) {
+          const suivante = lignes.slice(i + 1).find((x) => x.trim() !== "");
+          if (suivante && !estEtiquette(suivante) && !estLigneClient(plier(suivante.trim()))) {
+            suivanteLue = true;
+            if (coupe) ({ valeur, suite } = decouperValeur(suivante.trim(), coupe));
+            else valeur = suivante;
+          }
+        }
+        const v = nettoyer(champ, valeur);
+        if (v) id[champ] = v;
+        break;
       }
-      const v = nettoyer(champ, valeur);
-      if (v) id[champ] = v;
-      break;
+      brute = suite;
     }
   }
   // L'e-mail : la première adresse imprimée qui n'est pas sur une ligne du client.
@@ -107,7 +129,8 @@ export function identiteEmetteurDuTexte(texte: string): IdentiteEmetteur {
 
 /** Le papier d'abord (étiquettes imprimées), le modèle ensuite pour ce que le papier n'étiquette pas. */
 export function fusionnerIdentite(papier: IdentiteEmetteur, modele: Partial<IdentiteEmetteur> | null | undefined): IdentiteEmetteur {
-  const m = modele ?? {};
+  // Le modèle recopie lui aussi « RC … · NIF … » d'un seul tenant : chaque identifiant reprend sa place (recette 01/12/2026).
+  const m = modele ? separerIdentifiants(modele) : {};
   return {
     nom: papier.nom ?? m.nom ?? null,
     adresse: papier.adresse ?? m.adresse ?? null,

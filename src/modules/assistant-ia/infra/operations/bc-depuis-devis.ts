@@ -8,6 +8,7 @@ import { validationRequiseBC } from "@/lib/bons-de-commande/regle";
 import { peutCreerUnBC } from "@/lib/bons-de-commande/retenue-bc";
 import { emettreDocumentDrive, profilDocumentaire } from "@/platform/ia/artifact/factory";
 import type { PartieCommerciale } from "@/lib/artifact/factory/commercial";
+import { separerIdentifiants } from "@/lib/annuaires/identifiants-tiers";
 import type { CurrentUser } from "@/lib/session";
 import { champs, dzd, nombre, texte, type OperationIA, type PropositionOperation } from "../../domaine/operations/types";
 import {
@@ -74,7 +75,10 @@ export function lignesRetenues(d: Pick<DevisLu, "lignes">, e: Record<string, unk
   });
 }
 
-/** Le fournisseur tel que le BC l'imprime : sa fiche de l'annuaire, sinon l'identité recopiée du devis. */
+/**
+ * Le fournisseur tel que le BC l'imprime : sa fiche de l'annuaire, sinon l'identité recopiée du devis — chaque identifiant à
+ * sa place, une fiche créée depuis un devis pouvant garder « RC … · NIF … » d'un tenant (recette 01/12/2026).
+ */
 async function tiersDuFournisseur(d: DevisLu, ficheId: string | null): Promise<PartieCommerciale | null> {
   const id = ficheId ?? d.fournisseur.id;
   if (id) {
@@ -84,11 +88,11 @@ async function tiersDuFournisseur(d: DevisLu, ficheId: string | null): Promise<P
     });
     if (f) {
       const adresse = [f.address, [f.city, f.wilaya].filter(Boolean).join(", ")].filter((x) => x && x.trim()).join("\n") || null;
-      return { nom: f.name, adresse, rc: f.rc, nif: f.nif, rib: f.rib, telephone: f.phone, email: f.email };
+      return separerIdentifiants({ nom: f.name, adresse, rc: f.rc, nif: f.nif, rib: f.rib, telephone: f.phone, email: f.email });
     }
   }
   const lu = d.emetteur;
-  return lu.nom ? { nom: lu.nom, adresse: lu.adresse, rc: lu.rc, nif: lu.nif, rib: lu.rib, telephone: lu.telephone, email: lu.email } : null;
+  return lu.nom ? separerIdentifiants({ nom: lu.nom, adresse: lu.adresse, rc: lu.rc, nif: lu.nif, rib: lu.rib, telephone: lu.telephone, email: lu.email }) : null;
 }
 
 const c2 = (n: number) => Math.round(n * 100) / 100;
