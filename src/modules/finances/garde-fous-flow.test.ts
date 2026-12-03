@@ -182,4 +182,26 @@ suite("garde-fous de l'argent : centre de la Direction générale, séparation d
     expect(trace?.summary).toMatch(/sous signal de fractionnement/);
     expect(trace?.newValue).toBeTruthy();
   });
+
+  it("6. RECETTE 01/12 : les factures d'un MÊME matériel promotionnel (deux fournisseurs, deux BC) ne se signalent pas ; un autre dossier, si", async () => {
+    // Un demandeur à part : les ordres des cas précédents (même ligne budgétaire) ne doivent pas entrer dans le cumul.
+    u.mp = (await prisma.user.create({ data: { name: `${TAG}mp`, email: `${RUN}mp@t.dz`, passwordHash: "x", role: "PRODUCT_MANAGER" }, select: { id: true } })).id;
+    const facture = async (titre: string, dossier: string) => (await prisma.legalDocument.create({
+      data: { title: `${RUN}${titre}`, kind: "INVOICE", direction: "OUT", sourceType: "PROMO_MATERIAL", sourceId: dossier }, select: { id: true },
+    })).id;
+    try {
+      const [f56, f57] = [await facture("facture A", `${RUN}mp13`), await facture("facture B", `${RUN}mp13`)];
+      const od056 = await ordre({ label: "MP A", amount: 600_000, beneficiary: `${RUN} Imprimerie A`, requestedById: u.mp, sourceType: "LEGAL_DOCUMENT", sourceId: f56 });
+      const od057 = await ordre({ label: "MP B", amount: 535_500, beneficiary: `${RUN} Imprimerie B`, requestedById: u.mp, sourceType: "LEGAL_DOCUMENT", sourceId: f57 });
+      // Même demandeur, même ligne, 1 135 500 DZD au-delà de la porte du DG : mais un seul dossier, coupé par construction.
+      const avant = await signauxDeFractionnement([od056, od057]);
+      expect(avant.has(od056)).toBe(false);
+      expect(avant.has(od057)).toBe(false);
+      // La facture d'un AUTRE dossier du même demandeur, sur la même ligne : là, le signal reste.
+      const autre = await ordre({ label: "MP C", amount: 535_500, beneficiary: `${RUN} Imprimerie C`, requestedById: u.mp, sourceType: "LEGAL_DOCUMENT", sourceId: await facture("facture C", `${RUN}mp14`) });
+      expect((await signauxDeFractionnement([autre])).get(autre)?.liees.map((l) => l.id).sort()).toEqual([od056, od057].sort());
+    } finally {
+      await prisma.legalDocument.deleteMany({ where: { title: { startsWith: RUN } } }).catch(() => {});
+    }
+  });
 });

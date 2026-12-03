@@ -1,5 +1,6 @@
 import type { EntityType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ETAPE_PORTE_DG, SLUG_PORTE_DG, type ApprobationEnAmont } from "../domaine/approbations-amont";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -39,13 +40,20 @@ function parentDuPoste(p: {
 type OrdreSource = { id: string; sourceType: EntityType | string | null; sourceId: string | null };
 const cle = (c: Cible) => `${c.entityType}:${c.entityId}`;
 
-/** EN LOT (la file du centre) : une poignée de requêtes pour tous les ordres, jamais une série par ordre (§118.102b). */
-export async function approbateursEnAmontDesOrdres(ordres: readonly OrdreSource[]): Promise<Map<string, string[]>> {
-  const resultat = new Map<string, string[]>();
+/**
+ * LES APPROBATIONS EN AMONT, DÉTAILLÉES — qui, quoi, quand, pour combien. C'est LA lecture : la séparation des tâches en
+ * tire ses approbateurs (`approbateursEnAmontDesOrdres`), la fiche du centre en tire sa liste « Déjà validé »
+ * (`approbationsEnAmontDesOrdres`). Deux lectures du même fait divergeaient : la garde bloquait le DG (« Approbateur =
+ * décideur ») sur une prise en charge dont la fiche disait « Aucune validation en amont connue » (recette 01/12/2026).
+ *
+ * EN LOT (la file du centre) : une poignée de requêtes pour tous les ordres, jamais une série par ordre (§118.102b).
+ */
+async function lireApprobations(ordres: readonly OrdreSource[]): Promise<Map<string, ApprobationEnAmont[]>> {
+  const resultat = new Map<string, ApprobationEnAmont[]>();
   if (ordres.length === 0) return resultat;
   const ids = ordres.map((o) => o.id);
   const ciblesDe = new Map<string, Cible[]>(ordres.map((o) => [o.id, o.sourceType && o.sourceId ? [{ entityType: o.sourceType as EntityType, entityId: o.sourceId }] : []]));
-  const directs = new Map<string, Set<string>>(ordres.map((o) => [o.id, new Set<string>()]));
+  const directs = new Map<string, ApprobationEnAmont[]>(ordres.map((o) => [o.id, []]));
 
   // La demande de paiement qui accompagne l'ordre (ou dont il est né), et le dossier auquel elle est rattachée.
   const prSources = ordres.filter((o) => o.sourceType === "PAYMENT_REQUEST" && o.sourceId).map((o) => o.sourceId as string);
@@ -65,15 +73,20 @@ export async function approbateursEnAmontDesOrdres(ordres: readonly OrdreSource[
   const postes = await prisma.adProItem.findMany({
     where: { OR: [{ expenseOrderId: { in: ids } }, ...(postesIds.length ? [{ id: { in: postesIds } }] : [])] },
     select: {
-      id: true, expenseOrderId: true, status: true, decidedById: true, opsDecidedById: true,
+      id: true, expenseOrderId: true, status: true, decidedById: true, decidedAt: true, opsDecidedById: true, opsDecidedAt: true, amountGranted: true,
       sponsoringId: true, congressNationalId: true, congressInternationalId: true, eventId: true, otherRequestId: true, trainingId: true,
     },
   });
   for (const o of ordres) {
     const siens = postes.filter((p) => p.expenseOrderId === o.id || ciblesDe.get(o.id)!.some((c) => c.entityType === "AD_PRO_ITEM" && c.entityId === p.id));
     for (const p of siens) {
-      if (p.opsDecidedById) directs.get(o.id)!.add(p.opsDecidedById);
-      if (p.decidedById && p.status === "APPROVED") directs.get(o.id)!.add(p.decidedById);
+      // Le « premier temps » du poste n'est plus une validation du Directeur des opérations depuis le 27/10/2026 (il est
+      // franchi d'office ; celui qui le porte encore est la Direction Marketing qui a lancé la prospection d'agences) : il
+      // compte pour la garde, il ne se nomme pas « directeur des opérations » (recette 01/12/2026).
+      if (p.opsDecidedById) directs.get(o.id)!.push({ acteurId: p.opsDecidedById, nom: null, nature: "POSTE_PREMIER_TEMPS", etape: "Poste transmis à la Direction Marketing", le: p.opsDecidedAt, montant: null });
+      if (p.decidedById && p.status === "APPROVED") {
+        directs.get(o.id)!.push({ acteurId: p.decidedById, nom: null, nature: "POSTE_ACCORD", etape: "Poste accordé", le: p.decidedAt, montant: p.amountGranted != null ? Number(p.amountGranted) : null });
+      }
       ciblesDe.get(o.id)!.push({ entityType: "AD_PRO_ITEM", entityId: p.id });
       const parent = parentDuPoste(p);
       if (parent) ciblesDe.get(o.id)!.push(parent);
@@ -82,34 +95,70 @@ export async function approbateursEnAmontDesOrdres(ordres: readonly OrdreSource[
 
   // Les approbations écrites sur ces dossiers, lues une fois pour toute la file.
   const toutes = [...new Map([...ciblesDe.values()].flat().map((c) => [cle(c), c])).values()];
-  const parCible = new Map<string, Set<string>>();
-  const note = (c: Cible, acteur: string | null) => {
-    if (!acteur) return;
-    if (!parCible.has(cle(c))) parCible.set(cle(c), new Set());
-    parCible.get(cle(c))!.add(acteur);
+  const parCible = new Map<string, ApprobationEnAmont[]>();
+  const note = (c: Cible, a: Omit<ApprobationEnAmont, "acteurId"> & { acteurId: string | null }) => {
+    if (!a.acteurId) return;
+    parCible.set(cle(c), [...(parCible.get(cle(c)) ?? []), { ...a, acteurId: a.acteurId }]);
   };
   if (toutes.length > 0) {
     const ou = toutes.map((c) => ({ entityType: c.entityType, entityId: c.entityId }));
     const [etapes, circuits, portes, visas] = await Promise.all([
-      prisma.validationStep.findMany({ where: { status: "APPROVED", request: { OR: ou } }, select: { validatorId: true, request: { select: { entityType: true, entityId: true } } } }),
-      prisma.workflowStepEvent.findMany({ where: { action: "APPROVE", instance: { OR: ou } }, select: { actorId: true, instance: { select: { entityType: true, entityId: true } } } }),
-      prisma.adProPorteDg.findMany({ where: { statut: "VALIDEE", decideParId: { not: null }, OR: ou }, select: { decideParId: true, entityType: true, entityId: true } }),
-      prisma.adProGateVisa.findMany({ where: { status: "APPROVED", decidedById: { not: null }, OR: ou }, select: { decidedById: true, entityType: true, entityId: true } }),
+      prisma.validationStep.findMany({
+        where: { status: "APPROVED", request: { OR: ou } },
+        select: { validatorId: true, decidedAt: true, request: { select: { entityType: true, entityId: true, reference: true, amount: true } } },
+      }),
+      prisma.workflowStepEvent.findMany({
+        where: { action: "APPROVE", instance: { OR: ou } },
+        select: { actorId: true, actorName: true, stepSlug: true, stepTitle: true, amount: true, createdAt: true, instance: { select: { entityType: true, entityId: true } } },
+      }),
+      prisma.adProPorteDg.findMany({
+        where: { statut: "VALIDEE", decideParId: { not: null }, OR: ou },
+        select: { decideParId: true, decideLe: true, montant: true, entityType: true, entityId: true },
+      }),
+      prisma.adProGateVisa.findMany({
+        where: { status: "APPROVED", decidedById: { not: null }, OR: ou },
+        select: { decidedById: true, decidedAt: true, amount: true, entityType: true, entityId: true },
+      }),
     ]);
-    for (const e of etapes) if (e.request.entityType && e.request.entityId) note({ entityType: e.request.entityType, entityId: e.request.entityId }, e.validatorId);
-    for (const c of circuits) note(c.instance, c.actorId);
-    for (const p of portes) note(p, p.decideParId);
-    for (const v of visas) note(v, v.decidedById);
+    const num = (d: unknown) => (d == null ? null : Number(d));
+    for (const e of etapes) {
+      if (!e.request.entityType || !e.request.entityId) continue;
+      note({ entityType: e.request.entityType, entityId: e.request.entityId }, {
+        acteurId: e.validatorId, nom: null, nature: "ETAPE_VALIDATION", etape: `Centre de validations · ${e.request.reference}`, le: e.decidedAt, montant: num(e.request.amount),
+      });
+    }
+    for (const c of circuits) {
+      note(c.instance, {
+        acteurId: c.actorId, nom: c.actorName, nature: c.stepSlug === SLUG_PORTE_DG ? "PORTE_DG" : "CIRCUIT", etape: c.stepSlug === SLUG_PORTE_DG ? ETAPE_PORTE_DG : c.stepTitle,
+        le: c.createdAt, montant: num(c.amount),
+      });
+    }
+    for (const p of portes) note(p, { acteurId: p.decideParId, nom: null, nature: "PORTE_DG", etape: ETAPE_PORTE_DG, le: p.decideLe, montant: num(p.montant) });
+    for (const v of visas) note(v, { acteurId: v.decidedById, nom: null, nature: "VISA_CENTRE", etape: "Visa du centre Ad & Pro", le: v.decidedAt, montant: num(v.amount) });
   }
   for (const o of ordres) {
-    const tous = new Set(directs.get(o.id));
-    for (const c of ciblesDe.get(o.id)!) for (const a of parCible.get(cle(c)) ?? []) tous.add(a);
-    resultat.set(o.id, [...tous]);
+    const cibles = [...new Set(ciblesDe.get(o.id)!.map(cle))];
+    resultat.set(o.id, [...directs.get(o.id)!, ...cibles.flatMap((c) => parCible.get(c) ?? [])]);
   }
   return resultat;
+}
+
+/** QUI a approuvé en amont — la séparation des tâches au centre (la file, en lot). */
+export async function approbateursEnAmontDesOrdres(ordres: readonly OrdreSource[]): Promise<Map<string, string[]>> {
+  const lues = await lireApprobations(ordres);
+  return new Map([...lues].map(([id, a]) => [id, [...new Set(a.map((x) => x.acteurId))]]));
 }
 
 /** Pour UN ordre — le geste du centre (`decidePayment`). */
 export async function approbateursEnAmont(ordre: OrdreSource): Promise<string[]> {
   return (await approbateursEnAmontDesOrdres([ordre])).get(ordre.id) ?? [];
+}
+
+/** LES APPROBATIONS EN AMONT, NOMMÉES — la liste « Déjà validé » de la fiche du centre (la même lecture que la garde). */
+export async function approbationsEnAmontDesOrdres(ordres: readonly OrdreSource[]): Promise<Map<string, ApprobationEnAmont[]>> {
+  const lues = await lireApprobations(ordres);
+  const sansNom = [...new Set([...lues.values()].flat().filter((a) => !a.nom).map((a) => a.acteurId))];
+  if (sansNom.length === 0) return lues;
+  const noms = new Map((await prisma.user.findMany({ where: { id: { in: sansNom } }, select: { id: true, name: true } })).map((u) => [u.id, u.name] as const));
+  return new Map([...lues].map(([id, a]) => [id, a.map((x) => (x.nom ? x : { ...x, nom: noms.get(x.acteurId) ?? null }))]));
 }

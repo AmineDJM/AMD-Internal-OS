@@ -21,12 +21,37 @@
  * signaler comme « demandes qui contournent la porte » accusait à tort une décision déjà prise. Deux ordres du même
  * dossier (même source) ne se lient donc jamais ; le dossier se compare, lui, aux AUTRES dossiers du demandeur.
  *
+ * LE DOSSIER, PAS LA PIÈCE (recette 01/12/2026). Un ordre né d'une FACTURE Legal envoyée au règlement porte la facture pour
+ * source (`LEGAL_DOCUMENT`), pas le dossier qui l'a fait naître : les deux factures d'un même matériel promotionnel (deux
+ * fournisseurs, deux BC, coupés ainsi par construction) faisaient deux « dossiers » et se signalaient l'une l'autre comme un
+ * fractionnement. Une facture se ramène à son dossier d'origine (`dossierDOrigine`) avant toute comparaison.
+ *
  * Module PUR : aucun import (la date du jour n'est pas lue — la fenêtre est celle de la demande).
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 
 export const FENETRE_FRACTIONNEMENT_JOURS = 30;
 const FENETRE_MS = FENETRE_FRACTIONNEMENT_JOURS * 24 * 60 * 60 * 1000;
+
+/** Une origine d'ordre ou de pièce : `sourceType` + `sourceId`. */
+export interface SourceLue { sourceType: string | null; sourceId: string | null }
+
+/**
+ * LE DOSSIER D'ORIGINE D'UN ORDRE — `sourceType:sourceId`, ou `null` sans source. Un ordre dont la source est une pièce
+ * Legal (`LEGAL_DOCUMENT`) se ramène au dossier de cette pièce : sa propre source (la demande de matériel promotionnel,
+ * l'opération Ad & Pro…), sinon celle de la pièce dont elle découle (la facture → son BC). Une pièce sans dossier connu
+ * reste son propre dossier : on ne rapproche jamais deux ordres sur une supposition.
+ */
+export function dossierDOrigine(ordre: SourceLue, piece?: (SourceLue & { chainFrom?: SourceLue | null }) | null): string | null {
+  if (!ordre.sourceType || !ordre.sourceId) return null;
+  if (ordre.sourceType === "LEGAL_DOCUMENT" && piece) {
+    const connue = (s: SourceLue | null | undefined): s is { sourceType: string; sourceId: string } =>
+      Boolean(s?.sourceType && s.sourceId && s.sourceType !== "LEGAL_DOCUMENT");
+    const origine = connue(piece) ? piece : connue(piece.chainFrom) ? piece.chainFrom : null;
+    if (origine) return `${origine.sourceType}:${origine.sourceId}`;
+  }
+  return `${ordre.sourceType}:${ordre.sourceId}`;
+}
 
 export interface DemandeComparable {
   id: string;

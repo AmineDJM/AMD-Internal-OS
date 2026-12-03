@@ -69,6 +69,10 @@ export function PanneauLigne({ ligne, onClose, canSettle, onPayer }: { ligne: Li
               <p className="flex items-center gap-1.5 text-sm font-medium"><FileText className="h-4 w-4 text-muted-foreground" /> {piece.nature} — <span className="truncate">{piece.nom}</span></p>
               <ApercuUniversel key={piece.documentId} src={`/api/documents/${piece.documentId}`} name={piece.nom} mime={piece.mime} telechargement={`/api/documents/${piece.documentId}?dl=1`} />
             </>
+          ) : p.justifieSansFichier ? (
+            // JUSTIFIÉ EN AMONT, SANS FICHIER (une déclaration validée, une demande signée par la session du salarié) : on le
+            // dit, au lieu de « aucun justificatif » — le centre l'a autorisé sur cette pièce (recette 01/12/2026).
+            <p className="surface p-4 text-sm text-muted-foreground">Justifié en amont : {p.justifieSansFichier}. Aucun fichier à afficher ici.</p>
           ) : (
             <p className="surface p-4 text-sm text-warning">Aucun justificatif joint à ce paiement. Demandez-le au demandeur ci-contre.</p>
           )}

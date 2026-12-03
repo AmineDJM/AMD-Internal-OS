@@ -7,7 +7,7 @@ import {
   type ApportContexte, type BriquesContexte, type BudgetDecision, type ContexteDecision, type EtapeChaine,
   type JalonLu, type OrdrePourBrique, type PieceDecision, chargerTresorerie, ENTITE_SANS, apportsChargesFixes,
 } from "@/modules/finances/api";
-import { lirePorteDg, piecesDesPostes } from "@/modules/ad-pro/api";
+import { estDirectionOperations, lirePorteDg, piecesDesPostes } from "@/modules/ad-pro/api";
 import { parentDuPoste } from "@/lib/chemins/ad-pro";
 import { originesDesOrdres } from "@/lib/queries/budget-integration";
 import { consommationDesCategories } from "@/lib/queries/budget";
@@ -77,7 +77,9 @@ async function apportsAdPro(ordres: readonly OrdrePourBrique[]): Promise<Map<str
   if (candidats.length === 0) return out;
   const origines = await originesDesOrdres(candidats);
   const posteIds = [...new Set([...origines.values()].map((o) => o.posteId).filter((x): x is string => Boolean(x)))];
-  const [postes, pieces] = await Promise.all([
+  // LES PRISES EN CHARGE (congrès national, international) : l'ordre paie UN BC du circuit d'achat (`demanderPaiementBcPec`).
+  const pecIds = candidats.filter((o) => { const og = origines.get(o.id); return !og?.posteId && og?.demande?.startsWith("CONGRESS_"); }).map((o) => o.id);
+  const [postes, pieces, bcsPec] = await Promise.all([
     posteIds.length
       ? prisma.adProItem.findMany({
           where: { id: { in: posteIds } },
@@ -91,36 +93,67 @@ async function apportsAdPro(ordres: readonly OrdrePourBrique[]): Promise<Map<str
         })
       : Promise.resolve([]),
     piecesDesPostes(posteIds),
+    pecIds.length
+      ? prisma.carePecBc.findMany({ where: { expenseOrderId: { in: pecIds } }, orderBy: { numero: "asc" }, select: { expenseOrderId: true, numero: true, legalDocumentId: true, factureDocumentId: true } })
+      : Promise.resolve([]),
   ]);
   const decideurs = [...new Set(postes.flatMap((p) => [p.decidedById, p.opsDecidedById]).filter((x): x is string => Boolean(x)))];
-  const bcIds = [...pieces.values()].flatMap((p) => p.bcs.map((b) => b.id));
+  const bcPecIds = bcsPec.map((b) => b.legalDocumentId).filter((x): x is string => Boolean(x));
+  const bcIds = [...[...pieces.values()].flatMap((p) => p.bcs.map((b) => b.id)), ...bcPecIds];
   const parents = [...new Map(postes.map((p) => parentDuPoste(p)).filter((x): x is NonNullable<typeof x> => Boolean(x)).map((x) => [`${x.parent}:${x.id}`, x])).values()];
-  const [noms, bcs, portes] = await Promise.all([
-    decideurs.length ? prisma.user.findMany({ where: { id: { in: decideurs } }, select: { id: true, name: true } }) : Promise.resolve([]),
+  const [noms, bcs, portes, fichiersBcPec] = await Promise.all([
+    decideurs.length ? prisma.user.findMany({ where: { id: { in: decideurs } }, select: { id: true, name: true, role: true, secondaryRole: true } }) : Promise.resolve([]),
     etapesDesBC(bcIds),
     // La porte du DG, une lecture par DEMANDE (pas par ordre) ; une demande illisible garde le reste.
     Promise.all(parents.map(async (p) => [`${p.parent}:${p.id}`, await lirePorteDg(p.parent, p.id).catch(sansBloquer("centre.contexte.porteDg", null))] as const)),
+    // Le fichier le plus récent de chaque BC de prise en charge (la copie signée, quand elle est déposée).
+    bcPecIds.length
+      ? prisma.document.findMany({ where: { entityType: "LEGAL_DOCUMENT", entityId: { in: bcPecIds } }, orderBy: { createdAt: "desc" }, select: { id: true, entityId: true } })
+      : Promise.resolve([]),
   ]);
   const nomDe = new Map(noms.map((u) => [u.id, u.name]));
+  const personneDe = new Map(noms.map((u) => [u.id, u]));
   const porteDe = new Map(portes);
 
   for (const o of candidats) {
     const origine = origines.get(o.id);
     const poste = origine?.posteId ? postes.find((p) => p.id === origine.posteId) : undefined;
     if (!poste) {
-      // UNE PRISE EN CHARGE (case d'un congrès) : l'origine se dit, la chaîne d'achat vient des BC de l'ordre.
-      if (origine?.demande?.startsWith("CONGRESS_")) out.set(o.id, { origine: "Prise en charge" });
+      // UNE PRISE EN CHARGE (case d'un congrès) : l'origine se dit, et la chaîne d'achat est celle du BC que l'ordre paie —
+      // ses signatures (Direction Marketing, Finances) et sa facture. La validation du total par le DG et le circuit de la
+      // demande viennent de la lecture des approbations en amont, celle de la séparation des tâches (recette 01/12/2026 :
+      // la fiche disait « Aucune validation en amont connue » là où la garde écartait le DG).
+      if (origine?.demande?.startsWith("CONGRESS_")) {
+        const siens = bcsPec.filter((b) => b.expenseOrderId === o.id);
+        const chaine: EtapeChaine[] = [];
+        const piecesPec: PieceDecision[] = [];
+        for (const b of siens) {
+          const e = b.legalDocumentId ? bcs.get(b.legalDocumentId) : undefined;
+          if (e) chaine.push(e.etape);
+          const fichier = b.legalDocumentId ? fichiersBcPec.find((f) => f.entityId === b.legalDocumentId)?.id ?? null : null;
+          piecesPec.push({ nom: `BC n°${b.numero}${e?.etat.reference ? ` (${e.etat.reference})` : ""}${e?.etat.signeLe ? " signé" : ""}`, present: Boolean(b.legalDocumentId), documentId: fichier });
+          piecesPec.push({ nom: `Facture du BC n°${b.numero}`, present: Boolean(b.factureDocumentId), documentId: b.factureDocumentId });
+        }
+        out.set(o.id, { origine: "Prise en charge", chaine, pieces: piecesPec });
+      }
       continue;
     }
     const demande = poste.sponsoring?.reference ?? poste.otherRequest?.reference ?? poste.congressNational?.name
       ?? poste.congressInternational?.name ?? poste.event?.name ?? null;
     const chaine: EtapeChaine[] = [];
-    if (poste.opsDecidedAt) {
-      chaine.push({ etape: "Poste accordé par le directeur des opérations", detail: `${poste.opsDecidedById ? nomDe.get(poste.opsDecidedById) ?? "" : ""} · ${jour(poste.opsDecidedAt)}`.replace(/^ · /, ""), etat: "OK" });
+    // LE « PREMIER TEMPS » DU POSTE N'EST PAS LE DIRECTEUR DES OPÉRATIONS (recette 01/12/2026). Depuis le 27/10/2026 il est
+    // franchi d'office à la soumission (`opsDecidedById` nul), ou porté par la Direction Marketing qui lance la prospection
+    // d'agences (`demanderProspection`) : sur l'autre demande AUT-2026-002, la fiche nommait « directeur des opérations »
+    // la personne de la Direction Marketing, pas le Directeur des opérations de la demande. Ce libellé ne se pose plus que
+    // sur une décision prise par un Directeur des opérations (règle d'avant le 27/10) ; la validation du Directeur des
+    // opérations sur la DEMANDE se lit dans son circuit, nommée par la lecture des approbations en amont.
+    const ops = poste.opsDecidedById ? personneDe.get(poste.opsDecidedById) : undefined;
+    if (poste.opsDecidedAt && ops && estDirectionOperations(ops)) {
+      chaine.push({ etape: "Poste accordé par le directeur des opérations", detail: `${ops.name} · ${jour(poste.opsDecidedAt)}`, etat: "OK", cle: "POSTE" });
     }
     chaine.push(poste.status === "APPROVED"
-      ? { etape: "Poste accordé", detail: `${poste.decidedById ? `${nomDe.get(poste.decidedById) ?? "Direction"} · ` : ""}${poste.decidedAt ? jour(poste.decidedAt) : ""}${poste.amountGranted != null ? ` · ${dzd(toNumber(poste.amountGranted))} DZD` : ""}`, etat: "OK" }
-      : { etape: "Poste accordé", detail: "pas encore", etat: poste.status === "REJECTED" ? "KO" : "ATTENTE" });
+      ? { etape: "Poste accordé", detail: `${poste.decidedById ? `${nomDe.get(poste.decidedById) ?? "Direction"} · ` : ""}${poste.decidedAt ? jour(poste.decidedAt) : ""}${poste.amountGranted != null ? ` · ${dzd(toNumber(poste.amountGranted))} DZD` : ""}`, etat: "OK", cle: "POSTE" }
+      : { etape: "Poste accordé", detail: "pas encore", etat: poste.status === "REJECTED" ? "KO" : "ATTENTE", cle: "POSTE" });
     const parent = parentDuPoste(poste);
     const porte = parent ? porteDe.get(`${parent.parent}:${parent.id}`) : null;
     if (porte && porte.etat !== "NON_REQUISE") {
@@ -128,6 +161,7 @@ async function apportsAdPro(ordres: readonly OrdrePourBrique[]): Promise<Map<str
         etape: "Porte du DG",
         detail: porte.phrase ?? (porte.decision ? `validée pour ${dzd(porte.decision.montant)} DZD` : "en attente"),
         etat: porte.etat === "VALIDEE" ? "OK" : porte.etat === "A_REVOIR" ? "KO" : "ATTENTE",
+        cle: "PORTE_DG",
       });
     }
     const p = pieces.get(poste.id);

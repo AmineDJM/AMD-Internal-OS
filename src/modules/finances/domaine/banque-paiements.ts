@@ -181,3 +181,26 @@ export function phraseRelances(relances: readonly Date[]): string | null {
   const derniere = relances.reduce((m, d) => (d > m ? d : m), relances[0]);
   return `Relancé ${relances.length} fois par le demandeur — dernière relance le ${jourFr(jourAlger(derniere))}`;
 }
+
+// ───────────────────────────── Le justificatif de la ligne ─────────────────────────────
+
+/** « Facture », « Devis »… — la nature telle qu'elle s'affiche en tête du panneau. */
+export const natureAffichee = (libelle: string): string => (libelle ? libelle[0].toLocaleUpperCase("fr") + libelle.slice(1) : "Pièce");
+
+/**
+ * CE QUE DIT « JUSTIFICATIF : » SUR LA LIGNE ET DANS « PAYER » (recette 01/12/2026).
+ *
+ * La ligne ne lisait que les pièces du dossier compagnon et les fichiers joints à l'ordre : la facture d'un poste Ad & Pro,
+ * celle d'un BC de prise en charge ou la facture Legal d'un matériel promotionnel — rangées là où leur circuit les tient —
+ * faisaient écrire « sans justificatif » sur un ordre que le centre venait d'autoriser AVEC sa pièce. La ligne lit
+ * désormais aussi la lecture du justificatif de l'ordre (`lireJustificatifs`, celle de la naissance et du règlement) :
+ * le fichier quand il y en a un, sinon ce qui en tient lieu (une déclaration validée, une demande signée). « sans
+ * justificatif » ne se dit plus que lorsqu'il n'y en a VRAIMENT aucun.
+ */
+export function phraseJustification(
+  piece: { nature: string; nom: string } | null, amont: { present: boolean; libelle: string } | null | undefined,
+): string {
+  if (piece) return `${piece.nature} — ${piece.nom}`;
+  if (amont?.present) return natureAffichee(amont.libelle);
+  return "sans justificatif";
+}

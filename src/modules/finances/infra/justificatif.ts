@@ -37,10 +37,21 @@ export interface JustificatifLu {
   lieu: LieuJustificatif | null;
   /** « facture — pièce du dossier de paiement » ; « sans justificatif ». */
   libelle: string;
+  /**
+   * LE FICHIER qui justifie, quand le justificatif en est un (une déclaration validée, une demande signée par la session
+   * du salarié n'en ont pas). C'est lui que « Banque & paiements » ouvre : la pièce là où le circuit la range — le poste,
+   * le BC de prise en charge, la facture Legal —, pas seulement celles jointes à l'ordre (recette 01/12/2026).
+   */
+  documentId: string | null;
 }
 
-const ABSENT: JustificatifLu = { present: false, nature: null, lieu: null, libelle: "sans justificatif" };
+/** Le fichier du justificatif, nommé — lu sur demande (`justificatifsAvecFichier`) : la naissance d'un ordre n'en a pas besoin. */
+export interface FichierJustificatif { documentId: string; nom: string; mime: string | null }
+
+const ABSENT: JustificatifLu = { present: false, nature: null, lieu: null, libelle: "sans justificatif", documentId: null };
 const CATEGORIES_JUSTIFIANTES = Object.keys(NATURE_DE_CATEGORIE) as DocumentCategory[];
+/** Les pièces du registre, de celle qui fait foi d'abord : la facture, puis ce qui en tient lieu. */
+const RANG_PIECE_LEGAL: readonly string[] = ["INVOICE", "QUOTE", "PURCHASE_ORDER", "CONTRACT", "AGREEMENT", "AMENDMENT"];
 
 export async function lireJustificatifs(
   ordres: readonly OrdreAJustifier[], indices: ReadonlyMap<string, IndiceDeJustificatif> = new Map(),
@@ -49,12 +60,15 @@ export async function lireJustificatifs(
   if (ordres.length === 0) return out;
   const parId = new Map(ordres.map((o) => [o.id, o]));
   const regle = (id: string) => regleDeJustificatif(parId.get(id)?.sourceType);
-  /** Pose le justificatif d'un ordre s'il est accepté par la règle de SON origine, à CE lieu. */
-  const poser = (id: string | null | undefined, nature: NatureJustificatif | null | undefined, lieu: LieuJustificatif, sansFiltreNature = false) => {
+  /** Pose le justificatif d'un ordre s'il est accepté par la règle de SON origine, à CE lieu — avec son fichier s'il en a un. */
+  const poser = (
+    id: string | null | undefined, nature: NatureJustificatif | null | undefined, lieu: LieuJustificatif, sansFiltreNature = false,
+    documentId: string | null = null,
+  ) => {
     if (!id || !nature || out.get(id)?.present) return;
     const r = regle(id);
     if (!r.lieux.includes(lieu) || (!sansFiltreNature && !natureAcceptee(r, nature))) return;
-    out.set(id, { present: true, nature, lieu, libelle: `${LIBELLE_NATURE_JUSTIFICATIF[nature]} — ${LIBELLE_LIEU_JUSTIFICATIF[lieu]}` });
+    out.set(id, { present: true, nature, lieu, libelle: `${LIBELLE_NATURE_JUSTIFICATIF[nature]} — ${LIBELLE_LIEU_JUSTIFICATIF[lieu]}`, documentId });
   };
 
   const ids = ordres.map((o) => o.id);
@@ -64,8 +78,8 @@ export async function lireJustificatifs(
   const declarationsIndiquees = [...indices.entries()].filter(([, v]) => v.declarationId).map(([k, v]) => [k, v.declarationId as string] as const);
   const documentsIndiques = [...indices.entries()].filter(([, v]) => v.documentId).map(([k, v]) => [k, v.documentId as string] as const);
 
-  const [docsOrdre, dossiers, docsFiche, postes, registre, sourcesLegal, validees, avances, declarations, devisPec, docsIndiques] = await Promise.all([
-    prisma.document.findMany({ where: { entityType: "EXPENSE_ORDER", entityId: { in: ids }, category: { in: CATEGORIES_JUSTIFIANTES } }, select: { entityId: true, category: true } }),
+  const [docsOrdre, dossiers, docsFiche, postes, registre, sourcesLegal, validees, avances, declarations, devisPec, docsIndiques, bcsPec] = await Promise.all([
+    prisma.document.findMany({ where: { entityType: "EXPENSE_ORDER", entityId: { in: ids }, category: { in: CATEGORIES_JUSTIFIANTES } }, select: { id: true, entityId: true, category: true } }),
     prisma.paymentRequest.findMany({
       where: { OR: [{ expenseOrderId: { in: ids } }, { id: { in: sourcesDe("PAYMENT_REQUEST") } }] },
       select: { id: true, expenseOrderId: true, entityType: true },
@@ -73,7 +87,7 @@ export async function lireJustificatifs(
     fiches.length
       ? prisma.document.findMany({
           where: { OR: fiches.map((f) => ({ entityType: f.sourceType as EntityType, entityId: f.sourceId })) },
-          select: { entityType: true, entityId: true, category: true },
+          select: { id: true, entityType: true, entityId: true, category: true },
         })
       : Promise.resolve([]),
     prisma.adProItem.findMany({ where: { expenseOrderId: { in: ids } }, select: { id: true, expenseOrderId: true } }),
@@ -87,21 +101,24 @@ export async function lireJustificatifs(
     prisma.legalDocument.findMany({ where: { id: { in: sourcesDe("LEGAL_DOCUMENT") }, status: { not: "CANCELLED" } }, select: { id: true, kind: true } }),
     prisma.validationRequest.findMany({
       where: { entityType: "ADMIN_REQUEST", entityId: { in: sourcesDe("ADMIN_REQUEST") }, status: "APPROVED", documentId: { not: null } },
-      select: { entityId: true },
+      select: { entityId: true, documentId: true },
     }),
     prisma.salaryAdvance.findMany({ where: { id: { in: sourcesDe("SALARY_ADVANCE") } }, select: { id: true, createdById: true, employee: { select: { userId: true } } } }),
     prisma.medicalInfoDeclaration.findMany({
       where: { status: "VALIDATED", OR: [{ expenseOrderId: { in: ids } }, { id: { in: declarationsIndiquees.map(([, d]) => d) } }] },
       select: { id: true, expenseOrderId: true },
     }),
-    prisma.careQuote.findMany({ where: { expenseOrderId: { in: ids }, documentId: { not: null } }, select: { expenseOrderId: true } }),
+    prisma.careQuote.findMany({ where: { expenseOrderId: { in: ids }, documentId: { not: null } }, select: { expenseOrderId: true, documentId: true } }),
     documentsIndiques.length
       ? prisma.document.findMany({ where: { id: { in: documentsIndiques.map(([, d]) => d) } }, select: { id: true, category: true } })
       : Promise.resolve([]),
+    // LA FACTURE D'UN BC DE PRISE EN CHARGE, jointe à « Demander le paiement » (`demanderPaiementBcPec`) : rangée sur la
+    // fiche du congrès, elle est désignée par le BC que l'ordre paie — c'est elle, et non une autre facture du congrès.
+    prisma.carePecBc.findMany({ where: { expenseOrderId: { in: ids }, factureDocumentId: { not: null } }, select: { expenseOrderId: true, factureDocumentId: true } }),
   ]);
 
   // 1. Un fichier joint à l'ORDRE : il y a été joint comme son justificatif — quelle que soit l'origine.
-  for (const d of docsOrdre) poser(d.entityId, NATURE_DE_CATEGORIE[d.category], "DOCUMENT_ORDRE", true);
+  for (const d of docsOrdre) poser(d.entityId, NATURE_DE_CATEGORIE[d.category], "DOCUMENT_ORDRE", true, d.id);
 
   // 2. Les pièces du DOSSIER de paiement (compagnon, ou demande de paiement source) — et le bon de versement.
   const ordresDuDossier = new Map<string, string[]>();
@@ -114,47 +131,62 @@ export async function lireJustificatifs(
   const pieces = ordresDuDossier.size
     ? await prisma.paymentPiece.findMany({
         where: { requestId: { in: [...ordresDuDossier.keys()] }, status: { not: "REJECTED" }, kind: { in: KINDS_JUSTIFIANTS as never[] } },
-        select: { requestId: true, kind: true },
+        select: { requestId: true, kind: true, documentId: true },
       })
     : [];
-  for (const p of pieces) for (const o of ordresDuDossier.get(p.requestId) ?? []) poser(o, p.kind as NatureJustificatif, "PIECE_DOSSIER");
+  for (const p of pieces) for (const o of ordresDuDossier.get(p.requestId) ?? []) poser(o, p.kind as NatureJustificatif, "PIECE_DOSSIER", false, p.documentId);
 
-  // 3. Les fichiers de la FICHE d'origine — et du poste Ad & Pro qui a émis l'ordre.
-  for (const d of docsFiche) {
-    for (const o of ordresDeLaFiche(d.entityType, d.entityId)) {
-      const toutCompte = regle(o).toutFichierDeLaSource === true;
-      poser(o, NATURE_DE_CATEGORIE[d.category] ?? (toutCompte ? "PROOF" : null), "PIECE_SOURCE", toutCompte);
-    }
+  // Les fichiers des pièces du registre (Legal) : rattachées à l'ordre ou à sa fiche, ou source de l'ordre. Une ligne de
+  // registre sans fichier ne prouve rien (la règle de `facture-ordre.ts`) ; sauf la source, qui EST le justificatif.
+  const fichiersLegaux = registre.length || sourcesLegal.length
+    ? await prisma.document.findMany({
+        where: { entityType: "LEGAL_DOCUMENT", entityId: { in: [...registre.map((r) => r.id), ...sourcesLegal.map((l) => l.id)] } },
+        orderBy: { createdAt: "asc" }, select: { id: true, entityId: true },
+      })
+    : [];
+  const fichierLegal = new Map<string, string>();
+  for (const f of fichiersLegaux) if (!fichierLegal.has(f.entityId)) fichierLegal.set(f.entityId, f.id);
+  const rangLegal = (k: string) => { const i = RANG_PIECE_LEGAL.indexOf(k); return i < 0 ? RANG_PIECE_LEGAL.length : i; };
+  const registreTrie = [...registre].sort((a, b) => rangLegal(a.kind) - rangLegal(b.kind));
+
+  // 3. LES PIÈCES DE CET ORDRE-CI, d'abord : celles qui le désignent lui (la facture du poste dont il est né, celle du BC
+  //    de prise en charge qu'il paie, le devis retenu…). Une pièce de la FICHE (étape 4) peut appartenir à un autre poste
+  //    ou à un autre BC de la même demande : elle prouve qu'il existe une pièce, elle ne dit pas laquelle est la sienne —
+  //    « Banque & paiements » ouvrait alors un fichier voisin, ou rien (recette 01/12/2026).
+  for (const r of registreTrie) {
+    const fichier = fichierLegal.get(r.id);
+    if (fichier && r.expenseOrderId && parId.has(r.expenseOrderId)) poser(r.expenseOrderId, NATURE_DE_PIECE_LEGAL[r.kind], "REGISTRE", false, fichier);
   }
+  for (const b of bcsPec) poser(b.expenseOrderId, "INVOICE", "PIECE_SOURCE", false, b.factureDocumentId);
   const ordreDuPoste = new Map(postes.map((p) => [p.id, p.expenseOrderId as string]));
   if (ordreDuPoste.size) {
     const docsPostes = await prisma.document.findMany({
       where: { entityType: "AD_PRO_ITEM", entityId: { in: [...ordreDuPoste.keys()] }, category: { in: CATEGORIES_JUSTIFIANTES } },
-      select: { entityId: true, category: true },
+      select: { id: true, entityId: true, category: true },
     });
-    for (const d of docsPostes) poser(ordreDuPoste.get(d.entityId), NATURE_DE_CATEGORIE[d.category], "PIECE_SOURCE");
+    for (const d of docsPostes) poser(ordreDuPoste.get(d.entityId), NATURE_DE_CATEGORIE[d.category], "PIECE_SOURCE", false, d.id);
   }
-  for (const q of devisPec) poser(q.expenseOrderId, "QUOTE", "PIECE_SOURCE");
+  for (const q of devisPec) poser(q.expenseOrderId, "QUOTE", "PIECE_SOURCE", false, q.documentId);
   for (const [o, doc] of documentsIndiques) {
     const d = docsIndiques.find((x) => x.id === doc);
-    if (d) poser(o, NATURE_DE_CATEGORIE[d.category] ?? "QUOTE", "PIECE_SOURCE", true);
+    if (d) poser(o, NATURE_DE_CATEGORIE[d.category] ?? "QUOTE", "PIECE_SOURCE", true, d.id);
   }
 
-  // 4. Le REGISTRE Legal : une pièce rattachée à l'ordre ou à sa fiche, qui porte au moins un fichier (une ligne de
-  //    registre sans pièce ne prouve rien — la règle de `facture-ordre.ts`).
-  const avecFichier = registre.length
-    ? new Set((await prisma.document.findMany({ where: { entityType: "LEGAL_DOCUMENT", entityId: { in: registre.map((r) => r.id) } }, select: { entityId: true } })).map((d) => d.entityId))
-    : new Set<string>();
-  for (const r of registre) {
-    if (!avecFichier.has(r.id)) continue;
-    const nature = NATURE_DE_PIECE_LEGAL[r.kind];
-    if (r.expenseOrderId && parId.has(r.expenseOrderId)) poser(r.expenseOrderId, nature, "REGISTRE");
-    if (r.sourceType && r.sourceId) for (const o of ordresDeLaFiche(r.sourceType, r.sourceId)) poser(o, nature, "REGISTRE");
+  // 4. Les fichiers de la FICHE d'origine, et les pièces du registre rattachées à la fiche.
+  for (const d of docsFiche) {
+    for (const o of ordresDeLaFiche(d.entityType, d.entityId)) {
+      const toutCompte = regle(o).toutFichierDeLaSource === true;
+      poser(o, NATURE_DE_CATEGORIE[d.category] ?? (toutCompte ? "PROOF" : null), "PIECE_SOURCE", toutCompte, d.id);
+    }
+  }
+  for (const r of registreTrie) {
+    const fichier = fichierLegal.get(r.id);
+    if (fichier && r.sourceType && r.sourceId) for (const o of ordresDeLaFiche(r.sourceType, r.sourceId)) poser(o, NATURE_DE_PIECE_LEGAL[r.kind], "REGISTRE", false, fichier);
   }
 
-  // 5. La SOURCE est le justificatif.
-  for (const l of sourcesLegal) for (const o of ordresDeLaFiche("LEGAL_DOCUMENT", l.id)) poser(o, NATURE_DE_PIECE_LEGAL[l.kind], "SOURCE");
-  for (const v of validees) for (const o of ordresDeLaFiche("ADMIN_REQUEST", v.entityId ?? "")) poser(o, "PIECE_VALIDEE", "SOURCE");
+  // 5. La SOURCE est le justificatif (la facture Legal envoyée au règlement : son fichier s'ouvre s'il en a un).
+  for (const l of sourcesLegal) for (const o of ordresDeLaFiche("LEGAL_DOCUMENT", l.id)) poser(o, NATURE_DE_PIECE_LEGAL[l.kind], "SOURCE", false, fichierLegal.get(l.id) ?? null);
+  for (const v of validees) for (const o of ordresDeLaFiche("ADMIN_REQUEST", v.entityId ?? "")) poser(o, "PIECE_VALIDEE", "SOURCE", false, v.documentId);
   // L'avance demandée par le salarié LUI-MÊME, depuis sa session : sa demande est signée de fait. Saisie par les RH pour
   // lui, il faut la demande signée scannée (un fichier de l'avance).
   for (const a of avances) {
@@ -187,6 +219,26 @@ export async function justificatifsDesOrdres(ids: readonly string[]): Promise<Ma
     res.set(o.id, { ...(lus.get(o.id) ?? ABSENT), exige: o.justificatifExige, enAttente: o.centralStatus === "AWAITING_PROOF" });
   }
   return res;
+}
+
+/**
+ * LE JUSTIFICATIF DES ORDRES, AVEC SON FICHIER NOMMÉ — pour un écran qui l'OUVRE (« Banque & paiements »). La même lecture
+ * que la naissance et le règlement (`lireJustificatifs`, §118.5), plus une requête pour nommer les fichiers trouvés.
+ */
+export async function justificatifsAvecFichier(
+  ordres: readonly OrdreAJustifier[],
+): Promise<Map<string, JustificatifLu & { fichier: FichierJustificatif | null }>> {
+  const lus = await lireJustificatifs(ordres);
+  const docIds = [...new Set([...lus.values()].map((j) => j.documentId).filter((d): d is string => Boolean(d)))];
+  const docs = docIds.length
+    ? new Map((await prisma.document.findMany({ where: { id: { in: docIds } }, select: { id: true, name: true, mimeType: true } })).map((d) => [d.id, d] as const))
+    : new Map<string, { id: string; name: string; mimeType: string | null }>();
+  const out = new Map<string, JustificatifLu & { fichier: FichierJustificatif | null }>();
+  for (const [id, j] of lus) {
+    const d = j.documentId ? docs.get(j.documentId) : undefined;
+    out.set(id, { ...j, fichier: d ? { documentId: d.id, nom: d.name, mime: d.mimeType } : null });
+  }
+  return out;
 }
 
 /**

@@ -27,6 +27,8 @@ export interface PanneauDonnees {
   demandeur: string | null;
   justificatif: PieceLigne | null;
   autresPieces: PieceLigne[];
+  /** Justifié en amont sans fichier à ouvrir (déclaration validée, demande signée…) : ce qui en tient lieu ; sinon `null`. */
+  justifieSansFichier: string | null;
   fil: { id: string; auteur: string; at: string; genre: string; message: string | null; deFinances: boolean }[];
   rib: string | null;
 }
