@@ -23,6 +23,7 @@ import { adamHealth, type HealthLevel } from "@/lib/google/health";
 import { statistiquesCout, fmtUsd } from "@/platform/in-process/telemetry/usage-stats";
 import { allBindings } from "@/lib/models/registry";
 import { sansBloquer } from "@/lib/journal";
+import { etatDetectionPv } from "@/lib/visite-pv-ia";
 
 export const metadata = { title: "Centre de contrôle IA — AMD Internal OS" };
 export const dynamic = "force-dynamic";
@@ -66,6 +67,9 @@ export default async function AiControlCenterPage() {
     user.role === "SUPER_ADMIN" ? etatChantiersPourAdministration() : Promise.resolve(null),
     executantsPourAdministration().catch(sansBloquer("admin-ia.executants", null)),
   ]);
+
+  // LA DÉTECTION PV DES COMPTES RENDUS (lot 2 du plan CRM & délégués, 12/2026) : tourne-t-elle, et qu'a-t-elle à lire ?
+  const detectionPv = await etatDetectionPv();
 
   const since30 = new Date(Date.now() - 30 * 86400000);
   const since7 = new Date(Date.now() - 7 * 86400000);
@@ -304,6 +308,40 @@ export default async function AiControlCenterPage() {
         <CardHeader><CardTitle>Activation par fonction</CardTitle></CardHeader>
         <CardContent>
           <AiSettingsForm initial={settings} ocrVision={{ plafondUsd: ocrVision.plafondUsd, depenseMois: depenseOcr }} />
+        </CardContent>
+      </Card>
+
+      {/* Lot 2 du plan CRM & délégués (12/2026) : la détection PV des comptes rendus tourne-t-elle VRAIMENT ? */}
+      <Card id="detection-pv" data-testid="admin-detection-pv">
+        <CardHeader>
+          <CardTitle className="flex flex-wrap items-center gap-2">
+            Visite médicale — détection de pharmacovigilance
+            {detectionPv.etat.disponible
+              ? <Badge tone="success">En service</Badge>
+              : <Badge tone="danger">Indisponible</Badge>}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-1 text-sm">
+          {!detectionPv.etat.disponible && <p className="font-medium">Cause : {detectionPv.etat.raison}.</p>}
+          {detectionPv.faits && (
+            <>
+              <p>
+                Dernier passage de la tâche :{" "}
+                {detectionPv.faits.tache?.dernierFinA
+                  ? `${formatDateTime(detectionPv.faits.tache.dernierFinA)}${detectionPv.faits.tache.executeur ? ` (${detectionPv.faits.tache.executeur})` : ""}${detectionPv.faits.tache.dernierMessage ? ` — ${detectionPv.faits.tache.dernierMessage}` : ""}`
+                  : "jamais"}
+              </p>
+              <p>Dernière analyse réussie : {detectionPv.faits.derniereAnalyse ? formatDateTime(detectionPv.faits.derniereAnalyse) : "aucune"}</p>
+              <p>
+                Comptes rendus des 7 derniers jours en attente de lecture : {formatNumber(detectionPv.faits.enAttente)}
+                {detectionPv.faits.enEchec > 0 && ` · en échec, relus dans l'heure : ${formatNumber(detectionPv.faits.enEchec)}`}
+              </p>
+            </>
+          )}
+          <p className="text-xs text-muted-foreground">
+            La tâche passe chaque minute, sur le web ou le worker, et lit au plus 10 comptes rendus par passage. Elle prévient le délégué et
+            son superviseur ; elle ne crée jamais de cas.
+          </p>
         </CardContent>
       </Card>
 

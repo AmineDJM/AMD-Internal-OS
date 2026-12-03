@@ -135,3 +135,98 @@ export function peutRelireRapport(input: { userId: string; repId: string | null;
   if (!input.repId || input.userId === input.repId) return false;
   return input.userId === input.superviseurBuId || input.userId === input.managerRhId;
 }
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ * LA DÉTECTION IA DE LA PHARMACOVIGILANCE TOURNE-T-ELLE ? — le diagnostic, PUR (lot 2 du plan CRM & délégués, 12/2026).
+ *
+ * La tâche `terrain.pv-visites` lit les comptes rendus et trie la file du superviseur. Quand une de ses portes est
+ * fermée, elle s'abstient — et rien ne le disait à l'écran : le superviseur croyait sa file triée par l'IA alors
+ * qu'elle ne l'était pas. Ce module dit, à partir de FAITS lus ailleurs (`faitsDetectionPv`, visite-pv-ia.ts), si la
+ * détection est disponible et, sinon, POURQUOI, dans l'ordre où la tâche s'arrête elle-même :
+ *
+ *   interrupteur général → bascule « pharmacovigilance » → clé → la tâche a-t-elle tourné ? → s'est-elle abstenue ou
+ *   a-t-elle échoué ? → des comptes rendus n'ont-ils pas pu être lus ?
+ *
+ * Pur, comme le reste de ce fichier : le bandeau et la page d'administration le lisent, les tests aussi.
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ */
+
+/** La tâche passe chaque minute : dix minutes sans passage, c'est qu'elle ne tourne plus (ni web ni worker). */
+export const RETARD_TACHE_MS = 10 * 60_000;
+
+export type StatutTache = "EN_COURS" | "OK" | "ECHEC" | "IGNOREE";
+
+export interface FaitsDetectionPv {
+  /** L'interrupteur général de l'IA (Admin › IA) est coupé. */
+  interrupteurCoupe: boolean;
+  /** La bascule « Visite médicale — pharmacovigilance » est allumée (interrupteur général compris). */
+  basculeActive: boolean;
+  /** Une clé de fournisseur est configurée sur le serveur qui lit ces faits. */
+  configuree: boolean;
+  /** La ligne de la tâche dans `TacheDeFond` ; nulle si elle n'a jamais tourné. */
+  tache: { dernierFinA: Date | null; dernierStatut: StatutTache | null; dernierMessage: string | null; executeur: string | null } | null;
+  /** Comptes rendus de la fenêtre que l'IA n'a pas encore lus. */
+  enAttente: number;
+  /** Comptes rendus de la fenêtre dont la lecture a échoué (relus au plus tôt une heure après). */
+  enEchec: number;
+  /** La dernière lecture réussie. */
+  derniereAnalyse: Date | null;
+}
+
+export type CauseIndisponible =
+  | "INTERRUPTEUR" | "BASCULE" | "CLE" | "TACHE_ARRETEE" | "TACHE_IGNOREE" | "TACHE_EN_ECHEC" | "LECTURES_EN_ECHEC";
+
+export type EtatDetectionPv =
+  | { disponible: true }
+  | { disponible: false; cause: CauseIndisponible; raison: string };
+
+const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+function depuis(d: Date, maintenant: Date): string {
+  const min = Math.max(0, Math.round((maintenant.getTime() - d.getTime()) / 60_000));
+  if (min < 120) return `${min} min`;
+  const h = Math.round(min / 60);
+  return h < 48 ? `${h} h` : `${Math.round(h / 24)} j`;
+}
+
+/** LE DIAGNOSTIC — la première porte fermée l'emporte, comme dans la tâche. */
+export function diagnostiquerDetectionPv(f: FaitsDetectionPv, maintenant: Date): EtatDetectionPv {
+  if (f.interrupteurCoupe) {
+    return { disponible: false, cause: "INTERRUPTEUR", raison: "l'IA est coupée par l'interrupteur général (Admin › IA)" };
+  }
+  if (!f.basculeActive) {
+    return { disponible: false, cause: "BASCULE", raison: "la détection « Visite médicale — pharmacovigilance » est coupée dans Admin › IA" };
+  }
+  if (!f.configuree) {
+    return { disponible: false, cause: "CLE", raison: "aucune clé de fournisseur d'IA n'est configurée sur le serveur" };
+  }
+  const fin = f.tache?.dernierFinA ?? null;
+  if (!fin || maintenant.getTime() - fin.getTime() > RETARD_TACHE_MS) {
+    return {
+      disponible: false, cause: "TACHE_ARRETEE",
+      raison: fin ? `la tâche qui lit les comptes rendus n'a pas tourné depuis ${depuis(fin, maintenant)}` : "la tâche qui lit les comptes rendus n'a jamais tourné",
+    };
+  }
+  if (f.tache?.dernierStatut === "IGNOREE") {
+    return {
+      disponible: false, cause: "TACHE_IGNOREE",
+      raison: `la tâche s'est abstenue à son dernier passage${f.tache.executeur ? ` (${f.tache.executeur})` : ""}${f.tache.dernierMessage ? ` : ${f.tache.dernierMessage}` : ""}`,
+    };
+  }
+  if (f.tache?.dernierStatut === "ECHEC") {
+    return { disponible: false, cause: "TACHE_EN_ECHEC", raison: "la tâche a échoué à son dernier passage" };
+  }
+  if (f.enEchec > 0) {
+    return {
+      disponible: false, cause: "LECTURES_EN_ECHEC",
+      raison: `${pluriel(f.enEchec, "compte rendu")} n'${f.enEchec > 1 ? "ont" : "a"} pas pu être lu${f.enEchec > 1 ? "s" : ""} par l'IA (nouvel essai toutes les heures)`,
+    };
+  }
+  return { disponible: true };
+}
+
+/** La phrase du bandeau du superviseur : ce qui manque, et ce que ça change pour lui. */
+export function phraseBandeauSuperviseur(e: Extract<EtatDetectionPv, { disponible: false }>): string {
+  return `Détection IA indisponible : ${e.raison}. Les possibles cas de pharmacovigilance ne sont pas relevés : lisez chaque compte rendu.`;
+}

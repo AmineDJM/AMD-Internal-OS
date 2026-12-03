@@ -36,6 +36,19 @@ function LigneAction({ a }: { a: ActionEquipe }) {
   );
 }
 
+/**
+ * « DÉTECTION IA INDISPONIBLE » (lot 2 du plan CRM & délégués, 12/2026) — au-dessus de la file : quand la tâche qui lit
+ * les comptes rendus s'abstient, échoue ou ne tourne plus, la file n'est plus triée par l'IA et le superviseur doit le
+ * savoir. Rien n'est affiché quand elle tourne.
+ */
+export function BandeauDetectionPv({ phrase }: { phrase: string }) {
+  return (
+    <p role="status" data-testid="bandeau-detection-pv" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+      {phrase}
+    </p>
+  );
+}
+
 export function FileActionsEquipe({ aRelire, totalARelire, autres, tousLesRapports }: {
   aRelire: ActionEquipe[];
   totalARelire: number;

@@ -12,6 +12,10 @@ import {
 import { lienRelireRapport, lienSignalerPv } from "@/lib/chemins/rapports-terrain";
 import { ignoree, bilan, type BilanTexte, type TacheIgnoree } from "@/lib/taches-de-fond/executer";
 import { sansBloquer } from "@/lib/journal";
+import type { Prisma } from "@prisma/client";
+import {
+  diagnostiquerDetectionPv, type EtatDetectionPv, type FaitsDetectionPv, type StatutTache,
+} from "@/lib/sfe/rapport-visite";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -28,8 +32,10 @@ import { sansBloquer } from "@/lib/journal";
  *
  * ── L'ORDRE DES PORTES ────────────────────────────────────────────────────────────────────
  *
- *   interrupteur général → bascule `visite_pv_detection` (COUPÉE par défaut) → clé → appel → relecture → journal.
- *   Fermé : la tâche s'abstient et ne touche à rien — rallumer reprend les rapports de la fenêtre.
+ *   interrupteur général → bascule `visite_pv_detection` (ALLUMÉE par défaut depuis le 24/11/2026, migration
+ *   `20270247700000_detection_pv_allumee`) → clé → appel → relecture → journal.
+ *   Fermé : la tâche s'abstient et ne touche à rien — rallumer reprend les rapports de la fenêtre. Ce qui est fermé se
+ *   VOIT (12/2026) : `etatDetectionPv` le dit au superviseur (bandeau de /planning) et à Admin › IA.
  *
  * ── CE QUE L'IA NE FAIT JAMAIS ────────────────────────────────────────────────────────────
  *
@@ -162,6 +168,15 @@ async function prevenir(v: VisiteLue, l: LecturePv): Promise<void> {
   }
 }
 
+/** LA FENÊTRE que la tâche lit — partagée avec le compteur d'Admin › IA, pour qu'ils parlent des mêmes rapports. */
+function fenetreDAnalyse(maintenant: Date, delegues?: readonly string[]): Prisma.MedicalVisitWhereInput {
+  return {
+    status: "COMPLETED", report: { not: null },
+    ...(delegues ? { delegateId: { in: [...delegues] } } : {}),
+    date: { gte: new Date(maintenant.getTime() - FENETRE_ANALYSE_JOURS * 86_400_000) },
+  };
+}
+
 /**
  * LA TÂCHE DE FOND — les comptes rendus récents que l'IA n'a pas lus (ou dont la lecture a échoué il y a plus d'une
  * heure), quelques-uns par passage. Le résultat s'écrit SOUS CONDITION : si le délégué a corrigé son compte rendu entre
@@ -179,9 +194,7 @@ export async function analyserComptesRendusEnAttente(
 
   const visites = await prisma.medicalVisit.findMany({
     where: {
-      status: "COMPLETED", report: { not: null },
-      ...(o.delegues ? { delegateId: { in: [...o.delegues] } } : {}),
-      date: { gte: new Date(maintenant.getTime() - FENETRE_ANALYSE_JOURS * 86_400_000) },
+      ...fenetreDAnalyse(maintenant, o.delegues),
       OR: [{ analyseIaLe: null }, { pvIa: null, analyseIaLe: { lt: new Date(maintenant.getTime() - REESSAI_MS) } }],
     },
     orderBy: { date: "desc" },
@@ -218,4 +231,50 @@ export async function analyserComptesRendusEnAttente(
     }
   }
   return bilan(`${visites.length} examiné(s), ${lues} lu(s), ${signalees} à signaler, ${echecs} échec(s)`);
+}
+
+/** La clé de la tâche dans `TacheDeFond` (scheduled.ts). */
+export const CLE_TACHE_PV = "terrain.pv-visites";
+
+/**
+ * LES FAITS DE LA DÉTECTION (lot 2 du plan CRM & délégués, 12/2026) — les portes, telles que les lit le serveur qui
+ * affiche, ET la ligne de la tâche dans `TacheDeFond`, qui dit ce qu'a vu le processus qui a VRAIMENT tourné (le web ou
+ * le worker : une clé absente du worker ne se voit que là). Les compteurs lisent la fenêtre même de la tâche.
+ */
+export async function faitsDetectionPv(
+  o: { maintenant?: Date; deps?: Pick<DependancesPvVisite, "coupee" | "fonctionActive" | "configure">; delegues?: readonly string[] } = {},
+): Promise<FaitsDetectionPv> {
+  const deps = o.deps ?? REELLES;
+  const maintenant = o.maintenant ?? new Date();
+  const fenetre = fenetreDAnalyse(maintenant, o.delegues);
+  const [interrupteurCoupe, basculeActive, tache, enAttente, enEchec, derniere] = await Promise.all([
+    deps.coupee(),
+    deps.fonctionActive(),
+    prisma.tacheDeFond.findUnique({
+      where: { cle: CLE_TACHE_PV },
+      select: { dernierFinA: true, dernierStatut: true, dernierMessage: true, executeur: true },
+    }),
+    prisma.medicalVisit.count({ where: { ...fenetre, analyseIaLe: null } }),
+    prisma.medicalVisit.count({ where: { ...fenetre, pvIa: null, analyseIaLe: { not: null } } }),
+    prisma.medicalVisit.aggregate({
+      where: { pvIa: { not: null }, ...(o.delegues ? { delegateId: { in: [...o.delegues] } } : {}) },
+      _max: { analyseIaLe: true },
+    }),
+  ]);
+  return {
+    interrupteurCoupe, basculeActive, configuree: deps.configure(),
+    tache: tache ? { ...tache, dernierStatut: tache.dernierStatut as StatutTache | null } : null,
+    enAttente, enEchec, derniereAnalyse: derniere._max.analyseIaLe,
+  };
+}
+
+/** L'ÉTAT, lu d'un coup : les faits et leur diagnostic. Ne lève pas — une lecture en panne se dit « indisponible ». */
+export async function etatDetectionPv(maintenant = new Date()): Promise<{ faits: FaitsDetectionPv | null; etat: EtatDetectionPv }> {
+  try {
+    const faits = await faitsDetectionPv({ maintenant });
+    return { faits, etat: diagnostiquerDetectionPv(faits, maintenant) };
+  } catch (e) {
+    sansBloquer("visite-pv-ia.etatDetectionPv")(e);
+    return { faits: null, etat: { disponible: false, cause: "TACHE_EN_ECHEC", raison: "l'état de la détection n'a pas pu être lu" } };
+  }
 }

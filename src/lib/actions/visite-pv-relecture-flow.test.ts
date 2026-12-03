@@ -18,7 +18,7 @@ import { getAccess, type SessionUser } from "@/lib/rbac";
 import { ajouterVisiteImprevue, rapporterVisite } from "./tour-visit-actions";
 import { signalerCasPv } from "./pharmacovigilance-actions";
 import { relireRapportVisite } from "./relecture-visite-actions";
-import { analyserComptesRendusEnAttente, type DependancesPvVisite } from "@/lib/visite-pv-ia";
+import { analyserComptesRendusEnAttente, faitsDetectionPv, type DependancesPvVisite } from "@/lib/visite-pv-ia";
 import { chargerEquipeTerrain } from "@/lib/queries/equipe-terrain";
 import type { LigneDelegue } from "@/lib/queries/force-de-vente";
 import type { ModelReply } from "@/lib/models/contract";
@@ -126,6 +126,9 @@ suite("Visite médicale — PV liée à la visite, détection IA hors du chemin 
     v2 = r2.ok ? r2.id! : "";
     expect(appelsPasserelle.n).toBe(0);
     expect(await prisma.medicalVisit.findUnique({ where: { id: v1 }, select: { analyseIaLe: true, pvIa: true } })).toEqual({ analyseIaLe: null, pvIa: null });
+    // ADMIN › IA (lot 2) : les deux rapports attendent la tâche, dans sa fenêtre même.
+    const f = await faitsDetectionPv({ deps: ia(null), delegues: [ids.kam!] });
+    expect({ enAttente: f.enAttente, enEchec: f.enEchec, derniereAnalyse: f.derniereAnalyse }).toEqual({ enAttente: 2, enEchec: 0, derniereAnalyse: null });
   });
 
   it("bascule coupée : la tâche s'abstient et ne touche à rien", async () => {
@@ -147,6 +150,9 @@ suite("Visite médicale — PV liée à la visite, détection IA hors du chemin 
     const encore = ia({ pv: "AUCUN", raison: "", extrait: "", priorite: 0 });
     await analyserComptesRendusEnAttente({ deps: encore, delegues: [ids.kam!] });
     expect(encore.appels).toBe(0);
+    // ADMIN › IA et bandeau du superviseur (lot 2) : les deux lectures ratées se comptent « en échec », plus « en attente ».
+    const f = await faitsDetectionPv({ deps: ia(null), delegues: [ids.kam!] });
+    expect({ enAttente: f.enAttente, enEchec: f.enEchec, derniereAnalyse: f.derniereAnalyse }).toEqual({ enAttente: 0, enEchec: 2, derniereAnalyse: null });
   });
 
   it("détection simulée : PROBABLE → la visite porte la lecture ; le délégué (« Signaler », prérempli) et le superviseur sont prévenus", async () => {
@@ -169,6 +175,12 @@ suite("Visite médicale — PV liée à la visite, détection IA hors du chemin 
     expect(auSup).toEqual([{ title: expect.stringContaining("Rapport à relire en priorité"), link: `/planning?relire=${v1}` }]);
     // L'IA NE CRÉE JAMAIS UN CAS.
     expect(await prisma.pharmacovigilanceCase.count({ where: { visitId: v1 } })).toBe(0);
+    // ADMIN › IA (lot 2) : tout est lu — plus rien en attente ni en échec, et l'heure de la dernière lecture réussie.
+    const f = await faitsDetectionPv({ deps: ia(null), delegues: [ids.kam!] });
+    expect({ enAttente: f.enAttente, enEchec: f.enEchec }).toEqual({ enAttente: 0, enEchec: 0 });
+    expect(f.derniereAnalyse).toBeInstanceOf(Date);
+    expect({ basculeActive: f.basculeActive, interrupteurCoupe: f.interrupteurCoupe, configuree: f.configuree })
+      .toEqual({ basculeActive: true, interrupteurCoupe: false, configuree: true });
   });
 
   it("le signalement se rattache à SA visite (le superviseur entre dans l'échange) ; la visite d'un autre est refusée", async () => {

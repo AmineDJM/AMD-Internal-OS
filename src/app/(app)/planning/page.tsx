@@ -18,7 +18,9 @@ import { InfoBulle } from "@/components/ui/info-bulle";
 import { LettreBadge } from "@/app/(app)/segmentation/lettre-badge";
 import { EnteteFdv, lireParametres, lienFdv } from "./entete";
 import { RangeeLien, PanneauAdresse, BoutonEcrire, LienAction } from "./pilotage-client";
-import { FileActionsEquipe, RapportEnRelecture, TableauEquipe } from "./mon-equipe";
+import { BandeauDetectionPv, FileActionsEquipe, RapportEnRelecture, TableauEquipe } from "./mon-equipe";
+import { etatDetectionPv } from "@/lib/visite-pv-ia";
+import { phraseBandeauSuperviseur } from "@/lib/sfe/rapport-visite";
 
 export const dynamic = "force-dynamic";
 
@@ -83,6 +85,8 @@ export default async function PilotagePage(
       nonVues: lienFdv("/planning", p, { liste: "non-vues" }),
     },
   } : null;
+  // LA DÉTECTION IA TOURNE-T-ELLE ? (lot 2, 12/2026) — lu pour le superviseur seul : c'est sa file qu'elle trie.
+  const detectionPv = entreeFile ? (await etatDetectionPv(maintenant)).etat : null;
 
   return (
     <div className="space-y-4">
@@ -90,6 +94,7 @@ export default async function PilotagePage(
 
       {entreeFile && lignesEquipe ? (
         <>
+          {detectionPv && !detectionPv.disponible && <BandeauDetectionPv phrase={phraseBandeauSuperviseur(detectionPv)} />}
           <FileActionsEquipe aRelire={lignesARelire(entreeFile)} totalARelire={entreeFile.aRelire.total} autres={autresActions(entreeFile)} tousLesRapports={voirRapports ? CHEMIN_RAPPORTS_TERRAIN : null} />
           <TableauEquipe lignes={lignesEquipe} lienFiche={(repId) => lienFdv("/planning", p, { kam: repId })} maintenant={maintenant} kamOuvert={searchParams?.kam ?? null} />
         </>
