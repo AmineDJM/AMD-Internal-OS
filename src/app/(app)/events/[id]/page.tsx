@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Video } from "lucide-react";
 import { userCan, hasGlobalView, hasRole } from "@/lib/rbac";
 import { canAccessEntity } from "@/lib/entity-access";
-import { porteeModificationEvenement, canEditAdProRequest, isAdProDecided, breakdown, AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, attachHint, barreDesEtapes, refusSuppressionDefinitive } from "@/modules/ad-pro/partage";
+import { porteeModificationEvenement, canEditAdProRequest, isAdProDecided, breakdown, AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, attachHint, barreDesEtapes, postesTousRegles, refusSuppressionDefinitive } from "@/modules/ad-pro/partage";
 import { prisma } from "@/lib/prisma";
 import { getEventDetail, peutSupprimerUneDemandeAdPro, adProEditValues, loadAdProItems, adProBudgetOptions, contexteMaterielStock, contextePostes, getAdProCreateData, requireModuleOuAgences } from "@/modules/ad-pro/api";
 import { PageHeader } from "@/components/shared/page-header";
@@ -159,11 +159,15 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
   const postes = gestesDesPostes(items, droitsPostes);
   const panneauDeclaration = declaration ? <EtapeDeclarationAdPro etape={declaration} sourceType="EVENT" sourceId={e.id} /> : null;
   const suiteDeclaration = declaration ? [{ cle: "__declaration__", titre: declaration.titre, detail: declaration.detail, etat: declaration.etat }] : [];
+  // LES POSTES SONT FAITS QUAND ILS SONT TOUS RÉGLÉS (recette 01/12/2026) — payés, refusés, ou leur matériel confirmé —, et
+  // qu'aucun n'attend plus la personne qui regarde : le statut « réalisé » de la demande, qu'aucun geste ne pose sur un
+  // événement, laissait la barre sur « Postes — en cours » après le paiement des quatre postes.
+  const postesTermines = e.requestStatus === "COMPLETED" || (postesDecides && !postes.posteAVous && postesTousRegles(items));
   const barre = barreDesEtapes({
     nature: "EVENT",
     circuit: e.requestStatus ? circuitPourLaBarre(workflow) : null,
     deposee: { detail: creeeLe ? formatDate(creeeLe, { day: "numeric", month: "short" }) : null, aSoumettre: !e.requestStatus, aVous: canSubmit },
-    postes: { ouverts: postesDecides && e.requestStatus !== "COMPLETED", termines: e.requestStatus === "COMPLETED", aVous: postes.posteAVous, n: items.length },
+    postes: { ouverts: postesDecides && !postesTermines, termines: postesTermines, aVous: postes.posteAVous, n: items.length },
     validationFinale: null,
     declaration: declaration ? { etat: declaration.etat, detail: declaration.detail, aVous: declaration.aVous } : null,
   });

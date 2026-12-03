@@ -19,7 +19,7 @@ export {
   LIBELLE_NATURE_AVANTAGE, LIBELLE_NON_RATTACHES, type LigneRegistreAvantages, lireFiltresAvantages, type NatureAvantage, NATURES_AVANTAGE, partPayee,
   type ProfessionnelAvantages, type RegistreAvantages, resoudreFusions, resteAPayer, type TotalAvantages, TOUTES_ANNEES, type TrancheConcentration,
 } from "./domaine/avantages";
-export { barreDesEtapes } from "./domaine/barre-etapes";
+export { barreDesEtapes, postesTousRegles } from "./domaine/barre-etapes";
 export { beneficiaireDuPaiement, gesteVisaPoste, memePrestataire } from "./domaine/bc-poste";
 export { estFormeBC, type FormeBC, type FormePorte, type LigneCentre, REFUS_BC_CENTRE_AD_PRO, REFUS_CENTRE_AD_PRO, siegeAuCentreAdPro, trierCentre } from "./domaine/centre";
 export { type AlerteCentre, alertesDeLaLigne, alerteCourte, type ChoixCentre, cleLigne, CONTEXTE_VIDE, type ContexteLigneCentre, type DecisionCentre, DORMANTE_JOURS, type EtatDecide, etatApresDecision, gestesDeLaForme, joursDAttente, montantsDuBC, type PieceCentre, type PosteCentre, natureDeLaDemande, natureDeLaLigne, natureDeLaLigneCourte, phraseApresDecision, phraseAttente, phraseSeuils, societesDuCentre } from "./domaine/centre-vue";
