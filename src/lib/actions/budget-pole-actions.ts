@@ -10,7 +10,7 @@ import { recordAudit } from "@/lib/audit";
 import { fdStr, fdNum, fdDate, fdCase, type ActionResult } from "@/lib/actions/types";
 import { DOMAINES, bornesAnnee, estDomainePole, poleDe, type DomainePole } from "@/lib/budget/domaines";
 import { MODULES_AD_PRO_BUDGET } from "@/lib/budget-marketing/domaine";
-import { completerCategoriesDuPole as completer } from "@/lib/budget/enveloppes-pole";
+import { completerCategoriesAdPro, completerCategoriesDuPole as completer } from "@/lib/budget/enveloppes-pole";
 import { trouverOuCreerEnveloppe } from "@/lib/budget/enveloppe-unique";
 import { CLE_DE_LA_NATURE, natureDuLibelle, type NatureBv } from "@/lib/budget-regulatory/bv";
 import { arbreCategories, refusReallocation } from "@/lib/budget/marketing-vue";
@@ -164,13 +164,29 @@ async function enveloppeDuPole(envelopeId: string | null, pole: DomainePole) {
   return env && poleDe(env) === pole ? env : null;
 }
 
-/** COMPLÉTER LES CATÉGORIES D'OFFICE d'une enveloppe Regulatory (BV 25 % / 75 %) ou Operations (masse salariale, par BU). */
+/**
+ * COMPLÉTER LES CATÉGORIES D'OFFICE d'une enveloppe Regulatory (BV 25 % / 75 %) ou Operations (masse salariale, par BU)
+ * — et, Marketing (recette 01/12/2026), les catégories Ad & Pro des natures qu'aucune catégorie n'accepte
+ * (`completerCategoriesAdPro`) : « Ad & Pro 2026 » refusait toute catégorie à une autre demande, et aucun écran ne savait
+ * le réparer. Même droit (`canManageEnvelope`), même trace.
+ */
 export async function completerCategoriesPole(formData: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const pole = poleDuFormulaire(formData);
-  if (pole !== "REGULATORY" && pole !== "OPERATIONS") return { ok: false, error: "Pôle inconnu." };
+  if (!pole) return { ok: false, error: "Pôle inconnu." };
   const env = await enveloppeDuPole(fdStr(formData, "envelopeId"), pole);
   if (!env || !canManageEnvelope(user, env)) return refus(pole);
+  if (pole === "MARKETING") {
+    const noms = await completerCategoriesAdPro(env.id);
+    if (noms.length > 0) {
+      await recordAudit({
+        actorId: user.id, action: "UPDATE", module: DOMAINES.MARKETING.titre, entityId: env.id,
+        summary: `Enveloppe « ${env.name} » : catégorie(s) Ad & Pro ajoutée(s), liée(s) à leur nature, allocation 0 — ${noms.map((n) => `« ${n} »`).join(", ")}`,
+      });
+    }
+    revalider(pole);
+    return { ok: true, message: noms.length > 0 ? `${noms.length} catégorie(s) ajoutée(s) : ${noms.join(", ")}.` : "Rien à ajouter : chaque nature Ad & Pro a déjà une catégorie qui l'accepte." };
+  }
   const crees = await completer(env.id, pole);
   if (crees > 0) await recordAudit({ actorId: user.id, action: "UPDATE", module: DOMAINES[pole].titre, entityId: env.id, summary: `Enveloppe « ${env.name} » : ${crees} catégorie(s) ajoutée(s)` });
   revalider(pole);

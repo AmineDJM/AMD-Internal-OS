@@ -41,6 +41,7 @@ import { SurlignerCible } from "@/components/shared/surligner-cible";
 import { contexteIntegration, ongletsBudgetMarketing } from "@/lib/budget-marketing/onglets";
 import { vueDuLot, type VueLot } from "@/lib/budget-marketing/integration-serveur";
 import { ancreCategorieBudget } from "@/lib/chemins/budgets";
+import { naturesAdProSansCategorie } from "@/lib/budget/enveloppes-pole";
 
 /**
  * LES ÉCRANS DES BUDGETS, POUR QUATRE PORTÉES (Budget Marketing, puis Budget Regulatory et Budget Operations & Sales,
@@ -513,6 +514,9 @@ export async function VueReglagesBudget({ user, searchParams, config }: { user: 
         canEdit: canGovernPoleEnvelope(user, pole, "UPDATE", overview.envelope),
         canDelete: canGovernPoleEnvelope(user, pole, "DELETE", overview.envelope),
         rattachement: await libelleRattachement(overview.envelope),
+        // Les dépenses Ad & Pro que l'enveloppe ne sait porter nulle part, jugées par la règle de « Choisir le budget »
+        // — « Ad & Pro 2026 » sans « Autres », que rien ne disait ni ne savait réparer (recette 01/12/2026).
+        naturesSansCategorie: pole === "MARKETING" ? await naturesAdProSansCategorie(overview.envelope.id) : undefined,
       }
     : undefined;
 

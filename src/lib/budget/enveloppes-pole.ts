@@ -5,10 +5,11 @@ import { enSerie } from "@/lib/refs";
 import { canGovernPoleEnvelope, type SessionUser } from "@/lib/rbac";
 import { DOMAINES, type DomainePole } from "@/lib/budget/domaines";
 import { trouverOuCreerEnveloppe } from "@/lib/budget/enveloppe-unique";
-import { CATEGORIES_AD_PRO } from "@/lib/budget-marketing/domaine";
+import { CATEGORIES_AD_PRO, estEnveloppeMarketing } from "@/lib/budget-marketing/domaine";
 import { CATEGORIES_BV } from "@/lib/budget-regulatory/bv";
 import { CATEGORIES_OPERATIONS, CLE_MASSE_SALARIALE } from "@/lib/budget-operations/force-de-vente";
 import { sansBloquer } from "@/lib/journal";
+import { naturesSansCategorie, type NatureSansCategorie } from "@/modules/ad-pro/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -64,6 +65,58 @@ export async function completerCategoriesDuPole(envelopeId: string, pole: Domain
     crees += 1;
   }
   return crees;
+}
+
+/** Une nature Ad & Pro sans catégorie, et le nom de la catégorie d'office qui la couvrirait (`CATEGORIES_AD_PRO`). */
+export interface TrouAdPro extends NatureSansCategorie { nom: string }
+
+/**
+ * LES NATURES AD & PRO QU'UNE ENVELOPPE MARKETING NE SAIT PORTER NULLE PART (recette 01/12/2026) — lues sur la base et
+ * jugées par la règle de « Choisir le budget » (`naturesSansCategorie`, module Ad & Pro), pas recalculées ici : l'écran
+ * des réglages et le geste qui complète disent donc la même chose que le refus. Une enveloppe d'un autre pôle n'a rien à
+ * en dire.
+ */
+export async function naturesAdProSansCategorie(envelopeId: string): Promise<TrouAdPro[]> {
+  const env = await prisma.budgetEnvelope.findUnique({
+    where: { id: envelopeId },
+    select: {
+      name: true, domaine: true, isActive: true, modules: true, module: true, periodStart: true, periodEnd: true, businessUnitId: true,
+      categories: { select: { id: true, name: true, module: true, businessUnitId: true, parentId: true } },
+    },
+  });
+  if (!env || !estEnveloppeMarketing(env)) return [];
+  const trous = naturesSansCategorie(
+    { nom: env.name, isActive: env.isActive, modules: env.modules, module: env.module, periodStart: env.periodStart, periodEnd: env.periodEnd, businessUnitId: env.businessUnitId },
+    env.categories.map((c) => ({ id: c.id, parentId: c.parentId, nom: c.name, module: c.module, businessUnitId: c.businessUnitId })),
+  );
+  return trous.map((t) => ({ ...t, nom: CATEGORIES_AD_PRO.find((c) => c.module === t.module)?.nom ?? t.libelle }));
+}
+
+/**
+ * COMPLÉTER LES CATÉGORIES AD & PRO d'une enveloppe Marketing (recette 01/12/2026) — une catégorie de tête par nature
+ * qu'AUCUNE catégorie n'accepte, liée à son module, allocation 0 (le montant est une décision : il se réalloue ensuite).
+ * Le manque se reconnaît au MODULE, par la règle, jamais au nom : « Autres demandes » liée à `AD_PRO_OTHER`, créée à la
+ * main, suffit — on ne lui ajoute pas un « Autres ». La couverture de l'enveloppe (`modules`) n'est pas touchée.
+ *
+ * Un nom déjà pris par une catégorie de tête (une « Autres » sans module, qui ne couvre rien) n'est pas doublé : la
+ * nouvelle prend le nom du module (« Autres demandes Ad & Pro »). Sérialisé par enveloppe : deux clics ne créent pas deux
+ * fois la même catégorie. Rend les noms créés.
+ */
+export async function completerCategoriesAdPro(envelopeId: string): Promise<string[]> {
+  return enSerie(`categories-ad-pro:${envelopeId}`, async () => {
+    const trous = await naturesAdProSansCategorie(envelopeId);
+    if (trous.length === 0) return [];
+    const tetes = await prisma.budgetCategoryLine.findMany({ where: { envelopeId, parentId: null }, select: { name: true } });
+    const pris = new Set(tetes.map((t) => t.name.trim().toLowerCase()));
+    const crees: string[] = [];
+    for (const t of trous) {
+      const nom = [t.nom, t.libelle, `${t.libelle} (${t.module})`].find((n) => !pris.has(n.trim().toLowerCase())) ?? `${t.libelle} (${t.module})`;
+      await prisma.budgetCategoryLine.create({ data: { envelopeId, name: nom, module: t.module, allocated: 0 } });
+      pris.add(nom.trim().toLowerCase());
+      crees.push(nom);
+    }
+    return crees;
+  });
 }
 
 /** Le nom de l'enveloppe de l'année d'un pôle (« Operations & Sales 2026 »). */
