@@ -34,6 +34,7 @@ import { signerBonDeCommande } from "./bc-signature-actions";
 import { avecCopieSignee } from "@/lib/bons-de-commande/signature-test-outils";
 import { etatCompletDuBC } from "@/lib/bons-de-commande/etat-bc-test-outils";
 import { decidePayment } from "@/modules/finances/actions-centre";
+import { REFUS_AUTORISER_SON_APPROBATION } from "@/modules/finances/partage";
 import { validateursDeLaDemande, peutOuvrirLeDossierPromo } from "@/lib/queries/promo-circuit";
 import { getAdProCreateData } from "@/modules/ad-pro/api";
 import { executionDuDossier } from "@/lib/queries/promo-execution";
@@ -828,10 +829,21 @@ suite("Matériel promotionnel — circuit 2 de bout en bout", () => {
     expect(visa.ok ? "" : visa.error).toMatch(/en attente de validation.*chez .*information médicale/s);
 
     // Le centre autorise (la Direction générale, 24/11/2026), les Finances règlent : le chantier se clôt…
+    // SÉPARATION DES TÂCHES (recette 03/12/2026) : au-dessus du seuil, le DG a validé le dossier — sa validation se lit au
+    // journal, la facture se ramène à son dossier : il n'autorise pas ces paiements ; l'autre membre de la Direction
+    // générale, le Super Admin, le fait. Avant, le DG les autorisait : la garde ne connaissait aucune validation promo.
+    const dgAttendu = seuilDg > 0 && 1_553_000 > seuilDg;
+    u.sa = (await prisma.user.create({ data: { name: `${TAG} sa`, email: `${TAG}sa@t.dz`, role: "SUPER_ADMIN", passwordHash: "x" } })).id;
     for (const o of ordres) {
       ACTOR = await actorFor(u.dg);
       const d = await decidePayment(form({ id: o.id, decision: "APPROVE" }));
-      expect(d.ok, d.ok ? "" : d.error).toBe(true);
+      if (dgAttendu) expect(d).toEqual({ ok: false, error: REFUS_AUTORISER_SON_APPROBATION });
+      if (!d.ok) {
+        expect(d.error).toBe(REFUS_AUTORISER_SON_APPROBATION);
+        ACTOR = await actorFor(u.sa);
+        const s = await decidePayment(form({ id: o.id, decision: "APPROVE" }));
+        expect(s.ok, s.ok ? "" : s.error).toBe(true);
+      }
       await prisma.expenseOrder.update({ where: { id: o.id }, data: { status: "PAID", paidDate: new Date() } });
     }
     ACTOR = await actorFor(u.cp);

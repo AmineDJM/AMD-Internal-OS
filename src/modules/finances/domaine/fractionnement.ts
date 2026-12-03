@@ -36,21 +36,32 @@ const FENETRE_MS = FENETRE_FRACTIONNEMENT_JOURS * 24 * 60 * 60 * 1000;
 /** Une origine d'ordre ou de pièce : `sourceType` + `sourceId`. */
 export interface SourceLue { sourceType: string | null; sourceId: string | null }
 
+/** Une pièce Legal, telle que son dossier se lit : sa source, et celle de la pièce dont elle découle (`chainFrom`). */
+export type PieceLue = SourceLue & { chainFrom?: SourceLue | null };
+
+/**
+ * LE DOSSIER D'UNE PIÈCE LEGAL — sa propre source (la demande de matériel promotionnel, l'opération Ad & Pro…), sinon
+ * celle de la pièce dont elle découle (la facture → son BC) ; `null` sans dossier connu. Une règle, deux lecteurs : ce
+ * fractionnement, et la séparation des tâches du centre (`infra/approbateurs-amont.ts`), qui lit sur ce dossier les
+ * approbations données en amont de la facture (recette 03/12/2026).
+ */
+export function origineDeLaPiece(piece: PieceLue): { sourceType: string; sourceId: string } | null {
+  const connue = (s: SourceLue | null | undefined): s is { sourceType: string; sourceId: string } =>
+    Boolean(s?.sourceType && s.sourceId && s.sourceType !== "LEGAL_DOCUMENT");
+  const amont = piece.chainFrom;
+  if (connue(piece)) return { sourceType: piece.sourceType, sourceId: piece.sourceId };
+  return connue(amont) ? { sourceType: amont.sourceType, sourceId: amont.sourceId } : null;
+}
+
 /**
  * LE DOSSIER D'ORIGINE D'UN ORDRE — `sourceType:sourceId`, ou `null` sans source. Un ordre dont la source est une pièce
- * Legal (`LEGAL_DOCUMENT`) se ramène au dossier de cette pièce : sa propre source (la demande de matériel promotionnel,
- * l'opération Ad & Pro…), sinon celle de la pièce dont elle découle (la facture → son BC). Une pièce sans dossier connu
- * reste son propre dossier : on ne rapproche jamais deux ordres sur une supposition.
+ * Legal (`LEGAL_DOCUMENT`) se ramène au dossier de cette pièce (`origineDeLaPiece`). Une pièce sans dossier connu reste
+ * son propre dossier : on ne rapproche jamais deux ordres sur une supposition.
  */
-export function dossierDOrigine(ordre: SourceLue, piece?: (SourceLue & { chainFrom?: SourceLue | null }) | null): string | null {
+export function dossierDOrigine(ordre: SourceLue, piece?: PieceLue | null): string | null {
   if (!ordre.sourceType || !ordre.sourceId) return null;
-  if (ordre.sourceType === "LEGAL_DOCUMENT" && piece) {
-    const connue = (s: SourceLue | null | undefined): s is { sourceType: string; sourceId: string } =>
-      Boolean(s?.sourceType && s.sourceId && s.sourceType !== "LEGAL_DOCUMENT");
-    const origine = connue(piece) ? piece : connue(piece.chainFrom) ? piece.chainFrom : null;
-    if (origine) return `${origine.sourceType}:${origine.sourceId}`;
-  }
-  return `${ordre.sourceType}:${ordre.sourceId}`;
+  const origine = ordre.sourceType === "LEGAL_DOCUMENT" && piece ? origineDeLaPiece(piece) : null;
+  return origine ? `${origine.sourceType}:${origine.sourceId}` : `${ordre.sourceType}:${ordre.sourceId}`;
 }
 
 export interface DemandeComparable {

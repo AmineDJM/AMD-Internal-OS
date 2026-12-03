@@ -51,7 +51,9 @@ registry internals, promo-material execution chantiers.
 6. Amounts are `Decimal(14,2)` in DB, handled as JS `number` in logic, displayed with `toLocaleString("fr-FR")` + DZD [V].
 7. Separation of duties is a **per-person check** (`finances/domaine/separation.ts`, setting `separationTachesPaiement`,
    Super Admin exempt): the requester and anyone who **approved upstream** (validation steps, workflow APPROVE, DG total
-   gate, Ad & Pro visa, poste decisions — `infra/approbateurs-amont.ts`) cannot authorise at the centre; the requester
+   gate, Ad & Pro visa, poste decisions, promo-material circuit validations read from the dossier's audit journal —
+   `infra/approbateurs-amont.ts`; an order born of a Legal invoice is also read on the invoice's dossier, 2026-12-03)
+   cannot authorise at the centre, and the same reading feeds the centre's « Déjà validé »; the requester
    and the authoriser cannot settle. **Anti-splitting** (`domaine/fractionnement.ts`, `infra/requetes/fractionnement.ts`)
    flags same-requester + same-beneficiary/budget-line orders whose 30-day sum crosses a threshold; shown in the centre's
    decision context and audited at `decidePayment`, never re-routed.

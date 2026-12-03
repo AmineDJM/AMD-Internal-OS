@@ -8,7 +8,7 @@ import { ROLE_DIRECTION_MARKETING } from "@/lib/personnes/roles-vente";
 import { notifyUser, notifyRoles } from "@/lib/notify";
 import {
   initialStep, nextStep, canValidate, tracksOpen, allTracksDone, pendingTracks, type PromoStep,
-  libelleEtape, libelleChantier, PROMO_TRACKS, piloteLExecution, demandeLesDevis,
+  libelleEtape, libelleChantier, PROMO_TRACKS, piloteLExecution, demandeLesDevis, phraseEtapeValidee,
   type PromoState, type PromoTrack, type VersionCircuit,
 } from "@/lib/promo-material/circuit";
 import { promoManagerOf } from "@/lib/queries/promo-material";
@@ -288,10 +288,12 @@ export async function validatePromoStep(formData: FormData): Promise<ActionResul
     throw e;
   }
   const { fige, next } = resultat;
+  // LA PHRASE DU JOURNAL EST LA SEULE TRACE de qui a validé quoi : la séparation des tâches du centre de paiement et sa
+  // liste « Déjà validé » la relisent (`validationsDuJournal`) — d'où une seule écriture, à côté de sa lecture (recette 03/12/2026).
   await recordAudit({
     actorId: user.id, action: "UPDATE", module: "Matériel promotionnel",
     entityType: "PROMO_MATERIAL", entityId: id,
-    summary: `${libelleEtape(state, version)} — validé${fige ? ` (montant retenu ${formatDzd(fige.chosenAmount)} TTC — ${fige.chosenAgency})` : ""}. Étape suivante : ${libelleEtape(next, version)}`,
+    summary: phraseEtapeValidee(state, next, version, fige ? `montant retenu ${formatDzd(fige.chosenAmount)} TTC — ${fige.chosenAgency}` : null),
   });
 
   // LES AUTOMATISMES (§118.204) — la demande de devis part quand la demande est validée, et les bons de

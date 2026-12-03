@@ -21,7 +21,10 @@ import type { EtapeChaine } from "./contexte-decision";
 export type NatureApprobation =
   /** Une étape APPROUVÉE du centre de validations (`ValidationStep`). */
   | "ETAPE_VALIDATION"
-  /** Une étape APPROUVÉE du circuit de la demande (`WorkflowStepEvent`) : N+1, Directeur des opérations, prévalidation… */
+  /**
+   * Une étape APPROUVÉE du circuit de la demande (`WorkflowStepEvent`) : N+1, Directeur des opérations, prévalidation… —
+   * et, pour un matériel promotionnel, une étape VALIDÉE de son circuit, lue dans son journal (recette 03/12/2026).
+   */
   | "CIRCUIT"
   /** La validation du TOTAL d'une demande Ad & Pro par le Directeur Général (porte du DG). */
   | "PORTE_DG"

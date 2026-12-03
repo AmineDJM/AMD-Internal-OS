@@ -478,3 +478,72 @@ export function waitingOn(state: PromoState, done: readonly PromoTrack[], versio
   }
   return libelleEtape(state, version);
 }
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ * LA TRACE D'UNE VALIDATION, AU JOURNAL DU DOSSIER — écrite et relue ICI (recette 03/12/2026).
+ *
+ * Le circuit ne garde nulle part ailleurs QUI a validé QUOI : l'étape avance (`circuitState`), et `validatePromoStep`,
+ * son unique écrivain, pose au journal « <étape> — validé[ (ce qui a été figé)]. Étape suivante : <étape> ». La
+ * séparation des tâches du centre de paiement (« qui a approuvé en amont n'autorise pas ») et sa liste « Déjà validé »
+ * la relisent (`finances/infra/approbateurs-amont.ts`). Elles ne la connaissaient pas : sur les ordres du matériel
+ * promotionnel MP-2026-014 (OD-2026-061/062), la fiche disait « Aucune validation en amont connue pour cette origine »,
+ * et le Directeur Général qui avait validé le dossier au-dessus du seuil n'était pas écarté de l'autorisation de ses
+ * paiements. La phrase s'écrit et se lit au même endroit : l'écrivain qui la change change sa lecture (§118.5).
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ */
+const VALIDE = " — validé";
+const SUITE = ". Étape suivante : ";
+
+/** La marque d'une validation, pour filtrer le journal en base avant la lecture fine (`etapeValideeDuJournal`). */
+export const MARQUE_ETAPE_VALIDEE = VALIDE;
+
+/** La phrase du journal d'une étape validée — `precision` : ce que la validation a figé (le montant retenu, les fournisseurs). */
+export function phraseEtapeValidee(etape: PromoState, suivante: PromoState, version: VersionCircuit, precision?: string | null): string {
+  return `${libelleEtape(etape, version)}${VALIDE}${precision ? ` (${precision})` : ""}${SUITE}${libelleEtape(suivante, version)}`;
+}
+
+/**
+ * L'ÉTAPE QU'UNE LIGNE DU JOURNAL DIT VALIDÉE — son libellé tel qu'il était écrit ce jour-là, ou `null` quand la ligne
+ * n'est pas une validation (un renvoi, un refus, un choix enregistré, « Bons de commande validés … »). Le libellé n'est
+ * PAS confronté à ceux d'aujourd'hui : « Validation du N+1 », devenue « Validation de la Direction Marketing » le
+ * 21/09/2026, reste une validation — la garde ne perd pas un approbateur parce qu'une étape a changé de nom.
+ */
+export function etapeValideeDuJournal(resume: string | null | undefined): string | null {
+  if (!resume) return null;
+  const i = resume.indexOf(VALIDE);
+  if (i <= 0) return null;
+  const reste = resume.slice(i + VALIDE.length);
+  return (reste.startsWith(SUITE) || reste.startsWith(" (")) && reste.includes(SUITE) ? resume.slice(0, i) : null;
+}
+
+/** Une ligne du journal d'un dossier : qui, quoi, quand. */
+export interface LigneDuJournal { acteurId: string | null; resume: string | null; le: Date }
+
+/** Une validation du circuit lue au journal — ce que la séparation des tâches compte comme une approbation en amont. */
+export interface ValidationDuJournal { acteurId: string; etape: string; le: Date; montant: number | null }
+
+/** L'étape du DEMANDEUR, sous ses deux libellés (circuits 1 et 2) : il y valide son propre choix, il n'approuve rien. */
+const ETAPE_DU_DEMANDEUR: ReadonlySet<string> = new Set(
+  PROMO_STEPS.filter((s) => STEP_ACTOR[s] === "REQUESTER").flatMap((s) => [libelleEtape(s, 1), libelleEtape(s, 2)]),
+);
+
+/**
+ * LES VALIDATIONS D'UN DOSSIER, LUES DANS SON JOURNAL — celles des validateurs (la demande, la Direction Marketing, le
+ * Directeur Général ; au circuit 1, le PDG ou le Super Admin et l'information médicale), pas le choix du demandeur : on
+ * n'approuve pas sa propre demande. Une validation POSTÉRIEURE au dernier choix du demandeur porte le montant retenu
+ * (`chosenAmount`, figé par ce choix) : c'est lui que la Direction Marketing et le Directeur Général ont validé. Une
+ * validation antérieure — celle de la demande, ou un accord donné avant un renvoi — n'en porte pas : son montant
+ * n'était pas celui-là.
+ */
+export function validationsDuJournal(lignes: readonly LigneDuJournal[], montantRetenu: number | null): ValidationDuJournal[] {
+  const lues = lignes.flatMap((l) => {
+    const etape = etapeValideeDuJournal(l.resume);
+    return etape ? [{ ...l, etape }] : [];
+  });
+  const choix = lues.filter((l) => ETAPE_DU_DEMANDEUR.has(l.etape)).map((l) => l.le.getTime());
+  const dernierChoix = choix.length ? Math.max(...choix) : null;
+  return lues.flatMap((l) => (l.acteurId && !ETAPE_DU_DEMANDEUR.has(l.etape)
+    ? [{ acteurId: l.acteurId, etape: l.etape, le: l.le, montant: montantRetenu != null && dernierChoix != null && l.le.getTime() >= dernierChoix ? montantRetenu : null }]
+    : []));
+}

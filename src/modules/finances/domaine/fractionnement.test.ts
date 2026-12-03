@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  detecterFractionnement, dossierDOrigine, phraseFractionnement, seuilsDeFractionnement, type DemandeComparable,
+  detecterFractionnement, dossierDOrigine, origineDeLaPiece, phraseFractionnement, seuilsDeFractionnement, type DemandeComparable,
 } from "./fractionnement";
 
 const jour = (n: number) => new Date(Date.UTC(2026, 10, 1 + n));
@@ -112,5 +112,15 @@ describe("le dossier d'origine d'un ordre — la pièce se ramène à son dossie
     // Rapportées chacune à leur facture (le défaut), elles se signalaient l'une l'autre.
     const avant = d("od057", 535_500, 0, { ...meme, beneficiaire: "Imprimerie B", dossier: "LEGAL_DOCUMENT:f57" });
     expect(detecterFractionnement(avant, [{ ...a, dossier: "LEGAL_DOCUMENT:f56" }], SEUILS)?.seuil.cle).toBe("DG_AD_PRO");
+  });
+
+  it("LE DOSSIER D'UNE PIÈCE, la règle que la séparation des tâches lit aussi (recette 03/12/2026) : sa source, sinon celle de son BC, jamais une autre pièce", () => {
+    const mp = { sourceType: "PROMO_MATERIAL", sourceId: "mp14" };
+    expect(origineDeLaPiece({ ...mp, chainFrom: { sourceType: "EVENT", sourceId: "evt" } })).toEqual(mp);
+    expect(origineDeLaPiece({ sourceType: null, sourceId: null, chainFrom: mp })).toEqual(mp);
+    // Une pièce qui pointe une AUTRE pièce n'a pas de dossier par elle : son BC, s'il en a un, le dit.
+    expect(origineDeLaPiece({ sourceType: "LEGAL_DOCUMENT", sourceId: "bc", chainFrom: mp })).toEqual(mp);
+    expect(origineDeLaPiece({ sourceType: "LEGAL_DOCUMENT", sourceId: "bc", chainFrom: { sourceType: "LEGAL_DOCUMENT", sourceId: "devis" } })).toBeNull();
+    expect(origineDeLaPiece({ sourceType: null, sourceId: null })).toBeNull();
   });
 });
