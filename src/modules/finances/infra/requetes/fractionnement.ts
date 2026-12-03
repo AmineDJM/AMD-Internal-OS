@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/settings";
 import { toNumber } from "@/lib/utils";
 import {
-  detecterFractionnement, seuilsDeFractionnement, FENETRE_FRACTIONNEMENT_JOURS,
+  detecterFractionnement, dossierDOrigine, seuilsDeFractionnement, FENETRE_FRACTIONNEMENT_JOURS,
   type DemandeComparable, type SeuilDeFractionnement, type SignalFractionnement,
 } from "../../domaine/fractionnement";
 
@@ -42,16 +42,30 @@ const SELECT_ORDRE = {
   sourceType: true, sourceId: true,
 } as const;
 
-function comparable(o: {
+type OrdreLu = {
   id: string; reference: string; amount: unknown; createdAt: Date; requestedById: string | null; beneficiary: string | null; budgetCategoryId: string | null;
   sourceType: string | null; sourceId: string | null;
-}): DemandeComparable {
-  return {
+};
+
+/**
+ * LES ORDRES, COMPARABLES — chacun ramené à son DOSSIER D'ORIGINE (domaine/fractionnement.ts). Un ordre né d'une facture
+ * Legal se lit sur le dossier de la facture (sa source, sinon celle du BC dont elle découle) : une lecture pour tous.
+ * Les postes d'un même dossier Ad & Pro, les factures d'un même matériel promotionnel ne se cumulent pas entre eux
+ * (recettes du 29/11 et du 01/12/2026).
+ */
+async function comparables(rows: readonly OrdreLu[]): Promise<DemandeComparable[]> {
+  const pieceIds = [...new Set(rows.filter((o) => o.sourceType === "LEGAL_DOCUMENT" && o.sourceId).map((o) => o.sourceId as string))];
+  const pieces = pieceIds.length
+    ? new Map((await prisma.legalDocument.findMany({
+        where: { id: { in: pieceIds } },
+        select: { id: true, sourceType: true, sourceId: true, chainFrom: { select: { sourceType: true, sourceId: true } } },
+      })).map((p) => [p.id, p] as const))
+    : new Map<string, { sourceType: string | null; sourceId: string | null; chainFrom: { sourceType: string | null; sourceId: string | null } | null }>();
+  return rows.map((o) => ({
     id: o.id, reference: o.reference, montant: toNumber(o.amount), date: o.createdAt,
     demandeurId: o.requestedById, beneficiaire: o.beneficiary, ligneBudgetaire: o.budgetCategoryId,
-    // Les postes d'un même dossier Ad & Pro (ou toute autre source) ne se cumulent pas entre eux (domaine/fractionnement.ts).
-    dossier: o.sourceType && o.sourceId ? `${o.sourceType}:${o.sourceId}` : null,
-  };
+    dossier: dossierDOrigine(o, o.sourceType === "LEGAL_DOCUMENT" && o.sourceId ? pieces.get(o.sourceId) : null),
+  }));
 }
 
 /** Les ordres voisins (même demandeur, fenêtre élargie de 30 jours de part et d'autre) qui comptent dans un cumul. */
@@ -66,7 +80,7 @@ async function voisins(demandeurs: string[], debut: Date, fin: Date): Promise<De
     },
     select: SELECT_ORDRE,
   });
-  return rows.map(comparable);
+  return comparables(rows);
 }
 
 /**
@@ -76,7 +90,7 @@ async function voisins(demandeurs: string[], debut: Date, fin: Date): Promise<De
 export async function signauxDeFractionnement(orderIds: readonly string[]): Promise<Map<string, SignalFractionnement>> {
   const signaux = new Map<string, SignalFractionnement>();
   if (orderIds.length === 0) return signaux;
-  const cibles = (await prisma.expenseOrder.findMany({ where: { id: { in: [...orderIds] } }, select: SELECT_ORDRE })).map(comparable);
+  const cibles = await comparables(await prisma.expenseOrder.findMany({ where: { id: { in: [...orderIds] } }, select: SELECT_ORDRE }));
   const avecDemandeur = cibles.filter((c) => c.demandeurId);
   if (avecDemandeur.length === 0) return signaux;
   const seuils = await seuilsDeFractionnementEnVigueur();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  detecterFractionnement, phraseFractionnement, seuilsDeFractionnement, type DemandeComparable,
+  detecterFractionnement, dossierDOrigine, phraseFractionnement, seuilsDeFractionnement, type DemandeComparable,
 } from "./fractionnement";
 
 const jour = (n: number) => new Date(Date.UTC(2026, 10, 1 + n));
@@ -81,5 +81,36 @@ describe("anti-fractionnement — le cumul sur 30 jours du même demandeur", () 
     const cible = d("b", 535_500, 1, { beneficiaire: "ATLAS EVENTS SARL", ligneBudgetaire: "L-sponsoring", dossier: "SPONSORING:spo28" });
     const autre = d("a", 600_000, 0, { beneficiaire: "SAFC", ligneBudgetaire: "L-sponsoring", dossier: "SPONSORING:spo27" });
     expect(detecterFractionnement(cible, [autre], SEUILS)?.seuil.cle).toBe("DG_AD_PRO");
+  });
+});
+
+describe("le dossier d'origine d'un ordre — la pièce se ramène à son dossier (recette du 01/12/2026)", () => {
+  const facture = (id: string) => ({ sourceType: "LEGAL_DOCUMENT", sourceId: id });
+
+  it("un ordre ordinaire : sa source ; sans source, aucun dossier", () => {
+    expect(dossierDOrigine({ sourceType: "EVENT", sourceId: "evt1" })).toBe("EVENT:evt1");
+    expect(dossierDOrigine({ sourceType: null, sourceId: null })).toBeNull();
+  });
+
+  it("une facture Legal se ramène à SON dossier (la demande de matériel promotionnel), sinon à celui de son BC", () => {
+    expect(dossierDOrigine(facture("f1"), { sourceType: "PROMO_MATERIAL", sourceId: "mp13" })).toBe("PROMO_MATERIAL:mp13");
+    expect(dossierDOrigine(facture("f1"), { sourceType: null, sourceId: null, chainFrom: { sourceType: "PROMO_MATERIAL", sourceId: "mp13" } }))
+      .toBe("PROMO_MATERIAL:mp13");
+  });
+
+  it("une facture sans dossier connu reste son propre dossier — on ne rapproche rien sur une supposition", () => {
+    expect(dossierDOrigine(facture("f1"), { sourceType: null, sourceId: null, chainFrom: null })).toBe("LEGAL_DOCUMENT:f1");
+    expect(dossierDOrigine(facture("f1"), null)).toBe("LEGAL_DOCUMENT:f1");
+  });
+
+  it("OD-2026-056 / 057 : les deux factures d'un MÊME matériel promotionnel (deux fournisseurs, deux BC) ne se signalent pas", () => {
+    const mp = { sourceType: "PROMO_MATERIAL", sourceId: "mp13" };
+    const meme = { beneficiaire: "Imprimerie A", ligneBudgetaire: "L-promo" };
+    const a = d("od056", 600_000, 0, { ...meme, dossier: dossierDOrigine(facture("f56"), mp) });
+    const b = d("od057", 535_500, 0, { ...meme, beneficiaire: "Imprimerie B", dossier: dossierDOrigine(facture("f57"), mp) });
+    expect(detecterFractionnement(b, [a], SEUILS)).toBeNull();
+    // Rapportées chacune à leur facture (le défaut), elles se signalaient l'une l'autre.
+    const avant = d("od057", 535_500, 0, { ...meme, beneficiaire: "Imprimerie B", dossier: "LEGAL_DOCUMENT:f57" });
+    expect(detecterFractionnement(avant, [{ ...a, dossier: "LEGAL_DOCUMENT:f56" }], SEUILS)?.seuil.cle).toBe("DG_AD_PRO");
   });
 });
