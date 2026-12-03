@@ -214,7 +214,7 @@ export function refusPaiementDuBc(b: { signeFinances: boolean; paiementDemande: 
   if (b.paiementDemande) return "Le paiement de ce BC est déjà demandé : un seul ordre de dépense par BC.";
   if (!b.signeFinances) return "Ce BC n'est pas encore signé par les Finances : rien ne s'achète ni ne se paie avant.";
   const aAcheter = b.lignes.filter((l) => l.statut === "ACTIVE").length;
-  if (aAcheter > 0) return `${aAcheter} ligne${aAcheter > 1 ? "s" : ""} du BC ${aAcheter > 1 ? "ne sont" : "n'est"} pas encore achetée${aAcheter > 1 ? "s" : ""} : achetez-la${aAcheter > 1 ? "s" : ""} (ou retirez le professionnel) avant de demander le paiement.`;
+  if (aAcheter > 0) return `${aAcheter} ligne${aAcheter > 1 ? "s" : ""} du BC ${aAcheter > 1 ? "ne sont" : "n'est"} pas encore achetée${aAcheter > 1 ? "s" : ""} : achetez-l${aAcheter > 1 ? "es" : "a"} (ou retirez le professionnel) avant de demander le paiement.`;
   const enQuestion = b.lignes.filter((l) => l.statut === "RETIREE_APRES_ACHAT" && l.rembourse == null).length;
   if (enQuestion > 0) return "Répondez d'abord à « Remboursé ? » pour chaque professionnel retiré après l'achat : le montant à payer en dépend.";
   if (totalAPayer(b.lignes) <= 0) return "Rien n'a été acheté sur ce BC : il n'y a rien à payer.";
