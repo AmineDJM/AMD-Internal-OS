@@ -109,6 +109,19 @@ describe("parcoursOf — la frise et la pastille", () => {
     expect(q.groupe).toBe("A_DECLARER");
   });
 
+  it("aucune pièce réclamée mais le récépissé déposé : l'étape « Pièces » compte ce que le dossier tient (recette 01/12/2026)", () => {
+    const transmis = { status: "AWAITING_DIRECTION", declare: accorde("DECLARE"), authorityRef: "ANPP-1", pharmacistValidatedAt: J(6) } as const;
+    expect(parcoursOf(base({ ...transmis, piecesAuDossier: 1 })).etapes.find((e) => e.cle === "PIECES")).toMatchObject({ etat: "FAIT", detail: "1 déposée" });
+    expect(parcoursOf(base({ ...transmis, piecesAuDossier: 3 })).etapes.find((e) => e.cle === "PIECES")?.detail).toBe("3 déposées");
+    // Rien au dossier (ou non lu) : « aucune », comme avant.
+    expect(parcoursOf(base({ ...transmis, piecesAuDossier: 0 })).etapes.find((e) => e.cle === "PIECES")).toMatchObject({ etat: "SANS_OBJET", detail: "aucune" });
+    expect(parcoursOf(base(transmis)).etapes.find((e) => e.cle === "PIECES")?.detail).toBe("aucune");
+    // Des pièces réclamées : l'étape suit toujours les demandes, et l'étape courante ne bouge pas.
+    const p = parcoursOf(base({ declare: accorde("DECLARE"), requests: [piece("PENDING", 3)], piecesAuDossier: 2 }));
+    expect(p.etapes.find((e) => e.cle === "PIECES")).toMatchObject({ etat: "ICI", detail: "0 sur 1" });
+    expect(parcoursOf(base({ piecesAuDossier: 1 })).courante).toBe("DECLARER");
+  });
+
   it("toutes les quittances remises : dépôt au ministère, et le pharmacien peut déjà valider", () => {
     const remis = { requestId: "r1", centralStatus: "AUTHORIZED", orderStatus: "PAID", deliveredAt: J(8) };
     const i = base({ circuit: "PROMO", lot: "QUITTANCE_A_DEMANDER", slips: [remis] });

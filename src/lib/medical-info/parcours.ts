@@ -79,6 +79,11 @@ export interface ParcoursInput {
    * Admin » quand aucun directeur n'est actif (`chezDecideur`). Absent : le Directeur des Opérations.
    */
   chezDecideur?: string | null;
+  /**
+   * Les pièces que le dossier TIENT (ses documents : récépissé ANPP, déclaration, pièces déposées), réclamées ou non.
+   * Absent : non lu — l'étape « Pièces » ne compte alors que les demandes.
+   */
+  piecesAuDossier?: number;
 }
 
 export interface Etape {
@@ -184,8 +189,11 @@ export function parcoursDuDossier(
   d: DossierLu,
   etat: Pick<ParcoursInput, "circuit" | "declare" | "lot" | "slips" | "summary" | "skipped">,
   chezDecideur: string | null,
+  /** Ce que la fiche du dossier lit en plus pour sa frise : les pièces qu'il tient (`piecesAuDossier`). */
+  plus: Pick<ParcoursInput, "piecesAuDossier"> = {},
 ): Parcours {
   return parcoursOf({
+    ...plus,
     circuit: etat.circuit, status: d.status, createdAt: d.createdAt, updatedAt: d.updatedAt,
     declare: etat.declare, declareRequestedAt: d.declareRequestedAt, authorityRef: d.authorityRef,
     lot: etat.lot, slips: etat.slips, summary: etat.summary, skipped: etat.skipped, bvRequestedAt: d.bvRequestedAt,
@@ -216,7 +224,14 @@ export function parcoursOf(i: ParcoursInput): Parcours {
         return { cle, etat: "A_VENIR", detail, date: stage === "A_DEMANDER" ? null : i.declareRequestedAt };
       }
       case "PIECES":
-        if (total === 0) return { cle, etat: "SANS_OBJET", detail: "aucune", date: null };
+        if (total === 0) {
+          // LES PIÈCES QUE LE DOSSIER TIENT (recette 01/12/2026) : l'en-tête disait « Pièces : aucune » sous un récépissé ANPP
+          // déposé — il ne comptait que les pièces RÉCLAMÉES à d'autres. Rien n'est attendu ; ce qui est là se compte.
+          const tenues = i.piecesAuDossier ?? 0;
+          return tenues > 0
+            ? { cle, etat: "FAIT", detail: `${tenues} déposée${tenues > 1 ? "s" : ""}`, date: null }
+            : { cle, etat: "SANS_OBJET", detail: "aucune", date: null };
+        }
         return { cle, etat: attendues.length === 0 ? "FAIT" : "A_VENIR", detail: `${recues} sur ${total}`, date: null };
       case "BONS": {
         if (i.skipped) return { cle, etat: "SANS_OBJET", detail: "sans versement", date: null };

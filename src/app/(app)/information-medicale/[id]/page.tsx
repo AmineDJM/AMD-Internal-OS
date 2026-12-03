@@ -172,7 +172,9 @@ export default async function DeclarationDetailPage(props: { params: Promise<{ i
   }));
 
   // ── OÙ EN EST-IL, ET QUE RESTE-T-IL À FAIRE POUR CELUI QUI REGARDE ────────────────────────
-  const parcours = parcoursDuDossier(decl, etat, chezDecideur(decideurs));
+  // L'en-tête compte les pièces que le dossier TIENT, pas seulement celles réclamées à d'autres (recette 01/12/2026 : « Pièces :
+  // aucune » sous un récépissé ANPP déposé).
+  const parcours = parcoursDuDossier(decl, etat, chezDecideur(decideurs), { piecesAuDossier: documents.length });
   const mesPieces = isValidated ? [] : decl.requests.filter((r) => r.status === "PENDING" && r.targetUserId === user.id);
   const carte = carteAction(parcours, {
     gestionnaire: instruit,
