@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { lireSources } from "@/platform/source";
-import { faitsDuPoste, etapesDuPoste, prochainPas, pasBudget, budgetAffiche, ATTENTE_BUDGET, facturePourPayer, grouperParRepartition, resumeRepartition, toutEstFacture, LIBELLE_JUSTIFICATIF_DIRECT, type FaitsPoste, type RegardPoste } from "./poste-etapes";
+import { faitsDuPoste, etapesDuPoste, prochainPas, pasBudget, budgetAffiche, ATTENTE_BUDGET, facturePourPayer, grouperParRepartition, resumeRepartition, toutEstFacture, LIBELLE_JUSTIFICATIF_DIRECT, justificatifDirect, type FaitsPoste, type RegardPoste } from "./poste-etapes";
 
 /**
  * LE GESTE SUIVANT D'UN POSTE (§118.175, §118.204) — un seul, ou ce qu'on attend et de qui.
@@ -244,7 +244,8 @@ describe("le geste suivant d'un poste", () => {
   it("CLIQUET — la carte d'un poste direct demande la proforma / lettre (fichier exigé), et la facture n'y est qu'un second champ facultatif", async () => {
     const { readFileSync } = await import("node:fs");
     const src = lireSources("src/modules/ad-pro/ecrans/items-panel.tsx", "src/modules/ad-pro/ecrans/postes/").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
-    expect(src, "le libellé vient de la source unique").toMatch(/libelleFichier=\{direct \? LIBELLE_JUSTIFICATIF_DIRECT : undefined\}/);
+    expect(src, "le libellé vient de la source unique, selon la nature du poste").toMatch(/libelleFichier=\{direct \? justificatif : undefined\}/);
+    expect(src).toMatch(/const justificatif = justificatifDirect\(item\);/);
     expect(src, "le fichier de la proforma est exigé sauf s'il est déjà sur le poste").toMatch(/fichierObligatoire=\{!\(direct && /);
     expect(src, "la facture est un champ facultatif propre au sponsoring direct").toMatch(/factureFacultative=\{direct\}/);
     expect(src, "un second champ fichier porte la facture facultative").toContain('name="facture"');
@@ -256,6 +257,23 @@ describe("le geste suivant d'un poste", () => {
     expect(facturePourPayer("ASSOCIATION_SUPPORT")).toBe(false);
     for (const k of ["OTHER", "TRAVEL", "CATERING", "PRINTING"] as const) expect(facturePourPayer(k), k).toBe(true);
     expect(LIBELLE_JUSTIFICATIF_DIRECT).toBe("Proforma / lettre de demande de sponsoring");
+  });
+
+  // RECETTE 01/12/2026 — l'abonnement d'une autre demande, payé en direct sur pro forma : « Joindre la proforma / lettre de
+  // demande de sponsoring » lui demandait une pièce qui n'existe pas. La lettre n'est nommée que pour le sponsoring direct.
+  it("un poste payé en direct par sa VOIE (pas un sponsoring) demande la proforma — jamais la lettre de demande de sponsoring", () => {
+    expect(justificatifDirect({ kind: "ASSOCIATION_SUPPORT" })).toBe(LIBELLE_JUSTIFICATIF_DIRECT);
+    expect(justificatifDirect({ kind: "OTHER" })).toBe("Proforma");
+    const abonnement = pret({ kind: "OTHER", voie: "DIRECT", amountGranted: 285_600 });
+    expect(prochainPas(abonnement, DEMANDEUR).geste).toEqual({ cle: "DEMANDER_PAIEMENT", libelle: "Joindre la proforma et demander le paiement" });
+    expect(prochainPas(abonnement, regard({ canAllocate: true })).attente).toBe("Le demandeur joint la proforma pour demander le paiement.");
+    expect(prochainPas(abonnement, regard({ canEdit: true, operationDecidee: false })).attente).toBe("La proforma se joindra quand l'opération sera accordée.");
+    expect(etapesDuPoste(abonnement).find((e) => e.cle === "FACTURE")?.libelle).toBe("Pro forma");
+    // Le TÉMOIN : le sponsoring direct garde sa lettre, mot pour mot.
+    const sponsoring = pret({ kind: "ASSOCIATION_SUPPORT", voie: "DIRECT", amountGranted: 300_000 });
+    expect(prochainPas(sponsoring, DEMANDEUR).geste?.libelle).toBe("Joindre la proforma / lettre de demande et demander le paiement");
+    expect(prochainPas(sponsoring, regard({ canEdit: true, operationDecidee: false })).attente).toBe("La proforma ou la lettre de demande se joindra quand l'opération sera accordée.");
+    expect(etapesDuPoste(sponsoring).find((e) => e.cle === "FACTURE")?.libelle).toBe("Pro forma / lettre");
   });
 
   it("DES LIGNES DE DEVIS VALIDÉES : le BC est né, le geste est « Vérifier et valider le BC » (« les BC (N) » pour plusieurs devis, Direction 11/2026), jamais « demander » — et il cède à une demande déjà chez l'assistante (§118.206)", () => {

@@ -18,7 +18,7 @@ import { ChampReference } from "@/components/references/champ-reference";
 import { deleteDocument } from "@/lib/actions/document-actions";
 import { decideDocumentRequest } from "@/lib/actions/document-request-actions";
 import { NATURES_PIECE_SECRETARIAT, PIECE_SECRETARIAT, peutDemanderPiece, type NaturePieceSecretariat } from "../../domaine/pieces-secretariat";
-import { etapesDuPoste, prochainPas, pasBudget, budgetAffiche, faitsDuPoste, sansBonDeCommande, LIBELLE_JUSTIFICATIF_DIRECT, type CleGeste, type EtatEtape, type RegardPoste } from "../../domaine/poste-etapes";
+import { etapesDuPoste, prochainPas, pasBudget, budgetAffiche, faitsDuPoste, sansBonDeCommande, justificatifDirect, type CleGeste, type EtatEtape, type RegardPoste } from "../../domaine/poste-etapes";
 import { porteDesVoyageurs, voyageursAttendentLeRegard } from "../../domaine/voyageurs";
 import { porteDesHebergements } from "../../domaine/hebergements";
 import { DocumentUpload } from "@/components/documents/document-upload";
@@ -113,6 +113,8 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
 
   const stock = estPosteStock(item);
   const direct = sansBonDeCommande(item);
+  // « Proforma / lettre de demande de sponsoring » pour un sponsoring direct, « Proforma » sinon (recette 01/12/2026).
+  const justificatif = justificatifDirect(item);
   const editer = regard.canEdit && !regard.fige;
   const arbitrer = regard.canAllocate && !regard.fige;
   const droits = regard.validation ?? { operations: false, marketing: false };
@@ -553,11 +555,11 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
       )}
       {panneau === "DEMANDER_PAIEMENT" && paiementOuvert && direct && (
         <FormulairePiece
-          titre={direct ? `Joindre la ${LIBELLE_JUSTIFICATIF_DIRECT.toLocaleLowerCase("fr")} et demander le paiement` : "Déposer la facture du bon de commande et demander le paiement"}
+          titre={direct ? `Joindre la ${justificatif.toLocaleLowerCase("fr")} et demander le paiement` : "Déposer la facture du bon de commande et demander le paiement"}
           aide={direct
-            ? `La ${LIBELLE_JUSTIFICATIF_DIRECT.toLocaleLowerCase("fr")} est exigée${(item.pieces?.devis ?? []).some((d) => !d.annulee && d.fichiers > 0) ? " — elle est déjà sur le poste, il n'y a rien à joindre de plus" : ""} ; la facture est facultative. Le montant ne dépasse pas l'accordé${item.amountGranted != null ? ` (${formatCurrency(item.amountGranted)})` : ""}.`
+            ? `La ${justificatif.toLocaleLowerCase("fr")} est exigée${(item.pieces?.devis ?? []).some((d) => !d.annulee && d.fichiers > 0) ? " — elle est déjà sur le poste, il n'y a rien à joindre de plus" : ""} ; la facture est facultative. Le montant ne dépasse pas l'accordé${item.amountGranted != null ? ` (${formatCurrency(item.amountGranted)})` : ""}.`
             : `La facture est obligatoire. Son montant ne dépasse pas l'accordé${item.amountGranted != null ? ` (${formatCurrency(item.amountGranted)})` : ""}.`}
-          libelleFichier={direct ? LIBELLE_JUSTIFICATIF_DIRECT : undefined}
+          libelleFichier={direct ? justificatif : undefined}
           fichierObligatoire={!(direct && (item.pieces?.devis ?? []).some((d) => !d.annulee && d.fichiers > 0))}
           factureFacultative={direct}
           montantObligatoire montantMax={item.amountGranted} montantInitial={item.amountGranted} lirePoste={item.id}
@@ -570,7 +572,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
               const r = await demanderPaiementPoste(undefined, fd);
               if (r.ok) setDepose({ case: "FACTURE", id: null, avant });
               return r;
-            }, direct ? `${LIBELLE_JUSTIFICATIF_DIRECT} jointe — paiement demandé au centre de paiement.` : "Facture déposée — paiement demandé au centre de paiement.").then(fermer);
+            }, direct ? `${justificatif} jointe — paiement demandé au centre de paiement.` : "Facture déposée — paiement demandé au centre de paiement.").then(fermer);
           }}
         />
       )}
@@ -598,7 +600,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
       {/* LES DEVIS, UNE CARTE PAR FICHIER (recette 24/11/2026) : chacun lu, relu et déposé à part (`ajouterDevisPoste`). */}
       {panneau === "DEVIS" && peutDeposerDevis && (
         <DepotDevis
-          titre={direct ? `Joindre la ${LIBELLE_JUSTIFICATIF_DIRECT.toLocaleLowerCase("fr")}` : "Joindre un devis ou une facture pro forma"}
+          titre={direct ? `Joindre la ${justificatif.toLocaleLowerCase("fr")}` : "Joindre un devis ou une facture pro forma"}
           aide="Le fichier est obligatoire. Un même devis peut couvrir d'autres postes de cette demande."
           itemId={item.id} fournisseurInitial={item.supplier ?? ""} proforma={direct ? "imposee" : "choix"} freres={freres}
           busy={busy} run={run} onClose={fermer} deposer={(fd) => ajouterDevisPoste(undefined, fd)}
@@ -819,7 +821,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
               cle: "devis", libelle: direct ? "Justificatif" : "Devis",
               etat: direct ? etatDe("FACTURE") : item.pieces.devis.some((d) => !d.annulee) ? "FAIT" : "A_VENIR",
               contenu: (
-                <CasePiece titre={direct ? LIBELLE_JUSTIFICATIF_DIRECT : "Devis / pro forma"} ajouter={peutDeposerDevis && !enCours ? () => basculer("DEVIS") : undefined}>
+                <CasePiece titre={direct ? justificatif : "Devis / pro forma"} ajouter={peutDeposerDevis && !enCours ? () => basculer("DEVIS") : undefined}>
                   {item.pieces.devis.length === 0 ? (
                     <p className="text-muted-foreground">Aucun pour l&apos;instant.</p>
                   ) : item.pieces.devis.map((d) => {

@@ -279,6 +279,18 @@ export const VERSEMENT_SANS_BC: readonly AdProItemKind[] = ["ASSOCIATION_SUPPORT
 export const LIBELLE_JUSTIFICATIF_DIRECT = "Proforma / lettre de demande de sponsoring";
 
 /**
+ * LE JUSTIFICATIF D'UN PAIEMENT DIRECT, NOMMÉ SELON LA NATURE DU POSTE (recette 01/12/2026). Seul le versement à l'association
+ * (le sponsoring direct) a une « lettre de demande de sponsoring ». Un poste que sa VOIE fait payer en direct — l'abonnement
+ * d'une autre demande, réglé sur la pro forma du prestataire — n'en a pas : « Joindre la proforma / lettre de demande de
+ * sponsoring » lui demandait une pièce qui n'existe pas. La pièce, l'action et l'ordre de dépense lisent tous ce libellé.
+ */
+export const justificatifDirect = (p: { kind: AdProItemKind }): string =>
+  VERSEMENT_SANS_BC.includes(p.kind) ? LIBELLE_JUSTIFICATIF_DIRECT : "Proforma";
+
+/** Le justificatif dans une phrase : « la proforma / lettre de demande de sponsoring », « la proforma ». */
+export const justificatifDirectMinuscule = (p: { kind: AdProItemKind }): string => justificatifDirect(p).toLocaleLowerCase("fr");
+
+/**
  * CE POSTE SE PAIE-T-IL SANS BON DE COMMANDE ? (parcours agence, 15/11/2026) — la VOIE choisie sur le poste décide
  * (« le principal se paie directement ou par BC, selon le cas ») ; un poste sans voie garde la règle d'avant : le seul
  * versement à l'association. UNE fonction, lue par la frise, le geste, les actions et l'ordre de dépense.
@@ -341,7 +353,8 @@ export function etapesDuPoste(p: FaitsPoste): Etape[] {
   // facture : la frise nomme ce qui est exigé, et le dit FAIT dès qu'il est là.
   etapes.push(sansBC
     ? {
-        cle: "FACTURE", libelle: "Pro forma / lettre",
+        // La « lettre » n'est que celle d'un sponsoring (`justificatifDirect`, recette 01/12/2026).
+        cle: "FACTURE", libelle: VERSEMENT_SANS_BC.includes(p.kind) ? "Pro forma / lettre" : "Pro forma",
         etat: justificatifPose ? "FAIT" : factureOuverte || p.expenseOrderId ? "EN_COURS" : "A_VENIR",
       }
     : {
@@ -465,14 +478,16 @@ export function prochainPas(p: FaitsPoste, r: RegardPoste): ProchainPas {
     };
   }
   const direct = sansBonDeCommande(p);
+  // La lettre de demande n'est nommée que pour un sponsoring direct (`justificatifDirect`, recette 01/12/2026).
+  const lettre = VERSEMENT_SANS_BC.includes(p.kind);
   const payer: ProchainPas = r.canEdit
-    ? { geste: { cle: "DEMANDER_PAIEMENT", libelle: direct ? "Joindre la proforma / lettre de demande et demander le paiement" : "Déposer la facture et demander le paiement" }, attente: null }
-    : { geste: null, attente: direct ? "Le demandeur joint la proforma ou la lettre de demande de sponsoring pour demander le paiement." : "Le demandeur dépose la facture pour demander le paiement." };
+    ? { geste: { cle: "DEMANDER_PAIEMENT", libelle: direct ? `Joindre la proforma${lettre ? " / lettre de demande" : ""} et demander le paiement` : "Déposer la facture et demander le paiement" }, attente: null }
+    : { geste: null, attente: direct ? `Le demandeur joint la proforma${lettre ? " ou la lettre de demande de sponsoring" : ""} pour demander le paiement.` : "Le demandeur dépose la facture pour demander le paiement." };
 
   // SPONSORING DIRECT : pas de bon de commande, et pas de facture exigée — la pro forma ou la lettre
   // de demande de sponsoring suffit à demander le paiement (Direction, 05/10).
   if (direct && p.orderStage === "NONE" && !p.bc) {
-    if (!r.operationDecidee) return { geste: null, attente: "La proforma ou la lettre de demande se joindra quand l'opération sera accordée." };
+    if (!r.operationDecidee) return { geste: null, attente: `La proforma${lettre ? " ou la lettre de demande" : ""} se joindra quand l'opération sera accordée.` };
     return budget ?? payer;
   }
 
