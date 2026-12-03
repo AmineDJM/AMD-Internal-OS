@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { VisaCentreBanniere } from "@/modules/ad-pro/ecrans/visa-centre-banniere";
 import { SupprimerDemandeAdPro } from "@/modules/ad-pro/ecrans/supprimer-demande";
 import { SupprimerDefinitivementDemandeAdPro } from "@/modules/ad-pro/ecrans/supprimer-definitivement";
-import { peutSupprimerUneDemandeAdPro, adProEditValues, loadAdProItems, adProBudgetOptions, contexteMaterielStock, contextePostes, requireModuleOuAgences } from "@/modules/ad-pro/api";
+import { peutSupprimerUneDemandeAdPro, adProEditValues, loadAdProItems, adProBudgetOptions, contexteMaterielStock, contextePostes, droitsSurLesPostes, requireModuleOuAgences } from "@/modules/ad-pro/api";
 import { BackLink } from "@/components/shared/back-link";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, attachHint, canEditAdProRequest, isAdProDecided, barreDesEtapes, refusSuppressionDefinitive } from "@/modules/ad-pro/partage";
@@ -61,7 +61,9 @@ export default async function AdProOtherDetailPage(props: { params: Promise<{ id
   // ── LE CIRCUIT COMMUN (27/10/2026, décision #17) ──────────────────────────────────────────────
   // La demande se décide par son circuit, puis vit par ses POSTES et la porte du DG sur leur total.
   // L'instance s'ouvre ici pour une demande née avant la règle, à l'étape que la route de son créateur désigne.
-  const canAllocateItems = hasGlobalView(user) || mayDecide;
+  // LES POSTES SE LISENT SUR LA RÈGLE DES ACTIONS (recette 03/12/2026) — décrire, arbitrer : `droitsSurLesPostes`.
+  const surLesPostes = droitsSurLesPostes(user, "AD_PRO_OTHER");
+  const canAllocateItems = surLesPostes.canAllocate;
   const [workflow, items, promoOptions, budgetOptions, contexte, materielStock, documents] = await Promise.all([
     getWorkflowForEntity(user, "AD_PRO_OTHER", req.id, req.requesterId ?? null),
     loadAdProItems("AD_PRO_OTHER", req.id),
@@ -120,10 +122,7 @@ export default async function AdProOtherDetailPage(props: { params: Promise<{ id
 
   // ── LA FICHE SIMPLIFIÉE (maquette « Fiche Ad & Pro » validée, 24/11/2026) : la barre d'étapes, la carte « À vous », la
   // demande, le tableau des postes, puis « Plus d'informations ». Mêmes données, mêmes composants, mêmes gestes. ──
-  const droitsPostes = droitsDesPostes(user, {
-    canEdit: userCan(user, "AD_PRO_OTHER", "CREATE") || userCan(user, "AD_PRO_OTHER", "UPDATE") || canAllocateItems,
-    canAllocate: canAllocateItems, fige: statut === "DONE", decided: prevalidee, contexte,
-  });
+  const droitsPostes = droitsDesPostes(user, { surLesPostes, fige: statut === "DONE", decided: prevalidee, contexte });
   const postes = gestesDesPostes(items, droitsPostes);
   const barre = barreDesEtapes({
     nature: "AD_PRO_OTHER",

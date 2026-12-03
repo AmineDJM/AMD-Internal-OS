@@ -1,7 +1,7 @@
 import { lienPosteAdPro, lienLigneCentreAdPro, lienPosteAssistante } from "@/lib/chemins/ad-pro";
 import { revalidatePath } from "next/cache";
 import type { AdProItemKind, AdProItemStatus, UserRole } from "@prisma/client";
-import { userCan, hasGlobalView, rolesWithModule, anyRoleFilter, type SessionUser } from "@/lib/rbac";
+import { userCan, hasGlobalView, rolesWithModule, anyRoleFilter, can, type Action, type Module, type SessionUser } from "@/lib/rbac";
 import { canAccessEntity, canModerateEntity } from "@/lib/entity-access";
 import { prisma } from "@/lib/prisma";
 import { reporterLesPostesDeclares, ouvrirDeclarationSiPostesValides, posteCompteDansLaDeclaration, signalerPostesALaDeclaration } from "@/lib/workflow/engine";
@@ -19,6 +19,7 @@ import { porteDesVoyageurs, depassementDevisRetenus } from "../../domaine/voyage
 import { porteDesHebergements } from "../../domaine/hebergements";
 import type { EtatBcPoste, GesteVisaPoste } from "../../domaine/bc-poste";
 import { droitsValidation, rolesAPrevenir, type DroitsValidation, type Porteur } from "../../domaine/validation-poste";
+import { decritLesPostes, trancheLaDemande, type PorteurDeCles } from "../../domaine/cles-de-geste";
 import { signalerPorteDgSiBesoin } from "../porte-dg";
 import { demanderBcAAssistante } from "../pieces-poste";
 import { devisDesPostes } from "../requetes/devis-poste";
@@ -272,18 +273,51 @@ export function revalidate(parent: AdProParent, id: string) {
 }
 
 /**
+ * LES CLÉS D'UNE PERSONNE SUR LE MODULE D'UNE DEMANDE — la console (l'accès effectif) et ses seuls rôles (la matrice), lues ici
+ * une fois pour la règle pure `clesDeGeste` (recette 03/12/2026) : l'assistante de direction garde ses clés Ad & Pro pour ouvrir
+ * les fiches, mais elles ne font pas d'elle la demandeuse ni l'arbitre des postes.
+ */
+export function porteurDeCles(user: SessionUser, module: Module): PorteurDeCles {
+  const roles = [user.role, user.secondaryRole ?? null];
+  const parSesRoles = (a: Action) => roles.some((r) => r !== null && can(r, module, a));
+  return {
+    roles,
+    vueGlobale: hasGlobalView(user),
+    console: { creer: userCan(user, module, "CREATE"), modifier: userCan(user, module, "UPDATE"), valider: userCan(user, module, "VALIDATE") },
+    parSesRoles: { creer: parSesRoles("CREATE"), modifier: parSesRoles("UPDATE"), valider: parSesRoles("VALIDATE") },
+  };
+}
+
+/**
  * Qui peut toucher aux postes.
  *
  * `CREATE`/`UPDATE` suffit pour DÉCRIRE les postes (le demandeur détaille son besoin), mais
  * l'affectation des montants et l'émission des ordres de dépense engagent l'argent : Direction.
+ * Les clés lues sont celles d'un GESTE (`clesDeGeste`, recette 03/12/2026) : celles de la console, sauf pour l'assistante de
+ * direction, que ses clés Ad & Pro ne font ni demandeuse ni arbitre.
  */
 export function canEditItems(user: SessionUser, parent: AdProParent): boolean {
-  const m = PARENTS[parent].module;
-  return userCan(user, m, "CREATE") || userCan(user, m, "UPDATE") || hasGlobalView(user);
+  return decritLesPostes(porteurDeCles(user, PARENTS[parent].module));
 }
 
 export function canAllocate(user: SessionUser, parent: AdProParent): boolean {
-  return hasGlobalView(user) || userCan(user, PARENTS[parent].module, "VALIDATE");
+  return trancheLaDemande(porteurDeCles(user, PARENTS[parent].module));
+}
+
+/** Ce que la fiche d'une demande lit pour ses postes — `canEdit` : décrire ou arbitrer ; `canAllocate` : arbitrer. */
+export interface DroitsSurLesPostes {
+  canEdit: boolean;
+  canAllocate: boolean;
+}
+
+/**
+ * LES DROITS DE LA FICHE SUR SES POSTES, LUS SUR LA RÈGLE DES ACTIONS (recette 03/12/2026, défaut 21) — la ligne du poste
+ * (« — chez vous »), sa carte et la carte « À vous » s'en servent (`droitsDesPostes`). Les cinq fiches recopiaient la porte des
+ * actions à la main (`userCan(…, "CREATE") || … || canAllocate`) : une copie, qui aurait pris du retard au premier ajustement.
+ */
+export function droitsSurLesPostes(user: SessionUser, parent: AdProParent): DroitsSurLesPostes {
+  const arbitre = canAllocate(user, parent);
+  return { canEdit: canEditItems(user, parent) || arbitre, canAllocate: arbitre };
 }
 
 /**

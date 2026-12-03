@@ -25,6 +25,8 @@ export { beneficiaireDuPaiement, gesteVisaPoste, memePrestataire } from "./domai
 export { type CategorieDeLEnveloppe, type NatureSansCategorie, naturesSansCategorie } from "./domaine/categorie-budgetaire";
 export { estFormeBC, type FormeBC, type FormePorte, type LigneCentre, REFUS_BC_CENTRE_AD_PRO, REFUS_CENTRE_AD_PRO, siegeAuCentreAdPro, trierCentre } from "./domaine/centre";
 export { type AlerteCentre, alertesDeLaLigne, alerteCourte, type ChoixCentre, cleLigne, CONTEXTE_VIDE, type ContexteLigneCentre, type DecisionCentre, DORMANTE_JOURS, type EtatDecide, etatApresDecision, gestesDeLaForme, joursDAttente, montantsDuBC, type PieceCentre, type PosteCentre, natureDeLaDemande, natureDeLaLigne, natureDeLaLigneCourte, phraseApresDecision, phraseAttente, phraseSeuils, societesDuCentre } from "./domaine/centre-vue";
+// LES CLÉS QUI OUVRENT LES GESTES DES POSTES (recette 03/12/2026) : celles de la console, sauf pour l'assistante de direction.
+export { clesDeGeste, type ClesDuModule, decritLesPostes, estAssistanteDeDirection, type PorteurDeCles, ROLE_ASSISTANTE_DE_DIRECTION, trancheLaDemande } from "./domaine/cles-de-geste";
 export { bilanCloture, type BilanCloture, etatPostesSponsoring, LIBELLE_QUI_CLOTURE, peutCloturer, quiCloture, type QuiCloture, refusCloture } from "./domaine/cloture-sponsoring";
 export { composerContexte, type ConseilPiece, CONSIGNE_CONSEIL, type ContexteConseil, lireConseilModele, lireEmplacement, type NatureDemandeConseil, NATURES_DEMANDE_CONSEIL, type PosteDuContexte, SCHEMA_CONSEIL } from "./domaine/conseil-pieces";
 export { billingSuffix, isAwaitingDecision, isContractEditable, isOverdue, nextConsultingStatus, totalCommitment } from "./domaine/consulting";

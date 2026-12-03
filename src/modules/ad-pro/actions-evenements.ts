@@ -8,7 +8,7 @@ import type { CongressRequestStatus } from "@prisma/client";
 import { requireUser, requireUserAuNomDeLaVue } from "@/lib/session";
 import { userCan, anyRoleFilter, hasGlobalView } from "@/lib/rbac";
 import { canAccessEntity } from "@/lib/entity-access";
-import { isAdProDecided, porteeModificationEvenement, champsModifies, CHAMPS_ORGANISATION, statutManuelOuRien, estStatutDuCircuit, estStatutInscriptionRetire, estStatutOrganisation, estTypeExterne, REFUS_INSCRIPTION_PUBLIQUE, REFUS_LISTE_ATTENTE, REFUS_ORGANISATION, TYPES_EVENEMENT_EXTERNE, readMultiField, lireMedecinsDemande, splitMulti } from "@/modules/ad-pro/partage";
+import { isAdProDecided, porteeModificationEvenement, champsModifies, CHAMPS_ORGANISATION, statutManuelOuRien, estStatutDuCircuit, estStatutInscriptionRetire, estStatutOrganisation, estTypeExterne, REFUS_INSCRIPTION_PUBLIQUE, REFUS_LISTE_ATTENTE, REFUS_ORGANISATION, TYPES_EVENEMENT_EXTERNE, readMultiField, lireMedecinsDemande, splitMulti, decritLesPostes } from "@/modules/ad-pro/partage";
 import { ouvrirPourEcrire } from "@/lib/queries/porte-ecriture";
 import { prisma } from "@/lib/prisma";
 import { supprimerReversible } from "@/lib/suppression/coeur";
@@ -16,7 +16,7 @@ import { moneyEntityOf } from "@/lib/company";
 import { recordAudit } from "@/lib/audit";
 import { adProInit, PRODUCT_MANAGER_ROLES } from "@/lib/workflow/origin";
 import { ouvrirLeCircuit, relancerCycle } from "@/lib/workflow/engine";
-import { referentAInscrire, gammeImposee, businessUnitDuDemandeur } from "@/modules/ad-pro/api";
+import { referentAInscrire, gammeImposee, businessUnitDuDemandeur, porteurDeCles } from "@/modules/ad-pro/api";
 import { fdStr, fdNum, fdDate, type ActionResult } from "@/lib/actions/types";
 
 const inEnum = <T extends Record<string, string>>(e: T, v: string | null, fallback: T[keyof T]): T[keyof T] =>
@@ -347,7 +347,12 @@ export async function submitEventForApproval(formData: FormData): Promise<Action
   // de créer soumettait l'événement d'un collègue. Avant la première soumission, l'événement n'a pas
   // encore de DEMANDEUR (la soumission le pose) : c'est alors son CRÉATEUR qui l'est.
   const sonEvenement = ev.requesterId === user.id || (ev.requesterId === null && ev.createdById === user.id);
-  if (!sonEvenement && !(await canAccessEntity(user, "EVENT", id, "UPDATE"))) return { ok: false, error: "Événement introuvable." };
+  // LES CLÉS D'UN GESTE (recette 03/12/2026, `decritLesPostes`) : celles de l'assistante de direction lui ouvrent la fiche, pas la
+  // soumission de l'événement d'un autre — la carte « À vous » ne la lui propose plus (`trancheLaDemande`). Pour toute autre
+  // personne, la clé « créer » exigée plus haut suffit déjà : rien ne change.
+  if (!sonEvenement && !(decritLesPostes(porteurDeCles(user, "EVENTS")) && (await canAccessEntity(user, "EVENT", id, "UPDATE")))) {
+    return { ok: false, error: "Événement introuvable." };
+  }
   // UN NOUVEAU CYCLE APRÈS UN REFUS OU UNE ANNULATION (audit 360°, R01 — §118.186). Un événement
   // refusé ne pouvait JAMAIS être resoumis : tout statut de demande non vide fermait la porte. On
   // refuse la prise en charge, pas l'événement ; il peut revenir, autrement chiffré — en disant ce

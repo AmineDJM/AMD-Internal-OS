@@ -7,6 +7,7 @@ import { BoutonVersAncre } from "./lien-vers-poste";
 import type { ContexteDesPostes, ItemRow } from "./items-panel";
 import { userCan, type SessionUser } from "@/lib/rbac";
 import { siegeAuCentreAdPro } from "../domaine/centre";
+import type { DroitsSurLesPostes } from "../infra/postes/commun";
 import { porteSignalSeule, posteQuiVousAttend, type DroitsDesPostes } from "./postes/resume-poste";
 
 /** La vue du circuit, telle que le panneau la reçoit. */
@@ -59,11 +60,19 @@ function gesteDeLaPorteDg(items: ItemRow[], porte: ContexteDesPostes["porteDg"])
 
 /**
  * LES DROITS SUR LES POSTES DE LA FICHE — ceux que le panneau des postes reçoit (`AdProItemsPanel`), dits une fois : viser un
- * BC (le centre Ad & Pro), émettre ou annuler un ordre (les Finances) se lisent ici ; décrire et arbitrer, la page les dit.
+ * BC (le centre Ad & Pro), émettre ou annuler un ordre (les Finances) se lisent ici ; décrire et arbitrer viennent de
+ * `droitsSurLesPostes`, LA règle des actions (recette 03/12/2026) — chaque page en recopiait la porte sur les clés du module, et
+ * disait « chez vous » à l'assistante de direction pour « Joindre la proforma … et demander le paiement », que la Direction
+ * Marketing tient.
  */
-export function droitsDesPostes(user: SessionUser, d: Omit<DroitsDesPostes, "canViserBC" | "canIssueOrder" | "fige"> & { fige?: boolean }): DroitsDesPostes {
+export function droitsDesPostes(
+  user: SessionUser,
+  d: Omit<DroitsDesPostes, "canEdit" | "canAllocate" | "canViserBC" | "canIssueOrder" | "fige"> & { surLesPostes: DroitsSurLesPostes; fige?: boolean },
+): DroitsDesPostes {
+  const { surLesPostes, ...reste } = d;
   return {
-    ...d, fige: d.fige ?? false,
+    ...reste, fige: d.fige ?? false,
+    canEdit: surLesPostes.canEdit, canAllocate: surLesPostes.canAllocate,
     canViserBC: siegeAuCentreAdPro(user),
     canIssueOrder: userCan(user, "FINANCES", "UPDATE") || userCan(user, "FINANCES", "VALIDATE"),
   };
