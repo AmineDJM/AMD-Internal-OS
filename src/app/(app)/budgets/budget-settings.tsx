@@ -15,12 +15,17 @@ import { partRepartie } from "@/lib/budget/marketing-vue";
 import { CategoriesMarketing } from "./categories-marketing";
 import { FenetreConfirmation, type Confirmation } from "./fenetre-confirmation";
 import { MenuEnveloppe } from "./supprimer-enveloppe";
+import { NaturesAdProSansCategorie } from "./gestes-pole";
 
 interface BudgetTotalInfo { mode: "FIXED" | "FLEXIBLE"; value: number; fixed: number }
 type UserOpt = { id: string; name: string };
 
 /** Budget d'un pôle (Marketing, Regulatory, Operations) : le tiroir court du pôle remplace celui du Super Admin. */
-export interface VariantePole { domaine: DomainePole; options: RattachementOptions; canEdit: boolean; canDelete: boolean; rattachement: string | null }
+export interface VariantePole {
+  domaine: DomainePole; options: RattachementOptions; canEdit: boolean; canDelete: boolean; rattachement: string | null;
+  /** Marketing : les natures Ad & Pro qu'aucune catégorie de l'enveloppe n'accepte (recette 01/12/2026). */
+  naturesSansCategorie?: { nom: string; libelle: string }[];
+}
 
 /**
  * BUDGETS — écran « RÉGLAGES ». Tout ce qui se PARAMÈTRE, au même endroit.
@@ -155,6 +160,9 @@ export function BudgetSettings({
       )}
 
       {estMarketing && erreurGeste && <p className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{erreurGeste}</p>}
+      {estMarketing && marketing?.naturesSansCategorie && (
+        <NaturesAdProSansCategorie envelopeId={overview.envelope.id} natures={marketing.naturesSansCategorie} canManage={canManage} />
+      )}
       {estMarketing && (
         <CategoriesMarketing
           categories={overview.categories}

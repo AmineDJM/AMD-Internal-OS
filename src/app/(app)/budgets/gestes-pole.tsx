@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * LES GESTES PROPRES À UN PÔLE — Budget Regulatory (les BV) et Budget Operations & Sales (la masse salariale).
+ * LES GESTES PROPRES À UN PÔLE — Budget Regulatory (les BV), Budget Operations & Sales (la masse salariale) et Budget
+ * Marketing (les catégories Ad & Pro qui manquent, recette 01/12/2026).
  *
  * Compléter les catégories d'office, saisir un BV payé hors circuit, ranger un BV dans l'enveloppe. Les noms des champs
  * sont écrits en clair (contrat des actions) ; l'écran se rafraîchit après chaque geste (`useRafraichir`).
  */
 
 import * as React from "react";
-import { Loader2, Plus, ListPlus, ArrowDownToLine } from "lucide-react";
+import { AlertTriangle, Loader2, Plus, ListPlus, ArrowDownToLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Input, Select, Label } from "@/components/ui/input";
@@ -37,7 +38,7 @@ function useGeste() {
 }
 
 /** Ajoute à l'enveloppe les catégories d'office qui lui manquent (BV 25 % / 75 % ; masse salariale et ses BU). */
-export function CompleterCategories({ envelopeId, domaine, libelle }: { envelopeId: string; domaine: "REGULATORY" | "OPERATIONS"; libelle: string }) {
+export function CompleterCategories({ envelopeId, domaine, libelle }: { envelopeId: string; domaine: "MARKETING" | "REGULATORY" | "OPERATIONS"; libelle: string }) {
   const { busy, msg, lancer } = useGeste();
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
@@ -54,6 +55,44 @@ export function CompleterCategories({ envelopeId, domaine, libelle }: { envelope
       </Button>
       {msg && <span className={`text-xs ${msg.ok ? "text-muted-foreground" : "text-destructive"}`}>{msg.texte}</span>}
     </span>
+  );
+}
+
+/**
+ * BUDGET MARKETING › RÉGLAGES — LES DÉPENSES AD & PRO QUE L'ENVELOPPE NE SAIT PORTER NULLE PART (recette 01/12/2026).
+ * « Ad & Pro 2026 » ne couvrait pas « Autres » et aucune catégorie n'y était liée : « Choisir le budget » d'une autre
+ * demande refusait tout, et rien ne le disait ici. La liste vient du serveur, jugée par la règle même du refus ; le
+ * bouton ajoute une catégorie liée à chaque nature manquante (allocation 0), et rien d'autre.
+ */
+export function NaturesAdProSansCategorie({ envelopeId, natures, canManage }: {
+  envelopeId: string;
+  natures: { nom: string; libelle: string }[];
+  canManage: boolean;
+}) {
+  if (natures.length === 0) return null;
+  const liste = natures.map((n) => `« ${n.libelle} »`).join(", ");
+  return (
+    <section className="space-y-2 rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm sm:px-4" role="status">
+      <p className="flex items-start gap-2">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+        <span className="[overflow-wrap:anywhere]">
+          <span className="font-medium">Dépenses Ad & Pro imputables nulle part dans cette enveloppe : {liste}.</span>{" "}
+          <span className="text-muted-foreground">
+            Aucune de ses catégories ne les accepte — l&apos;enveloppe ne couvre pas ces dépenses, ou aucune catégorie n&apos;est liée à leur nature : « Choisir le budget » refusera chaque catégorie de cette enveloppe à une telle demande.
+          </span>
+        </span>
+      </p>
+      {canManage ? (
+        <div className="flex flex-wrap items-center gap-2 pl-6">
+          <CompleterCategories envelopeId={envelopeId} domaine="MARKETING" libelle="Compléter les catégories Ad & Pro" />
+          <span className="text-xs text-muted-foreground">
+            Ajoute {natures.map((n) => `« ${n.nom} »`).join(", ")}, lié{natures.length > 1 ? "es" : "e"} à {natures.length > 1 ? "leur" : "sa"} nature, allocation 0 — à répartir ensuite.
+          </span>
+        </div>
+      ) : (
+        <p className="pl-6 text-xs text-muted-foreground">Qui gère cette enveloppe peut ajouter les catégories manquantes.</p>
+      )}
+    </section>
   );
 }
 

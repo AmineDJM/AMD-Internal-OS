@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  categoriesQuiConviennent, moduleDeLaCategorie, phraseAucuneCategorie, refusCategoriePourDemande,
-  type CategoriePourControle, type DemandePourControle,
+  categoriesQuiConviennent, moduleDeLaCategorie, naturesSansCategorie, phraseAucuneCategorie, refusCategoriePourDemande,
+  type CategorieDeLEnveloppe, type CategoriePourControle, type DemandePourControle,
 } from "./categorie-budgetaire";
 
 /**
@@ -120,6 +120,63 @@ describe("le menu « Choisir le budget » ne propose que ce que la règle accept
     expect(phraseAucuneCategorie("AD_PRO_OTHER")).toBe("Aucune catégorie de budget ne couvre les dépenses « Autres demandes Ad & Pro » de cette demande : en ajouter une dans Budget Marketing › Réglages (« Nouvelle catégorie », module associé à cette nature).");
     expect(phraseAucuneCategorie("EVENT")).toMatch(/« Événements »/);
     expect(phraseAucuneCategorie("CONGRESS_NATIONAL")).toMatch(/« Prises en charge nationales »/);
+  });
+});
+
+/**
+ * BUDGET MARKETING › RÉGLAGES (recette 01/12/2026) — « Ad & Pro 2026 » ne couvrait pas « Autres » et aucune catégorie n'y
+ * était liée : l'écran doit le DIRE, avec la règle même du refus, et le geste qui complète ne doit créer que ce manque.
+ */
+describe("les natures qu'une enveloppe ne sait porter nulle part", () => {
+  const cinq = ["SPONSORING", "CONGRESS_INTERNATIONAL", "CONGRESS_NATIONAL", "EVENTS", "PROMO_MATERIAL"];
+  const adPro2026 = enveloppe({ modules: cinq });
+  const cat = (id: string, nom: string, module: string | null, p: Partial<CategorieDeLEnveloppe> = {}): CategorieDeLEnveloppe => ({
+    id, nom, module, parentId: null, businessUnitId: null, ...p,
+  });
+  // Telle que la recette l'a trouvée : des catégories qui ne déclarent aucune nature.
+  const libres = [cat("m", "Materiel Promotionnel", null), cat("s", "Sponsoring", null), cat("e", "Événements", null)];
+  const natures = (r: ReturnType<typeof naturesSansCategorie>) => r.map((n) => n.nature);
+
+  it("« Ad & Pro 2026 » : seules les autres demandes ne trouvent aucune catégorie", () => {
+    expect(naturesSansCategorie(adPro2026, libres)).toEqual([{ nature: "AD_PRO_OTHER", module: "AD_PRO_OTHER", libelle: "Autres demandes Ad & Pro" }]);
+  });
+
+  it("une catégorie liée au module ferme le manque, quel que soit son nom (« Autres demandes », créée à la main)", () => {
+    expect(naturesSansCategorie(adPro2026, [...libres, cat("x", "Autres demandes", "AD_PRO_OTHER")])).toEqual([]);
+  });
+
+  it("le nom ne compte pas : une « Autres » sans module ne couvre pas ce que l'enveloppe ne couvre pas", () => {
+    expect(natures(naturesSansCategorie(adPro2026, [...libres, cat("x", "Autres", null)]))).toEqual(["AD_PRO_OTHER"]);
+  });
+
+  it("une sous-catégorie porte la nature de sa parente — comme au refus", () => {
+    const sans = enveloppe({ modules: [] });
+    const arbre = [cat("p", "Autres", "AD_PRO_OTHER"), cat("f", "Divers", null, { parentId: "p" })];
+    expect(natures(naturesSansCategorie(sans, arbre))).toEqual(["SPONSORING", "CONGRESS_NATIONAL", "CONGRESS_INTERNATIONAL", "EVENT", "PROMO_MATERIAL"]);
+    // Une boucle de rattachement ne fait pas tourner l'écran.
+    const boucle = [cat("a", "A", null, { parentId: "b" }), cat("b", "B", "EVENTS", { parentId: "a" })];
+    expect(natures(naturesSansCategorie(sans, boucle))).toEqual(["SPONSORING", "CONGRESS_NATIONAL", "CONGRESS_INTERNATIONAL", "AD_PRO_OTHER", "PROMO_MATERIAL"]);
+  });
+
+  it("sans catégorie, aucune nature ne se porte — même celles que l'enveloppe couvre", () => {
+    expect(natures(naturesSansCategorie(adPro2026, []))).toEqual(["SPONSORING", "CONGRESS_NATIONAL", "CONGRESS_INTERNATIONAL", "EVENT", "AD_PRO_OTHER", "PROMO_MATERIAL"]);
+  });
+
+  it("une enveloppe qui couvre toute la famille, ou le module principal (déprécié) : la couverture compte", () => {
+    expect(naturesSansCategorie(enveloppe(), libres)).toEqual([]);
+    expect(natures(naturesSansCategorie(enveloppe({ modules: [], module: "SPONSORING" }), [cat("d", "Divers", null)])))
+      .toEqual(["CONGRESS_NATIONAL", "CONGRESS_INTERNATIONAL", "EVENT", "AD_PRO_OTHER", "PROMO_MATERIAL"]);
+  });
+
+  it("ni l'exercice ni la Business Unit de l'enveloppe ne fabriquent de manque", () => {
+    const de2027 = enveloppe({ modules: cinq, businessUnitId: "bu-1", periodStart: new Date("2027-01-01T00:00:00Z"), periodEnd: new Date("2027-12-31T00:00:00Z") });
+    expect(naturesSansCategorie(de2027, [...libres, cat("x", "Autres demandes", "AD_PRO_OTHER", { businessUnitId: "bu-2" })])).toEqual([]);
+  });
+
+  it("rien à dire d'une enveloppe désactivée, ni d'une enveloppe Marketing qui n'est pas Ad & Pro", () => {
+    expect(naturesSansCategorie(enveloppe({ modules: cinq, isActive: false }), libres)).toEqual([]);
+    expect(naturesSansCategorie(enveloppe({ modules: [] }), [])).toEqual([]);
+    expect(naturesSansCategorie(enveloppe({ modules: [] }), [cat("d", "Digital", null), cat("r", "Relations presse", "COMMUNICATION")])).toEqual([]);
   });
 });
 
