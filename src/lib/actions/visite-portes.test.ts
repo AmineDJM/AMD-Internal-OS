@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { REFUS_SANS_MESSAGE, REFUS_SANS_PRODUIT } from "@/lib/sfe/rapport-visite";
 import type { CurrentUser } from "@/lib/session";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -58,7 +59,7 @@ const form = (fields: Record<string, string | string[]>): FormData => {
  */
 suite("Visite faite — la fenêtre de 48 h et la gamme tiennent à TOUTES les portes", () => {
   const ids: Record<string, string> = {};
-  let dansGamme = "", horsGamme = "", docKam = "", docSansBu = "";
+  let dansGamme = "", horsGamme = "", docKam = "", docSansBu = "", message = "";
 
   async function nettoyer() {
     const users = await prisma.user.findMany({ where: { email: { startsWith: TAG } }, select: { id: true } });
@@ -95,6 +96,8 @@ suite("Visite faite — la fenêtre de 48 h et la gamme tiennent à TOUTES les p
     ]);
     dansGamme = pIn.id; horsGamme = pOut.id;
     await prisma.promoProduct.create({ data: { name: `${TAG}Nivolex`, businessUnitId: bu.id, productId: pIn.id } });
+    // Un message de la gamme (supprimé avec la BU) : la visite hors plan l'exige depuis le 03/12/2026 (lot 3).
+    message = (await prisma.promoMessage.create({ data: { title: `${TAG}Message`, businessUnitId: bu.id }, select: { id: true } })).id;
     const [d1, d2] = await Promise.all([
       prisma.medicalDoctor.create({ data: { name: `${TAG}Dr Achour`, delegateId: kam.id } }),
       prisma.medicalDoctor.create({ data: { name: `${TAG}Dr Benali`, delegateId: sansBu.id } }),
@@ -146,9 +149,19 @@ suite("Visite faite — la fenêtre de 48 h et la gamme tiennent à TOUTES les p
     expect(await visitesDe(docKam)).toBe(avant);
   });
 
-  it("le témoin : dans la fenêtre et dans la gamme, la visite part, terminée, HORS PLAN, avec son produit lié", async () => {
+  it("PRODUIT ET MESSAGE EXIGÉS, comme pour une visite planifiée (lot 3, 03/12/2026) — et rien n'est écrit sans eux", async () => {
     ACTOR = await actorFor(ids.kam!);
-    const r = await ajouterVisiteImprevue(form({ doctorId: docKam, report: `${TAG}vu`, productId: [dansGamme] }));
+    const avant = await visitesDe(docKam);
+    const sansProduit = await ajouterVisiteImprevue(form({ doctorId: docKam, report: `${TAG}vu`, messageId: [message] }));
+    expect(sansProduit.ok ? null : sansProduit.error).toBe(REFUS_SANS_PRODUIT);
+    const sansMessage = await ajouterVisiteImprevue(form({ doctorId: docKam, report: `${TAG}vu`, productId: [dansGamme] }));
+    expect(sansMessage.ok ? null : sansMessage.error).toBe(REFUS_SANS_MESSAGE);
+    expect(await visitesDe(docKam)).toBe(avant);
+  });
+
+  it("le témoin : dans la fenêtre et dans la gamme, la visite part, terminée, HORS PLAN, avec son produit et son message liés", async () => {
+    ACTOR = await actorFor(ids.kam!);
+    const r = await ajouterVisiteImprevue(form({ doctorId: docKam, report: `${TAG}vu`, productId: [dansGamme], messageId: [message] }));
     expect(r.ok, r.ok ? "" : r.error).toBe(true);
     const v = await prisma.medicalVisit.findFirstOrThrow({ where: { doctorId: docKam }, orderBy: { createdAt: "desc" }, select: { id: true, status: true, origin: true, tourPlanId: true, report: true, productLinks: { select: { productId: true } } } });
     expect(v.status).toBe("COMPLETED");

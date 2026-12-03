@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { lireLecturePv, peutRelireRapport, texteAAnalyser, trierARelire, appelleUnHumain } from "./rapport-visite";
+import {
+  lireLecturePv, peutRelireRapport, texteAAnalyser, trierARelire, appelleUnHumain,
+  exigencesDuRapport, manqueAuRapport, REFUS_SANS_MESSAGE, REFUS_SANS_PRODUIT,
+} from "./rapport-visite";
 
 const CR = "Le Dr Achour a présenté le produit en staff. Une patiente a fait une éruption cutanée après la deuxième prise. Il demande la fiche posologique.";
 
@@ -62,5 +65,29 @@ describe("peutRelireRapport — l'équipe du plan de tournée", () => {
     expect(peutRelireRapport({ ...base, userId: "autre" })).toBe(false);
     expect(peutRelireRapport({ userId: "kam", repId: "kam", superviseurBuId: "kam", managerRhId: null })).toBe(false);
     expect(peutRelireRapport({ userId: "sup", repId: null, superviseurBuId: "sup", managerRhId: null })).toBe(false);
+  });
+});
+
+/**
+ * CE QU'UN RAPPORT EXIGE (lot 3, 03/12/2026) — un rapport neuf, planifié ou hors plan, exige produits et messages ;
+ * une correction n'exige que ce que la visite portait déjà (§118.166). Le serveur et le formulaire lisent cette règle.
+ */
+describe("exigencesDuRapport / manqueAuRapport", () => {
+  it("un rapport NEUF exige produits et messages — visite planifiée ou hors plan, c'est pareil", () => {
+    expect(exigencesDuRapport({ neuf: true, produitsDejaLa: 0, messagesDejaLa: 0 })).toEqual({ produits: true, messages: true });
+  });
+
+  it("une CORRECTION n'exige que ce que la visite portait déjà : une visite hors plan d'avant le 03/12/2026 reste corrigible", () => {
+    expect(exigencesDuRapport({ neuf: false, produitsDejaLa: 0, messagesDejaLa: 0 })).toEqual({ produits: false, messages: false });
+    expect(exigencesDuRapport({ neuf: false, produitsDejaLa: 2, messagesDejaLa: 0 })).toEqual({ produits: true, messages: false });
+    expect(exigencesDuRapport({ neuf: false, produitsDejaLa: 1, messagesDejaLa: 1 })).toEqual({ produits: true, messages: true });
+  });
+
+  it("ce qui manque se dit dans l'ordre du serveur — le produit d'abord — et rien quand tout y est", () => {
+    const tout = { produits: true, messages: true };
+    expect(manqueAuRapport({ produits: 0, messages: 0 }, tout)).toBe(REFUS_SANS_PRODUIT);
+    expect(manqueAuRapport({ produits: 1, messages: 0 }, tout)).toBe(REFUS_SANS_MESSAGE);
+    expect(manqueAuRapport({ produits: 1, messages: 1 }, tout)).toBeNull();
+    expect(manqueAuRapport({ produits: 0, messages: 0 }, { produits: false, messages: false })).toBeNull();
   });
 });

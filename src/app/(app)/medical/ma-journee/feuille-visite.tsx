@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input, Label } from "@/components/ui/input";
 import { lienSignalerPv } from "@/lib/chemins/rapports-terrain";
 import { jourLocal } from "@/lib/sfe/journee-visite";
+import { exigencesDuRapport } from "@/lib/sfe/rapport-visite";
 import type { StockPourVisite } from "@/lib/queries/promo-remises";
 import { LettreBadge } from "@/app/(app)/segmentation/lettre-badge";
 import { FormulaireRapport } from "./formulaire-rapport";
@@ -51,6 +52,11 @@ export function FeuilleVisite({
 }) {
   const ligne = ouverte?.sorte === "PLANIFIEE" ? ouverte.ligne : null;
   const correction = ligne?.etat === "FAITE";
+  const exigences = exigencesDuRapport({
+    neuf: !correction,
+    produitsDejaLa: ligne?.produitIds.length ?? 0,
+    messagesDejaLa: ligne?.messageIds.length ?? 0,
+  });
   const nom = ouverte ? (ouverte.sorte === "PLANIFIEE" ? ouverte.ligne.doctorName : ouverte.praticien.name) : "";
   const doctorId = ouverte ? (ouverte.sorte === "PLANIFIEE" ? ouverte.ligne.doctorId ?? null : ouverte.praticien.id) : null;
   const specialite = ouverte ? (ouverte.sorte === "PLANIFIEE" ? ouverte.ligne.specialty : ouverte.praticien.specialty) : null;
@@ -143,10 +149,10 @@ export function FeuilleVisite({
             produitsIncomplets={gamme.produitsIncomplets}
             messages={gamme.messages}
             sansBu={gamme.sansBu}
-            // UNE CORRECTION N'EXIGE PAS PLUS QUE LA CRÉATION : la règle est au serveur, l'écran la reflète — une visite
-            // hors plan, ou une visite rapportée sans message, se corrige sans message (§118.166).
-            messageObligatoire={ligne !== null && ligne.origine !== "UNPLANNED" && !(correction && ligne.messageIds.length === 0)}
-            produitObligatoire={ligne !== null && ligne.origine !== "UNPLANNED" && !(correction && ligne.produitIds.length === 0)}
+            // LA RÈGLE DU SERVEUR, lue telle quelle (`exigencesDuRapport`) : un rapport neuf — visite planifiée ou hors
+            // plan — exige produits et messages ; une correction, seulement ceux que la visite portait déjà (§118.166).
+            messageObligatoire={exigences.messages}
+            produitObligatoire={exigences.produits}
             stock={stock}
             precoches={precoches}
             initial={ligne && correction ? {

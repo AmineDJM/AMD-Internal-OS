@@ -59,6 +59,7 @@ suite("Le panel du KAM — une définition, tous ses lecteurs (§118.179)", () =
   let kam = "", autreKam = "", sansSecteur = "";
   let entier = "", restreint = "", inactif = "";
   let svcChoisi = "", svcAutre = "";
+  let produit = "", message = "";
   let dEntierSansService = "", dRestreintChoisi = "", dRestreintAutre = "", dRestreintSansService = "",
     dInactif = "", dLiberal = "", dAutreKamDansLeSecteur = "", dHorsDeTout = "";
 
@@ -71,6 +72,8 @@ suite("Le panel du KAM — une définition, tous ses lecteurs (§118.179)", () =
     await prisma.medicalVisit.deleteMany({ where: { delegateId: { in: ids } } }).catch(() => {});
     await prisma.medicalDoctor.deleteMany({ where: { name: { startsWith: TAG } } }).catch(() => {});
     await prisma.businessUnit.deleteMany({ where: { name: { startsWith: TAG } } }).catch(() => {});
+    await prisma.promoProduct.deleteMany({ where: { name: { startsWith: TAG } } }).catch(() => {});
+    await prisma.product.deleteMany({ where: { code: { startsWith: TAG } } }).catch(() => {});
     await prisma.medicalInstitution.deleteMany({ where: { name: { startsWith: TAG } } }).catch(() => {});
     await prisma.auditLog.deleteMany({ where: { actorId: { in: ids } } }).catch(() => {});
     await prisma.salesRepProfile.deleteMany({ where: { repId: { in: ids } } }).catch(() => {});
@@ -99,6 +102,10 @@ suite("Le panel du KAM — une définition, tous ses lecteurs (§118.179)", () =
     // Un KAM affecté à un secteur est un KAM de SA BU (§118.184 — S15) : le panel ne compte que les
     // secteurs de la BU où il est rattaché.
     await prisma.salesRepProfile.create({ data: { repId: kam, businessUnitId: bu.id } });
+    // LA GAMME ET UN MESSAGE : la visite hors plan exige produit et message depuis le 03/12/2026 (lot 3).
+    produit = (await prisma.product.create({ data: { code: `${TAG}P1`, canonicalName: `${TAG}Nivolex`, dci: `${TAG}nivolumab`, identityKey: `${TAG}nivo` } as never, select: { id: true } })).id;
+    await prisma.promoProduct.create({ data: { name: `${TAG}Nivolex`, businessUnitId: bu.id, productId: produit } });
+    message = (await prisma.promoMessage.create({ data: { title: `${TAG}Message`, businessUnitId: bu.id }, select: { id: true } })).id;
 
     await Promise.all([
       prisma.salesSector.create({
@@ -206,12 +213,12 @@ suite("Le panel du KAM — une définition, tous ses lecteurs (§118.179)", () =
 
   it("visite imprévue : un praticien du secteur s'enregistre, un autre service est refusé", async () => {
     ACTEUR = await acteur(kam, "MEDICAL_DELEGATE");
-    const ok = await ajouterVisiteImprevue(fd({ doctorId: dEntierSansService, report: `${TAG}vu` }));
+    const ok = await ajouterVisiteImprevue(fd({ doctorId: dEntierSansService, report: `${TAG}vu`, productId: [produit], messageId: [message] }));
     expect(ok.ok, ok.ok ? "" : ok.error).toBe(true);
     const refus = await ajouterVisiteImprevue(fd({ doctorId: dRestreintAutre, report: `${TAG}vu` }));
     expect(refus).toEqual({ ok: false, error: "Ce praticien n'est pas dans votre panel." });
 
-    const imprevue = await ajouterVisiteImprevue(fd({ doctorId: dRestreintChoisi, report: `${TAG}rencontré au couloir` }));
+    const imprevue = await ajouterVisiteImprevue(fd({ doctorId: dRestreintChoisi, report: `${TAG}rencontré au couloir`, productId: [produit], messageId: [message] }));
     expect(imprevue.ok, imprevue.ok ? "" : imprevue.error).toBe(true);
     const imprevueRefus = await ajouterVisiteImprevue(fd({ doctorId: dRestreintSansService, report: `${TAG}rencontré` }));
     expect(imprevueRefus).toEqual({ ok: false, error: "Ce praticien n'est pas dans votre panel." });

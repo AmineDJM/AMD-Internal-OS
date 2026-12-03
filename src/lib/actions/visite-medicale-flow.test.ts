@@ -142,8 +142,8 @@ suite("Visite médicale — aiguillage, liste du jour, une seule porte par visit
     const [derniere] = await dernieresVisites(u.kam!, [doc1]);
     expect(derniere).toMatchObject({ visitId: prevue.id, produits: [`${TAG}Nivolex`], messages: [`${TAG}Message 1`], suite: "Apporter l'étude" });
 
-    // Un autre médecin : une visite HORS PLAN, créée, hors du plan
-    const h = await envoyerVisite("HORS_PLAN", fd({ doctorId: doc2, report: "Rencontré au CHU." }));
+    // Un autre médecin : une visite HORS PLAN, créée, hors du plan — avec produit et message, exigés depuis le 03/12/2026
+    const h = await envoyerVisite("HORS_PLAN", fd({ doctorId: doc2, productId: produit, messageId: message, report: "Rencontré au CHU." }));
     expect(h.ok, h.ok ? "" : h.error).toBe(true);
     expect(await prisma.medicalVisit.findMany({ where: { doctorId: doc2 }, select: { origin: true, tourPlanId: true, status: true } }))
       .toEqual([{ origin: "UNPLANNED", tourPlanId: null, status: "COMPLETED" }]);

@@ -52,7 +52,7 @@ const EXTRAIT = "Une patiente de 71 ans a fait un malaise avec sueurs dix jours 
  */
 suite("Visite médicale — « Ce n'est pas un cas » (interface du délégué)", () => {
   const ids: Record<string, string> = {};
-  let doc = "", v1 = "", v2 = "", vPlan = "";
+  let doc = "", v1 = "", v2 = "", vPlan = "", produit = "", message = "";
   const comme = async (qui: string) => { ACTOR = await actorFor(ids[qui]!); };
   const lecturePossible = { pvIa: "POSSIBLE", pvIaRaison: "Malaise hypoglycémique possible.", pvIaExtrait: EXTRAIT, prioriteIa: 88, analyseIaLe: new Date() };
 
@@ -70,6 +70,8 @@ suite("Visite médicale — « Ce n'est pas un cas » (interface du délégué)"
     }
     await prisma.medicalDoctor.deleteMany({ where: { name: { startsWith: TAG } } });
     await prisma.businessUnit.deleteMany({ where: { name: { startsWith: TAG } } });
+    await prisma.promoProduct.deleteMany({ where: { name: { startsWith: TAG } } });
+    await prisma.product.deleteMany({ where: { code: { startsWith: TAG } } });
     await retirerComptesEtSemis({ where: { id: { in: uids } } });
   }
 
@@ -82,12 +84,16 @@ suite("Visite médicale — « Ce n'est pas un cas » (interface du délégué)"
     const bu = await prisma.businessUnit.create({ data: { name: `${TAG}Diabète`, supervisorId: sup.id }, select: { id: true } });
     ids.bu = bu.id;
     await prisma.salesRepProfile.create({ data: { repId: kam.id, businessUnitId: bu.id } });
+    // LA GAMME ET UN MESSAGE : la visite hors plan exige produit et message depuis le 03/12/2026 (lot 3).
+    produit = (await prisma.product.create({ data: { code: `${TAG}P1`, canonicalName: `${TAG}Nivolex`, dci: `${TAG}nivolumab`, identityKey: `${TAG}nivo` } as never, select: { id: true } })).id;
+    await prisma.promoProduct.create({ data: { name: `${TAG}Nivolex`, businessUnitId: bu.id, productId: produit } });
+    message = (await prisma.promoMessage.create({ data: { title: `${TAG}Message`, businessUnitId: bu.id }, select: { id: true } })).id;
     doc = (await prisma.medicalDoctor.create({ data: { name: `${TAG}Dr Cherif`, delegateId: kam.id, wilaya: "Blida" }, select: { id: true } })).id;
     await comme("kam");
-    const r1 = await ajouterVisiteImprevue(form({ doctorId: doc, report: `${EXTRAIT}. Elle demande la documentation.`, doctorFeedback: "Trop cher pour les non-assurés." }));
+    const r1 = await ajouterVisiteImprevue(form({ doctorId: doc, productId: produit, messageId: message, report: `${EXTRAIT}. Elle demande la documentation.`, doctorFeedback: "Trop cher pour les non-assurés." }));
     expect(r1.ok, r1.ok ? "" : r1.error).toBe(true);
     v1 = r1.ok ? r1.id! : "";
-    const r2 = await ajouterVisiteImprevue(form({ doctorId: doc, report: "Visite de courtoisie." }));
+    const r2 = await ajouterVisiteImprevue(form({ doctorId: doc, productId: produit, messageId: message, report: "Visite de courtoisie." }));
     v2 = r2.ok ? r2.id! : "";
   });
   afterAll(async () => { await nettoyer(); });

@@ -11,6 +11,7 @@ import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { attendreBloques, poserBarriere } from "@/lib/actions/internes/bancs-concurrents";
 import { getAccess, moduleScope, userCan, type SessionUser } from "@/lib/rbac";
 import { rapporterVisite, ajouterVisiteImprevue } from "./tour-visit-actions";
+import { REFUS_SANS_PRODUIT } from "@/lib/sfe/rapport-visite";
 import { annulerMouvement } from "./promo-stock-actions";
 import { createPromoMessage } from "./promo-message-actions";
 import { entrerLot, sousVerrou, trouverOuCreerArticle } from "@/lib/promo/stock-ecriture";
@@ -317,31 +318,39 @@ suite("Matériel remis en visite — déduit du stock du délégué, bloqué au-
   it("LES DEUX PORTES remettent pareil : la visite IMPRÉVUE déduit, et bloque sans rien créer", async () => {
     await comme("kam");
     const visitesAvant = await prisma.medicalVisit.count({ where: { doctorId: doc2 } });
-    const tropImprevue = await ajouterVisiteImprevue(form({ doctorId: doc2, report: "Croisé en sortant.", materielItemId: [stylo], materielQuantite: ["6"] }));
+    const tropImprevue = await ajouterVisiteImprevue(form({ doctorId: doc2, report: "Croisé en sortant.", productId: [produit], messageId: [message], materielItemId: [stylo], materielQuantite: ["6"] }));
     expect(tropImprevue.ok).toBe(false);
     expect(tropImprevue.ok ? "" : tropImprevue.error).toMatch(/Il ne reste que 5 de distribuable/);
     expect(await prisma.medicalVisit.count({ where: { doctorId: doc2 } }), "une visite bloquée n'est pas créée").toBe(visitesAvant);
 
-    const imprevue = await ajouterVisiteImprevue(form({ doctorId: doc2, report: "Croisé en sortant.", materielItemId: [stylo], materielQuantite: ["2"] }));
+    const imprevue = await ajouterVisiteImprevue(form({ doctorId: doc2, report: "Croisé en sortant.", productId: [produit], messageId: [message], materielItemId: [stylo], materielQuantite: ["2"] }));
     expect(imprevue.ok, imprevue.ok ? "" : imprevue.error).toBe(true);
-    const seconde = await ajouterVisiteImprevue(form({ doctorId: doc2, report: "Revu à la cafétéria.", materielItemId: [stylo], materielQuantite: ["1"] }));
+    const seconde = await ajouterVisiteImprevue(form({ doctorId: doc2, report: "Revu à la cafétéria.", productId: [produit], messageId: [message], materielItemId: [stylo], materielQuantite: ["1"] }));
     expect(seconde.ok, seconde.ok ? "" : seconde.error).toBe(true);
     expect(await solde(stylo)).toBe(2);
     const ms = await prisma.promoStockMovement.findMany({ where: { itemId: stylo, kind: "DISTRIBUTION", doctorId: doc2 }, select: { visitId: true } });
     expect(new Set(ms.map((m) => m.visitId))).toEqual(new Set([imprevue.ok ? imprevue.id : "", seconde.ok ? seconde.id : ""]));
   });
 
-  it("CORRIGER N'EXIGE PAS PLUS QUE LA CRÉATION : une imprévue se corrige sans produit ni message", async () => {
+  it("CORRIGER N'EXIGE PAS PLUS QUE LA CRÉATION : une imprévue d'avant le 03/12/2026 se corrige sans produit ni message ; une d'aujourd'hui les garde", async () => {
     await comme("kam");
-    const imprevue = await ajouterVisiteImprevue(form({ doctorId: doc4, report: "Rencontre.", materielItemId: [stylo], materielQuantite: ["1"] }));
-    expect(imprevue.ok).toBe(true);
-    const r1 = await rapporterVisite(form({ visitId: imprevue.ok ? imprevue.id! : "", report: "Rencontre.", materielItemId: [stylo], materielQuantite: ["2"] }));
+    // UNE VISITE HORS PLAN D'AVANT LA RÈGLE (lot 3, 03/12/2026) : ni produit ni message — elle reste corrigible sans les inventer.
+    const ancienne = await prisma.medicalVisit.create({
+      data: { date: new Date(), doctorId: doc4, delegateId: ids.kam!, status: "COMPLETED", origin: "UNPLANNED", report: "Rencontre." },
+      select: { id: true },
+    });
+    const r1 = await rapporterVisite(form({ visitId: ancienne.id, report: "Rencontre.", materielItemId: [stylo], materielQuantite: ["2"] }));
     expect(r1.ok, r1.ok ? "" : r1.error).toBe(true);
+    // UNE IMPRÉVUE D'AUJOURD'HUI naît avec produit et message : sa correction les garde obligatoires.
+    const neuve = await ajouterVisiteImprevue(form({ doctorId: doc4, report: "Rencontre.", productId: [produit], messageId: [message] }));
+    expect(neuve.ok, neuve.ok ? "" : neuve.error).toBe(true);
+    const r2 = await rapporterVisite(form({ visitId: neuve.ok ? neuve.id! : "", report: "Rencontre, corrigée." }));
+    expect(r2.ok ? "" : r2.error).toBe(REFUS_SANS_PRODUIT);
     // Le témoin : une visite PLANIFIÉE garde ses obligations — sans lui, une règle trop large passerait.
     const v = await visitePlanifiee(doc4);
     const r3 = await rapporterVisite(form({ visitId: v, report: "x" }));
     expect(r3.ok).toBe(false);
-    expect(r3.ok ? "" : r3.error).toMatch(/produits discutés/);
+    expect(r3.ok ? "" : r3.error).toBe(REFUS_SANS_PRODUIT);
   });
 
   it("LA NATURE DE L'ARTICLE est vérifiée : un numérique ne se remet pas, un consommable ne se « présente » pas, un support périmé ne se présente plus", async () => {

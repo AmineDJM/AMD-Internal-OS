@@ -186,7 +186,9 @@ async function lireVisites(entree: Record<string, unknown>, u: CurrentUser): Pro
   ] };
   const vs = await prisma.medicalVisit.findMany({
     where, orderBy: { date: "desc" }, take: 500,
-    select: { date: true, status: true, presentedProducts: true, report: true, followUpActions: true, doctorId: true, doctor: { select: { name: true, specialty: true, specialtyRef: { select: { name: true } } } }, delegate: { select: { name: true } } },
+    // LES PRODUITS = les liens de la visite (lot 3, 03/12/2026) ; le texte `presentedProducts` n'est plus que le repli d'une
+    // visite planifiée saisie en texte libre.
+    select: { date: true, status: true, presentedProducts: true, productLinks: { select: { product: { select: { canonicalName: true } } } }, report: true, followUpActions: true, doctorId: true, doctor: { select: { name: true, specialty: true, specialtyRef: { select: { name: true } } } }, delegate: { select: { name: true } } },
   });
   const parDelegue = new Map<string, { visites: number; medecins: Set<string> }>();
   const parMedecin = new Map<string, { visites: number; derniere: string | null; par: string | null }>();
@@ -208,7 +210,7 @@ async function lireVisites(entree: Record<string, unknown>, u: CurrentUser): Pro
     parMedecin: [...parMedecin].map(([medecin, x]) => ({ medecin, visites: x.visites, derniereVisite: x.derniere, par: x.par })),
     visites: vs.slice(0, 80).map((v) => ({
       le: jour(v.date), medecin: v.doctor?.name ?? null, specialite: v.doctor?.specialtyRef?.name ?? v.doctor?.specialty ?? null, delegue: v.delegate?.name ?? null,
-      statut: v.status, produits: v.presentedProducts ?? null, compteRendu: v.report ?? null, suite: v.followUpActions ?? null,
+      statut: v.status, produits: v.productLinks.length ? v.productLinks.map((l) => l.product.canonicalName).join(", ") : (v.presentedProducts ?? null), compteRendu: v.report ?? null, suite: v.followUpActions ?? null,
     })),
     note: "Visites sous la portée de la personne (un délégué : les siennes). Couverture = médecins visibles visités sur la période / médecins visibles.",
   });
