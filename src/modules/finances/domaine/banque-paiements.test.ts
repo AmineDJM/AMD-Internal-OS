@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  etatHistorique, etatQuestion, joursAvantRappel, lireSaisieReglement, lireVueBanque, noteDeReference, phraseRelances,
+  etatHistorique, etatQuestion, joursAvantRappel, lireSaisieReglement, lireVueBanque, noteDeReference, phraseJustification, phraseRelances,
   rappelDu, refusRappelManuel, EVT_QUESTION, EVT_RAPPEL, EVT_REPONSE, EVT_REPONSE_LUE,
 } from "./banque-paiements";
 
@@ -92,5 +92,20 @@ describe("les relances du demandeur, sur la ligne", () => {
     expect(phraseRelances([])).toBeNull();
     expect(phraseRelances([new Date("2026-11-20T09:00:00Z"), new Date("2026-11-23T09:00:00Z")]))
       .toBe("Relancé 2 fois par le demandeur — dernière relance le 23/11/2026");
+  });
+});
+
+describe("le justificatif de la ligne (recette 01/12/2026)", () => {
+  it("la pièce ouverte se nomme par sa nature et son fichier", () => {
+    expect(phraseJustification({ nature: "Facture", nom: "F-0912.pdf" }, { present: true, libelle: "facture — registre Legal" }))
+      .toBe("Facture — F-0912.pdf");
+  });
+  it("justifié en amont SANS fichier (déclaration validée) : on dit ce qui en tient lieu, jamais « sans justificatif »", () => {
+    expect(phraseJustification(null, { present: true, libelle: "déclaration validée — la fiche d'origine elle-même" }))
+      .toBe("Déclaration validée — la fiche d'origine elle-même");
+  });
+  it("« sans justificatif » seulement quand il n'y en a vraiment aucun", () => {
+    expect(phraseJustification(null, { present: false, libelle: "sans justificatif" })).toBe("sans justificatif");
+    expect(phraseJustification(null, null)).toBe("sans justificatif");
   });
 });

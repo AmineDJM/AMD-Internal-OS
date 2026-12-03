@@ -234,4 +234,44 @@ suite("Banque & paiements — défauts et circuit de la question", () => {
     const vue = (await chargerDossiersDesLignes([{ id: ordres.autorise, beneficiary: null }])).get(ordres.autorise)!;
     expect(vue.relances).toBe("Relancé 2 fois par le demandeur — dernière relance le 23/11/2026");
   });
+
+  it("RECETTE 01/12 : la facture rangée EN AMONT (poste Ad & Pro, facture Legal) est le justificatif de la ligne — la sienne, pas celle d'un voisin", async () => {
+    const evt = `${TAG}evt`;
+    const legaux: string[] = [];
+    const facture = async (titre: string, data: { sourceType?: "EVENT"; sourceId?: string; expenseOrderId?: string }) => {
+      const l = (await prisma.legalDocument.create({ data: { title: `${TAG} ${titre}`, kind: "INVOICE", direction: "OUT", companyId: societe, ...data }, select: { id: true } })).id;
+      legaux.push(l);
+      await prisma.document.create({ data: { name: `${TAG}-${titre}.pdf`, entityType: "LEGAL_DOCUMENT", entityId: l, category: "INVOICE", confidentiality: "INTERNAL", uploadedById: demandeurId } });
+      return l;
+    };
+    const ne = async (cle: string, sourceType: "EVENT" | "LEGAL_DOCUMENT" | null, sourceId: string | null) => {
+      ordres[cle] = (await prisma.expenseOrder.create({
+        data: { reference: `${TAG}-${cle}`, label: `${TAG} ${cle}`, amount: 30_000, companyId: societe, status: "PENDING", centralStatus: "APPROVED", requestedById: demandeurId, sourceType, sourceId },
+        select: { id: true },
+      })).id;
+      return ordres[cle];
+    };
+    try {
+      // OD-2026-050 : un poste d'événement, facture déposée sur le poste (rattachée à l'ordre) ; une facture VOISINE (autre
+      // poste du même événement) existe d'abord — c'est la sienne que la ligne ouvre.
+      await facture("facture-voisine", { sourceType: "EVENT", sourceId: evt });
+      const poste = await ne("poste", "EVENT", evt);
+      await facture("facture-poste", { sourceType: "EVENT", sourceId: evt, expenseOrderId: poste });
+      // OD-2026-056 : la facture Legal d'un matériel promotionnel est la SOURCE de l'ordre.
+      const mp = await ne("mp", "LEGAL_DOCUMENT", await facture("facture-mp", {}));
+      // Rien nulle part : là seulement, « sans justificatif ».
+      const rien = await ne("rien", "EVENT", `${TAG}vide`);
+
+      const vues = await chargerDossiersDesLignes([poste, mp, rien].map((id) => ({ id, beneficiary: null, ...(id === mp ? { sourceType: "LEGAL_DOCUMENT", sourceId: legaux[2] } : id === rien ? { sourceType: "EVENT", sourceId: `${TAG}vide` } : { sourceType: "EVENT", sourceId: evt }) })));
+      expect(vues.get(poste)!.justificatif?.nom).toBe(`${TAG}-facture-poste.pdf`);
+      expect(vues.get(poste)!.justification).toBe(`Facture — ${TAG}-facture-poste.pdf`);
+      expect(vues.get(mp)!.justification).toBe(`Facture — ${TAG}-facture-mp.pdf`);
+      expect(vues.get(mp)!.justifieSansFichier).toBeNull();
+      expect(vues.get(rien)!.justification).toBe("sans justificatif");
+      expect(vues.get(rien)!.justificatif).toBeNull();
+    } finally {
+      await retirerDocumentsEtContenu({ where: { entityType: "LEGAL_DOCUMENT", entityId: { in: legaux } } }).catch(() => {});
+      await prisma.legalDocument.deleteMany({ where: { id: { in: legaux } } }).catch(() => {});
+    }
+  });
 });

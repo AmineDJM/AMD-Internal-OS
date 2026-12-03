@@ -1,19 +1,24 @@
 import { prisma } from "@/lib/prisma";
 import { PAYMENT_PIECE_KIND } from "@/lib/labels/finance";
 import {
-  etatQuestion, phraseRelances, EVT_QUESTION, EVT_RAPPEL, EVT_REPONSE, type EtatQuestion,
+  etatQuestion, natureAffichee, phraseJustification, phraseRelances, EVT_QUESTION, EVT_RAPPEL, EVT_REPONSE, type EtatQuestion,
 } from "../../domaine/banque-paiements";
+import { LIBELLE_NATURE_JUSTIFICATIF } from "../../domaine/justificatif";
 import { KINDS_QUESTION } from "../questions-finances";
+import { justificatifsAvecFichier } from "../justificatif";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  * CE QUE MONTRE LE PANNEAU D'UNE LIGNE DE « BANQUE & PAIEMENTS » — le justificatif, le RIB, les échanges.
  *
  * Tout vient du DOSSIER COMPAGNON de l'ordre (ses pièces, son fil) et des pièces jointes à l'ordre lui-même : un seul
- * fil, celui que le demandeur lit sur sa demande. Le RIB est celui de l'annuaire (`CompanyContact.rib`) quand UN seul
+ * fil, celui que le demandeur lit sur sa demande. LE JUSTIFICATIF se lit AUSSI là où le circuit le range (le poste Ad &
+ * Pro, le BC de prise en charge, la facture Legal…), par la lecture de la naissance et du règlement (`lireJustificatifs`) :
+ * une ligne ne dit plus « sans justificatif » d'un ordre que le centre a autorisé pièce en main (recette 01/12/2026).
+ * Le RIB est celui de l'annuaire (`CompanyContact.rib`) quand UN seul
  * contact porte le nom exact du bénéficiaire — deux homonymes, et l'on ne choisit pas à la place des Finances.
  *
- * Chargé pour les lignes de l'onglet ouvert seulement, en cinq lectures quel que soit leur nombre.
+ * Chargé pour les lignes de l'onglet ouvert seulement, en une poignée de lectures quel que soit leur nombre.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 
@@ -43,6 +48,10 @@ export interface DossierDeLigne {
   demandeur: string | null;
   justificatif: PieceVue | null;
   autresPieces: PieceVue[];
+  /** « Facture — F-0912.pdf », « Déclaration validée — la fiche d'origine elle-même », ou « sans justificatif ». */
+  justification: string;
+  /** Justifié en amont SANS fichier à ouvrir (déclaration validée, demande signée…) : la phrase ; sinon `null`. */
+  justifieSansFichier: string | null;
   fil: MessageFil[];
   question: EtatQuestion | null;
   /** « Relancé 2 fois par le demandeur — dernière relance le … », ou rien. */
@@ -60,14 +69,14 @@ const GENRE: Record<string, string> = {
 const KINDS_FIL = [...new Set([...KINDS_QUESTION, "NUDGE", "URGENT"])];
 
 export async function chargerDossiersDesLignes(
-  ordres: readonly { id: string; beneficiary: string | null }[],
+  ordres: readonly { id: string; beneficiary: string | null; sourceType?: string | null; sourceId?: string | null }[],
 ): Promise<Map<string, DossierDeLigne>> {
   const out = new Map<string, DossierDeLigne>();
   if (ordres.length === 0) return out;
   const ids = ordres.map((o) => o.id);
   const beneficiaires = [...new Set(ordres.map((o) => o.beneficiary?.trim()).filter((b): b is string => Boolean(b)))];
 
-  const [dossiers, docsOrdres, contacts, charges] = await Promise.all([
+  const [dossiers, docsOrdres, contacts, charges, amont] = await Promise.all([
     prisma.paymentRequest.findMany({
       where: { expenseOrderId: { in: ids } },
       orderBy: { createdAt: "asc" },
@@ -87,6 +96,8 @@ export async function chargerDossiersDesLignes(
     }),
     // Une échéance de charge fixe porte le RIB du bénéficiaire saisi avec la charge (Informations de la société).
     prisma.echeanceChargeFixe.findMany({ where: { expenseOrderId: { in: ids } }, select: { expenseOrderId: true, charge: { select: { rib: true } } } }),
+    // Le justificatif là où le circuit le range — la même lecture que la naissance de l'ordre et son règlement.
+    justificatifsAvecFichier(ordres.map((o) => ({ id: o.id, sourceType: o.sourceType ?? null, sourceId: o.sourceId ?? null }))),
   ]);
   const ribDeLaCharge = new Map(charges.filter((c) => c.charge.rib).map((c) => [c.expenseOrderId as string, c.charge.rib as string]));
   // Le premier dossier de chaque ordre : celui qu'il a ouvert en naissant.
@@ -121,6 +132,18 @@ export async function chargerDossiersDesLignes(
     for (const doc of docsOrdres.filter((x) => x.entityId === o.id)) {
       pieces.push({ documentId: doc.id, nom: doc.name, mime: doc.mimeType, nature: "Pièce de l'ordre", rang: PRIORITE.length });
     }
+    // LA PIÈCE EN AMONT (le poste, le BC de prise en charge, la facture Legal) : rangée selon sa nature, juste APRÈS une
+    // pièce de même nature déposée au dossier (jointe pour ce paiement-ci) — et jamais deux fois le même fichier.
+    const j = amont.get(o.id);
+    const fichierAmont = j?.fichier ?? null;
+    if (j && fichierAmont && !pieces.some((p) => p.documentId === fichierAmont.documentId)) {
+      const r = j.nature ? PRIORITE.indexOf(j.nature) : -1;
+      pieces.push({
+        documentId: fichierAmont.documentId, nom: fichierAmont.nom, mime: fichierAmont.mime,
+        nature: j.nature ? natureAffichee(LIBELLE_NATURE_JUSTIFICATIF[j.nature]) : "Pièce",
+        rang: (r >= 0 ? r : PRIORITE.indexOf("PROOF")) + 0.5,
+      });
+    }
     const triees = [...pieces].sort((a, b) => a.rang - b.rang);
     const principal = triees[0] ?? null;
     const sesEvents = d ? events.filter((e) => e.requestId === d.id) : [];
@@ -132,6 +155,8 @@ export async function chargerDossiersDesLignes(
       demandeur: d ? noms.get(d.requesterId) ?? null : null,
       justificatif: principal ? { documentId: principal.documentId, nom: principal.nom, mime: principal.mime, nature: principal.nature } : null,
       autresPieces: triees.slice(1).map((p) => ({ documentId: p.documentId, nom: p.nom, mime: p.mime, nature: p.nature })),
+      justification: phraseJustification(principal, j),
+      justifieSansFichier: !principal && j?.present ? phraseJustification(null, j) : null,
       fil: sesEvents.filter((e) => e.kind !== "REPONSE_LUE").slice(-30).map((e) => ({
         id: e.id, auteur: e.actorId ? noms.get(e.actorId) ?? "Utilisateur" : "Rappel automatique", at: e.at.toISOString(),
         genre: GENRE[e.kind] ?? e.kind, message: e.message, deFinances: Boolean(d && e.actorId && e.actorId !== d.requesterId) || e.kind === EVT_RAPPEL,

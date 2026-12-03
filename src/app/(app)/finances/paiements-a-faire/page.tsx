@@ -121,7 +121,10 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
   const libelleBudget = new Map(budgets.map((b) => [b.id, b.label]));
   const comptes: CompteChoice[] = tresorerie.comptes.map((c) => ({ id: c.id, nom: c.nom, solde: c.solde, jourAncrage: c.jourAncrage }));
 
-  const sansPanneau: DossierDeLigne = { dossierId: null, dossierRef: null, demandeur: null, justificatif: null, autresPieces: [], fil: [], question: null, relances: null, rib: null };
+  const sansPanneau: DossierDeLigne = {
+    dossierId: null, dossierRef: null, demandeur: null, justificatif: null, autresPieces: [], justification: "sans justificatif",
+    justifieSansFichier: null, fil: [], question: null, relances: null, rib: null,
+  };
   const toLigne = (o: (typeof orders)[number]): LigneBanque => {
     const p = panneaux.get(o.id) ?? sansPanneau;
     const etat = settlementState(o, now);
@@ -151,7 +154,9 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
       id: o.id, reference: o.reference,
       beneficiaire: o.beneficiary?.trim() || o.label,
       objet: [o.label, posteDeLOrdre(o.category, o.sourceType)].filter(Boolean).join(" · "),
-      justification: p.justificatif ? `${p.justificatif.nature} — ${p.justificatif.nom}` : "sans justificatif",
+      // LA MÊME LECTURE QUE LE CENTRE ET LE RÈGLEMENT (recette 01/12/2026) : la pièce là où le circuit la range (poste, BC
+      // de prise en charge, facture Legal…) — « sans justificatif » seulement quand il n'y en a vraiment aucune.
+      justification: p.justification,
       budget,
       montant: toNumber(o.amount), status: o.status,
       echeance, echeanceFixe: fixe && etat === "UNPAID" && ouvert,
@@ -170,7 +175,10 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
       compteParDefautId: compteParDefaut(tousLesComptes, o.companyId),
       bv: nature ? { nature: LIBELLE_NATURE_BV[nature], quittanceJointe: avecQuittance.has(o.id) } : null,
       dossierHref: dossiers.get(o.id) ?? null,
-      panneau: { dossierId: p.dossierId, demandeur: p.demandeur, justificatif: p.justificatif, autresPieces: p.autresPieces, fil: p.fil, rib: p.rib },
+      panneau: {
+        dossierId: p.dossierId, demandeur: p.demandeur, justificatif: p.justificatif, autresPieces: p.autresPieces,
+        justifieSansFichier: p.justifieSansFichier, fil: p.fil, rib: p.rib,
+      },
     };
   };
 
