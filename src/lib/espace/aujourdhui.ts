@@ -1,6 +1,6 @@
 import { joursCivilsDepuis } from "@/lib/calendar-tz";
 import { CHEMIN_AGENCES, LIBELLE_AGENCES } from "@/lib/chemins/ad-pro";
-import { estModuleVisite, MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { estModuleVisite, MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════

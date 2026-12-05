@@ -1,14 +1,14 @@
 /**
  * OPS VAGUE 4b — ANNUAIRE MÉDICAL, seconde famille : annuaires nommés, leurs colonnes propres,
- * le déplacement de praticiens d'un annuaire à l'autre, les accès désignés et les plans de tournée.
+ * le déplacement de praticiens d'un annuaire à l'autre, les accès désignés. (Les « plans » hebdomadaires du délégué —
+ * `MedicalDelegatePlan`, sans écran, doublon trompeur du vrai plan de tournée — ont été retirés le 03/12/2026, lot 3.)
  */
 import { prisma } from "./erp";
 import { createMedicalDirectory, updateMedicalDirectory, deleteMedicalDirectory, moveDoctorsToDirectory, setDirectoryAccess, createDirectoryColumn, updateDirectoryColumn, deleteDirectoryColumn } from "@/lib/actions/medical-directory-crud-actions";
-import { createDelegatePlan, updateDelegatePlan, deleteDelegatePlan, duplicateDelegatePlan } from "@/lib/actions/delegate-plan-actions";
 import type { OpImpl, OpProposalDraft } from "../../types";
 import { opStr } from "../../types";
-import { runFd, runFd2, fieldsOf, resolveOne, isoDate } from "../../helpers";
-import { day, resolvePerson, resolveDoctor } from "./commun";
+import { runFd, runFd2, fieldsOf, resolveOne } from "../../helpers";
+import { resolvePerson, resolveDoctor } from "./commun";
 
 const resolveDirectory = (raw: string) =>
   resolveOne(raw, "l'annuaire (champ « directory »)",
@@ -34,26 +34,6 @@ async function resolveDirectoryColumn(directoryRaw: string, columnRaw: string) {
     return { error: `Plusieurs colonnes correspondent à « ${columnRaw} » : ${found.map((c) => c.label).join(", ")}. Précisez.` };
   }
   return { id: found[0].id, label: found[0].label, directoryName: dir.name };
-}
-
-interface PlanHit { id: string; label: string }
-
-async function resolvePlan(raw: string, dateRaw: string): Promise<PlanHit | { error: string }> {
-  const date = isoDate(dateRaw);
-  const person = raw ? await resolvePerson(raw, "le délégué (champ « person »)") : null;
-  if (person && "error" in person) return person;
-  const rows = await prisma.medicalDelegatePlan.findMany({
-    where: {
-      ...(person ? { delegateId: person.id } : {}),
-      ...(date ? { weekStart: { gte: new Date(`${date}T00:00:00Z`), lt: new Date(new Date(`${date}T00:00:00Z`).getTime() + 86_400_000) } } : {}),
-    },
-    select: { id: true, weekStart: true, region: true, delegate: { select: { name: true } } },
-    orderBy: { weekStart: "desc" }, take: 6,
-  });
-  const label = (p: (typeof rows)[number]) => `${day(p.weekStart)} — ${p.delegate?.name ?? "sans délégué"}${p.region ? ` (${p.region})` : ""}`;
-  if (rows.length === 0) return { error: `Aucun plan de tournée${person ? ` pour ${person.name}` : ""}${date ? ` au ${date}` : ""}.` };
-  if (rows.length > 1) return { error: `Plusieurs plans correspondent : ${rows.map(label).join(" ; ")} — préciser la date de début (champ « date ») et/ou le délégué.` };
-  return { id: rows[0].id, label: label(rows[0]) };
 }
 
 export const MEDICAL_ANNUAIRES_OPS_IMPL: Record<string, OpImpl> = {
@@ -260,105 +240,5 @@ export const MEDICAL_ANNUAIRES_OPS_IMPL: Record<string, OpImpl> = {
       if (!r.ok) return { ok: false, error: r.error ?? "Le réglage de l'accès a été refusé." };
       return { ok: true, message: r.message, revalidate: ["/medical"] };
     },
-  },
-
-  create_plan: {
-    async propose(input): Promise<OpProposalDraft | { error: string }> {
-      const weekStart = isoDate(opStr(input, "date"));
-      if (!weekStart) return { error: "Précisez la date de début de période (champ « date », AAAA-MM-JJ)." };
-      let delegateId: string | null = null; let delegateName: string | null = null;
-      if (opStr(input, "person")) {
-        const delegate = await resolvePerson(opStr(input, "person"), "le délégué (champ « person »)");
-        if ("error" in delegate) return delegate;
-        delegateId = delegate.id; delegateName = delegate.name;
-      }
-      return {
-        title: `Plan de tournée${delegateName ? ` — ${delegateName}` : ""} (début ${weekStart})`,
-        fields: fieldsOf([
-          ["Délégué", delegateName ?? "moi-même"],
-          ["Début de période", weekStart],
-          ["Région", opStr(input, "region") || null],
-          ["Produit cible", opStr(input, "products") || null],
-          ["Visites cibles", opStr(input, "quantity") || null],
-          ["Médecins clés cibles", opStr(input, "keyTargets") || null],
-        ]),
-        args: {
-          weekStart, delegateId, region: opStr(input, "region") || null,
-          productTarget: opStr(input, "products") || null,
-          visitsTarget: opStr(input, "quantity") || null,
-          keyDoctorsTarget: opStr(input, "keyTargets") || null,
-          managerComment: opStr(input, "notes") || null,
-        },
-        successMessage: `Plan de tournée créé (début ${weekStart}).`,
-        link: "/medical", revalidate: ["/medical"],
-      };
-    },
-    execute: (args) => runFd(createDelegatePlan, args, "La création du plan a été refusée.", { revalidate: ["/medical"] }),
-  },
-
-  update_plan: {
-    async propose(input): Promise<OpProposalDraft | { error: string }> {
-      const plan = await resolvePlan(opStr(input, "person"), opStr(input, "date"));
-      if ("error" in plan) return plan;
-      const p = await prisma.medicalDelegatePlan.findUnique({ where: { id: plan.id } });
-      if (!p) return { error: "Plan introuvable." };
-      // FUSION : l'action REMPLACE région / produit / cibles (absentes → 0) — tout est rejoué.
-      const changes: string[] = [];
-      const region = opStr(input, "region") ? (changes.push("région"), opStr(input, "region")) : p.region;
-      const productTarget = opStr(input, "products") ? (changes.push("produit cible"), opStr(input, "products")) : p.productTarget;
-      const visitsTarget = opStr(input, "quantity") ? (changes.push("visites cibles"), opStr(input, "quantity")) : String(p.visitsTarget);
-      const keyDoctorsTarget = opStr(input, "keyTargets") ? (changes.push("médecins clés"), opStr(input, "keyTargets")) : String(p.keyDoctorsTarget);
-      const achievedVisits = opStr(input, "achieved") ? (changes.push("visites réalisées"), opStr(input, "achieved")) : null;
-      const managerComment = opStr(input, "notes") ? (changes.push("commentaire manager"), opStr(input, "notes")) : p.managerComment;
-      if (changes.length === 0) return { error: "Rien à changer : donnez region, products, quantity (visites cibles), keyTargets, achieved ou notes." };
-      return {
-        title: `Modifier le plan ${plan.label}`,
-        fields: [
-          { label: "Plan", value: plan.label },
-          { label: "Modifications", value: changes.join(" · ") },
-          { label: "Le reste", value: "rejoué à l'identique" },
-        ],
-        args: { id: plan.id, region, productTarget, visitsTarget, keyDoctorsTarget, achievedVisits, managerComment },
-        successMessage: `Plan ${plan.label} mis à jour (${changes.join(", ")}).`,
-        revalidate: ["/medical"],
-      };
-    },
-    execute: (args) => runFd(updateDelegatePlan, args, "La modification du plan a été refusée.", { revalidate: ["/medical"] }),
-  },
-
-  delete_plan: {
-    async propose(input): Promise<OpProposalDraft | { error: string }> {
-      const plan = await resolvePlan(opStr(input, "person"), opStr(input, "date"));
-      if ("error" in plan) return plan;
-      return {
-        title: `Supprimer le plan ${plan.label}`,
-        fields: [{ label: "Plan", value: plan.label }],
-        warnings: ["Suppression définitive du plan de tournée (propriétaire ou manager)."],
-        args: { id: plan.id },
-        successMessage: `Plan ${plan.label} supprimé.`,
-        revalidate: ["/medical"],
-      };
-    },
-    execute: (args) => runFd(deleteDelegatePlan, args, "La suppression du plan a été refusée.", { revalidate: ["/medical"] }),
-  },
-
-  duplicate_plan: {
-    async propose(input): Promise<OpProposalDraft | { error: string }> {
-      const plan = await resolvePlan(opStr(input, "person"), opStr(input, "date"));
-      if ("error" in plan) return plan;
-      const newStart = isoDate(opStr(input, "newDate"));
-      return {
-        title: `Dupliquer le plan ${plan.label}`,
-        fields: [
-          { label: "Plan source", value: plan.label },
-          { label: "Nouvelle période", value: newStart ?? "le mois suivant (défaut)" },
-        ],
-        warnings: ["Région, cibles et produit sont repris — l'avancement repart à zéro."],
-        args: { id: plan.id, weekStart: newStart },
-        successMessage: `Plan dupliqué${newStart ? ` (début ${newStart})` : " sur le mois suivant"}.`,
-        revalidate: ["/medical"],
-      };
-    },
-    execute: (args) => runFd(duplicateDelegatePlan, args, "La duplication du plan a été refusée.", { revalidate: ["/medical"] }),
   },
 };

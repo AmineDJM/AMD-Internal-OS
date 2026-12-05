@@ -230,3 +230,29 @@ export function diagnostiquerDetectionPv(f: FaitsDetectionPv, maintenant: Date):
 export function phraseBandeauSuperviseur(e: Extract<EtatDetectionPv, { disponible: false }>): string {
   return `Détection IA indisponible : ${e.raison}. Les possibles cas de pharmacovigilance ne sont pas relevés : lisez chaque compte rendu.`;
 }
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ * CE QU'UN RAPPORT EXIGE — produits et messages (lot 3 du plan CRM & délégués, 03/12/2026 : la visite hors plan les
+ * exige désormais comme la visite planifiée, décision du Super Admin).
+ *
+ * Un rapport NEUF — la première fois qu'une visite planifiée est rapportée, ou une visite hors plan créée — exige au
+ * moins un produit et un message : sans eux, ni l'effort par produit ni l'efficacité d'un message ne se mesurent.
+ * Une CORRECTION n'exige jamais plus que la création (§118.166) : une visite enregistrée sans produit ou sans message
+ * (une visite hors plan d'avant le 03/12/2026) se corrige sans les inventer. Le serveur juge ; le formulaire de
+ * « Ma journée » lit la MÊME règle et les MÊMES phrases, pour qu'un brouillon gardé hors ligne ne soit pas refusé au
+ * retour du réseau, quand il est trop tard pour le compléter.
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ */
+export const REFUS_SANS_PRODUIT = "Choisissez le ou les produits discutés avec le médecin — sans eux, l'effort par produit ne se mesure pas.";
+export const REFUS_SANS_MESSAGE = "Choisissez le ou les messages de la Direction Marketing que vous avez portés — c'est ce qui rend leur efficacité mesurable.";
+
+export function exigencesDuRapport(v: { neuf: boolean; produitsDejaLa: number; messagesDejaLa: number }): { produits: boolean; messages: boolean } {
+  return { produits: v.neuf || v.produitsDejaLa > 0, messages: v.neuf || v.messagesDejaLa > 0 };
+}
+
+/** Ce qui manque à un rapport, dans l'ordre où le serveur le refuse — ou rien. */
+export function manqueAuRapport(choix: { produits: number; messages: number }, exige: { produits: boolean; messages: boolean }): string | null {
+  if (exige.produits && choix.produits === 0) return REFUS_SANS_PRODUIT;
+  if (exige.messages && choix.messages === 0) return REFUS_SANS_MESSAGE;
+  return null;
+}

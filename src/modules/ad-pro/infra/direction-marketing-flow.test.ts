@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, hasGlobalView, userCan, type SessionUser } from "@/lib/rbac";
 import { platformScope } from "@/lib/company";
-import { peutEcrireMessagesPromo } from "@/lib/sfe/tournee";
+import { peutEcrireMessagesPromo } from "@/modules/visite-medicale/partage";
 import { peutEcrireMessagesCockpit } from "@/lib/marketing-cockpit/acces";
 import { DEFAULT_APP_SETTINGS } from "@/lib/settings";
 import { getActionCenter } from "@/lib/queries/action-center";

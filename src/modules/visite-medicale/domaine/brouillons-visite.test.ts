@@ -3,7 +3,7 @@ import {
   aEnvoyer, apresEnvoi, champsDuFormulaire, CLE_BROUILLONS_VISITE, lireBrouillons, nouveauBrouillon, phraseAttente, rangerBrouillon,
 } from "./brouillons-visite";
 import { cleParPersonne } from "@/lib/vue-exacte-ui";
-import { estModuleVisite, MODULE_AUDIT_VISITE, MODULES_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { estModuleVisite, MODULE_AUDIT_VISITE, MODULES_AUDIT_VISITE } from "./module-visite";
 
 /**
  * LE RAPPORT DE VISITE SANS RÉSEAU (11/2026) — la file locale : ce qui part, ce qui attend, ce que le serveur refuse,

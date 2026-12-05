@@ -2,7 +2,7 @@ import type { MedicalSector } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { sansBloquer } from "@/lib/journal";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * CRÉER UN PROFIL DE MÉDECIN DEPUIS UNE PRISE EN CHARGE — l'écrivain unique.

@@ -8,7 +8,7 @@ import { lienOrdreAPayer } from "@/lib/chemins/finances";
 import { lienCibleEnveloppe, ancreCategorieBudget } from "@/lib/chemins/budgets";
 import { DETECTEURS_PLUS } from "./risks-plus";
 import { categoriesGouvernees, consommationIntegree, contextesDesCategories } from "@/lib/queries/budget-integration";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * Adventum Brain — moteur Risk Radar. **Lecture seule, calculé à la volée** (aucune

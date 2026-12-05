@@ -16,12 +16,12 @@ import { attendreBloques, poserBarriere } from "@/lib/actions/internes/bancs-con
 import { getAccess, hasGlobalView, userCan, type SessionUser } from "@/lib/rbac";
 import {
   deciderPlanTournee, demanderRevisionPlanTournee, escaladerPlanTournee, planifierVisites, soumettrePlanTournee,
-} from "@/lib/actions/tour-plan-actions";
-import { direVisiteNonTenue, rapporterVisite } from "@/lib/actions/tour-visit-actions";
+} from "@/modules/visite-medicale/actions-plan-tournee";
+import { direVisiteNonTenue, rapporterVisite } from "@/modules/visite-medicale/actions-visites";
 import { deleteVisit, updateVisit } from "@/lib/actions/medical-actions";
 import { getActionCenter } from "@/lib/queries/action-center";
-import { loadEmploiDuTemps, loadPlanTournee } from "@/lib/queries/tour-schedule";
-import { periodeDe } from "@/lib/sfe/tournee";
+import { loadEmploiDuTemps, loadPlanTournee } from "@/modules/visite-medicale/api";
+import { periodeDe } from "@/modules/visite-medicale/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════

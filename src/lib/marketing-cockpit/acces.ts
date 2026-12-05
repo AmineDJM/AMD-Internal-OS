@@ -1,5 +1,5 @@
 import { userCan, type SessionUser } from "@/lib/rbac";
-import { peutEcrireMessagesPromo } from "@/lib/sfe/tournee";
+import { peutEcrireMessagesPromo } from "@/modules/visite-medicale/partage";
 
 /**
  * QUI VOIT QUOI DANS LE MARKETING COCKPIT — des règles nommées, lues par l'onglet (`nav-tabs.ts`), la page et les

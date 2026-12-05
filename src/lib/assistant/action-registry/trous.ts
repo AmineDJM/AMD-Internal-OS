@@ -265,9 +265,8 @@ export function classerTrous(): void {
     "sales-planning-actions:saveRepProfile", "sales-planning-actions:deleteRepProfile",
     "sales-planning-actions:saveAssignment", "sales-planning-actions:deleteAssignment",
     "sales-planning-actions:carryForwardAssignments", "logistics-actions:createLogistics",
-    "logistics-actions:updateLogisticsStatus", "delegate-plan-actions:createDelegatePlan",
-    "delegate-plan-actions:updateDelegatePlan", "delegate-plan-actions:deleteDelegatePlan",
-    "delegate-plan-actions:duplicateDelegatePlan", "product-catalog-actions:linkProductToDossier",
+    "logistics-actions:updateLogisticsStatus",
+    "product-catalog-actions:linkProductToDossier",
     "product-catalog-actions:unlinkProductFromDossier",
   ]);
   G("stocks hôpitaux (états, instantanés, demandes)", [

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireModule } from "@/lib/session";
 import { userCan } from "@/lib/rbac";
-import { aiguillerVisite } from "@/lib/queries/aiguillage-visite";
+import { aiguillerVisite } from "@/modules/visite-medicale/api";
 import { chargerPageStock } from "@/lib/queries/promo-stock";
 import { CHEMIN_STOCK_PROMO, type VueStockPromo } from "@/lib/chemins/stock-promo";
 import { PageHeader } from "@/components/shared/page-header";

@@ -5,7 +5,7 @@ import {
 import { arriveeALaMarche } from "@/lib/approval-chain";
 import { depuisEtapeValidation, instantDeReprise } from "@/lib/validations/decision";
 import { depuisLisible, joursCivilsDepuis } from "@/lib/calendar-tz";
-import { clausePlansADecider } from "@/lib/sfe/tournee";
+import { clausePlansADecider } from "@/modules/visite-medicale/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════

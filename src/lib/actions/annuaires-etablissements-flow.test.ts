@@ -26,7 +26,7 @@ import {
 } from "@/lib/actions/medical-directory-actions";
 import { chargerFeuillePraticiens, chargerEtablissements } from "@/lib/queries/annuaires";
 import { createSector, updateSector, saveRepProfile } from "@/lib/actions/sales-planning-actions";
-import { loadPanelPlanifiable } from "@/lib/queries/tour-schedule";
+import { loadPanelPlanifiable } from "@/modules/visite-medicale/api";
 
 let dbOk = false;
 try { await prisma.$queryRaw`SELECT 1`; dbOk = true; } catch { dbOk = false; }

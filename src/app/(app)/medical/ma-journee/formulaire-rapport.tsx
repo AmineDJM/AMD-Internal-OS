@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { InfoBulle } from "@/components/ui/info-bulle";
 import type { StockPourVisite } from "@/lib/queries/promo-remises";
+import { manqueAuRapport } from "@/modules/visite-medicale/partage";
 import { BlocMaterielRemis, type RemisesInitiales } from "./materiel-remis";
 
 /** Le service du décideur, l'an annoncé et les produits classés, avec ce qui est déjà saisi. */
@@ -139,8 +140,21 @@ export function FormulaireRapport({
 
   const premierCoche = produits.find((p) => coches.has(p.productId))?.productId ?? null;
 
+  // CE QUI MANQUE, DIT AVANT D'ENREGISTRER (lot 3, 03/12/2026) : la phrase même du serveur. Sans réseau, le rapport part
+  // en brouillon et n'atteint le serveur qu'au retour — un refus arriverait alors trop tard pour le compléter.
+  const [manque, setManque] = React.useState<string | null>(null);
+  const envoyer = async (fd: FormData) => {
+    const m = manqueAuRapport(
+      { produits: fd.getAll("productId").length, messages: fd.getAll("messageId").length },
+      { produits: produitObligatoire, messages: messageObligatoire },
+    );
+    setManque(m);
+    if (m) return;
+    await action(fd);
+  };
+
   return (
-    <form className="space-y-4" action={action}>
+    <form className="space-y-4" action={envoyer}>
       {entete}
 
       {/* ── 1. LES PRODUITS DE SA GAMME ─────────────────────────────────────── */}
@@ -313,7 +327,7 @@ export function FormulaireRapport({
         </Link>
       )}
 
-      {err && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{err}</p>}
+      {(manque ?? err) && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{manque ?? err}</p>}
       <div className={BARRE_ACTIONS}>
         <Button type="button" variant="outline" className="h-12 flex-1 sm:h-10 sm:flex-none" onClick={onCancel} disabled={busy}>Annuler</Button>
         <Button type="submit" className="h-12 min-w-0 flex-[2] sm:h-10 sm:flex-none" disabled={busy}>

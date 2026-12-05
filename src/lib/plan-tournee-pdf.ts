@@ -1,6 +1,6 @@
 import PDFDocument from "pdfkit";
-import { pagesDuPlan, resumeDuPlan, type VisitePdf } from "@/lib/sfe/plan-pdf";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { pagesDuPlan, resumeDuPlan, type VisitePdf } from "@/modules/visite-medicale/partage";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════

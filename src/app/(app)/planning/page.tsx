@@ -12,15 +12,15 @@ import {
 import { peutAdministrerLeCoaching } from "@/lib/coaching/acces";
 import { viewsAllReports } from "@/lib/queries/field-reports";
 import { CHEMIN_RAPPORTS_TERRAIN, lienCasPvKam, lienRapportsDeDelegue } from "@/lib/chemins/rapports-terrain";
-import { chargerEquipeTerrain, chargerRapportARelire, lignesDeLEquipe } from "@/lib/queries/equipe-terrain";
+import { chargerEquipeTerrain, chargerRapportARelire, lignesDeLEquipe } from "@/modules/visite-medicale/api";
 import { autresActions, lignesARelire, type EntreeFile } from "@/lib/force-de-vente/file-actions";
 import { InfoBulle } from "@/components/ui/info-bulle";
 import { LettreBadge } from "@/app/(app)/segmentation/lettre-badge";
 import { EnteteFdv, lireParametres, lienFdv } from "./entete";
 import { RangeeLien, PanneauAdresse, BoutonEcrire, LienAction } from "./pilotage-client";
 import { BandeauDetectionPv, FileActionsEquipe, RapportEnRelecture, TableauEquipe } from "./mon-equipe";
-import { etatDetectionPv } from "@/lib/visite-pv-ia";
-import { phraseBandeauSuperviseur } from "@/lib/sfe/rapport-visite";
+import { etatDetectionPv } from "@/modules/visite-medicale/api";
+import { phraseBandeauSuperviseur } from "@/modules/visite-medicale/partage";
 
 export const dynamic = "force-dynamic";
 

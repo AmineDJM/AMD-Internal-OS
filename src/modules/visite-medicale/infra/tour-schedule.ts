@@ -5,16 +5,16 @@ import {
   avancementTournee, echeanceDeSoumission, etatVisite, fenetreDeVue, fenetreRapport, periodeDe,
   retardDeSoumission, retraitInterditApresRevision,
   type AvancementTournee, type EtatVisite, type RetardDeSoumission, type StatutPlan, type VueTournee,
-} from "@/lib/sfe/tournee";
-import { lireReglageTournee } from "@/lib/sfe/tournee-reglage";
-import { planDejaValide } from "@/lib/sfe/grille-tournee";
-import { diagnosticPanelVide, type CausePanelVide } from "@/lib/sfe/panel-diagnostic";
+} from "@/modules/visite-medicale/partage";
+import { lireReglageTournee } from "./tournee-reglage";
+import { planDejaValide } from "@/modules/visite-medicale/partage";
+import { diagnosticPanelVide, type CausePanelVide } from "@/modules/visite-medicale/partage";
 import { remisesDesVisites, type RemisesDeVisite } from "@/lib/queries/promo-remises";
 import { getSfeConfig } from "@/lib/sfe";
 import { lettresDesPraticiens } from "@/lib/segmentation/lettres-service";
 import { requisDuPraticien } from "@/lib/segmentation/lettre-requise";
 import type { Lettre } from "@/lib/segmentation/regles";
-import type { LectureDuCompteRendu } from "@/lib/sfe/compte-rendu-envoye";
+import type { LectureDuCompteRendu } from "@/modules/visite-medicale/partage";
 import { besoinsAEcrire, type BesoinAEcrire } from "@/lib/besoins-services/service";
 
 /**

@@ -13,14 +13,14 @@ import { visibleTabs } from "@/lib/nav-tabs";
 import { MEDICAL_TABS } from "@/lib/labels";
 import { Badge } from "@/components/ui/badge";
 import { InfoBulle } from "@/components/ui/info-bulle";
-import { clePaire, diagnostiquerPanelVide, loadPanelPlanifiable, loadPlanTournee, loadVisitesDuPlan } from "@/lib/queries/tour-schedule";
+import { clePaire, diagnostiquerPanelVide, loadPanelPlanifiable, loadPlanTournee, loadVisitesDuPlan } from "@/modules/visite-medicale/api";
 import { stockPourVisite, type StockPourVisite } from "@/lib/queries/promo-remises";
-import { jourIso } from "@/lib/sfe/grille-tournee";
+import { jourIso } from "@/modules/visite-medicale/partage";
 import {
   GRANULARITE_LABELS, STATUT_PLAN_LABELS, aResoumettre, accesAuPlan, clausePlansADecider, estJourOuvrePourTournee, gestesPossibles, periodeSuivante,
   retardDeSoumission, type StatutPlan,
-} from "@/lib/sfe/tournee";
-import { lireReglageTournee } from "@/lib/sfe/tournee-reglage";
+} from "@/modules/visite-medicale/partage";
+import { lireReglageTournee } from "@/modules/visite-medicale/api";
 import { isManagerOfUser } from "@/lib/departments";
 import { canEditRep } from "@/lib/sfe";
 import { OuvrirPlan } from "./ouvrir-plan";

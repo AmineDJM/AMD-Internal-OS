@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getManagerOfUser } from "@/lib/departments";
-import { reviseurDuPlan } from "@/lib/sfe/tournee";
+import { reviseurDuPlan } from "@/modules/visite-medicale/partage";
 
 /**
  * L'ÉQUIPE D'UN DÉLÉGUÉ, LUE UNE FOIS — le superviseur de sa Business Unit et son N+1 d'organigramme : les deux

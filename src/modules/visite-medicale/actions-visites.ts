@@ -1,6 +1,7 @@
 "use server";
 
 import { CHEMIN_STOCK_PROMO } from "@/lib/chemins/stock-promo";
+import { REFUS_SANS_MESSAGE, REFUS_SANS_PRODUIT, exigencesDuRapport } from "@/modules/visite-medicale/partage";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
 import { userCan, hasGlobalView } from "@/lib/rbac";
@@ -9,8 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser } from "@/lib/notify";
 import { fdStr, fdDate, type ActionResult } from "@/lib/actions/types";
-import { fenetreRapport, refusVisiteHorsDelai } from "@/lib/sfe/tournee";
-import { produitsDeLaBu, refusProduitsHorsBu } from "@/lib/sfe/produits-bu";
+import { fenetreRapport, refusVisiteHorsDelai } from "@/modules/visite-medicale/partage";
+import { produitsDeLaBu, refusProduitsHorsBu } from "@/modules/visite-medicale/api";
 import { sousVerrous } from "@/lib/promo/stock-ecriture";
 import { lirePotentielDuRapport } from "@/lib/segmentation/potentiel-rapport";
 import { lireBesoinsDuRapport } from "@/lib/besoins-services/regles";
@@ -18,7 +19,7 @@ import { ecrireBesoinsDuRapport } from "@/lib/besoins-services/service";
 import {
   dejaDansLaVisite, ecrireRemises, lireMaterielRemis, motifDeRemise, phraseMateriel, RefusRemise, toucheLeStock, verrousDuRapport,
 } from "@/lib/promo/remises-visite";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * LE RAPPORT TERRAIN D'UNE VISITE PLANIFIÉE, la visite IMPRÉVUE, et celle que la Direction
@@ -113,21 +114,18 @@ export async function rapporterVisite(formData: FormData): Promise<ActionResult>
     return { ok: false, error: "Dictez ou écrivez le compte rendu : une visite rapportée sans un mot est une case cochée, pas un compte rendu." };
   }
 
-  // CORRIGER N'EXIGE JAMAIS PLUS QUE CE QUE LA CRÉATION A EXIGÉ (§118.166). Une visite imprévue
-  // naît sans produit ni message obligatoire (une rencontre de couloir n'a pas d'ordre de mission),
-  // et la saisie rapide de « Ma journée » n'en demande pas : les exiger à la CORRECTION rendrait ces
-  // visites incorrigibles — corriger une quantité remise forcerait à inventer un message. Un rapport
-  // fait AVEC ses produits et ses messages, lui, les garde obligatoires.
-  const imprevue = visite.origin === "UNPLANNED";
-  const dejaRapportee = visite.status === "COMPLETED";
-  const exigeProduits = !imprevue && !(dejaRapportee && visite._count.productLinks === 0);
-  const exigeMessages = !imprevue && !(dejaRapportee && visite._count.messageLinks === 0);
+  // CORRIGER N'EXIGE JAMAIS PLUS QUE CE QUE LA CRÉATION A EXIGÉ (§118.166) — `exigencesDuRapport`. Un premier rapport
+  // exige produits et messages ; une correction, seulement ceux que la visite portait déjà : une visite hors plan
+  // enregistrée sans eux (avant le 03/12/2026, quand elle ne les exigeait pas) reste corrigible sans les inventer.
+  const exige = exigencesDuRapport({
+    neuf: visite.status !== "COMPLETED",
+    produitsDejaLa: visite._count.productLinks,
+    messagesDejaLa: visite._count.messageLinks,
+  });
 
   // ── LES PRODUITS — ceux de SA BU, et rien d'autre ─────────────────────────────────────────
   const productIds = [...new Set(formData.getAll("productId").map(String).filter(Boolean))];
-  if (productIds.length === 0 && exigeProduits) {
-    return { ok: false, error: "Choisissez le ou les produits discutés avec le médecin — sans eux, l'effort par produit ne se mesure pas." };
-  }
+  if (productIds.length === 0 && exige.produits) return { ok: false, error: REFUS_SANS_PRODUIT };
   const gamme = await produitsDeLaBu(visite.delegateId ?? user.id);
   const horsBu = productIds.filter((id) => !gamme.admis.has(id));
   if (horsBu.length > 0) {
@@ -137,9 +135,7 @@ export async function rapporterVisite(formData: FormData): Promise<ActionResult>
 
   // ── LES MESSAGES PRÉ-DÉFINIS ──────────────────────────────────────────────────────────────
   const messageIds = [...new Set(formData.getAll("messageId").map(String).filter(Boolean))];
-  if (messageIds.length === 0 && exigeMessages) {
-    return { ok: false, error: "Choisissez le ou les messages de la Direction Marketing que vous avez portés — c'est ce qui rend leur efficacité mesurable." };
-  }
+  if (messageIds.length === 0 && exige.messages) return { ok: false, error: REFUS_SANS_MESSAGE };
   const messages = messageIds.length
     ? await prisma.promoMessage.findMany({ where: { id: { in: messageIds }, isActive: true }, select: { id: true } })
     : [];
@@ -175,7 +171,6 @@ export async function rapporterVisite(formData: FormData): Promise<ActionResult>
           followUpActions: fdStr(formData, "followUpActions"),
           // Le texte hérité reste renseigné pour les écrans qui le lisent encore ; la VÉRITÉ
           // exploitable est dans les liens.
-          presentedProducts: produits.map((p) => p.canonicalName).join(", ") || null,
           updatedById: user.id,
           // UN COMPTE RENDU RÉÉCRIT SE RELIT (Visite médicale 11/2026) : la lecture de l'IA et la relecture du superviseur
           // portaient sur l'ancien texte. La tâche de fond `terrain.pv-visites` le reprend ; rien ne part d'ici.
@@ -259,9 +254,9 @@ export async function rapporterVisite(formData: FormData): Promise<ActionResult>
  * UNE VISITE IMPRÉVUE — « en sortant de l'hôpital il rencontre un médecin ».
  *
  * Elle ne descend d'AUCUN plan (`tourPlanId` nul, `origin: UNPLANNED`) : c'est exactement ce qui
- * l'empêche de gonfler le dénominateur de « visitées / planifiées ». Le message est FACULTATIF
- * ici — la demande le dit, et c'est cohérent : une rencontre de couloir n'a pas d'ordre de
- * mission.
+ * l'empêche de gonfler le dénominateur de « visitées / planifiées ». Produits et message y sont
+ * EXIGÉS comme pour une visite planifiée (décision du Super Admin du 03/12/2026 — ils étaient
+ * facultatifs avant) : sans eux, l'effort par produit et l'efficacité d'un message ne se mesurent pas.
  *
  * Elle est créée DÉJÀ RAPPORTÉE : le geste est « je viens de voir quelqu'un », pas « je prévois
  * de le voir ». La créer en attente ferait une visite grise que personne ne pense à rapporter.
@@ -289,16 +284,20 @@ export async function ajouterVisiteImprevue(formData: FormData): Promise<ActionR
   if (!contenu) return { ok: false, error: "Dictez ou écrivez le compte rendu de cette rencontre." };
   const transcription = fdStr(formData, "transcript");
 
+  // PRODUITS ET MESSAGE EXIGÉS, comme pour une visite planifiée (lot 3 du plan CRM & délégués, décision du Super Admin
+  // du 03/12/2026) : une visite hors plan est un rapport NEUF. Le formulaire de « Ma journée » lit la même règle.
+  const exige = exigencesDuRapport({ neuf: true, produitsDejaLa: 0, messagesDejaLa: 0 });
   const productIds = [...new Set(formData.getAll("productId").map(String).filter(Boolean))];
+  if (productIds.length === 0 && exige.produits) return { ok: false, error: REFUS_SANS_PRODUIT };
   const gamme = await produitsDeLaBu(user.id);
   const horsBu = productIds.filter((id) => !gamme.admis.has(id));
   if (horsBu.length > 0) return { ok: false, error: refusProduitsHorsBu(horsBu.length, gamme, "vous") };
   const produits = productIds.length
     ? await prisma.product.findMany({ where: { id: { in: productIds } }, select: { id: true, canonicalName: true } })
     : [];
-  // LE MESSAGE EST FACULTATIF sur une visite imprévue (la demande le dit) — mais s'il est donné,
-  // il est VÉRIFIÉ : un identifiant inconnu partirait en violation de clé étrangère.
+  // Les messages donnés sont VÉRIFIÉS : un identifiant inconnu partirait en violation de clé étrangère.
   const messageIds = [...new Set(formData.getAll("messageId").map(String).filter(Boolean))];
+  if (messageIds.length === 0 && exige.messages) return { ok: false, error: REFUS_SANS_MESSAGE };
   const messages = messageIds.length
     ? await prisma.promoMessage.findMany({ where: { id: { in: messageIds }, isActive: true }, select: { id: true } })
     : [];
@@ -322,7 +321,6 @@ export async function ajouterVisiteImprevue(formData: FormData): Promise<ActionR
           // « Objections du médecin » : le même champ que le rapport d'une visite planifiée (`rapporterVisite`).
           doctorFeedback: fdStr(formData, "doctorFeedback"),
           followUpActions: fdStr(formData, "followUpActions"),
-          presentedProducts: produits.map((p) => p.canonicalName).join(", ") || null,
           createdById: user.id, updatedById: user.id,
         },
         select: { id: true },

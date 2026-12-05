@@ -13,10 +13,10 @@ import {
   bloquantsDeSoumission, echeanceDeSoumission, escaladeDuPlan, estGranularite,
   estJourOuvrePourTournee, gestesPossibles, limiteResoumission, periodeDe, retraitInterditApresRevision, reviseurDuPlan,
   type Granularite, type StatutPlan, accesAuPlan,
-} from "@/lib/sfe/tournee";
-import { lireReglageTournee } from "@/lib/sfe/tournee-reglage";
-import { loadPanelPlanifiable } from "@/lib/queries/tour-schedule";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+} from "@/modules/visite-medicale/partage";
+import { lireReglageTournee } from "@/modules/visite-medicale/api";
+import { loadPanelPlanifiable } from "@/modules/visite-medicale/api";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * LE PLAN DE TOURNÉE — écriture, soumission, escalade, décision.

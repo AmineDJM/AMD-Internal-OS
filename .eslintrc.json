@@ -293,6 +293,34 @@
               "@/lib/actions/assistant-ia-consommation-actions"
             ],
             "message": "Ce fichier a déménagé dans src/modules/assistant-ia/ (phase B du lot J0, décision 0013) : importer la porte du module (/api, /partage, /actions ou /actions-consommation ; un écran depuis src/app/ : /ecrans/<écran>). L'ancien chemin n'est qu'une adresse de réexpédition (tsconfig.json) pour les autres branches."
+          },
+          {
+            "group": [
+              "@/lib/actions/relecture-visite-actions",
+              "@/lib/actions/tour-plan-actions",
+              "@/lib/actions/tour-visit-actions",
+              "@/lib/actions/visite-medicale-actions",
+              "@/lib/actions/visite-pv-ecart-actions",
+              "@/lib/medical/module-visite",
+              "@/lib/queries/aiguillage-visite",
+              "@/lib/queries/equipe-delegue",
+              "@/lib/queries/equipe-terrain",
+              "@/lib/queries/journee-delegue",
+              "@/lib/queries/tour-schedule",
+              "@/lib/sfe/aiguillage-visite",
+              "@/lib/sfe/brouillons-visite",
+              "@/lib/sfe/compte-rendu-envoye",
+              "@/lib/sfe/grille-tournee",
+              "@/lib/sfe/journee-visite",
+              "@/lib/sfe/panel-diagnostic",
+              "@/lib/sfe/plan-pdf",
+              "@/lib/sfe/produits-bu",
+              "@/lib/sfe/rapport-visite",
+              "@/lib/sfe/tournee",
+              "@/lib/sfe/tournee-reglage",
+              "@/lib/visite-pv-ia"
+            ],
+            "message": "Ce fichier a déménagé dans src/modules/visite-medicale/ (lot 4 du plan CRM & délégués) : importer la porte du module (/api, /partage ou /actions-<cas>). L'ancien chemin n'est qu'une adresse de réexpédition (tsconfig.json) pour les autres branches."
           }
         ]
       }
@@ -601,6 +629,34 @@
                   "@/lib/actions/assistant-ia-consommation-actions"
                 ],
                 "message": "Ce fichier a déménagé dans src/modules/assistant-ia/ (phase B du lot J0, décision 0013) : importer la porte du module (/api, /partage, /actions ou /actions-consommation ; un écran depuis src/app/ : /ecrans/<écran>). L'ancien chemin n'est qu'une adresse de réexpédition (tsconfig.json) pour les autres branches."
+              },
+              {
+                "group": [
+                  "@/lib/actions/relecture-visite-actions",
+                  "@/lib/actions/tour-plan-actions",
+                  "@/lib/actions/tour-visit-actions",
+                  "@/lib/actions/visite-medicale-actions",
+                  "@/lib/actions/visite-pv-ecart-actions",
+                  "@/lib/medical/module-visite",
+                  "@/lib/queries/aiguillage-visite",
+                  "@/lib/queries/equipe-delegue",
+                  "@/lib/queries/equipe-terrain",
+                  "@/lib/queries/journee-delegue",
+                  "@/lib/queries/tour-schedule",
+                  "@/lib/sfe/aiguillage-visite",
+                  "@/lib/sfe/brouillons-visite",
+                  "@/lib/sfe/compte-rendu-envoye",
+                  "@/lib/sfe/grille-tournee",
+                  "@/lib/sfe/journee-visite",
+                  "@/lib/sfe/panel-diagnostic",
+                  "@/lib/sfe/plan-pdf",
+                  "@/lib/sfe/produits-bu",
+                  "@/lib/sfe/rapport-visite",
+                  "@/lib/sfe/tournee",
+                  "@/lib/sfe/tournee-reglage",
+                  "@/lib/visite-pv-ia"
+                ],
+                "message": "Ce fichier a déménagé dans src/modules/visite-medicale/ (lot 4 du plan CRM & délégués) : importer la porte du module (/api, /partage ou /actions-<cas>). L'ancien chemin n'est qu'une adresse de réexpédition (tsconfig.json) pour les autres branches."
               }
             ]
           }
@@ -785,6 +841,34 @@
                   "@/components/shared/third-party-involve"
                 ],
                 "message": "Ce fichier a déménagé dans src/modules/ad-pro : importer la porte du module (/api, /partage, /actions-<cas> ; un écran depuis src/app/ : /ecrans/<écran> ; les pièces liées : @/components/pieces/*). L'ancien chemin n'est qu'une adresse de réexpédition (tsconfig.json) pour les autres branches."
+              },
+              {
+                "group": [
+                  "@/lib/actions/relecture-visite-actions",
+                  "@/lib/actions/tour-plan-actions",
+                  "@/lib/actions/tour-visit-actions",
+                  "@/lib/actions/visite-medicale-actions",
+                  "@/lib/actions/visite-pv-ecart-actions",
+                  "@/lib/medical/module-visite",
+                  "@/lib/queries/aiguillage-visite",
+                  "@/lib/queries/equipe-delegue",
+                  "@/lib/queries/equipe-terrain",
+                  "@/lib/queries/journee-delegue",
+                  "@/lib/queries/tour-schedule",
+                  "@/lib/sfe/aiguillage-visite",
+                  "@/lib/sfe/brouillons-visite",
+                  "@/lib/sfe/compte-rendu-envoye",
+                  "@/lib/sfe/grille-tournee",
+                  "@/lib/sfe/journee-visite",
+                  "@/lib/sfe/panel-diagnostic",
+                  "@/lib/sfe/plan-pdf",
+                  "@/lib/sfe/produits-bu",
+                  "@/lib/sfe/rapport-visite",
+                  "@/lib/sfe/tournee",
+                  "@/lib/sfe/tournee-reglage",
+                  "@/lib/visite-pv-ia"
+                ],
+                "message": "Ce fichier a déménagé dans src/modules/visite-medicale/ (lot 4 du plan CRM & délégués) : importer la porte du module (/api, /partage ou /actions-<cas>). L'ancien chemin n'est qu'une adresse de réexpédition (tsconfig.json) pour les autres branches."
               }
             ]
           }
@@ -949,6 +1033,34 @@
                   "@/components/shared/third-party-involve"
                 ],
                 "message": "Ce fichier a déménagé dans src/modules/ad-pro : importer la porte du module (/api, /partage, /actions-<cas> ; un écran depuis src/app/ : /ecrans/<écran> ; les pièces liées : @/components/pieces/*). L'ancien chemin n'est qu'une adresse de réexpédition (tsconfig.json) pour les autres branches."
+              },
+              {
+                "group": [
+                  "@/lib/actions/relecture-visite-actions",
+                  "@/lib/actions/tour-plan-actions",
+                  "@/lib/actions/tour-visit-actions",
+                  "@/lib/actions/visite-medicale-actions",
+                  "@/lib/actions/visite-pv-ecart-actions",
+                  "@/lib/medical/module-visite",
+                  "@/lib/queries/aiguillage-visite",
+                  "@/lib/queries/equipe-delegue",
+                  "@/lib/queries/equipe-terrain",
+                  "@/lib/queries/journee-delegue",
+                  "@/lib/queries/tour-schedule",
+                  "@/lib/sfe/aiguillage-visite",
+                  "@/lib/sfe/brouillons-visite",
+                  "@/lib/sfe/compte-rendu-envoye",
+                  "@/lib/sfe/grille-tournee",
+                  "@/lib/sfe/journee-visite",
+                  "@/lib/sfe/panel-diagnostic",
+                  "@/lib/sfe/plan-pdf",
+                  "@/lib/sfe/produits-bu",
+                  "@/lib/sfe/rapport-visite",
+                  "@/lib/sfe/tournee",
+                  "@/lib/sfe/tournee-reglage",
+                  "@/lib/visite-pv-ia"
+                ],
+                "message": "Ce fichier a déménagé dans src/modules/visite-medicale/ (lot 4 du plan CRM & délégués) : importer la porte du module (/api, /partage ou /actions-<cas>). L'ancien chemin n'est qu'une adresse de réexpédition (tsconfig.json) pour les autres branches."
               }
             ]
           }

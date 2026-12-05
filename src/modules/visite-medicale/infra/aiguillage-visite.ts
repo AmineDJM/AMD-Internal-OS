@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { clausePanelDuKam, userCan, type SessionUser } from "@/lib/rbac";
-import { cheminDeDestination, destinationVisite, type Destination, type FaitsAiguillage } from "@/lib/sfe/aiguillage-visite";
+import { cheminDeDestination, destinationVisite, type Destination, type FaitsAiguillage } from "@/modules/visite-medicale/partage";
 
 /**
  * LES FAITS DE L'AIGUILLAGE « VISITE MÉDICALE » — lus ici, jugés par le module pur

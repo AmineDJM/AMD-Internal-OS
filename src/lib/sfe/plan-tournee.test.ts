@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { REFUS_SANS_MESSAGE } from "@/modules/visite-medicale/partage";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
@@ -15,13 +16,13 @@ import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
 import {
   ouvrirPlanTournee, planifierVisites, soumettrePlanTournee, deciderPlanTournee, escaladerPlanTournee,
-} from "@/lib/actions/tour-plan-actions";
-import { rapporterVisite, ajouterVisiteImprevue, commanderVisite } from "@/lib/actions/tour-visit-actions";
+} from "@/modules/visite-medicale/actions-plan-tournee";
+import { rapporterVisite, ajouterVisiteImprevue, commanderVisite } from "@/modules/visite-medicale/actions-visites";
 import { createPromoMessage } from "@/lib/actions/promo-message-actions";
 import { saveTourPlanningSettings } from "@/lib/actions/sales-planning-actions";
-import { loadEmploiDuTemps, loadPanelPlanifiable, loadPlanTournee, loadTourneeDirection } from "@/lib/queries/tour-schedule";
-import { avancementTournee, echeanceDeSoumission, periodeSuivante } from "@/lib/sfe/tournee";
-import { lireReglageTournee } from "@/lib/sfe/tournee-reglage";
+import { loadEmploiDuTemps, loadPanelPlanifiable, loadPlanTournee, loadTourneeDirection } from "@/modules/visite-medicale/api";
+import { avancementTournee, echeanceDeSoumission, periodeSuivante } from "@/modules/visite-medicale/partage";
+import { lireReglageTournee } from "@/modules/visite-medicale/api";
 
 let dbOk = false;
 try { await prisma.$queryRaw`SELECT 1`; dbOk = true; } catch { dbOk = false; }
@@ -407,8 +408,9 @@ suite("Plan de tournée — écran, validation, rapport, dénominateur", () => {
     expect(relu.status).toBe("COMPLETED");
     expect(relu.productLinks.length).toBe(1);
     expect(relu.messageLinks.length).toBe(1);
-    // Le texte hérité reste renseigné pour les écrans qui le lisent encore.
-    expect(relu.presentedProducts).toContain(TAG);
+    // Le texte hérité n'est plus recopié (lot 3, 03/12/2026) : les produits d'une visite faite sont ses LIENS, que
+    // l'assistant lit désormais — le texte ne reste que pour une visite planifiée saisie en texte libre.
+    expect(relu.presentedProducts).toBeNull();
   });
 
   it("un produit HORS de sa gamme est refusé", async () => {
@@ -440,10 +442,13 @@ suite("Plan de tournée — écran, validation, rapport, dénominateur", () => {
     expect((await prisma.medicalVisit.findUniqueOrThrow({ where: { id: v.id } })).status).toBe("PLANNED");
   });
 
-  it("une visite IMPRÉVUE est hors plan, rapportée d'emblée, message FACULTATIF", async () => {
+  it("une visite IMPRÉVUE est hors plan, rapportée d'emblée — produit et message EXIGÉS comme au plan (03/12/2026)", async () => {
     ACTEUR = await acteur(kamId, "MEDICAL_DELEGATE");
+    // Le message était facultatif ici jusqu'au 03/12/2026 (lot 3, décision du Super Admin) : il ne l'est plus.
+    const sansMessage = await ajouterVisiteImprevue(fd({ doctorId: doc2, report: "Croisé en sortant.", productId: [produitId] }));
+    expect(sansMessage.ok === false ? sansMessage.error : "").toBe(REFUS_SANS_MESSAGE);
     const r = await ajouterVisiteImprevue(fd({
-      doctorId: doc2, report: "Croisé en sortant, veut de la doc.", productId: [produitId],
+      doctorId: doc2, report: "Croisé en sortant, veut de la doc.", productId: [produitId], messageId: [messageId],
     }));
     expect(r.ok, r.ok === false ? r.error : "").toBe(true);
     const v = await prisma.medicalVisit.findUniqueOrThrow({ where: { id: r.ok === true ? r.id! : "" } });

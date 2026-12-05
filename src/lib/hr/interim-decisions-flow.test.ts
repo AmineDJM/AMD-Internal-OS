@@ -13,7 +13,7 @@ import { activeStandInsFor, auNomDeQui } from "@/lib/hr/stand-in-resolve";
 import { decideLeave } from "@/modules/rh/actions";
 import { decideTraining } from "@/lib/actions/training-actions";
 import { decideApproval } from "@/lib/actions/admin-request-actions";
-import { deciderPlanTournee } from "@/lib/actions/tour-plan-actions";
+import { deciderPlanTournee } from "@/modules/visite-medicale/actions-plan-tournee";
 import { decideValidation } from "@/lib/actions/validation-actions";
 import { getLeavesToDecide } from "@/modules/rh/api";
 import { getPendingValidations } from "@/lib/queries/validations";
@@ -246,7 +246,7 @@ suite("l'intérimaire tranche ce qui attend l'absent — et jamais sa propre dem
     expect(readFileSync("src/modules/rh/infra/leave-core.ts", "utf8")).toMatch(/auNomDeQui\(user\.id\)/);
     expect(readFileSync("src/lib/actions/training-actions.ts", "utf8")).toMatch(/auNomDeQui\(user\.id\)/);
     expect(readFileSync("src/app/(app)/formations/page.tsx", "utf8")).toMatch(/auNomDeQui\(user\.id\)/);
-    expect(readFileSync("src/lib/actions/tour-plan-actions.ts", "utf8").match(/agitPour: await standInForUserIds\(user\.id\)/g)?.length).toBe(2);
+    expect(readFileSync("src/modules/visite-medicale/actions-plan-tournee.ts", "utf8").match(/agitPour: await standInForUserIds\(user\.id\)/g)?.length).toBe(2);
     expect(readFileSync("src/app/(app)/medical/plan-de-tournee/page.tsx", "utf8")).toMatch(/agitPour,/);
   });
 });

@@ -40,6 +40,60 @@ import { CARTE, SOCLE_METIER } from "./carte";
 
 /** Les imports d'un module vers `src/lib/` hors socle, connus et nommés. Ne peut que rétrécir. */
 const DETTE_HERITEE: Record<string, string[]> = {
+  "visite-medicale": [
+    // LOT 4 DU PLAN CRM & DÉLÉGUÉS (12/2026) — ce que le module lit encore dans src/lib/, par famille.
+    // Règles PURES restées dans src/lib/ parce que d'autres métiers les lisent : les familles de la voix du terrain
+    // (`lib/voix-terrain/pur`, lues aussi par les rapports vocaux) et le calendrier de la journée de la force de vente
+    // (`lib/sfe-day`). Cible : un module `force-de-vente` le jour où le périmètre sfe migre.
+    "src/modules/visite-medicale/domaine/rapport-visite.ts → src/lib/voix-terrain/pur",
+    "src/modules/visite-medicale/domaine/tournee.ts → src/lib/sfe-day",
+    // LE PÉRIMÈTRE DE LA FORCE DE VENTE (`lib/sfe` : qui voit quels délégués ; le pilotage, la file d'actions) et
+    // l'organigramme (`departments`, `hr/stand-in-resolve`) — transverses à la force de vente et aux RH : cibles = un module
+    // `force-de-vente`, et `rh`.
+    "src/modules/visite-medicale/actions-panel-vide.ts → src/lib/departments",
+    "src/modules/visite-medicale/actions-plan-tournee.ts → src/lib/departments",
+    "src/modules/visite-medicale/actions-plan-tournee.ts → src/lib/hr/stand-in-resolve",
+    "src/modules/visite-medicale/actions-plan-tournee.ts → src/lib/sfe",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/sfe",
+    "src/modules/visite-medicale/infra/equipe-delegue.ts → src/lib/departments",
+    "src/modules/visite-medicale/infra/equipe-terrain.ts → src/lib/force-de-vente/file-actions",
+    "src/modules/visite-medicale/infra/equipe-terrain.ts → src/lib/queries/force-de-vente",
+    "src/modules/visite-medicale/infra/equipe-terrain.ts → src/lib/sfe",
+    "src/modules/visite-medicale/infra/tour-schedule.ts → src/lib/sfe",
+    // LES NOTIFICATIONS ET LES DROITS (`notify`, `notifications/admission`, `entity-access`, l'accès aux cas de
+    // pharmacovigilance) — socle à terme, et le module pharmacovigilance quand il naîtra.
+    "src/modules/visite-medicale/actions-panel-vide.ts → src/lib/notifications/admission",
+    "src/modules/visite-medicale/actions-panel-vide.ts → src/lib/notify",
+    "src/modules/visite-medicale/actions-plan-tournee.ts → src/lib/notify",
+    "src/modules/visite-medicale/actions-pv-ecart.ts → src/lib/notify",
+    "src/modules/visite-medicale/actions-relecture.ts → src/lib/notify",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/entity-access",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/notify",
+    "src/modules/visite-medicale/infra/equipe-terrain.ts → src/lib/pharmacovigilance/acces",
+    "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/notify",
+    // CE QU'UNE VISITE TOUCHE AILLEURS : le matériel remis et le stock du délégué (`promo/`, `queries/promo-remises`), la
+    // segmentation du praticien (`segmentation/`), le besoin annuel du service (`besoins-services/`). Cibles : leurs
+    // modules quand ils naîtront.
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/besoins-services/regles",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/besoins-services/service",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/promo/remises-visite",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/promo/stock-ecriture",
+    "src/modules/visite-medicale/actions-visites.ts → src/lib/segmentation/potentiel-rapport",
+    "src/modules/visite-medicale/infra/journee-delegue.ts → src/lib/queries/promo-remises",
+    "src/modules/visite-medicale/infra/tour-schedule.ts → src/lib/besoins-services/service",
+    "src/modules/visite-medicale/infra/tour-schedule.ts → src/lib/queries/promo-remises",
+    "src/modules/visite-medicale/infra/tour-schedule.ts → src/lib/segmentation/lettre-requise",
+    "src/modules/visite-medicale/infra/tour-schedule.ts → src/lib/segmentation/lettres-service",
+    "src/modules/visite-medicale/infra/tour-schedule.ts → src/lib/segmentation/regles",
+    // LA PLATEFORME IA ET LES TÂCHES DE FOND (`ai`, `ai-settings`, la passerelle `models/`, `comms/untrusted`,
+    // `taches-de-fond/executer`) — la lecture des comptes rendus passe par la passerelle unique : socle IA à terme.
+    "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/ai",
+    "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/ai-settings",
+    "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/comms/untrusted",
+    "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/models/contract",
+    "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/models/gateway",
+    "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/taches-de-fond/executer",
+  ],
   "ad-pro": [
     // LE PARCOURS AGENCE (15/11/2026) — mêmes cibles que les autres gestes de poste : les bons de commande (cible
     // `@/modules/bons-de-commande/api`), les notifications et les pièces (socle à terme), et la SIGNATURE EN LIGNE, transverse

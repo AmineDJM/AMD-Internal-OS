@@ -23,7 +23,7 @@ import {
 import { lireReglagesPv, viseursPourLeCasPv } from "@/lib/pharmacovigilance/reglages";
 import { informerDgCasGravePv } from "@/lib/pharmacovigilance/alertes";
 import { sansBloquer } from "@/lib/journal";
-import { encadrantDuDelegue } from "@/lib/queries/equipe-delegue";
+import { encadrantDuDelegue } from "@/modules/visite-medicale/api";
 
 /**
  * PHARMACOVIGILANCE — actions serveur (Direction, 06/10 ; déclaration à l'autorité, Super Admin 24/11/2026).

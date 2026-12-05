@@ -40,6 +40,12 @@ import { join } from "node:path";
 export const ACTIONS_DES_MODULES: Readonly<Record<string, string | readonly string[]>> = {
   // D2 (décision 0057) : la console « Accès par base ».
   "acces-bases-actions": "src/modules/acces-bases/actions.ts",
+  // LOT 4 DU PLAN CRM & DÉLÉGUÉS (12/2026) : la visite médicale — chaque fichier garde sa clé historique.
+  "relecture-visite-actions": "src/modules/visite-medicale/actions-relecture.ts",
+  "tour-plan-actions": "src/modules/visite-medicale/actions-plan-tournee.ts",
+  "tour-visit-actions": "src/modules/visite-medicale/actions-visites.ts",
+  "visite-medicale-actions": "src/modules/visite-medicale/actions-panel-vide.ts",
+  "visite-pv-ecart-actions": "src/modules/visite-medicale/actions-pv-ecart.ts",
   "ad-pro-centre-actions": "src/modules/ad-pro/actions-centre.ts",
   "ad-pro-conseil-actions": "src/modules/ad-pro/actions-conseil.ts",
   "ad-pro-discussion-actions": "src/modules/ad-pro/actions-discussion.ts",

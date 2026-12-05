@@ -10,7 +10,7 @@
 import type { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { buDepartmentName, buDepartmentCode } from "@/lib/sfe/bu-department";
-import { GRANULARITES, GRANULARITE_LABELS, JOURS_AVANT_ECHEANCE_MAX } from "@/lib/sfe/tournee";
+import { GRANULARITES, GRANULARITE_LABELS, JOURS_AVANT_ECHEANCE_MAX } from "@/modules/visite-medicale/partage";
 import { anyRoleFilter } from "@/lib/rbac";
 import { ROLES_QUI_TRANCHENT } from "@/lib/personnes/referents-gamme";
 

@@ -3,7 +3,7 @@ import { featureEnabled } from "@/lib/features";
 import { peutVoirArgentCockpit, peutVoirMarcheCockpit } from "@/lib/marketing-cockpit/acces";
 import type { NavTab } from "@/lib/labels";
 import type { ModuleTab } from "@/components/shared/module-tabs";
-import { aiguillerVisite } from "@/lib/queries/aiguillage-visite";
+import { aiguillerVisite } from "@/modules/visite-medicale/api";
 
 /**
  * Onglets réellement visibles pour une personne : droits RBAC **et** stade de version.

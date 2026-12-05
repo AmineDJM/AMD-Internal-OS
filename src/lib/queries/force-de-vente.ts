@@ -3,7 +3,7 @@ import { anyRoleFilter } from "@/lib/rbac";
 import { chargerLiensAdPro } from "@/modules/ad-pro/api";
 import { getSfeConfig, type RepScope } from "@/lib/sfe";
 import { panelsDesKams, kamsQuiCouvrent } from "@/lib/queries/panel-kam";
-import { loadTourneeDirection } from "@/lib/queries/tour-schedule";
+import { loadTourneeDirection } from "@/modules/visite-medicale/api";
 import { chargerSegmentations, indexerLettres, type SegmentationBu } from "@/lib/segmentation/lettres-service";
 import { requisDuPraticien } from "@/lib/segmentation/lettre-requise";
 import { grilleDuSecteur, type Lettre, type Statut } from "@/lib/segmentation/regles";

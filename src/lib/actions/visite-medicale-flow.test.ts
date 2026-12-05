@@ -12,15 +12,15 @@ vi.mock("@/lib/session", () => ({
 import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
-import { prevenirSuperviseurPanelVide } from "@/lib/actions/visite-medicale-actions";
+import { prevenirSuperviseurPanelVide } from "@/modules/visite-medicale/actions-panel-vide";
 import { envoyerVisite } from "@/app/(app)/medical/ma-journee/envoi-visite";
-import { aiguillerVisite } from "@/lib/queries/aiguillage-visite";
-import { loadJourneeDuDelegue } from "@/lib/queries/tour-schedule";
+import { aiguillerVisite } from "@/modules/visite-medicale/api";
+import { loadJourneeDuDelegue } from "@/modules/visite-medicale/api";
 import { loadMyFieldDay } from "@/lib/queries/my-field-day";
-import { dernieresVisites, planDuJour } from "@/lib/queries/journee-delegue";
-import { fusionnerJournee, jourLocal, prochaineVisite } from "@/lib/sfe/journee-visite";
-import { periodeDe } from "@/lib/sfe/tournee";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { dernieresVisites, planDuJour } from "@/modules/visite-medicale/api";
+import { fusionnerJournee, jourLocal, prochaineVisite } from "@/modules/visite-medicale/partage";
+import { periodeDe } from "@/modules/visite-medicale/partage";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -142,8 +142,8 @@ suite("Visite médicale — aiguillage, liste du jour, une seule porte par visit
     const [derniere] = await dernieresVisites(u.kam!, [doc1]);
     expect(derniere).toMatchObject({ visitId: prevue.id, produits: [`${TAG}Nivolex`], messages: [`${TAG}Message 1`], suite: "Apporter l'étude" });
 
-    // Un autre médecin : une visite HORS PLAN, créée, hors du plan
-    const h = await envoyerVisite("HORS_PLAN", fd({ doctorId: doc2, report: "Rencontré au CHU." }));
+    // Un autre médecin : une visite HORS PLAN, créée, hors du plan — avec produit et message, exigés depuis le 03/12/2026
+    const h = await envoyerVisite("HORS_PLAN", fd({ doctorId: doc2, productId: produit, messageId: message, report: "Rencontré au CHU." }));
     expect(h.ok, h.ok ? "" : h.error).toBe(true);
     expect(await prisma.medicalVisit.findMany({ where: { doctorId: doc2 }, select: { origin: true, tourPlanId: true, status: true } }))
       .toEqual([{ origin: "UNPLANNED", tourPlanId: null, status: "COMPLETED" }]);

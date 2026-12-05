@@ -9,7 +9,7 @@ import { getAppSettings } from "@/lib/settings";
 import type { Module, SessionUser } from "@/lib/rbac";
 import { recruitmentScope } from "@/lib/recruitment/access";
 import { canDecideStep, CONTRACT_LABEL, type RecruitmentContract, type RecruitmentStage } from "@/lib/recruitment/request-flow";
-import { STATUT_PLAN_LABELS, clausePlansADecider, type StatutPlan } from "@/lib/sfe/tournee";
+import { STATUT_PLAN_LABELS, clausePlansADecider, type StatutPlan } from "@/modules/visite-medicale/partage";
 import { lienDeLigne, type LienDeLigne } from "@/lib/queries/lien-ouvrable";
 import { lienFormation } from "@/lib/chemins/formations";
 import { MARCHE_N1_MISSIONS } from "@/lib/queries/missions";

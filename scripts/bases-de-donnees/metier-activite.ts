@@ -323,7 +323,6 @@ export const BASES_ACTIVITE: BaseDef[] = [
       MedicalVisitProduct: "Produit présenté en visite",
       MedicalVisitMessage: "Message promotionnel délivré en visite",
       MedicalVisitSupportNumerique: "Support numérique utilisé en visite",
-      MedicalDelegatePlan: "Plan de visite d'un délégué",
       FieldReport: "Rapport terrain",
       FieldReportAttachment: "Pièce d'un rapport terrain",
       BusinessUnitSpecialty: "Spécialité ciblée par une business unit",

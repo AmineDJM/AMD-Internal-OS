@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { cn, initials } from "@/lib/utils";
 import type { LigneDelegue } from "@/lib/queries/force-de-vente";
-import type { chargerRapportARelire } from "@/lib/queries/equipe-terrain";
+import type { chargerRapportARelire } from "@/modules/visite-medicale/api";
 import { ETAT_PLAN_LABELS, type EtatPlan } from "@/lib/force-de-vente/calculs";
 import type { ActionEquipe } from "@/lib/force-de-vente/file-actions";
-import { LIBELLE_PV, appelleUnHumain, estNiveauPv } from "@/lib/sfe/rapport-visite";
+import { LIBELLE_PV, appelleUnHumain, estNiveauPv } from "@/modules/visite-medicale/partage";
 import { lienCasPvKam } from "@/lib/chemins/rapports-terrain";
 import { RangeeLien } from "./pilotage-client";
 import { RelectureForm } from "./relecture-form";

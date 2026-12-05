@@ -1540,7 +1540,6 @@ model User {
   jobPostingsUpdated      JobPosting[]                     @relation("JobPostingEditor")
   blogArticlesCreated     BlogArticle[]                    @relation("BlogArticleAuthor")
   blogArticlesUpdated     BlogArticle[]                    @relation("BlogArticleEditor")
-  delegatePlans           MedicalDelegatePlan[]
   bdOpportunities         BusinessDevelopmentOpportunity[]
   bdProjects              BdProject[]                      @relation("BdProjectOwner")
   budgetLines             BudgetLine[]
@@ -5940,27 +5939,6 @@ model MedicalVisitSupportNumerique {
 
   @@id([visitId, itemId])
   @@index([itemId])
-}
-
-model MedicalDelegatePlan {
-  id               String   @id @default(cuid())
-  delegateId       String?
-  delegate         User?    @relation(fields: [delegateId], references: [id])
-  weekStart        DateTime
-  region           String?
-  visitsTarget     Int      @default(0)
-  keyDoctorsTarget Int      @default(0)
-  productTarget    String?
-  achievedVisits   Int      @default(0)
-  managerComment   String?
-
-  createdById String?
-  updatedById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  @@index([delegateId])
-  @@index([weekStart])
 }
 
 // ───────────────────────────── Business development ─────────────────────────────

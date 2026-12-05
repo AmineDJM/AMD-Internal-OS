@@ -1,7 +1,7 @@
 // ⚠️  FICHIER GÉNÉRÉ — ne pas éditer à la main. Voir `npm run actions:contrat`.
 //
 // Chaque entrée est un spécificateur LITTÉRAL : l'empaqueteur les voit tous, et rien n'est
-// chargé avant l'appel. `executer.test.ts` résout les 1426 actions et échoue en
+// chargé avant l'appel. `executer.test.ts` résout les 1422 actions et échoue en
 // nommant celle qui a disparu — c'est le contrôle d'appelant que le compilateur ne fait pas ici.
 
 /** Les exports des morceaux d'une clé découpée, réunis (exports nommés et objet `default` de l'interop CommonJS). */
@@ -90,7 +90,6 @@ export const MODULES_ACTIONS: Readonly<Record<string, () => Promise<Record<strin
   "consulting-actions": () => import("./consulting-actions") as unknown as Promise<Record<string, unknown>>,
   "custom-field-actions": () => import("./custom-field-actions") as unknown as Promise<Record<string, unknown>>,
   "database-admin-actions": () => import("./database-admin-actions") as unknown as Promise<Record<string, unknown>>,
-  "delegate-plan-actions": () => import("./delegate-plan-actions") as unknown as Promise<Record<string, unknown>>,
   "demande-stocks-actions": () => import("./demande-stocks-actions") as unknown as Promise<Record<string, unknown>>,
   "depart-salarie-actions": () => import("@/modules/rh/actions-depart") as unknown as Promise<Record<string, unknown>>,
   "department-actions": () => import("./department-actions") as unknown as Promise<Record<string, unknown>>,
@@ -210,7 +209,7 @@ export const MODULES_ACTIONS: Readonly<Record<string, () => Promise<Record<strin
   "regulatory-timeline-actions": () => import("./regulatory-timeline-actions") as unknown as Promise<Record<string, unknown>>,
   "regulatory-validite-actions": () => import("./regulatory-validite-actions") as unknown as Promise<Record<string, unknown>>,
   "relance-paiement-actions": () => import("@/modules/finances/actions-relances") as unknown as Promise<Record<string, unknown>>,
-  "relecture-visite-actions": () => import("./relecture-visite-actions") as unknown as Promise<Record<string, unknown>>,
+  "relecture-visite-actions": () => import("@/modules/visite-medicale/actions-relecture") as unknown as Promise<Record<string, unknown>>,
   "reminder-actions": () => import("./reminder-actions") as unknown as Promise<Record<string, unknown>>,
   "repartition-couts-actions": () => import("./repartition-couts-actions") as unknown as Promise<Record<string, unknown>>,
   "reservation-fiche-actions": () => import("./reservation-fiche-actions") as unknown as Promise<Record<string, unknown>>,
@@ -232,12 +231,12 @@ export const MODULES_ACTIONS: Readonly<Record<string, () => Promise<Record<strin
   "support-actions": () => import("./support-actions") as unknown as Promise<Record<string, unknown>>,
   "task-actions": () => import("./task-actions") as unknown as Promise<Record<string, unknown>>,
   "test-center-actions": () => import("./test-center-actions") as unknown as Promise<Record<string, unknown>>,
-  "tour-plan-actions": () => import("./tour-plan-actions") as unknown as Promise<Record<string, unknown>>,
-  "tour-visit-actions": () => import("./tour-visit-actions") as unknown as Promise<Record<string, unknown>>,
+  "tour-plan-actions": () => import("@/modules/visite-medicale/actions-plan-tournee") as unknown as Promise<Record<string, unknown>>,
+  "tour-visit-actions": () => import("@/modules/visite-medicale/actions-visites") as unknown as Promise<Record<string, unknown>>,
   "training-actions": () => import("./training-actions") as unknown as Promise<Record<string, unknown>>,
   "validation-actions": () => import("./validation-actions") as unknown as Promise<Record<string, unknown>>,
   "ventes-pch-actions": () => import("./ventes-pch-actions") as unknown as Promise<Record<string, unknown>>,
-  "visite-medicale-actions": () => import("./visite-medicale-actions") as unknown as Promise<Record<string, unknown>>,
-  "visite-pv-ecart-actions": () => import("./visite-pv-ecart-actions") as unknown as Promise<Record<string, unknown>>,
+  "visite-medicale-actions": () => import("@/modules/visite-medicale/actions-panel-vide") as unknown as Promise<Record<string, unknown>>,
+  "visite-pv-ecart-actions": () => import("@/modules/visite-medicale/actions-pv-ecart") as unknown as Promise<Record<string, unknown>>,
   "workflow-actions": () => import("./workflow-actions") as unknown as Promise<Record<string, unknown>>,
 };

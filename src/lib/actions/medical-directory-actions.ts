@@ -28,7 +28,7 @@ import {
 } from "@/lib/medical/directory-mapping";
 import type { ActionResult } from "@/lib/actions/types";
 import { relierALaPersonne } from "@/modules/referentiels/api";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * IMPORT D'UN ANNUAIRE — n'importe quel fichier, restructuré à notre format.

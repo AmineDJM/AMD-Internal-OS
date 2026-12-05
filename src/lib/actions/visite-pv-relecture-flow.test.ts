@@ -15,11 +15,11 @@ vi.mock("@/lib/models/gateway", () => ({
 import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
-import { ajouterVisiteImprevue, rapporterVisite } from "./tour-visit-actions";
+import { ajouterVisiteImprevue, rapporterVisite } from "@/modules/visite-medicale/actions-visites";
 import { signalerCasPv } from "./pharmacovigilance-actions";
-import { relireRapportVisite } from "./relecture-visite-actions";
-import { analyserComptesRendusEnAttente, faitsDetectionPv, type DependancesPvVisite } from "@/lib/visite-pv-ia";
-import { chargerEquipeTerrain } from "@/lib/queries/equipe-terrain";
+import { relireRapportVisite } from "@/modules/visite-medicale/actions-relecture";
+import { analyserComptesRendusEnAttente, faitsDetectionPv, type DependancesPvVisite } from "@/modules/visite-medicale/api";
+import { chargerEquipeTerrain } from "@/modules/visite-medicale/api";
 import type { LigneDelegue } from "@/lib/queries/force-de-vente";
 import type { ModelReply } from "@/lib/models/contract";
 
@@ -72,7 +72,7 @@ function ia(reponse: unknown | Error, ouverte = true): DependancesPvVisite & { a
  */
 suite("Visite médicale — PV liée à la visite, détection IA hors du chemin critique, relecture du superviseur", () => {
   const ids: Record<string, string> = {};
-  let doc = "", v1 = "", v2 = "", v3 = "";
+  let doc = "", v1 = "", v2 = "", v3 = "", produit = "", message = "";
   const comme = async (qui: string) => { ACTOR = await actorFor(ids[qui]!); };
 
   async function nettoyer() {
@@ -91,6 +91,8 @@ suite("Visite médicale — PV liée à la visite, détection IA hors du chemin 
     }
     await prisma.medicalDoctor.deleteMany({ where: { name: { startsWith: TAG } } });
     await prisma.businessUnit.deleteMany({ where: { name: { startsWith: TAG } } });
+    await prisma.promoProduct.deleteMany({ where: { name: { startsWith: TAG } } });
+    await prisma.product.deleteMany({ where: { code: { startsWith: TAG } } });
     await retirerComptesEtSemis({ where: { id: { in: uids } } });
   }
 
@@ -103,6 +105,10 @@ suite("Visite médicale — PV liée à la visite, détection IA hors du chemin 
     const bu = await prisma.businessUnit.create({ data: { name: `${TAG}Oncologie`, supervisorId: sup.id }, select: { id: true } });
     ids.bu = bu.id;
     await prisma.salesRepProfile.create({ data: { repId: kam.id, businessUnitId: bu.id } });
+    // LA GAMME ET UN MESSAGE : la visite hors plan exige produit et message depuis le 03/12/2026 (lot 3).
+    produit = (await prisma.product.create({ data: { code: `${TAG}P1`, canonicalName: `${TAG}Nivolex`, dci: `${TAG}nivolumab`, identityKey: `${TAG}nivo` } as never, select: { id: true } })).id;
+    await prisma.promoProduct.create({ data: { name: `${TAG}Nivolex`, businessUnitId: bu.id, productId: produit } });
+    message = (await prisma.promoMessage.create({ data: { title: `${TAG}Message`, businessUnitId: bu.id }, select: { id: true } })).id;
     doc = (await prisma.medicalDoctor.create({ data: { name: `${TAG}Dr Achour`, delegateId: kam.id, wilaya: "Alger" }, select: { id: true } })).id;
   });
   afterAll(async () => { await nettoyer(); });
@@ -118,10 +124,10 @@ suite("Visite médicale — PV liée à la visite, détection IA hors du chemin 
 
   it("le rapport s'enregistre sans que l'IA soit sur son chemin (passerelle en panne, jamais appelée)", async () => {
     await comme("kam");
-    const r = await ajouterVisiteImprevue(form({ doctorId: doc, report: CR_PV }));
+    const r = await ajouterVisiteImprevue(form({ doctorId: doc, productId: produit, messageId: message, report: CR_PV }));
     expect(r.ok, r.ok ? "" : r.error).toBe(true);
     v1 = r.ok ? r.id! : "";
-    const r2 = await ajouterVisiteImprevue(form({ doctorId: doc, report: "Visite de courtoisie, rien de particulier." }));
+    const r2 = await ajouterVisiteImprevue(form({ doctorId: doc, productId: produit, messageId: message, report: "Visite de courtoisie, rien de particulier." }));
     expect(r2.ok).toBe(true);
     v2 = r2.ok ? r2.id! : "";
     expect(appelsPasserelle.n).toBe(0);
@@ -199,7 +205,7 @@ suite("Visite médicale — PV liée à la visite, détection IA hors du chemin 
 
   it("la file du superviseur : les possibles cas de PV d'abord, puis la priorité de l'IA, puis les non lus", async () => {
     await comme("kam");
-    const r3 = await ajouterVisiteImprevue(form({ doctorId: doc, report: "Objection forte sur le prix, il veut une comparaison." }));
+    const r3 = await ajouterVisiteImprevue(form({ doctorId: doc, productId: produit, messageId: message, report: "Objection forte sur le prix, il veut une comparaison." }));
     v3 = r3.ok ? r3.id! : "";
     await prisma.medicalVisit.update({ where: { id: v3 }, data: { pvIa: "AUCUN", prioriteIa: 70, analyseIaLe: new Date() } });
     const v4 = await prisma.medicalVisit.create({ data: { date: new Date(), doctorId: doc, delegateId: ids.kam, status: "COMPLETED", origin: "UNPLANNED", report: "Pas encore lu par l'IA." }, select: { id: true } });
@@ -237,7 +243,8 @@ suite("Visite médicale — PV liée à la visite, détection IA hors du chemin 
 
   it("un compte rendu RÉÉCRIT se relit : la lecture de l'IA et la relecture repartent de zéro", async () => {
     await comme("kam");
-    const r = await rapporterVisite(form({ visitId: v1, report: `${CR_PV} Le médecin a arrêté le traitement.` }));
+    // Corriger garde ce que la visite portait (§118.166) : elle est née avec son produit et son message (lot 3).
+    const r = await rapporterVisite(form({ visitId: v1, report: `${CR_PV} Le médecin a arrêté le traitement.`, productId: produit, messageId: message }));
     expect(r.ok, r.ok ? "" : r.error).toBe(true);
     expect(await prisma.medicalVisit.findUnique({ where: { id: v1 }, select: { pvIa: true, analyseIaLe: true, reluLe: true } }))
       .toEqual({ pvIa: null, analyseIaLe: null, reluLe: null });

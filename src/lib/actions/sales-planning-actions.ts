@@ -10,7 +10,7 @@ import { monthLabel, canEditRep } from "@/lib/sfe";
 import { fdStr, fdCase, type ActionResult } from "@/lib/actions/types";
 import { CHEMINS_SPECIALITES } from "@/lib/annuaires/specialites";
 import { canAttachBuDepartment, buDepartmentName } from "@/lib/sfe/bu-department";
-import { GRANULARITE_LABELS, JOURS_AVANT_ECHEANCE_MAX, estGranularite } from "@/lib/sfe/tournee";
+import { GRANULARITE_LABELS, JOURS_AVANT_ECHEANCE_MAX, estGranularite } from "@/modules/visite-medicale/partage";
 import { enSerie } from "@/lib/refs";
 import { specialitesDemandees, ecrireSpecialitesBu, resumeSpecialitesBu } from "@/lib/sfe/specialites-bu";
 import { estBuHospitaliere } from "@/lib/sfe/territoire-kam";

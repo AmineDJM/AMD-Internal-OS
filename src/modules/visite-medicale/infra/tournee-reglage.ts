@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { reglageDepuisJson, type ReglageTournee } from "@/lib/sfe/tournee";
+import { reglageDepuisJson, type ReglageTournee } from "@/modules/visite-medicale/partage";
 
 /**
  * LE RÉGLAGE DE LA PLANIFICATION DE TOURNÉE, LU UNE FOIS.

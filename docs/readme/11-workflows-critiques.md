@@ -646,7 +646,10 @@ La saisie ne se décrète pas — elle s'obtient en rendant l'écran **utile ava
   **de sa mallette** dans l'ordre P1/P2/P3 (**seuls les P1 pré-cochés** — un chiffre faux vaut moins
   qu'un chiffre absent), un mot libre (le micro du clavier y dicte nativement). La visite est
   **TERMINÉE par construction**, créditée à **celui qui saisit**, refusée hors de son panel et
-  jamais future ; les produits sont des **liens** (`MedicalVisitProduct`), pas du texte.
+  jamais future ; les produits sont des **liens** (`MedicalVisitProduct`), pas du texte. **Depuis le 03/12/2026**, une visite
+  hors plan exige, comme une visite planifiée, **au moins un produit et un message** (décision du Super Admin) ; une
+  correction n'exige que ce que la visite portait déjà (`exigencesDuRapport`, lu par le serveur et par le formulaire, qui
+  le dit avant de garder un brouillon hors ligne). Le texte `presentedProducts` n'est plus recopié : l'assistant lit les liens.
 - **La supervision vient au superviseur** (`lib/sfe-alerts.ts`, PUR + `lib/sfe-sweep.ts` branché
   sur l'ordonnanceur existant) : **silence** (aucune saisie depuis 5 j — « on ne sait pas », jamais
   « il ne fait rien »), **retard à mi-mois** (< 40 % au 15, pendant qu'on peut rattraper),

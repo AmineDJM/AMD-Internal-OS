@@ -23,7 +23,7 @@ import { adamHealth, type HealthLevel } from "@/lib/google/health";
 import { statistiquesCout, fmtUsd } from "@/platform/in-process/telemetry/usage-stats";
 import { allBindings } from "@/lib/models/registry";
 import { sansBloquer } from "@/lib/journal";
-import { etatDetectionPv } from "@/lib/visite-pv-ia";
+import { etatDetectionPv } from "@/modules/visite-medicale/api";
 
 export const metadata = { title: "Centre de contrôle IA — AMD Internal OS" };
 export const dynamic = "force-dynamic";

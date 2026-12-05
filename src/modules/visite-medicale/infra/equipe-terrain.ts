@@ -2,12 +2,12 @@ import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/rbac";
 import type { RepScope } from "@/lib/sfe";
 import type { Pilotage, LigneDelegue } from "@/lib/queries/force-de-vente";
-import { diagnostiquerPanelVide } from "@/lib/queries/tour-schedule";
+import { diagnostiquerPanelVide } from "./tour-schedule";
 import { clauseCasPvVisibles } from "@/lib/pharmacovigilance/acces";
-import { equipeDuDelegue } from "@/lib/queries/equipe-delegue";
-import { FENETRE_RELECTURE_JOURS, peutRelireRapport, trierARelire } from "@/lib/sfe/rapport-visite";
+import { equipeDuDelegue } from "./equipe-delegue";
+import { FENETRE_RELECTURE_JOURS, peutRelireRapport, trierARelire } from "@/modules/visite-medicale/partage";
 import type { RapportARelireFile } from "@/lib/force-de-vente/file-actions";
-import type { CausePanelVide } from "@/lib/sfe/panel-diagnostic";
+import type { CausePanelVide } from "@/modules/visite-medicale/partage";
 import { sansBloquer } from "@/lib/journal";
 
 /**

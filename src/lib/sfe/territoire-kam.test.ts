@@ -13,7 +13,7 @@ import { clausePanelDuKam, getAccess, hasGlobalView, userCan, type SessionUser }
 import {
   enregistrerTerritoireKam, saveRepProfile, deleteRepProfile, createSector, updateSector, deleteSector,
 } from "@/lib/actions/sales-planning-actions";
-import { diagnostiquerPanelVide, loadPanelPlanifiable } from "@/lib/queries/tour-schedule";
+import { diagnostiquerPanelVide, loadPanelPlanifiable } from "@/modules/visite-medicale/api";
 import { nomDuTerritoire } from "./territoire-kam";
 
 /**

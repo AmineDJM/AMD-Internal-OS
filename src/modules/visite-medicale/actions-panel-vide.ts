@@ -7,9 +7,9 @@ import { recordAudit } from "@/lib/audit";
 import { notifyUser } from "@/lib/notify";
 import { lienAdmis } from "@/lib/notifications/admission";
 import { getManagerOfUser } from "@/lib/departments";
-import { diagnostiquerPanelVide } from "@/lib/queries/tour-schedule";
-import { reviseurDuPlan } from "@/lib/sfe/tournee";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { diagnostiquerPanelVide } from "@/modules/visite-medicale/api";
+import { reviseurDuPlan } from "@/modules/visite-medicale/partage";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 import type { ActionResult } from "@/lib/actions/types";
 
 /**

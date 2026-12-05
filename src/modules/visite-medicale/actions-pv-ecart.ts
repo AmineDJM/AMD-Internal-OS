@@ -7,10 +7,10 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser } from "@/lib/notify";
 import { fdStr, type ActionResult } from "@/lib/actions/types";
-import { encadrantDuDelegue } from "@/lib/queries/equipe-delegue";
-import { refusEcarterAlertePv } from "@/lib/sfe/compte-rendu-envoye";
+import { encadrantDuDelegue } from "@/modules/visite-medicale/api";
+import { refusEcarterAlertePv } from "@/modules/visite-medicale/partage";
 import { CHEMIN_RAPPORTS_TERRAIN, lienRelireRapport } from "@/lib/chemins/rapports-terrain";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 import { sansBloquer } from "@/lib/journal";
 
 /**

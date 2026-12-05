@@ -428,7 +428,7 @@ fréquence des cibles H·A·B (une cible à fréquence 0 hors dénominateur) ; t
 puis l'alphabet). Lectures : `lib/queries/force-de-vente.ts` (`chargerPilotage`, `chargerTerritoires`,
 `chargerFicheDelegue`, `chargerFdvDuPraticien` — le bloc Force de vente de `/praticiens/[id]`). Le même requis nourrit
 `sfe-cockpit.ts`, `my-field-day.ts`, `sfe-day.ts`, le plan de tournée (liseré de la **lettre** dans la grille,
-`plan-de-tournee/grille.tsx`) et son PDF (`lib/sfe/plan-pdf.ts`, `lib/plan-tournee-pdf.ts`).
+`plan-de-tournee/grille.tsx`) et son PDF (`modules/visite-medicale/domaine/plan-pdf.ts`, `lib/plan-tournee-pdf.ts`).
 
 **LA PORTÉE** (`resolveRepScope`, `lib/sfe.ts`) : un **lecteur de pilotage** — le module en lecture, **sans** rôle
 terrain (`MEDICAL_DELEGATE`, `NATIONAL_SALES`, principal ou secondaire) ni profil de KAM : Direction Marketing… —
@@ -558,13 +558,13 @@ signalements selon `clauseCasPvVisibles`, et seulement pour qui signale ou reço
 (`medical/rapports/liste-rapports.tsx`) est un **tableau, au téléphone aussi** (date collée à gauche) ; une ligne ouvre
 le rapport dans une feuille latérale, d'où s'ouvre la fiche du compte rendu ou du cas.
 
-**Lecture IA des comptes rendus (pharmacovigilance)** — tâche `terrain.pv-visites` (`lib/visite-pv-ia.ts`, chaque minute,
+**Lecture IA des comptes rendus (pharmacovigilance)** — tâche `terrain.pv-visites` (`modules/visite-medicale/infra/visite-pv-ia.ts`, chaque minute,
 10 rapports par passage, fenêtre de 7 jours) : elle prévient le délégué et son superviseur, ne crée jamais de cas. Elle
 tourne si l'interrupteur général, la bascule `visite_pv_detection` (allumée par défaut depuis le 24/11/2026) et une clé
 sont présents. **Depuis le 03/12/2026, une porte fermée se voit** : bandeau « Détection IA indisponible » au-dessus de la
 file du superviseur (`/planning`) et carte « détection de pharmacovigilance » dans Admin › IA (dernier passage, dernière
 lecture réussie, rapports en attente / en échec) — `etatDetectionPv`, diagnostic pur `diagnostiquerDetectionPv`
-(`sfe/rapport-visite.ts`).
+(`modules/visite-medicale/domaine/rapport-visite.ts`).
 
 **Pharmacovigilance — déclaration à l'autorité (24/11/2026).** Circuit d'un cas (`PvCaseStatus`, règles pures
 `lib/pharmacovigilance/regles.ts` + `declaration.ts`) : **Reçu** (→ *Enquête approfondie* si Regulatory demande des
@@ -587,7 +587,7 @@ une fois d'un cas grave (signalé grave/décès ou évalué grave, `dgInformeLe`
 **Journée du KAM et plans (09/10)** : **Ma journée** (`medical/ma-journee/emploi-du-temps.tsx`) porte un appel à
 l'action « rapport terrain » sur chaque visite à rapporter, et le rapport de visite d'un décideur accueille le **besoin
 annuel du service** (voir Marketing cockpit). **Un plan de tournée en brouillon se supprime** (« Supprimer » puis
-« Confirmer », `plan-de-tournee/supprimer-plan.tsx` → `supprimerPlanTourneeBrouillon`, `tour-plan-actions.ts`) : seul
+« Confirmer », `plan-de-tournee/supprimer-plan.tsx` → `supprimerPlanTourneeBrouillon`, `actions-plan-tournee.ts`) : seul
 un brouillon (un plan soumis, validé ou rejeté garde sa trace de décision), dans le périmètre, et jamais si une de ses
 visites est déjà rapportée — le refus le dit et le plan reste ; les visites planifiées partent avec lui (audité).
 

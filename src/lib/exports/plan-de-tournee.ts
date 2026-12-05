@@ -2,19 +2,19 @@ import type { CurrentUser } from "@/lib/session";
 import { userCan, hasGlobalView } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
-import { loadPlanTournee } from "@/lib/queries/tour-schedule";
-import { accesAuPlan, estJourOuvrePourTournee, type StatutPlan } from "@/lib/sfe/tournee";
-import { jourIso } from "@/lib/sfe/grille-tournee";
+import { loadPlanTournee } from "@/modules/visite-medicale/api";
+import { accesAuPlan, estJourOuvrePourTournee, type StatutPlan } from "@/modules/visite-medicale/partage";
+import { jourIso } from "@/modules/visite-medicale/partage";
 import { standInForUserIds } from "@/lib/hr/stand-in-resolve";
 import { isManagerOfUser } from "@/lib/departments";
 import { moneyEntityOf } from "@/lib/company";
-import { nomDuPdf, type VisitePdf } from "@/lib/sfe/plan-pdf";
+import { nomDuPdf, type VisitePdf } from "@/modules/visite-medicale/partage";
 import { rendrePlanTourneePdf } from "@/lib/plan-tournee-pdf";
 import { lettresDesPraticiens } from "@/lib/segmentation/lettres-service";
 import { choisirEntree } from "@/lib/segmentation/lettre-requise";
 import { estIdentifiant } from "@/lib/exports/filtres";
 import { exporte, MIME_PDF, refusExport, type ResultatExport } from "@/lib/exports/types";
-import { MODULE_AUDIT_VISITE } from "@/lib/medical/module-visite";
+import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
 
 /**
  * LE PDF DU PLAN DE TOURNÉE (Direction, 07/10 : « exportable une fois confirmé, en PDF très clean ») — partagé par

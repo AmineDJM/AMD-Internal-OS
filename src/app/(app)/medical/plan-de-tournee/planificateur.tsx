@@ -7,10 +7,10 @@ import {
 import { lienSignalerPv } from "@/lib/chemins/rapports-terrain";
 import {
   planifierVisites, soumettrePlanTournee, escaladerPlanTournee, deciderPlanTournee, demanderRevisionPlanTournee,
-} from "@/lib/actions/tour-plan-actions";
+} from "@/modules/visite-medicale/actions-plan-tournee";
 import { useAction } from "@/components/shared/use-action";
-import { STATUT_PLAN_LABELS, aResoumettre, gestesPossibles, type StatutPlan } from "@/lib/sfe/tournee";
-import { deplacerCellule, grilleModifiable, retirerCellule } from "@/lib/sfe/grille-tournee";
+import { STATUT_PLAN_LABELS, aResoumettre, gestesPossibles, type StatutPlan } from "@/modules/visite-medicale/partage";
+import { deplacerCellule, grilleModifiable, retirerCellule } from "@/modules/visite-medicale/partage";
 import type { StockPourVisite } from "@/lib/queries/promo-remises";
 import { FeuilleNonTenue, FeuilleRapportVisite, type GammeVue } from "../ma-journee/emploi-du-temps";
 import { GrilleTournee, jourLisible as jourDeLaGrille, type InfoPraticien, type LigneDuPlan } from "./grille";

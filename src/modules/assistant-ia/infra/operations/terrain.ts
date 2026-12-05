@@ -3,7 +3,7 @@ import { scopeMedicalDoctors, userCan } from "@/lib/rbac";
 import type { CurrentUser } from "@/lib/session";
 import { createFieldReport, rattacherPhotoTerrain, updateFieldReport } from "@/lib/actions/field-report-actions";
 import { demanderMateriel } from "@/lib/actions/promo-stock-actions";
-import { ouvrirPlanTournee, planifierVisites } from "@/lib/actions/tour-plan-actions";
+import { ouvrirPlanTournee, planifierVisites } from "@/modules/visite-medicale/actions-plan-tournee";
 import { lienRapportTerrain } from "@/lib/chemins/rapports-terrain";
 import { champs, liste, nombre, texte, type OperationIA, type PropositionOperation } from "../../domaine/operations/types";
 import { resoudreMedecin, resoudreProduits, type CandidatMedecin, type ProduitConnu } from "../../domaine/terrain/resolution";

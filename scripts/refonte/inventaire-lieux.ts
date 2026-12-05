@@ -30,7 +30,6 @@ const COLONNES: { table: string; colonne: string; tableau?: true }[] = [
   { table: "EventRegistration", colonne: "city" },
   { table: "CongressNational", colonne: "city" },
   { table: "MedicalVisit", colonne: "region" },
-  { table: "MedicalDelegatePlan", colonne: "region" },
   { table: "SalesRepProfile", colonne: "region" },
   { table: "User", colonne: "region" },
   { table: "AdProHebergement", colonne: "ville" },
