@@ -46,7 +46,7 @@ export async function choisirVoiePoste(formData: FormData): Promise<ActionResult
   if ("error" in c) return { ok: false, error: c.error };
   const { item, owner, exec } = c;
   const mk = (await peutTrancherSur(user, owner)).marketing;
-  if (!mk && !canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!mk && !canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   const voie = fdStr(formData, "voie");
   if (voie !== "AGENCE" && voie !== "DIRECT") return { ok: false, error: "Choisissez « Par une agence » ou « Directement »." };
   if (voie === "AGENCE" && !voieAgencePossible(item.kind)) return { ok: false, error: "Cette nature de poste a son propre chemin : elle ne passe pas par la prospection d'agences." };

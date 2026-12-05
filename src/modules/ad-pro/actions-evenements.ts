@@ -350,7 +350,7 @@ export async function submitEventForApproval(formData: FormData): Promise<Action
   // LES CLÉS D'UN GESTE (recette 03/12/2026, `decritLesPostes`) : celles de l'assistante de direction lui ouvrent la fiche, pas la
   // soumission de l'événement d'un autre — la carte « À vous » ne la lui propose plus (`trancheLaDemande`). Pour toute autre
   // personne, la clé « créer » exigée plus haut suffit déjà : rien ne change.
-  if (!sonEvenement && !(decritLesPostes(porteurDeCles(user, "EVENTS")) && (await canAccessEntity(user, "EVENT", id, "UPDATE")))) {
+  if (!sonEvenement && !(decritLesPostes(porteurDeCles(user, "EVENTS", ev.requesterId)) && (await canAccessEntity(user, "EVENT", id, "UPDATE")))) {
     return { ok: false, error: "Événement introuvable." };
   }
   // UN NOUVEAU CYCLE APRÈS UN REFUS OU UNE ANNULATION (audit 360°, R01 — §118.186). Un événement

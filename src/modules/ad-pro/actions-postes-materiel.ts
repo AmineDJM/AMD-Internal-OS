@@ -43,7 +43,7 @@ export async function ajouterArticleStockAuPoste(formData: FormData): Promise<Ac
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   const info = await PARENTS[owner.parent].load(owner.id);
   if (!info) return { ok: false, error: "Opération introuvable." };
   const clos = refusPostesClos(info);
@@ -103,7 +103,7 @@ export async function confirmerMaterielStock(formData: FormData): Promise<Action
     superAdmin: user.role === "SUPER_ADMIN",
     estLeDemandeur: info.requesterId === user.id,
     gereLeMagasin: gestionnaires.includes(user.id),
-    decideLesPostes: canAllocate(user, owner.parent),
+    decideLesPostes: canAllocate(user, owner),
   });
   if (!peut) return { ok: false, error: REFUS_CONFIRMATION_MATERIEL };
 

@@ -47,7 +47,7 @@ export async function ajouterVoyageur(_prev: ActionResult | undefined, formData:
   const found = await loadItem(itemId, user);
   if (!found) return { ok: false, error: "Poste introuvable." };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   if (!porteDesVoyageurs(item.kind)) return { ok: false, error: "Seul un poste « billetterie » porte des voyageurs." };
 
   const lu = lireVoyageur({
@@ -108,7 +108,7 @@ export async function modifierVoyageur(_prev: ActionResult | undefined, formData
   const found = await chargerVoyageur(id, user);
   if (!found) return { ok: false, error: "Voyageur introuvable." };
   const { voyageur: v, item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
 
   const jour = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
   const saisie: SaisieVoyageur = {
@@ -150,7 +150,7 @@ export async function retirerVoyageur(formData: FormData): Promise<ActionResult>
   const found = await chargerVoyageur(id, user);
   if (!found) return { ok: false, error: "Voyageur introuvable." };
   const { voyageur: v, item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   // SES DEVIS RESTENT DES DEVIS DU POSTE (§118.205) : seul le lien « pour ce voyageur » part avec lui.
   const devis = await prisma.adProVoyageurDevis.count({ where: { voyageurId: id } });
   await prisma.adProVoyageur.delete({ where: { id } });
@@ -190,7 +190,7 @@ export async function ajouterHebergement(_prev: ActionResult | undefined, formDa
   const found = await loadItem(itemId, user);
   if (!found) return { ok: false, error: "Poste introuvable." };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   if (!porteDesHebergements(item.kind)) return { ok: false, error: "Seul un poste « hôtellerie » porte des fiches hôtellerie." };
 
   const lu = lireHebergement({
@@ -244,7 +244,7 @@ export async function modifierHebergement(_prev: ActionResult | undefined, formD
   const found = await chargerHebergement(id, user);
   if (!found) return { ok: false, error: "Fiche hôtellerie introuvable." };
   const { hebergement: h, item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
 
   const jour = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
   // SEULES LES CLÉS PRÉSENTES S'ÉCRIVENT (§118.152c) — chaque champ nommé en clair, pour que le contrat des actions le lise.
@@ -281,7 +281,7 @@ export async function retirerHebergement(formData: FormData): Promise<ActionResu
   const found = await chargerHebergement(id, user);
   if (!found) return { ok: false, error: "Fiche hôtellerie introuvable." };
   const { hebergement: h, item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   await prisma.adProHebergement.delete({ where: { id } });
   await audit(user, owner.parent, owner.id, "UPDATE", `Fiche hôtellerie « ${nomComplet(h)} » retirée du poste « ${item.label} ».`);
   revalidate(owner.parent, owner.id);
@@ -309,7 +309,7 @@ export async function demanderReservation(formData: FormData): Promise<ActionRes
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   if (!porteDesVoyageurs(item.kind)) return { ok: false, error: "Seul un poste « billetterie » se réserve." };
   return { ok: false, error: REFUS_RESERVATION_EN_BLOC };
 }
@@ -327,7 +327,7 @@ export async function retirerReservation(formData: FormData): Promise<ActionResu
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   if (!porteDesVoyageurs(item.kind)) return { ok: false, error: "Seul un poste « billetterie » se réserve." };
   return { ok: false, error: "La réservation se suit désormais fiche par fiche : retirez chaque fiche envoyée depuis la fiche elle-même (« Retirer »)." };
 }
@@ -367,7 +367,7 @@ export async function validerDevisVoyageur(formData: FormData): Promise<ActionRe
   const found = await chargerVoyageur(voyageurId, user);
   if (!found) return { ok: false, error: "Voyageur introuvable." };
   const { voyageur: v, item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   if (item.status === "REJECTED") return { ok: false, error: "Ce poste a été refusé : on n'y retient plus de devis." };
   if (!BC_PAS_ENCORE_DEMANDE.includes(item.orderStage)) {
     return { ok: false, error: "Le bon de commande de ce poste est déjà demandé : le devis retenu est celui qu'il couvre, il ne change plus d'ici." };

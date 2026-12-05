@@ -7,7 +7,7 @@ import { clesDeGeste, decritLesPostes, trancheLaDemande, type ClesDuModule, type
  */
 const toutes: ClesDuModule = { creer: true, modifier: true, valider: true };
 const aucune: ClesDuModule = { creer: false, modifier: false, valider: false };
-const porteur = (o: Partial<PorteurDeCles>): PorteurDeCles => ({ roles: [], vueGlobale: false, console: aucune, parSesRoles: aucune, ...o });
+const porteur = (o: Partial<PorteurDeCles>): PorteurDeCles => ({ roles: [], vueGlobale: false, console: aucune, parSesRoles: aucune, demandeur: false, ...o });
 
 /** Radia Kebir telle que la production la porte : assistante de direction, toutes les clés Ad & Pro dans la console. */
 const radia = porteur({ roles: ["DIRECTION_ASSISTANT", null], console: toutes, parSesRoles: aucune });
@@ -60,5 +60,33 @@ describe("clesDeGeste — les clés qui comptent pour un geste des postes", () =
     // Son rôle de National Sales décrit les postes ; aucun de ses rôles ne tranche : la clé « valider » de la console ne compte pas.
     expect(decritLesPostes(secondaire)).toBe(true);
     expect(trancheLaDemande(secondaire)).toBe(false);
+  });
+});
+
+describe("SUR SA PROPRE DEMANDE, l'assistante de direction est la demandeuse (recette 03/12/2026, suite)", () => {
+  it("la demande qu'elle a déposée : ses clés de la console y comptent, comme avant — décrire, et trancher si la console le lui donne", () => {
+    const saDemande = { ...radia, demandeur: true };
+    expect(clesDeGeste(saDemande)).toEqual(toutes);
+    expect(decritLesPostes(saDemande)).toBe(true);
+    expect(trancheLaDemande(saDemande)).toBe(true);
+  });
+
+  it("…sans rien lui ouvrir de plus que la console : la clé « créer » seule décrit, et ne tranche pas", () => {
+    // Le banc de la clôture d'un sponsoring : une assistante qui n'a, dans la console, que « voir » et « créer ».
+    const creeSeulement = porteur({ roles: ["DIRECTION_ASSISTANT"], console: { creer: true, modifier: false, valider: false }, demandeur: true });
+    expect(decritLesPostes(creeSeulement)).toBe(true);
+    expect(trancheLaDemande(creeSeulement)).toBe(false);
+    // Et une demandeuse que la console a bloquée le reste.
+    expect(decritLesPostes(porteur({ roles: ["DIRECTION_ASSISTANT"], console: aucune, demandeur: true }))).toBe(false);
+  });
+
+  it("la demande d'un autre : rien de changé — ses clés ne comptent pas", () => {
+    expect(decritLesPostes({ ...radia, demandeur: false })).toBe(false);
+  });
+
+  it("pour toute autre personne, être le demandeur ne change rien : la console fait foi", () => {
+    expect(clesDeGeste({ ...assia, demandeur: true })).toEqual(clesDeGeste(assia));
+    const ns = porteur({ roles: ["NATIONAL_SALES"], console: { creer: true, modifier: true, valider: false }, parSesRoles: toutes, demandeur: true });
+    expect(trancheLaDemande(ns)).toBe(false);
   });
 });

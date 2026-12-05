@@ -64,7 +64,7 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
   // Rôles dans le circuit
   const canDirection = hasGlobalView(user) || userCan(user, "SPONSORING", "VALIDATE");
   // LES POSTES SE LISENT SUR LA RÈGLE DES ACTIONS (recette 03/12/2026) — décrire, arbitrer : `droitsSurLesPostes`.
-  const surLesPostes = droitsSurLesPostes(user, "SPONSORING");
+  const surLesPostes = droitsSurLesPostes(user, { parent: "SPONSORING", requesterId: req.requesterId ?? null });
   // Étape préliminaire (attribuer la Direction Marketing) : réservée au National Sales
   // (la demande émane d'un délégué). Ni la Direction ni la Direction Marketing n'y interviennent.
   const canPreliminary = hasRole(user, "NATIONAL_SALES") || user.role === "SUPER_ADMIN";

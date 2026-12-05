@@ -90,7 +90,7 @@ export async function lireDevisAvantDepot(formData: FormData): Promise<DevisPour
   const lot = await postesDeLaMemeDemande([id], user);
   if ("error" in lot) return { ok: false, raison: lot.error ?? "Poste introuvable." };
   const { charges, owner } = lot;
-  if (!canEditItems(user, owner.parent) && !canAllocate(user, owner.parent) && !(await estAssistanteDuPoste(user.id, charges[0].item.id))) {
+  if (!canEditItems(user, owner) && !canAllocate(user, owner) && !(await estAssistanteDuPoste(user.id, charges[0].item.id))) {
     return { ok: false, raison: "Non autorisé." };
   }
   const fichier = formData.get("fichier");
@@ -108,7 +108,7 @@ export async function ajouterDevisPoste(_prev: ActionResult | undefined, formDat
   if ("error" in lot) return { ok: false, error: lot.error };
   const { charges, owner } = lot;
   // L'ASSISTANTE CHARGÉE DE LA PROSPECTION dépose les devis des agences sur SES postes (parcours agence, 15/11/2026).
-  const assistante = !canEditItems(user, owner.parent) && !canAllocate(user, owner.parent);
+  const assistante = !canEditItems(user, owner) && !canAllocate(user, owner);
   if (assistante) {
     for (const { item } of charges) if (!(await estAssistanteDuPoste(user.id, item.id))) return { ok: false, error: "Non autorisé." };
   }
@@ -232,7 +232,7 @@ export async function retirerDevisDuPoste(_prev: ActionResult | undefined, formD
   // n'a pas transmis les devis à la Direction Marketing : après, c'est la liste que la Direction compare (recette, 18/11/2026).
   const execution = await prisma.adProExecutionPoste.findUnique({ where: { itemId: id }, select: { assistanteId: true, devisTransmisAt: true, agenceDevisId: true } });
   const lien = await prisma.adProItemPiece.findFirst({ where: { itemId: id, legalDocumentId: pieceId, nature: "DEVIS" }, select: { id: true, createdById: true } });
-  if (!canEditItems(user, owner.parent) && !canAllocate(user, owner.parent)) {
+  if (!canEditItems(user, owner) && !canAllocate(user, owner)) {
     // LA PERSONNE QUI A AJOUTÉ LE DEVIS le supprime aussi (recette 24/11/2026) — un devis déposé par le secrétariat, en double
     // ou mal lu, ne reste plus faute de bouton. Même borne que l'assistante : pas après la transmission à la Direction.
     const sien = Boolean(lien?.createdById && lien.createdById === user.id);
@@ -287,7 +287,7 @@ export async function demanderPaiementPoste(_prev: ActionResult | undefined, for
     // LA PORTE DU DG SUR LE TOTAL (27/10/2026) : au-dessus du seuil et sans sa validation, rien ne s'engage.
     const porteDg = await refusPorteDgDuPoste(item, owner.parent, owner.id);
     if (porteDg) return { ok: false, error: porteDg };
-    if (!canEditItems(user, owner.parent) && !canAllocate(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+    if (!canEditItems(user, owner) && !canAllocate(user, owner)) return { ok: false, error: "Non autorisé." };
     const refusStock = refusArgentSurPosteStock(item.kind, "une facture");
     if (refusStock) return { ok: false, error: refusStock };
     const avantReception = await refusAvantReception(item);
@@ -581,7 +581,7 @@ export async function deposerFacturePoste(formData: FormData): Promise<ActionRes
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent) && !canAllocate(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner) && !canAllocate(user, owner)) return { ok: false, error: "Non autorisé." };
   if (sansBonDeCommande(item)) return { ok: false, error: "Un sponsoring direct n'a pas de bon de commande : sa pièce se joint à la demande de paiement." };
   if (item.expenseOrderId) return { ok: false, error: await refusPaiementDejaDemande(item.expenseOrderId) };
   const avantReception = await refusAvantReception(item);
@@ -749,7 +749,7 @@ async function bcModifiableDuPoste(user: Awaited<ReturnType<typeof requireUser>>
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  const parLeDemandeur = canEditItems(user, owner.parent);
+  const parLeDemandeur = canEditItems(user, owner);
   if (!parLeDemandeur && !(await estAssistanteDuPoste(user.id, item.id))) return { ok: false, error: "Non autorisé." };
   if (item.expenseOrderId) return { ok: false, error: "Le paiement de ce poste est déjà demandé : son bon de commande ne se modifie plus." };
   const info = await PARENTS[owner.parent].load(owner.id);
@@ -849,7 +849,7 @@ export async function ajouterDevisVoyageur(_prev: ActionResult | undefined, form
   const found = await chargerVoyageur(voyageurId, user);
   if (!found) return { ok: false, error: "Voyageur introuvable." };
   const { voyageur: v, item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   formData.delete("autresPostes");
   // La proposition d'UN voyageur est un devis : ses fichiers en sont les pages (le lien « pour ce voyageur » porte sur un devis).
   formData.delete("unDevisParFichier");

@@ -26,7 +26,7 @@ import { prevenirLeSecretariat } from "@/lib/secretariat/annulation";
 import { supprimerReversible } from "@/lib/suppression/coeur";
 import { apercuSuppression } from "@/lib/admin-delete-registry";
 import { sansBloquer } from "@/lib/journal";
-import { PARENTS, isParent, revalidate, canEditItems, canAllocate, valideursDuPoste, demandeurDe, peutTrancherSur, prevenirLeTemps, audit, refusSiClos, refusDemandeFermee, refusAvantPrevalidation, refusPostesClos, reprojeterMontantDemande, demandeVisible, loadItem, REFUS_HISTORIQUE, compterFichesPersonnes, priseEnChargeIndirecte, etatBcDe, appliquerGesteVisa, cloreDemandesAuBureau, resumeRepartition, postesRepartis, recordDecision, piecesOuvertes, envoyerDemandeBC, pieceComptee, depassementDuPoste, noterPosteRetenu } from "./infra/postes/commun";
+import { PARENTS, isParent, revalidate, canEditItems, canAllocate, commeSurSaDemande, valideursDuPoste, demandeurDe, peutTrancherSur, prevenirLeTemps, audit, refusSiClos, refusDemandeFermee, refusAvantPrevalidation, refusPostesClos, reprojeterMontantDemande, demandeVisible, loadItem, REFUS_HISTORIQUE, compterFichesPersonnes, priseEnChargeIndirecte, etatBcDe, appliquerGesteVisa, cloreDemandesAuBureau, resumeRepartition, postesRepartis, recordDecision, piecesOuvertes, envoyerDemandeBC, pieceComptee, depassementDuPoste, noterPosteRetenu } from "./infra/postes/commun";
 import { actionReversible } from "@/lib/effets/reversible";
 import { conformiteParDefaut, voieAgencePossible } from "./domaine/parcours-agence";
 import { lancerLePosteAgence } from "./infra/postes/agence-ajout";
@@ -54,9 +54,9 @@ export async function addAdProItem(_prev: ActionResult | undefined, formData: Fo
   const parentId = fdStr(formData, "parentId");
   const label = fdStr(formData, "label");
   if (!parentId || !label) return { ok: false, error: "Le libellé du poste est obligatoire." };
-  if (!canEditItems(user, parentRaw)) return { ok: false, error: "Non autorisé." };
-
+  // LA DEMANDE, PUIS SON DEMANDEUR (recette 03/12/2026, suite) : l'assistante qui l'a déposée y ajoute ses postes.
   const info = await PARENTS[parentRaw].load(parentId);
+  if (!canEditItems(user, { parent: parentRaw, requesterId: info?.requesterId ?? null })) return { ok: false, error: "Non autorisé." };
   // Hors de la portée de la personne, la demande est introuvable — la même phrase que l'absence.
   if (!info || !(await demandeVisible(user, parentRaw, parentId))) return { ok: false, error: "Opération introuvable." };
   const clos = refusPostesClos(info);
@@ -212,7 +212,7 @@ export async function updateAdProItem(_prev: ActionResult | undefined, formData:
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
 
   // Le montant affecté engage l'argent : il ne se modifie pas avec les mêmes droits que le libellé.
   const wantsAllocate = formData.get("amountGranted") !== null;
@@ -343,7 +343,7 @@ export async function deleteAdProItem(_prev: ActionResult | undefined, formData:
     if (!found) return { ok: false, error: "Poste introuvable." };
     if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
     const { item, owner } = found;
-    if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+    if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
     const clos = await refusSiClos(owner.parent, owner.id);
     if (clos) return { ok: false, error: clos };
     // LE MATÉRIEL DU STOCK (§118.167) : réservé, il est dehors et effacer le poste l'y laisserait ;
@@ -366,7 +366,7 @@ export async function deleteAdProItem(_prev: ActionResult | undefined, formData:
       : null;
     const removable = canRemoveItem(
       { expenseOrderId: item.expenseOrderId, expenseOrderStatus: order?.status ?? null },
-      { canAllocate: canAllocate(user, owner.parent) },
+      { canAllocate: canAllocate(user, owner) },
     );
     if (!removable.ok) return { ok: false, error: removable.reason ?? "Ce poste ne peut pas être retiré." };
     // CE QUE LA CORBEILLE REFUSERAIT, lu AVANT d'annuler quoi que ce soit — une pièce signée par les
@@ -481,7 +481,7 @@ export async function linkPromoMaterial(_prev: ActionResult | undefined, formDat
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   // Rattacher un dossier d'ACHAT ferait de ce poste un poste « Matériel promotionnel » (la nature
   // change ci-dessous) — et laisserait ses lignes de stock à une nature qui ne sait plus les rendre.
   const refusStock = refusArgentSurPosteStock(item.kind, "un dossier d'achat de matériel promotionnel");
@@ -502,10 +502,10 @@ export async function linkPromoMaterial(_prev: ActionResult | undefined, formDat
   return { ok: true, id };
 }
 
-/** Les matériels promotionnels rattachables — pour le sélecteur, sans exposer tout le module. */
+/** Les matériels promotionnels rattachables — pour le sélecteur (lu comme sur sa demande : une liste, pas un geste). */
 export async function promoMaterialOptions(): Promise<{ id: string; reference: string; title: string; status: string }[]> {
   const user = await requireUser();
-  if (!canEditItems(user, "SPONSORING") && !canEditItems(user, "CONGRESS_NATIONAL")) return [];
+  if (!canEditItems(user, commeSurSaDemande("SPONSORING", user)) && !canEditItems(user, commeSurSaDemande("CONGRESS_NATIONAL", user))) return [];
   const rows = await prisma.promoMaterial.findMany({
     where: { status: { not: "CANCELLED" } },
     orderBy: { createdAt: "desc" },
@@ -527,7 +527,7 @@ export async function submitAdProItem(_prev: ActionResult | undefined, formData:
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   const clos = await refusSiClos(owner.parent, owner.id, { partir: true });
   if (clos) return { ok: false, error: clos };
 
@@ -680,7 +680,7 @@ export async function demanderPieceSecretariat(_prev: ActionResult | undefined, 
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   const refusStock = refusArgentSurPosteStock(item.kind, "un devis, un bon de commande ou une facture");
   if (refusStock) return { ok: false, error: refusStock };
 
@@ -790,7 +790,7 @@ export async function requestAdProItemOrder(_prev: ActionResult | undefined, for
   // LA PORTE DU DG SUR LE TOTAL (27/10/2026) : au-dessus du seuil et sans sa validation, rien ne s'engage.
   const porteDg = await refusPorteDgDuPoste(item, owner.parent, owner.id);
   if (porteDg) return { ok: false, error: porteDg };
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   const refusStock = refusArgentSurPosteStock(item.kind, "un bon de commande");
   if (refusStock) return { ok: false, error: refusStock };
   if (sansBonDeCommande(item)) {
@@ -999,7 +999,7 @@ export async function demanderBCBilletterie(formData: FormData): Promise<ActionR
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   if (!porteDesVoyageurs(item.kind)) return { ok: false, error: "Seul un poste « billetterie » demande son BC d'après les devis de ses voyageurs." };
   const [retenus, total] = await Promise.all([
     prisma.adProVoyageurDevis.findMany({

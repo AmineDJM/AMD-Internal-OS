@@ -108,7 +108,7 @@ export default async function CongressNatDetailPage(props: { params: Promise<{ i
   const canAllocate = hasGlobalView(user) || userCan(user, "CONGRESS_NATIONAL", "VALIDATE");
   // LES POSTES SE LISENT SUR LA RÈGLE DES ACTIONS (recette 03/12/2026) — décrire, arbitrer : `droitsSurLesPostes`. Le dossier de
   // prise en charge (`CarePanel`) garde ses droits.
-  const surLesPostes = droitsSurLesPostes(user, "CONGRESS_NATIONAL");
+  const surLesPostes = droitsSurLesPostes(user, { parent: "CONGRESS_NATIONAL", requesterId: detail.requesterId ?? null });
   // LE MAGASIN où un poste « Matériel du stock » pioche, et qui confirme après l'événement (§118.167).
   const materielStock = await contexteMaterielStock(user, "CONGRESS_NATIONAL", detail.id, surLesPostes.canAllocate);
 

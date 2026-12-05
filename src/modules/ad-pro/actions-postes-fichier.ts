@@ -49,8 +49,9 @@ export async function proposerPostesDepuisFichier(formData: FormData): Promise<P
   if (!isParent(parent)) return refuse("Opération inconnue.");
   const parentId = fdStr(formData, "parentId");
   if (!parentId) return refuse("Opération inconnue.");
-  if (!canEditItems(user, parent)) return refuse("Non autorisé.");
+  // LA DEMANDE, PUIS SON DEMANDEUR (recette 03/12/2026, suite) : l'assistante qui l'a déposée y ajoute ses postes.
   const info = await PARENTS[parent].load(parentId);
+  if (!canEditItems(user, { parent, requesterId: info?.requesterId ?? null })) return refuse("Non autorisé.");
   // Hors de la portée de la personne, la demande est introuvable — la même phrase que l'absence.
   if (!info || !(await demandeVisible(user, parent, parentId))) return refuse("Opération introuvable.");
   const clos = refusPostesClos(info);

@@ -18,6 +18,10 @@
  * tient aussi (la matrice des rôles) : un second rôle de la Direction Marketing ou du National Sales la lui rend, et une clé
  * bloquée dans la console reste bloquée. Pour toute autre personne, rien ne change : la clé de la console.
  *
+ * SAUF SUR SA PROPRE DEMANDE (recette 03/12/2026, suite) : l'assistante qui a déposé la demande en est la DEMANDEUSE, et les
+ * gestes du demandeur sur cette demande sont les siens — ses clés de la console y comptent, comme avant (`demandeur`). Le banc
+ * de la clôture d'un sponsoring le joue : une assistante y dépose son sponsoring, en ajoute les postes et en demande le paiement.
+ *
  * UNE règle, lue par la fiche (la ligne du poste, sa carte, la carte « À vous » — `droitsSurLesPostes`) ET par les actions des
  * postes (`canEditItems`, `canAllocate`) : une lecture de l'écran et une de l'action qui divergent, c'est ce que la recette a
  * trouvé (§118.5).
@@ -41,6 +45,12 @@ export interface PorteurDeCles {
   console: ClesDuModule;
   /** Les mêmes clés, telles que ses rôles SEULS les donnent (la matrice des rôles, sans la console). */
   parSesRoles: ClesDuModule;
+  /**
+   * Elle a déposé la demande dont il s'agit (`requesterId`) : elle en est la DEMANDEUSE. Le demandeur se lit par la personne,
+   * comme partout dans Ad & Pro (`isRequestOwner`, l'étape « demandeur » du circuit, l'appel) : un intérim prête des clés, pas
+   * la qualité de demandeur.
+   */
+  demandeur: boolean;
 }
 
 /** Le rôle dont les clés Ad & Pro de la console ouvrent les fiches, pas les gestes des postes. */
@@ -49,9 +59,12 @@ export const ROLE_ASSISTANTE_DE_DIRECTION = "DIRECTION_ASSISTANT";
 /** L'assistante de direction — rôle principal ou secondaire. */
 export const estAssistanteDeDirection = (p: Pick<PorteurDeCles, "roles">): boolean => p.roles.includes(ROLE_ASSISTANTE_DE_DIRECTION);
 
-/** LES CLÉS QUI COMPTENT POUR UN GESTE DES POSTES — celles de la console ; pour l'assistante de direction, la console ET ses rôles. */
+/**
+ * LES CLÉS QUI COMPTENT POUR UN GESTE DES POSTES — celles de la console ; pour l'assistante de direction, la console ET ses rôles,
+ * sauf sur SA demande, où elle est la demandeuse : la console, comme pour toute autre personne.
+ */
 export function clesDeGeste(p: PorteurDeCles): ClesDuModule {
-  if (!estAssistanteDeDirection(p)) return p.console;
+  if (!estAssistanteDeDirection(p) || p.demandeur) return p.console;
   return {
     creer: p.console.creer && p.parSesRoles.creer,
     modifier: p.console.modifier && p.parSesRoles.modifier,
