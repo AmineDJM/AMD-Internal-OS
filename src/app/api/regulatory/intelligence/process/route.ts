@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUserPourEcrire } from "@/lib/session";
 import { regCan, resolveRegCompanyIdFor } from "@/lib/regulatory/intelligence/access";
 import { runDueRegulatoryJobs } from "@/lib/regulatory/intelligence/jobs/runner";
+import { horsAgirComme } from "@/lib/vue-exacte-requete";
 
 /**
  * Déclenche un passage du runner de jobs (extraction, etc.) à la demande — pour ne pas
@@ -25,6 +26,7 @@ export async function POST(_req: NextRequest) {
   const companyId = await resolveRegCompanyIdFor(user.id);
   if (!companyId) return NextResponse.json({ error: "Module non activé." }, { status: 403 });
 
-  void runDueRegulatoryJobs().catch((e) => console.error("[reg-process] passage échoué", e));
+  // Le passage traite la file de tous : hors de l'« Agir comme » de la requête, comme les tâches périodiques (n° 31).
+  void horsAgirComme(() => runDueRegulatoryJobs()).catch((e) => console.error("[reg-process] passage échoué", e));
   return NextResponse.json({ ok: true, started: true }, { status: 202 });
 }

@@ -188,8 +188,9 @@ export interface LigneCentre {
   /** Ce que la ligne dit en plus, quand il y a quelque chose à dire (le message d'une demande de BC). */
   detail?: string | null;
   /**
-   * Le PRESTATAIRE d'un BC de poste, tel que le centre le lit — renvoyé avec le visa pour que l'action
-   * refuse un visa donné sur un prestataire qui a changé pendant la lecture (§118.187).
+   * Le PRESTATAIRE d'un BC, tel que le centre le lit : celui du poste, la partie d'un BC du registre Legal (Consulting,
+   * Legal — recette du 05/12/2026, n° 30), l'agence retenue d'un matériel promotionnel. Pour un BC de POSTE seulement, il
+   * repart avec le visa : l'action refuse un visa donné sur un prestataire qui a changé pendant la lecture (§118.187).
    */
   prestataire?: string | null;
   /** Depuis quand elle attend — c'est ce qui trie. */

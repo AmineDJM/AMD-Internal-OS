@@ -1,4 +1,5 @@
 import "@/lib/async-local-storage-global";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { workAsyncStorage } from "next/dist/server/app-render/work-async-storage.external";
 
 /**
@@ -24,12 +25,31 @@ export interface VueExacteDeRequete {
   cibleNom: string;
 }
 
-const g = globalThis as { __amdVueExacteParRequete?: WeakMap<object, VueExacteDeRequete> };
+const g = globalThis as { __amdVueExacteParRequete?: WeakMap<object, VueExacteDeRequete>; __amdHorsAgirComme?: AsyncLocalStorage<true> };
 // UNE table par processus, même si Next charge deux copies du module.
 const parRequete = (g.__amdVueExacteParRequete ??= new WeakMap<object, VueExacteDeRequete>());
 
-/** La clé de la requête en cours (le « work store » de Next), ou `null` hors requête. */
+/**
+ * LE TRAVAIL DE FOND N'EST LE GESTE DE PERSONNE (recette du 05/12/2026, défaut n° 31).
+ *
+ * Une tâche lancée PENDANT une requête hérite de sa case : le sondage de la messagerie réveille les tâches périodiques
+ * (`scheduled.ts`), et le battement du processus est armé par la première requête servie. En « Agir comme », leurs
+ * écritures (index des connaissances, indicateurs, baux, documents Legal…) entraient au journal comme des gestes de la
+ * personne — 1 170 pour un seul sondage de Khaled le 03/12 — et « Annuler tout » les aurait défaites.
+ *
+ * Ce qui tourne sous `horsAgirComme` ne voit plus de requête « Agir comme » : ni personne rendue, ni geste à capter, ni
+ * audit marqué du Super Admin. Le reste du contexte de Next (la revalidation des pages…) ne change pas.
+ */
+const horsVue = (g.__amdHorsAgirComme ??= new AsyncLocalStorage<true>());
+
+/** Exécute `fn` (et tout ce qu'il programme : promesses, minuteurs) hors de l'« Agir comme » de la requête en cours. */
+export function horsAgirComme<T>(fn: () => T): T {
+  return horsVue.run(true, fn);
+}
+
+/** La clé de la requête en cours (le « work store » de Next), ou `null` hors requête — et sous `horsAgirComme`. */
 export function cleDeRequete(): object | null {
+  if (horsVue.getStore()) return null;
   try {
     return (workAsyncStorage.getStore() as object | undefined) ?? null;
   } catch {

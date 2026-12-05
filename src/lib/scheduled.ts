@@ -48,6 +48,7 @@ import { battementWebArme, executeurAutorise, executeurDuProcessus, lireModeTach
 import { traiterFileEnrichissement } from "@/lib/taches-de-fond/enrichissement";
 import { alerterIncidentsRepetes, verserCompteurs } from "@/lib/incidents-repetes";
 import { sansBloquer } from "@/lib/journal";
+import { horsAgirComme } from "@/lib/vue-exacte-requete";
 
 /**
  * Tâches périodiques **sans cron externe**. Deux exécutants possibles, choisis par l'interrupteur
@@ -98,10 +99,15 @@ export const TICK_MS = Math.max(15_000, Number(process.env.SCHEDULER_TICK_MS ?? 
 
 function armHeartbeat(): void {
   if (!battementWebArme()) return;
-  const timer = setInterval(() => {
-    void runScheduledJobs().catch((e) => console.error("[scheduler] battement échoué", e));
-  }, TICK_MS);
-  timer.unref?.();
+  // HORS « AGIR COMME » (recette du 05/12/2026, n° 31) : armé par la première requête servie, le minuteur garde SA case
+  // pour toute la vie du processus — si c'était un Super Admin dans la peau d'une personne, chaque passage s'inscrivait
+  // au journal de cette personne.
+  horsAgirComme(() => {
+    const timer = setInterval(() => {
+      void runScheduledJobs().catch((e) => console.error("[scheduler] battement échoué", e));
+    }, TICK_MS);
+    timer.unref?.();
+  });
   armerReveilsTravaux("web");
 }
 
@@ -143,7 +149,8 @@ async function depsFinChantier(): Promise<{ deposerRapport: DeposerRapport; surF
 
 export function armerReveilsTravaux(executeur: "web" | "worker"): () => void {
   let enCours = false;
-  const t = setInterval(() => {
+  // Hors « Agir comme », comme le battement : la boucle ne garde pas la case de la requête qui l'a armée (n° 31).
+  const t = horsAgirComme(() => setInterval(() => {
     if (enCours || process.env.TRAVAUX_SWEEP === "off" || process.env.SCHEDULER_DISABLED === "1" || !executeurAutorise(lireModeTachesDeFond(), executeur)) return;
     enCours = true;
     void (async () => {
@@ -160,7 +167,7 @@ export function armerReveilsTravaux(executeur: "web" | "worker"): () => void {
         await balayerProgrammes({ seulementSignales: true, deps: depsProgrammeReelles() });
       }
     })().catch((e) => console.error("[travaux] boucle des réveils", e)).finally(() => { enCours = false; });
-  }, BOUCLE_REVEILS_MS);
+  }, BOUCLE_REVEILS_MS));
   t.unref?.();
   return () => clearInterval(t);
 }
@@ -186,7 +193,9 @@ export async function runScheduledJobs(): Promise<void> {
   running = true;
   lastRun = now;
   try {
-    await executerTachesPlanifiees({ detenteur: identite(), executeur: "web" });
+    // Réveillées par une requête (le sondage de la messagerie, l'écran de progression), les tâches ne sont pas son geste :
+    // en « Agir comme », leurs écritures entraient au journal de la personne (recette du 05/12/2026, n° 31).
+    await horsAgirComme(() => executerTachesPlanifiees({ detenteur: identite(), executeur: "web" }));
   } catch (err) {
     console.error("[scheduled] run failed", err);
   } finally {

@@ -359,6 +359,8 @@ export async function demandesAuCentreAdPro(): Promise<LigneCentre[]> {
       href: `/legal/${d.id}`,
       // Une réouverture (montant relevé, correction demandée) porte sa raison dans la note du visa.
       detail: v.note,
+      // Le fournisseur du BC (recette du 05/12/2026, n° 30) : la fiche affichait « Prestataire — » pour un BC du registre.
+      prestataire: d.counterparty,
     });
   }
 
@@ -376,6 +378,8 @@ export async function demandesAuCentreAdPro(): Promise<LigneCentre[]> {
       forme: "BC_PROMO",
       depuis: p.updatedAt.toISOString(),
       href: lien("PROMO_MATERIAL", p.id),
+      // L'agence retenue, celle que le titre nomme déjà (n° 30).
+      prestataire: p.chosenAgency,
     });
   }
 
