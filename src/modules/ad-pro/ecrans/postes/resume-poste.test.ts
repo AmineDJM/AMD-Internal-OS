@@ -25,17 +25,23 @@ const ASSIA = "cmqv3yfyc007juzohwic8hh64";
 const toutes: ClesDuModule = { creer: true, modifier: true, valider: true };
 const aucune: ClesDuModule = { creer: false, modifier: false, valider: false };
 
-/** La console de production : toutes les clés Ad & Pro pour les deux ; seule la Direction Marketing les tient par son rôle. */
+/**
+ * La console de production : toutes les clés Ad & Pro pour les deux ; seule la Direction Marketing les tient par son rôle. Aucun
+ * n'a déposé AUT-2026-002 (Leila Sahridj, déléguée) : `demandeur` à faux.
+ */
 const porteurs: Record<string, PorteurDeCles> = {
-  [RADIA]: { roles: ["DIRECTION_ASSISTANT", null], vueGlobale: false, console: toutes, parSesRoles: aucune },
-  [ASSIA]: { roles: ["PRODUCT_MANAGER", "MEDICAL_PROMOTION_MANAGER"], vueGlobale: false, console: toutes, parSesRoles: toutes },
-  BRAHIM: { roles: ["NATIONAL_SALES", null], vueGlobale: false, console: { creer: true, modifier: true, valider: false }, parSesRoles: { creer: true, modifier: true, valider: false } },
-  YACINE: { roles: ["DIRECTION", "OPERATIONS_DIRECTOR"], vueGlobale: true, console: toutes, parSesRoles: toutes },
+  [RADIA]: { roles: ["DIRECTION_ASSISTANT", null], vueGlobale: false, console: toutes, parSesRoles: aucune, demandeur: false },
+  [ASSIA]: { roles: ["PRODUCT_MANAGER", "MEDICAL_PROMOTION_MANAGER"], vueGlobale: false, console: toutes, parSesRoles: toutes, demandeur: false },
+  BRAHIM: { roles: ["NATIONAL_SALES", null], vueGlobale: false, console: { creer: true, modifier: true, valider: false }, parSesRoles: { creer: true, modifier: true, valider: false }, demandeur: false },
+  YACINE: { roles: ["DIRECTION", "OPERATIONS_DIRECTOR"], vueGlobale: true, console: toutes, parSesRoles: toutes, demandeur: false },
 };
 
-/** Les droits que la fiche donne au panneau des postes — `droitsSurLesPostes`, recomposé ; `cles` : la règle d'avant, la console seule. */
-function droits(qui: string, o: { marketing?: boolean; cles?: "console" } = {}): DroitsDesPostes {
-  const p = porteurs[qui]!;
+/**
+ * Les droits que la fiche donne au panneau des postes — `droitsSurLesPostes`, recomposé ; `cles` : la règle d'avant, la console
+ * seule ; `demandeur` : la personne a déposé la demande.
+ */
+function droits(qui: string, o: { marketing?: boolean; cles?: "console"; demandeur?: boolean } = {}): DroitsDesPostes {
+  const p = { ...porteurs[qui]!, demandeur: o.demandeur ?? false };
   const arbitre = o.cles === "console" ? p.vueGlobale || p.console.valider : trancheLaDemande(p);
   const decrit = o.cles === "console" ? p.vueGlobale || p.console.creer || p.console.modifier : decritLesPostes(p);
   return {
@@ -174,5 +180,19 @@ describe("les autres gestes du demandeur et de l'arbitre : à qui les tient, plu
 
   it("rien n'attend l'assistante sur ces postes : pas de carte « À vous »", () => {
     expect(posteQuiVousAttend([abonnement, brouillon, stock, bcADemander], droits(RADIA))).toBeNull();
+  });
+});
+
+describe("SUR SA PROPRE DEMANDE, l'assistante est la demandeuse : les gestes du demandeur sont « chez vous » (recette 03/12/2026, suite)", () => {
+  it("le paiement direct d'un poste de la demande qu'elle a déposée : « Joindre la proforma et demander le paiement — chez vous »", () => {
+    expect(ouEnEstLePoste(abonnement, droits(RADIA, { demandeur: true }))).toMatchObject({ phrase: "Joindre la proforma et demander le paiement — chez vous", aVous: true });
+    expect(posteQuiVousAttend([abonnement], droits(RADIA, { demandeur: true }))?.geste).toBe("Joindre la proforma et demander le paiement");
+  });
+
+  it("soumettre son poste, en demander le BC : à elle, sur sa demande", () => {
+    const brouillon = poste({ id: "brouillon", label: "Traiteur", kind: "CATERING", status: "DRAFT" });
+    const bcADemander = poste({ id: "bc", label: "Salle", kind: "VENUE", status: "APPROVED", amountGranted: 120_000, budgetCategoryId: "b" });
+    expect(ouEnEstLePoste(brouillon, droits(RADIA, { demandeur: true }))).toMatchObject({ geste: "Soumettre pour validation", aVous: true });
+    expect(ouEnEstLePoste(bcADemander, droits(RADIA, { demandeur: true }))).toMatchObject({ geste: "Demander l'émission du BC", aVous: true });
   });
 });

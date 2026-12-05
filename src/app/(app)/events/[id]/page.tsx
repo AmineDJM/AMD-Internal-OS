@@ -70,7 +70,7 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
   // « QUI TRANCHE » SE LIT SUR LES CLÉS D'UN GESTE (recette 03/12/2026, `trancheLaDemande`) : les clés Ad & Pro de l'assistante
   // de direction lui ouvrent la fiche, elles ne lui donnent pas la carte « À vous : soumettre » de l'événement d'un autre.
   const sonEvenement = e.requesterId === user.id || (!e.requesterId && e.createdById === user.id);
-  const canSubmit = userCan(user, "EVENTS", "CREATE") && (sonEvenement || trancheLaDemande(porteurDeCles(user, "EVENTS")));
+  const canSubmit = userCan(user, "EVENTS", "CREATE") && (sonEvenement || trancheLaDemande(porteurDeCles(user, "EVENTS", e.requesterId ?? null)));
   // LES MÊMES RÉFÉRENTIELS QU'À LA CRÉATION. Le formulaire de modification porte les mêmes champs
   // obligatoires (`champsManquants` est lu par les deux actions) : sans les menus, la personne
   // devrait ressaisir en texte libre ce qu'elle avait choisi dans l'annuaire — et l'action la
@@ -84,7 +84,7 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
     contextePostes(user, "EVENT", e.id),
   ]);
   // LES POSTES SE LISENT SUR LA RÈGLE DES ACTIONS (recette 03/12/2026) — décrire, arbitrer : `droitsSurLesPostes`.
-  const surLesPostes = droitsSurLesPostes(user, "EVENT");
+  const surLesPostes = droitsSurLesPostes(user, { parent: "EVENT", requesterId: e.requesterId ?? null });
   const canAllocateItems = surLesPostes.canAllocate;
   // LE MAGASIN où un poste « Matériel du stock » pioche, et qui confirme après l'événement (§118.167).
   const materielStock = await contexteMaterielStock(user, "EVENT", e.id, canAllocateItems);

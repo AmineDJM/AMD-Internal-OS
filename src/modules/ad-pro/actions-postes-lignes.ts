@@ -24,7 +24,7 @@ import { papeterieDeLaSociete } from "@/lib/queries/letterheads";
 import { saisieEffective } from "@/lib/references/registre";
 import { apercuPourEcran, type ApercuPiece } from "@/platform/ia/artifact/factory";
 import { sansBloquer } from "@/lib/journal";
-import { PARENTS, revalidate, canEditItems, canAllocate, audit, refusDemandeFermee, loadItem, REFUS_HISTORIQUE, lireModificationsDuBc, filePoste, devisDuPoste, peutTrancherSur, estAssistanteDuPoste, ouvrirDeclarationSiPostesValides, posteCompteDansLaDeclaration, reporterLesPostesDeclares, signalerPostesALaDeclaration } from "./infra/postes/commun";
+import { PARENTS, revalidate, canEditItems, canAllocate, audit, refusDemandeFermee, loadItem, REFUS_HISTORIQUE, lireModificationsDuBc, filePoste, devisDuPoste, peutTrancherSur, estAssistanteDuPoste, ouvrirDeclarationSiPostesValides, posteCompteDansLaDeclaration, reporterLesPostesDeclares, signalerPostesALaDeclaration, type DemandeDesPostes } from "./infra/postes/commun";
 import type { AdProItemKind } from "@prisma/client";
 import { notifyUser } from "@/lib/notify";
 import { lienPosteAdPro, lienPosteAssistante } from "@/lib/chemins/ad-pro";
@@ -44,7 +44,7 @@ const chez = <T,>(itemId: string, pieceId: string, fn: () => Promise<T>): Promis
 
 class RefusLignes extends Error {}
 
-const peutTraiterLesDevis = (user: SessionUser, parent: AdProParent): boolean => canEditItems(user, parent) || canAllocate(user, parent);
+const peutTraiterLesDevis = (user: SessionUser, demande: DemandeDesPostes): boolean => canEditItems(user, demande) || canAllocate(user, demande);
 
 /** Ce que tout geste sur les lignes d'un devis vérifie d'abord — le poste, la porte, l'argent, la demande. */
 async function cadreDesLignes(user: SessionUser, formData: FormData) {
@@ -55,7 +55,7 @@ async function cadreDesLignes(user: SessionUser, formData: FormData) {
   if (!found) return { error: "Poste introuvable." } as const;
   if (found.historique) return { error: REFUS_HISTORIQUE } as const;
   const { item, owner } = found;
-  if (!peutTraiterLesDevis(user, owner.parent) && !(await estAssistanteDuPoste(user.id, id))) return { error: "Non autorisé." } as const;
+  if (!peutTraiterLesDevis(user, owner) && !(await estAssistanteDuPoste(user.id, id))) return { error: "Non autorisé." } as const;
   const refusStock = refusArgentSurPosteStock(item.kind, "des lignes de devis");
   if (refusStock) return { error: refusStock } as const;
   if (item.status === "REJECTED") return { error: `Le poste « ${item.label} » est refusé : ses devis ne se traitent plus.` } as const;
@@ -388,7 +388,7 @@ async function traiterLeBCDuPoste(formData: FormData, mode: "APERCU" | "VALIDER"
   const porteDg = await refusPorteDgDuPoste(item, owner.parent, owner.id);
   if (porteDg) return { ok: false, error: porteDg };
   // VALIDER le BC revient au déposant du devis (vérifié plus bas) : qui traite les devis du poste y entre ; GÉNÉRER l'aperçu reste aux éditeurs.
-  if (!(mode === "VALIDER" ? peutTraiterLesDevis(user, owner.parent) : canEditItems(user, owner.parent))) return { ok: false, error: "Non autorisé." };
+  if (!(mode === "VALIDER" ? peutTraiterLesDevis(user, owner) : canEditItems(user, owner))) return { ok: false, error: "Non autorisé." };
   const refusStock = refusArgentSurPosteStock(item.kind, "un bon de commande");
   if (refusStock) return { ok: false, error: refusStock };
   if (sansBonDeCommande(item)) {
@@ -665,7 +665,7 @@ export async function preparerBrouillonPoste(formData: FormData): Promise<Action
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!peutTraiterLesDevis(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!peutTraiterLesDevis(user, owner)) return { ok: false, error: "Non autorisé." };
   const info = await PARENTS[owner.parent].load(owner.id);
   if (!info) return { ok: false, error: "Opération introuvable." };
   const fermee = refusDemandeFermee(info);

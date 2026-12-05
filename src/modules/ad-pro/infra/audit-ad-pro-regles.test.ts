@@ -61,7 +61,8 @@ describe("A. LE PAIEMENT D'UN POSTE se lit sur l'ordre ET sur le centre de paiem
     expect(src).toContain('["PENDING", "REVISION_REQUESTED", "CANCELLED"]');
     expect(src).toContain("ordreAnnulable && (regard.canEmettre || regard.canEdit)");
     const action = sourceDeLaCle("ad-pro-item-actions");
-    expect(action, "l'action accepte le demandeur (canEditItems) : la carte ne doit pas le lui cacher").toMatch(/!isFinance && !canAllocate\(user, owner\.parent\) && !canEditItems\(user, owner\.parent\)/);
+    // Les portes lisent la DEMANDE entière (`owner`, son demandeur compris — recette 03/12/2026, suite).
+    expect(action, "l'action accepte le demandeur (canEditItems) : la carte ne doit pas le lui cacher").toMatch(/!isFinance && !canAllocate\(user, owner\) && !canEditItems\(user, owner\)/);
   });
 });
 

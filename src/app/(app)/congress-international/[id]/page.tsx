@@ -144,7 +144,7 @@ export default async function CongressIntlDetailPage(props: { params: Promise<{ 
   const budgetPostes = await categoriesQuiConviennentALaDemande(budgetOptions, "CONGRESS_INTERNATIONAL", detail.id);
   // LES POSTES SE LISENT SUR LA RÈGLE DES ACTIONS (recette 03/12/2026) — décrire, arbitrer : `droitsSurLesPostes`. Le dossier de
   // prise en charge (`CarePanel`) garde ses droits.
-  const surLesPostes = droitsSurLesPostes(user, "CONGRESS_INTERNATIONAL");
+  const surLesPostes = droitsSurLesPostes(user, { parent: "CONGRESS_INTERNATIONAL", requesterId: detail.requesterId ?? null });
   // LE MAGASIN où un poste « Matériel du stock » pioche, et qui confirme après l'événement (§118.167).
   const materielStock = await contexteMaterielStock(user, "CONGRESS_INTERNATIONAL", detail.id, surLesPostes.canAllocate);
 

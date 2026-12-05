@@ -62,7 +62,7 @@ export default async function AdProOtherDetailPage(props: { params: Promise<{ id
   // La demande se décide par son circuit, puis vit par ses POSTES et la porte du DG sur leur total.
   // L'instance s'ouvre ici pour une demande née avant la règle, à l'étape que la route de son créateur désigne.
   // LES POSTES SE LISENT SUR LA RÈGLE DES ACTIONS (recette 03/12/2026) — décrire, arbitrer : `droitsSurLesPostes`.
-  const surLesPostes = droitsSurLesPostes(user, "AD_PRO_OTHER");
+  const surLesPostes = droitsSurLesPostes(user, { parent: "AD_PRO_OTHER", requesterId: req.requesterId ?? null });
   const canAllocateItems = surLesPostes.canAllocate;
   const [workflow, items, promoOptions, budgetOptions, contexte, materielStock, documents] = await Promise.all([
     getWorkflowForEntity(user, "AD_PRO_OTHER", req.id, req.requesterId ?? null),

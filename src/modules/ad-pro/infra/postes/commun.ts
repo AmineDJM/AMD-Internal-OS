@@ -275,9 +275,10 @@ export function revalidate(parent: AdProParent, id: string) {
 /**
  * LES CLÉS D'UNE PERSONNE SUR LE MODULE D'UNE DEMANDE — la console (l'accès effectif) et ses seuls rôles (la matrice), lues ici
  * une fois pour la règle pure `clesDeGeste` (recette 03/12/2026) : l'assistante de direction garde ses clés Ad & Pro pour ouvrir
- * les fiches, mais elles ne font pas d'elle la demandeuse ni l'arbitre des postes.
+ * les fiches, mais elles ne font pas d'elle la demandeuse ni l'arbitre des postes — sauf sur la demande qu'elle a déposée
+ * (`requesterId`), dont elle EST la demandeuse.
  */
-export function porteurDeCles(user: SessionUser, module: Module): PorteurDeCles {
+export function porteurDeCles(user: SessionUser, module: Module, requesterId: string | null): PorteurDeCles {
   const roles = [user.role, user.secondaryRole ?? null];
   const parSesRoles = (a: Action) => roles.some((r) => r !== null && can(r, module, a));
   return {
@@ -285,7 +286,19 @@ export function porteurDeCles(user: SessionUser, module: Module): PorteurDeCles 
     vueGlobale: hasGlobalView(user),
     console: { creer: userCan(user, module, "CREATE"), modifier: userCan(user, module, "UPDATE"), valider: userCan(user, module, "VALIDATE") },
     parSesRoles: { creer: parSesRoles("CREATE"), modifier: parSesRoles("UPDATE"), valider: parSesRoles("VALIDATE") },
+    demandeur: requesterId !== null && requesterId === user.id,
   };
+}
+
+/**
+ * LA DEMANDE DONT ON TOUCHE LES POSTES — sa nature, et qui l'a déposée (recette 03/12/2026, suite). Les gestes du demandeur se
+ * lisent sur ELLE : `loadItem` la rend avec le poste (`owner`), les fiches et les actions qui partent d'une demande la lisent
+ * sur la demande (`requesterId`). Le demandeur est exigé à chaque appel — l'oublier rendrait, en silence, ses propres postes
+ * à l'assistante qui a déposé la demande.
+ */
+export interface DemandeDesPostes {
+  parent: AdProParent;
+  requesterId: string | null;
 }
 
 /**
@@ -294,15 +307,22 @@ export function porteurDeCles(user: SessionUser, module: Module): PorteurDeCles 
  * `CREATE`/`UPDATE` suffit pour DÉCRIRE les postes (le demandeur détaille son besoin), mais
  * l'affectation des montants et l'émission des ordres de dépense engagent l'argent : Direction.
  * Les clés lues sont celles d'un GESTE (`clesDeGeste`, recette 03/12/2026) : celles de la console, sauf pour l'assistante de
- * direction, que ses clés Ad & Pro ne font ni demandeuse ni arbitre.
+ * direction, que ses clés Ad & Pro ne font ni demandeuse ni arbitre — hors de la demande qu'elle a elle-même déposée.
  */
-export function canEditItems(user: SessionUser, parent: AdProParent): boolean {
-  return decritLesPostes(porteurDeCles(user, PARENTS[parent].module));
+export function canEditItems(user: SessionUser, demande: DemandeDesPostes): boolean {
+  return decritLesPostes(porteurDeCles(user, PARENTS[demande.parent].module, demande.requesterId));
 }
 
-export function canAllocate(user: SessionUser, parent: AdProParent): boolean {
-  return trancheLaDemande(porteurDeCles(user, PARENTS[parent].module));
+export function canAllocate(user: SessionUser, demande: DemandeDesPostes): boolean {
+  return trancheLaDemande(porteurDeCles(user, PARENTS[demande.parent].module, demande.requesterId));
 }
+
+/**
+ * « COMME SUR SA PROPRE DEMANDE » — pour une LISTE d'options lue sans demande (le sélecteur de matériel promotionnel des fiches) :
+ * la clé de la console y compte pour tout le monde, comme sur une demande qu'on a déposée — l'assistante qui a déposé la sienne
+ * doit y trouver ses options. Jamais pour un geste : un geste lit SA demande (`loadItem`, `DemandeDesPostes`).
+ */
+export const commeSurSaDemande = (parent: AdProParent, user: { id: string }): DemandeDesPostes => ({ parent, requesterId: user.id });
 
 /** Ce que la fiche d'une demande lit pour ses postes — `canEdit` : décrire ou arbitrer ; `canAllocate` : arbitrer. */
 export interface DroitsSurLesPostes {
@@ -315,9 +335,9 @@ export interface DroitsSurLesPostes {
  * (« — chez vous »), sa carte et la carte « À vous » s'en servent (`droitsDesPostes`). Les cinq fiches recopiaient la porte des
  * actions à la main (`userCan(…, "CREATE") || … || canAllocate`) : une copie, qui aurait pris du retard au premier ajustement.
  */
-export function droitsSurLesPostes(user: SessionUser, parent: AdProParent): DroitsSurLesPostes {
-  const arbitre = canAllocate(user, parent);
-  return { canEdit: canEditItems(user, parent) || arbitre, canAllocate: arbitre };
+export function droitsSurLesPostes(user: SessionUser, demande: DemandeDesPostes): DroitsSurLesPostes {
+  const arbitre = canAllocate(user, demande);
+  return { canEdit: canEditItems(user, demande) || arbitre, canAllocate: arbitre };
 }
 
 /**
@@ -515,7 +535,7 @@ export function demandeVisible(user: SessionUser, parent: AdProParent, parentId:
  * en silence au prochain appelant qui l'oublierait (§118.127b).
  */
 export async function loadItem(id: string, user: SessionUser) {
-  const item = await prisma.adProItem.findUnique({
+  const lu = await prisma.adProItem.findUnique({
     where: { id },
     select: {
       id: true, label: true, kind: true, supplier: true, amountGranted: true, amountEstimated: true,
@@ -525,12 +545,20 @@ export async function loadItem(id: string, user: SessionUser) {
       reservationDossierId: true, opsDecidedAt: true, orderNote: true, repartitionId: true,
       sponsoringId: true, congressNationalId: true, congressInternationalId: true, eventId: true, otherRequestId: true,
       montantPayeHistorique: true, voie: true, principal: true, conformiteRequise: true,
+      // LE DEMANDEUR DE LA DEMANDE (recette 03/12/2026, suite) — lu dans la même requête : les gestes du demandeur se jugent
+      // sur lui (`canEditItems`, `canAllocate`).
+      sponsoring: { select: { requesterId: true } }, congressNational: { select: { requesterId: true } },
+      congressInternational: { select: { requesterId: true } }, event: { select: { requesterId: true } },
+      otherRequest: { select: { requesterId: true } },
     },
   });
-  if (!item) return null;
-  const owner = parentOf(item);
+  if (!lu) return null;
+  const { sponsoring, congressNational, congressInternational, event, otherRequest, ...item } = lu;
+  const parent = parentOf(item);
   // L'ASSISTANTE CHARGÉE DE LA PROSPECTION (parcours agence, 15/11/2026) voit CE poste — pas la demande entière.
-  if (!owner || !((await demandeVisible(user, owner.parent, owner.id)) || (await estAssistanteDuPoste(user.id, item.id)))) return null;
+  if (!parent || !((await demandeVisible(user, parent.parent, parent.id)) || (await estAssistanteDuPoste(user.id, item.id)))) return null;
+  const requesterId = (sponsoring ?? congressNational ?? congressInternational ?? event ?? otherRequest)?.requesterId ?? null;
+  const owner: { parent: AdProParent; id: string } & DemandeDesPostes = { ...parent, requesterId };
   // UN POSTE HISTORIQUE (intégration des dépenses réelles Ad & Pro 2026) est payé : aucun circuit ne s'y applique.
   return { item, owner, historique: item.montantPayeHistorique != null };
 }

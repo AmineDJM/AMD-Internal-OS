@@ -38,7 +38,8 @@ import { contextePostes, loadAdProItems } from "./requetes/postes";
  *   • les autres gestes du demandeur (soumettre un poste, ajouter un voyageur, déposer un devis sur le poste d'un autre,
  *     soumettre l'événement d'un autre) lui sont refusés de même ;
  *   • SES gestes restent à elle : le devis de l'agence sur SA prospection (la carte « À vous » la lui montre), la fiche de
- *     voyage qu'on lui envoie.
+ *     voyage qu'on lui envoie ;
+ *   • sur SA PROPRE demande (recette 03/12/2026, suite), elle est la demandeuse : ses clés y comptent, comme avant.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 
@@ -60,8 +61,8 @@ const su = (u: CurrentUser) => u as unknown as SessionUser;
 
 suite("L'assistante de direction avec ses clés Ad & Pro : ses gestes, pas ceux du demandeur ni de l'arbitre (base réelle)", () => {
   const u = { kam: "", dm: "", ast: "" };
-  let ev = "", ev2 = "", enveloppe = "", categorie = "";
-  let abonnement = "", prospection = "", brouillon = "", billetterie = "", voyageur = "";
+  let ev = "", ev2 = "", ev3 = "", enveloppe = "", categorie = "";
+  let abonnement = "", prospection = "", brouillon = "", billetterie = "", voyageur = "", sonBrouillon = "";
 
   beforeAll(async () => {
     const mk = async (n: string, role: SessionUser["role"]) =>
@@ -94,18 +95,22 @@ suite("L'assistante de direction avec ses clés Ad & Pro : ses gestes, pas ceux 
     // Un poste en brouillon, et la billetterie dont la fiche du voyageur part chez l'assistante.
     brouillon = (await prisma.adProItem.create({ data: { eventId: ev, label: `${TAG}Traiteur`, kind: "CATERING", status: "DRAFT", amountEstimated: 40_000 } })).id;
     billetterie = (await prisma.adProItem.create({ data: { eventId: ev, label: `${TAG}Billetterie`, kind: "TICKETING", status: "PENDING", amountGranted: 124_750, supplier: "Genius Travel" } })).id;
+    // SA PROPRE DEMANDE (recette 03/12/2026, suite) : un événement qu'elle a déposé, prévalidé, et son poste en brouillon.
+    ev3 = (await prisma.event.create({ data: { name: `${TAG}Son séminaire`, requesterId: u.ast, requestStatus: "APPROVED" } })).id;
+    sonBrouillon = (await prisma.adProItem.create({ data: { eventId: ev3, label: `${TAG}Salle du séminaire`, kind: "VENUE", status: "DRAFT", amountEstimated: 60_000 } })).id;
   }, 120_000);
 
   afterAll(async () => {
     ACTOR = null;
-    const postes = [abonnement, prospection, brouillon, billetterie].filter(Boolean);
+    const postes = [abonnement, prospection, brouillon, billetterie, sonBrouillon].filter(Boolean);
+    const evenements = [ev, ev2, ev3].filter(Boolean);
     const ids = Object.values(u).filter(Boolean);
     const legaux = [...new Set((await prisma.adProItemPiece.findMany({ where: { itemId: { in: postes } }, select: { legalDocumentId: true } }).catch(() => [])).map((p) => p.legalDocumentId))];
     const sujets = (await prisma.adProItem.findMany({ where: { id: { in: postes } }, select: { reservationDossierId: true } }).catch(() => []))
       .map((x) => x.reservationDossierId).filter((x): x is string => Boolean(x));
     const fiches = (await prisma.demandeReservation.findMany({ where: { itemId: { in: postes } }, select: { id: true } }).catch(() => [])).map((d) => d.id);
     // Les fiches envoyées préviennent TOUTES les assistantes actives de la base : leurs notifications se retrouvent par leur lien.
-    for (const cle of [...fiches, ...sujets, ...postes, ev, ev2]) await prisma.notification.deleteMany({ where: { link: { contains: cle } } }).catch(() => {});
+    for (const cle of [...fiches, ...sujets, ...postes, ...evenements]) await prisma.notification.deleteMany({ where: { link: { contains: cle } } }).catch(() => {});
     await retirerDocumentsEtContenu({ where: { OR: [{ entityType: "AD_PRO_ITEM", entityId: { in: postes } }, { entityType: "LEGAL_DOCUMENT", entityId: { in: legaux } }] } }).catch(() => {});
     await prisma.adProItemPiece.deleteMany({ where: { itemId: { in: postes } } }).catch(() => {});
     await prisma.adProDevis.deleteMany({ where: { legalDocumentId: { in: legaux } } }).catch(() => {});
@@ -115,12 +120,12 @@ suite("L'assistante de direction avec ses clés Ad & Pro : ses gestes, pas ceux 
     // Le poste emporte ses voyageurs, et leurs fiches de voyage (`onDelete: Cascade`).
     await prisma.adProItem.deleteMany({ where: { id: { in: postes } } }).catch(() => {});
     await prisma.dossier.deleteMany({ where: { id: { in: sujets } } }).catch(() => {});
-    await prisma.adProPorteDg.deleteMany({ where: { entityId: { in: [ev, ev2] } } }).catch(() => {});
-    await prisma.event.deleteMany({ where: { id: { in: [ev, ev2] } } }).catch(() => {});
+    await prisma.adProPorteDg.deleteMany({ where: { entityId: { in: evenements } } }).catch(() => {});
+    await prisma.event.deleteMany({ where: { id: { in: evenements } } }).catch(() => {});
     await prisma.budgetCategoryLine.deleteMany({ where: { id: categorie } }).catch(() => {});
     await prisma.budgetEnvelope.deleteMany({ where: { id: enveloppe } }).catch(() => {});
     await prisma.notification.deleteMany({ where: { OR: [{ userId: { in: ids } }, { body: { contains: TAG } }, { title: { contains: TAG } }] } }).catch(() => {});
-    await prisma.auditLog.deleteMany({ where: { OR: [{ actorId: { in: ids } }, { entityId: { in: [...postes, ...legaux, ev, ev2] } }] } }).catch(() => {});
+    await prisma.auditLog.deleteMany({ where: { OR: [{ actorId: { in: ids } }, { entityId: { in: [...postes, ...legaux, ...evenements] } }] } }).catch(() => {});
     await prisma.userAccess.deleteMany({ where: { userId: { in: ids } } }).catch(() => {});
     await retirerComptesEtSemis({ where: { id: { in: ids } } });
   }, 120_000);
@@ -136,22 +141,23 @@ suite("L'assistante de direction avec ses clés Ad & Pro : ses gestes, pas ceux 
   it("LES DROITS DE LA FICHE SUR SES POSTES : ni demandeuse ni arbitre ; la Direction Marketing, si — la règle des actions", async () => {
     const ast = su(await acteur(u.ast, "DIRECTION_ASSISTANT"));
     const dm = su(await acteur(u.dm, "PRODUCT_MANAGER"));
-    expect(droitsSurLesPostes(ast, "EVENT")).toEqual({ canEdit: false, canAllocate: false });
-    expect([canEditItems(ast, "EVENT"), canAllocate(ast, "EVENT"), canEditItems(ast, "AD_PRO_OTHER"), canAllocate(ast, "SPONSORING")]).toEqual([false, false, false, false]);
-    expect(droitsSurLesPostes(dm, "EVENT")).toEqual({ canEdit: true, canAllocate: true });
+    expect(droitsSurLesPostes(ast, { parent: "EVENT", requesterId: u.kam })).toEqual({ canEdit: false, canAllocate: false });
+    const deKam = (parent: "EVENT" | "AD_PRO_OTHER" | "SPONSORING") => ({ parent, requesterId: u.kam });
+    expect([canEditItems(ast, deKam("EVENT")), canAllocate(ast, deKam("EVENT")), canEditItems(ast, deKam("AD_PRO_OTHER")), canAllocate(ast, deKam("SPONSORING"))]).toEqual([false, false, false, false]);
+    expect(droitsSurLesPostes(dm, { parent: "EVENT", requesterId: u.kam })).toEqual({ canEdit: true, canAllocate: true });
   });
 
   it("LA LIGNE ET LA CARTE « À VOUS » : l'abonnement n'est plus « chez vous » pour elle — sa prospection, si", async () => {
     const items = await loadAdProItems("EVENT", ev);
     const ligneAbonnement = items.find((i) => i.id === abonnement)!;
     const ast = su(await acteur(u.ast, "DIRECTION_ASSISTANT"));
-    const dAst = droitsDesPostes(ast, { surLesPostes: droitsSurLesPostes(ast, "EVENT"), decided: true, contexte: await contextePostes(ast, "EVENT", ev) });
+    const dAst = droitsDesPostes(ast, { surLesPostes: droitsSurLesPostes(ast, { parent: "EVENT", requesterId: u.kam }), decided: true, contexte: await contextePostes(ast, "EVENT", ev) });
     expect(ouEnEstLePoste(ligneAbonnement, dAst).aVous).toBe(false);
     expect(ouEnEstLePoste(ligneAbonnement, dAst).phrase).not.toMatch(/chez vous/);
     expect(posteQuiVousAttend(items, dAst)).toMatchObject({ id: prospection, geste: "Déposer les devis des agences" });
     // La Direction Marketing tient le paiement direct : « chez vous », pour elle.
     const dm = su(await acteur(u.dm, "PRODUCT_MANAGER"));
-    const dDm = droitsDesPostes(dm, { surLesPostes: droitsSurLesPostes(dm, "EVENT"), decided: true, contexte: await contextePostes(dm, "EVENT", ev) });
+    const dDm = droitsDesPostes(dm, { surLesPostes: droitsSurLesPostes(dm, { parent: "EVENT", requesterId: u.kam }), decided: true, contexte: await contextePostes(dm, "EVENT", ev) });
     expect(ouEnEstLePoste(ligneAbonnement, dDm)).toMatchObject({ phrase: "Joindre la proforma et demander le paiement — chez vous", aVous: true });
   });
 
@@ -178,7 +184,7 @@ suite("L'assistante de direction avec ses clés Ad & Pro : ses gestes, pas ceux 
 
   it("L'ÉVÉNEMENT D'UN AUTRE : ni carte « À vous : soumettre », ni soumission par l'action", async () => {
     const ast = await acteur(u.ast, "DIRECTION_ASSISTANT");
-    expect(trancheLaDemande(porteurDeCles(su(ast), "EVENTS"))).toBe(false);
+    expect(trancheLaDemande(porteurDeCles(su(ast), "EVENTS", u.kam))).toBe(false);
     ACTOR = ast;
     expect(await submitEventForApproval(fd({ id: ev2 }))).toEqual({ ok: false, error: "Événement introuvable." });
     expect((await prisma.event.findUniqueOrThrow({ where: { id: ev2 }, select: { requestStatus: true } })).requestStatus).toBeNull();
@@ -209,4 +215,17 @@ suite("L'assistante de direction avec ses clés Ad & Pro : ses gestes, pas ceux 
     expect(prise.ok, prise.error).toBe(true);
     expect((await prisma.demandeReservation.findUniqueOrThrow({ where: { id: demande.id }, select: { etat: true, priseParId: true } }))).toEqual({ etat: "PRISE", priseParId: u.ast });
   }, 60_000);
+
+  it("SA PROPRE DEMANDE (recette 03/12/2026, suite) : elle en est la demandeuse — « chez vous » sur la fiche, et l'action l'accepte", async () => {
+    const ast = su(await acteur(u.ast, "DIRECTION_ASSISTANT"));
+    // `loadItem` rend la demande avec son demandeur : c'est sur lui que les gestes du demandeur se jugent.
+    expect(droitsSurLesPostes(ast, { parent: "EVENT", requesterId: u.ast })).toEqual({ canEdit: true, canAllocate: true });
+    const items = await loadAdProItems("EVENT", ev3);
+    const d = droitsDesPostes(ast, { surLesPostes: droitsSurLesPostes(ast, { parent: "EVENT", requesterId: u.ast }), decided: true, contexte: await contextePostes(ast, "EVENT", ev3) });
+    expect(ouEnEstLePoste(items.find((i) => i.id === sonBrouillon)!, d)).toMatchObject({ phrase: "Soumettre pour validation — chez vous", aVous: true });
+    ACTOR = await acteur(u.ast, "DIRECTION_ASSISTANT");
+    const soumis = await submitAdProItem(undefined, fd({ id: sonBrouillon }));
+    expect(soumis.ok, soumis.ok === false ? soumis.error : "").toBe(true);
+    expect((await prisma.adProItem.findUniqueOrThrow({ where: { id: sonBrouillon }, select: { status: true } })).status).toBe("PENDING");
+  });
 });

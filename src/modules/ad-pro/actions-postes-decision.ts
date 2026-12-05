@@ -12,7 +12,7 @@ import { suitSansDetails } from "./domaine/suivi-delegue";
 import { toNumber } from "@/lib/utils";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser, notifyRoles } from "@/lib/notify";
-import { ITEM_KIND_LABELS, REFUS_INDIRECT_NON_REPARTI, type AdProParent, lireRepartition, ecrireRepartition, STATUTS_EDITABLES, gesteVisaPoste, tempsEnAttente, opsFranchiALaSoumission, libelleTemps, sansBonDeCommande } from "@/modules/ad-pro/partage";
+import { ITEM_KIND_LABELS, REFUS_INDIRECT_NON_REPARTI, lireRepartition, ecrireRepartition, STATUTS_EDITABLES, gesteVisaPoste, tempsEnAttente, opsFranchiALaSoumission, libelleTemps, sansBonDeCommande } from "@/modules/ad-pro/partage";
 import { ajouterDevisPoste } from "./actions-postes-paiement";
 import { fdStr, fdNum, type ActionResult } from "@/lib/actions/types";
 import { annulerDemandesPiecesDuPoste, annulerBcNonSigne, bcEtablisDuPoste, bcVivantsDesPostes, refusAnnulationBcDuPoste, refusBcEtabli, refusCategoriePourLaDemande } from "@/modules/ad-pro/api";
@@ -25,7 +25,7 @@ import { etatDuRegistre } from "@/lib/references/registre-serveur";
 import { annulerOrdreNonRegle } from "@/modules/finances/api";
 import { aiguillerBC } from "@/lib/bons-de-commande/aiguillage";
 import { sansBloquer } from "@/lib/journal";
-import { PARENTS, revalidate, canEditItems, canAllocate, demandeurDe, peutTrancherSur, prevenirLeTemps, audit, refusSiClos, reprojeterMontantDemande, loadItem, REFUS_HISTORIQUE, etatBcDe, FINANCES_BC, appliquerGesteVisa, cloreDemandesAuBureau, resumeRepartition, postesRepartis, recordDecision, envoyerDemandeBC, libellesArticles, signalerAuSujet } from "./infra/postes/commun";
+import { PARENTS, revalidate, canEditItems, canAllocate, demandeurDe, peutTrancherSur, prevenirLeTemps, audit, refusSiClos, reprojeterMontantDemande, loadItem, REFUS_HISTORIQUE, etatBcDe, FINANCES_BC, appliquerGesteVisa, cloreDemandesAuBureau, resumeRepartition, postesRepartis, recordDecision, envoyerDemandeBC, libellesArticles, signalerAuSujet, type DemandeDesPostes } from "./infra/postes/commun";
 import { actionReversible } from "@/lib/effets/reversible";
 
 /**
@@ -83,7 +83,7 @@ export async function repartirPoste(_prev: ActionResult | undefined, formData: F
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   const clos = await refusSiClos(owner.parent, owner.id);
   if (clos) return { ok: false, error: clos };
   if (item.kind !== "INDIRECT_SUPPORT") return { ok: false, error: "Seul un sponsoring indirect se répartit par nature." };
@@ -155,7 +155,7 @@ export async function decideAdProItem(_prev: ActionResult | undefined, formData:
     return { ok: false, error: "Ce poste n'est pas soumis à la validation : le demandeur le soumet d'abord." };
   }
   if (!argent) {
-    if (!canAllocate(user, owner.parent)) return { ok: false, error: "Seule la Direction décide d'un poste." };
+    if (!canAllocate(user, owner)) return { ok: false, error: "Seule la Direction décide d'un poste." };
   } else if (!droits!.marketing) {
     return {
       ok: false,
@@ -342,7 +342,7 @@ export async function genererDemandeDevisPoste(formData: FormData): Promise<Acti
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent) && !canAllocate(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner) && !canAllocate(user, owner)) return { ok: false, error: "Non autorisé." };
   const refusStock = refusArgentSurPosteStock(item.kind, "un devis, un bon de commande ou une facture");
   if (refusStock) return { ok: false, error: refusStock };
   const info = await PARENTS[owner.parent].load(owner.id);
@@ -382,8 +382,8 @@ export async function referenceDemandeDevisPoste(formData: FormData): Promise<Re
 class RefusPoste extends Error {}
 
 /** Qui touche à la demande de BC d'un poste : qui décrit les postes, ou qui les arbitre. */
-function peutToucherDemandeBC(user: SessionUser, parent: AdProParent): boolean {
-  return canEditItems(user, parent) || canAllocate(user, parent);
+function peutToucherDemandeBC(user: SessionUser, demande: DemandeDesPostes): boolean {
+  return canEditItems(user, demande) || canAllocate(user, demande);
 }
 
 /**
@@ -399,7 +399,7 @@ export async function retirerDemandeBC(_prev: ActionResult | undefined, formData
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!peutToucherDemandeBC(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!peutToucherDemandeBC(user, owner)) return { ok: false, error: "Non autorisé." };
   if (item.orderStage === "ISSUED" || item.expenseOrderId) {
     return { ok: false, error: "Le bon de commande a déjà été émis : annulez l'ordre de dépense (« Annuler l'ordre émis ») tant qu'il n'est pas réglé." };
   }
@@ -495,7 +495,7 @@ export async function modifierDemandeBC(_prev: ActionResult | undefined, formDat
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!peutToucherDemandeBC(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!peutToucherDemandeBC(user, owner)) return { ok: false, error: "Non autorisé." };
   if (item.orderStage !== "REQUESTED" && item.orderStage !== "DIRECTION_OK") {
     return { ok: false, error: item.orderStage === "ISSUED" ? "Le bon de commande a déjà été émis : son message ne se modifie plus." : "Aucune demande de bon de commande n'est en cours sur ce poste." };
   }
@@ -546,7 +546,7 @@ export async function annulerOrdrePoste(_prev: ActionResult | undefined, formDat
     // « on peut annuler sa demande tant qu'elle n'a pas été exécutée ») — les Finances et qui arbitre,
     // comme avant. Un ordre réglé ne se défait pas : l'écrivain commun le refuse.
     const isFinance = userCan(user, "FINANCES", "UPDATE") || userCan(user, "FINANCES", "VALIDATE");
-    if (!isFinance && !canAllocate(user, owner.parent) && !canEditItems(user, owner.parent)) {
+    if (!isFinance && !canAllocate(user, owner) && !canEditItems(user, owner)) {
       return { ok: false, error: "Seuls le demandeur, les Finances, ou qui arbitre ce module, annulent une demande de paiement." };
     }
     if (!item.expenseOrderId) return { ok: false, error: "Aucun ordre de dépense n'a été émis pour ce poste." };
@@ -604,7 +604,7 @@ export async function demanderRevisionPoste(_prev: ActionResult | undefined, for
   if (!found) return { ok: false, error: "Poste introuvable." };
   if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
   const { item, owner } = found;
-  if (!canEditItems(user, owner.parent)) return { ok: false, error: "Non autorisé." };
+  if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   const clos = await refusSiClos(owner.parent, owner.id);
   if (clos) return { ok: false, error: clos };
   if (item.status !== "APPROVED") {
