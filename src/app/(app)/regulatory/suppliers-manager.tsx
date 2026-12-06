@@ -7,7 +7,8 @@ import { createRegulatorySupplier } from "@/lib/actions/regulatory-actions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet } from "@/components/ui/sheet";
-import { TextField, TextAreaField } from "@/components/shared/form-fields";
+import { TextField, TextAreaField, SelectField } from "@/components/shared/form-fields";
+import { optionsPays } from "@/lib/pays";
 import { useRafraichir } from "@/components/shared/use-rafraichir";
 import { actionFailureMessage } from "@/lib/action-outcome";
 
@@ -69,7 +70,7 @@ export function SuppliersManager({ suppliers }: { suppliers: SupplierRow[] }) {
             <p className="text-sm font-medium">Nouveau fournisseur</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <TextField label="Nom" name="name" placeholder="Ex. Pharma Lab" className="sm:col-span-2" />
-              <TextField label="Pays" name="country" placeholder="Inde" />
+              <SelectField label="Pays" name="country" options={optionsPays()} placeholder="— Choisir le pays —" />
               <TextField label="Email de contact" name="contactEmail" type="email" placeholder="contact@labo.com" />
               <TextAreaField label="Notes (optionnel)" name="notes" placeholder="Informations utiles…" className="sm:col-span-2" />
             </div>

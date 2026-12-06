@@ -2611,7 +2611,7 @@ model SponsoringRequest {
   amountProposed      Decimal?          @db.Decimal(12, 2)
   amountGranted       Decimal?          @db.Decimal(12, 2)
   status              SponsoringStatus  @default(RECEIVED)
-  strategicImportance Priority          @default(MEDIUM)
+  strategicImportance Priority?         @default(MEDIUM) // facultative depuis le 06/12/2026 : vide = non choisie
   product             String? // produit concerné
   expectedRoi         String?
   finalDecision       String? // commentaire final de la Direction (visible par le délégué)
@@ -2944,6 +2944,14 @@ model AdProItem {
   opsDecidedAt    DateTime?
   opsDecidedById  String?
   opsDecisionNote String?
+
+  /// LA CRÉATION DU POSTE, VALIDÉE PAR LA DIRECTION MARKETING (Direction, 06/12/2026) — « celui qui crée un poste ne peut
+  /// ni le soumettre ni l'envoyer à l'assistante tant que la Direction Marketing ne l'a pas validé ». Nul = pas encore
+  /// validée : le brouillon attend, ses gestes vers l'assistante fermés (`creationAValider`). Posée d'office quand la
+  /// Direction Marketing (ou le Super Admin) crée le poste ; un poste qui a quitté le brouillon l'a passée. Les postes
+  /// d'avant la règle sont réputés validés (migration `20270249600000_poste_creation_validee`).
+  creationValideeLe    DateTime?
+  creationValideeParId String?
 
   /// LA DÉPENSE DU POSTE AU BUDGET MARKETING (Direction, 10/2026 — « on sépare absolument une dépense engagée d'une
   /// dépense payée »). Une fois TOUS ses bons de commande signés, la Direction Marketing IMPUTE le poste à une catégorie

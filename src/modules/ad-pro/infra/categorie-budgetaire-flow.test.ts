@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
 import { addAdProItem, submitAdProItem, setAdProItemBudget } from "../actions-postes";
-import { decideAdProItem } from "../actions-postes-decision";
+import { decideAdProItem, validerCreationPoste } from "../actions-postes-decision";
 import { categoriesQuiConviennentALaDemande, refusCategoriePourLaDemande } from "./categorie-budgetaire-serveur";
 
 /**
@@ -98,6 +98,10 @@ suite("Ad & Pro — la catégorie budgétaire doit convenir à la nature, à l'e
     ACTOR = await acteur(kamId, "MEDICAL_DELEGATE");
     const a = await addAdProItem(undefined, fd({ parent: "EVENT", parentId: eventId, kind: "PRINTING", label: `${TAG}${label}`, amountEstimated: "300000", supplier: "Imprimerie Alpha" }));
     ok(a);
+    // LA CRÉATION VALIDÉE PAR LA DIRECTION MARKETING (06/12/2026) — le geste de l'écran, avant toute soumission.
+    ACTOR = await acteur(pmId, "PRODUCT_MANAGER");
+    ok(await validerCreationPoste(undefined, fd({ id: a.id! })));
+    ACTOR = await acteur(kamId, "MEDICAL_DELEGATE");
     ok(await submitAdProItem(undefined, fd({ id: a.id! })));
     // UN SEUL TEMPS depuis le 27/10/2026 : soumis, le poste attend la Direction Marketing.
     ACTOR = await acteur(pmId, "PRODUCT_MANAGER");

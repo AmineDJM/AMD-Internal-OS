@@ -15,7 +15,7 @@ import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { accesAttribue, getAccess, userCan, type SessionUser } from "@/lib/rbac";
 import { siegeAuCentreAdPro } from "../domaine/centre";
 import { addAdProItem, submitAdProItem, requestAdProItemOrder, approveAdProItemOrder } from "../actions-postes";
-import { decideAdProItem } from "../actions-postes-decision";
+import { decideAdProItem, validerCreationPoste } from "../actions-postes-decision";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -91,6 +91,10 @@ suite("centre de validation Ad & Pro — le DG en rôle secondaire vise un BC", 
     const a = await addAdProItem(undefined, fd({ parent: "EVENT", parentId: eventId, kind: "PRINTING", label: `${TAG}Affiches`, amountEstimated: "250000", supplier: "Imprimerie Alpha" }));
     ok(a);
     const id = a.id!;
+    // LA CRÉATION VALIDÉE PAR LA DIRECTION MARKETING (06/12/2026) — le geste de l'écran, avant toute soumission.
+    ACTOR = await acteur(pmId);
+    ok(await validerCreationPoste(undefined, fd({ id })));
+    ACTOR = await acteur(kamId);
     ok(await submitAdProItem(undefined, fd({ id })));
     // UN SEUL TEMPS depuis le 27/10/2026 : la Direction Marketing accepte le poste.
     ACTOR = await acteur(pmId);

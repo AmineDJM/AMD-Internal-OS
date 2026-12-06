@@ -40,7 +40,7 @@ import { settleExpenseOrder } from "@/modules/finances/actions-depenses";
 import { chargerCentre, REFUS_AUTORISER_SON_APPROBATION } from "@/modules/finances/api";
 import { createEvent, submitEventForApproval } from "../actions-evenements";
 import { addAdProItem, submitAdProItem, approveAdProItemOrder } from "../actions-postes";
-import { decideAdProItem, retirerDemandeBC, annulerOrdrePoste } from "../actions-postes-decision";
+import { decideAdProItem, retirerDemandeBC, annulerOrdrePoste, validerCreationPoste } from "../actions-postes-decision";
 import { ajouterDevisPoste, deposerFacturePoste, demanderPaiementPoste } from "../actions-postes-paiement";
 import { enregistrerLignesDuDevis, preparerBrouillonPoste, apercuBcPoste, modifierApercuBcPoste } from "../actions-postes-lignes";
 import { formulaireDuComposeur } from "@/lib/bons-de-commande/composeur-test-outils";
@@ -372,6 +372,11 @@ suite("Recette de bout en bout — le circuit agence d'un événement, phase par
     const dr = await addAdProItem(undefined, fd({ parent: "EVENT", parentId: eventId, kind: "ASSOCIATION_SUPPORT", label: `${TAG}Soutien association`, voie: "DIRECT" }));
     expect(dr.ok, msg(dr)).toBe(true);
     P.direct = dr.ok ? dr.id! : "";
+    // LA CRÉATION VALIDÉE PAR LA DIRECTION MARKETING (06/12/2026) — avant, ni soumission ni assistante.
+    await comme("dm");
+    const vc = await validerCreationPoste(undefined, fd({ id: P.direct }));
+    expect(vc.ok, msg(vc)).toBe(true);
+    await comme("kam");
     const sd = await submitAdProItem(undefined, fd({ id: P.direct }));
     expect(sd.ok, msg(sd)).toBe(true);
     expect((await prisma.adProItem.findUniqueOrThrow({ where: { id: P.direct } })).status).toBe("PENDING");

@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis, retirerDocumentsEtContenu } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
 import { addAdProItem, updateAdProItem, submitAdProItem, requestAdProItemOrder, approveAdProItemOrder } from "../actions-postes";
-import { decideAdProItem } from "../actions-postes-decision";
+import { decideAdProItem, validerCreationPoste } from "../actions-postes-decision";
 import { demanderPaiementPoste } from "../actions-postes-paiement";
 import { genererBonDeCommandePoste } from "../actions-postes-lignes";
 import { totalDeLaDemande, lirePorteDg, statuerSurLeTotal, peutStatuerSurLeTotal } from "./porte-dg";
@@ -121,6 +121,8 @@ suite("Ad & Pro — la porte du DG sur le total de la demande", () => {
     await comme("kam");
     const a = await addAdProItem(undefined, fd({ parent: "CONGRESS_NATIONAL", parentId, kind: "PRINTING", label: `${TAG}${label}`, amountEstimated: String(montant), supplier: "Imprimerie Alpha" }));
     ok(a);
+    // LA CRÉATION VALIDÉE PAR LA DIRECTION MARKETING (06/12/2026) — le geste de l'écran, avant toute soumission.
+    await comme("dm"); ok(await validerCreationPoste(undefined, fd({ id: a.id! }))); await comme("kam");
     return a.id!;
   }
   /** …soumis, puis accepté par la Direction Marketing (un seul temps) avec son budget. */

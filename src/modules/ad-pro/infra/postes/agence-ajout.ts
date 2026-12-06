@@ -40,7 +40,8 @@ export async function lancerLePosteAgence(a: {
 }): Promise<string> {
   const fdId = () => { const fd = new FormData(); fd.set("id", a.itemId); return fd; };
   let raison: string | null = null;
-  if ((await peutTrancherSur(a.user, a.owner)).marketing) {
+  const marketing = (await peutTrancherSur(a.user, a.owner)).marketing;
+  if (marketing) {
     const assistantes = a.assistanteId ? [] : await assistantesDeDirection();
     const assistanteId = a.assistanteId ?? (assistantes.length === 1 ? assistantes[0]!.id : null);
     if (assistanteId) {
@@ -54,7 +55,9 @@ export async function lancerLePosteAgence(a: {
       raison = "choisissez l'assistante de direction qui prospecte";
     }
   }
-  const s = await a.soumettre(fdId());
+  // LA CRÉATION ATTEND LA DIRECTION MARKETING (Direction, 06/12/2026) : pour tout autre qu'elle, le poste n'est plus soumis
+  // d'office — il attend qu'elle valide sa création, ce que fait sa demande de prospection.
+  const s = marketing ? await a.soumettre(fdId()) : null;
   // Le cahier des charges ATTEND la prospection sur le poste : ni date de demande, ni assistante — la frise reste à
   // « Demander la prospection », et son formulaire le reprend.
   await prisma.adProExecutionPoste.upsert({
@@ -62,6 +65,9 @@ export async function lancerLePosteAgence(a: {
     create: { itemId: a.itemId, cahierDesCharges: a.cahier },
     update: { cahierDesCharges: a.cahier },
   });
+  if (!s) {
+    return "Poste ajouté avec son cahier des charges — en attente de la Direction Marketing, qui valide sa création et lance la prospection d'agences auprès de l'assistante de direction.";
+  }
   if (!s.ok) {
     return `Poste ajouté en brouillon, son cahier des charges gardé — il n'a pas pu être soumis : ${minuscule(s.error ?? "soumission refusée.")}`;
   }

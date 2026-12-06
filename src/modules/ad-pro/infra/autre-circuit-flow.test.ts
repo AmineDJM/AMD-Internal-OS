@@ -23,7 +23,8 @@ import {
 } from "../actions-autres";
 import { advanceWorkflow, faireAppelAdPro } from "@/lib/actions/workflow-actions";
 import { addAdProItem, submitAdProItem, requestAdProItemOrder } from "../actions-postes";
-import { decideAdProItem } from "../actions-postes-decision";
+import { decideAdProItem, validerCreationPoste } from "../actions-postes-decision";
+import { REFUS_CREATION_NON_VALIDEE } from "../domaine/postes";
 import { lirePorteDg, statuerSurLeTotal, totauxEnAttenteDuDg } from "./porte-dg";
 import { ensureInstance } from "@/lib/workflow/engine";
 import { statutAutreDepuisCircuit, ecritureAutreDepuisCircuit } from "@/lib/workflow/autre-statut";
@@ -218,9 +219,15 @@ suite("Ad & Pro — la demande « autre » suit le circuit commun (27/10/2026)",
     expect(avant.ok === false ? avant.error : "ajouté").toMatch(/^Les postes s'ajoutent après la prévalidation de la Direction Marketing/);
     expect(await prisma.adProItem.count({ where: { otherRequestId: enCours } })).toBe(0);
 
-    // Prévalidée : le demandeur ajoute, soumet ; la Direction Marketing accepte (montant + budget) — un seul accord.
+    // Prévalidée : le demandeur ajoute ; la Direction Marketing valide la CRÉATION du poste (06/12/2026) — avant, ni
+    // soumission ni assistante ; il soumet ; elle accepte (montant + budget) — un seul accord.
     const a = await addAdProItem(undefined, fd({ parent: "AD_PRO_OTHER", parentId: parKam, kind: "SERVICE", label: `${TAG}Abonnement`, amountEstimated: "400000", supplier: "Éditions Alpha" }));
     ok(a);
+    const tropTot = await submitAdProItem(undefined, fd({ id: a.id! }));
+    expect(tropTot.ok === false ? tropTot.error : "soumis").toBe(REFUS_CREATION_NON_VALIDEE);
+    await comme("dm");
+    ok(await validerCreationPoste(undefined, fd({ id: a.id! })));
+    await comme("kam");
     ok(await submitAdProItem(undefined, fd({ id: a.id! })));
     await comme("dm");
     ok(await decideAdProItem(undefined, fd({ id: a.id!, decision: "APPROVED", amountGranted: "400000", budgetCategoryId: catId })));

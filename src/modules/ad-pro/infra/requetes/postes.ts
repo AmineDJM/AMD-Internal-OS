@@ -298,6 +298,7 @@ export async function loadAdProItems(parent: AdProParent, parentId: string): Pro
     nomsSuggeres: porteDesVoyageurs(i.kind) || porteDesHebergements(i.kind) ? nomsSuggeres : [],
     orderStage: i.orderStage,
     opsDecidedAt: i.opsDecidedAt?.toISOString() ?? null,
+    creationValideeLe: i.creationValideeLe?.toISOString() ?? null,
     opsDecisionNote: i.opsDecisionNote,
     pieces: piecesParPoste.get(i.id) ?? { devis: [], bc: null, bcs: [], factures: [] },
     devisLignes: devisParPoste.get(i.id) ?? [],

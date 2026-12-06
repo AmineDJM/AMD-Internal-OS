@@ -44,7 +44,8 @@ import { attendreBloques, poserBarriere } from "@/lib/actions/internes/bancs-con
 import { getAccess, hasGlobalView, userCan, type SessionUser } from "@/lib/rbac";
 import { canAccessEntity, accesAuxPiecesLegal } from "@/lib/entity-access";
 import { addAdProItem, submitAdProItem, requestAdProItemOrder, approveAdProItemOrder, setAdProItemBudget } from "../actions-postes";
-import { decideAdProItem } from "../actions-postes-decision";
+import { decideAdProItem, validerCreationPoste } from "../actions-postes-decision";
+import { creationAValider } from "../domaine/postes";
 import { ajouterDevisPoste, retirerDevisDuPoste, demanderPaiementPoste } from "../actions-postes-paiement";
 import { submitDocumentRequest, decideDocumentRequest } from "@/lib/actions/document-request-actions";
 import { signerBonDeCommande } from "@/lib/actions/bc-signature-actions";
@@ -203,6 +204,10 @@ suite("Ad & Pro — la chaîne d'un poste : un seul temps, BC par l'assistante, 
     await comme(qui);
     const a = await addAdProItem(undefined, fd({ parent, parentId, kind, label: `${TAG}${label}`, amountEstimated: String(montant), supplier: fournisseur }));
     ok(a);
+    // LA CRÉATION VALIDÉE PAR LA DIRECTION MARKETING (06/12/2026) — le geste de l'écran ; née validée quand c'est elle qui crée.
+    if (creationAValider(await prisma.adProItem.findUniqueOrThrow({ where: { id: a.id! }, select: { status: true, kind: true, creationValideeLe: true } }))) {
+      await comme("dm"); ok(await validerCreationPoste(undefined, fd({ id: a.id! }))); await comme(qui);
+    }
     return a.id!;
   }
   /** Le poste soumis, accepté par la Direction Marketing (un seul temps) AVEC son budget. */

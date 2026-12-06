@@ -1,5 +1,6 @@
 import type { AdProTrajet, AdProTransport, CareCell, EntityType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { creationAValider, REFUS_CREATION_NON_VALIDEE } from "@/modules/ad-pro/partage";
 import { toNumber } from "@/lib/utils";
 import { beneficiaryName, manquesBillet, manquesHotel, personnePasseport, personneVivante, etapesStockees, resumeBillet, resumeHotel, type CellRow, type Perimetre, manquesPourReserver, nomComplet, lireEtapes, TRAJET_LIBELLE, TRANSPORT_LIBELLE, type EtapeTrajet, nuitsLisibles } from "@/modules/ad-pro/partage";
 import {
@@ -97,7 +98,7 @@ async function operations(ids: { type: EntityType; id: string }[]): Promise<Map<
 }
 
 const POSTE_SELECT = {
-  id: true, label: true, status: true, amountGranted: true, supplier: true, reservationDossierId: true,
+  id: true, label: true, status: true, amountGranted: true, supplier: true, reservationDossierId: true, kind: true, creationValideeLe: true,
   sponsoringId: true, congressNationalId: true, congressInternationalId: true, eventId: true, otherRequestId: true,
 } as const;
 type PosteLu = Prisma.AdProItemGetPayload<{ select: typeof POSTE_SELECT }>;
@@ -111,8 +112,10 @@ function operationDuPoste(p: PosteLu): { type: EntityType; id: string } | null {
   return null;
 }
 
-function refusDuPoste(status: string): string | null {
-  return status === "REJECTED" ? "Ce poste a été refusé par la Direction : on ne réserve rien pour lui." : null;
+function refusDuPoste(p: { status: string; kind: string; creationValideeLe: Date | null }): string | null {
+  if (p.status === "REJECTED") return "Ce poste a été refusé par la Direction : on ne réserve rien pour lui.";
+  // LA CRÉATION ATTEND LA DIRECTION MARKETING (Direction, 06/12/2026) : rien ne part à l'assistante avant.
+  return creationAValider(p) ? REFUS_CREATION_NON_VALIDEE : null;
 }
 
 const resumeTrajet = (trajet: AdProTrajet, de: string | null, vers: string | null, etapes: readonly EtapeTrajet[], transport: AdProTransport | null) => {
@@ -199,7 +202,7 @@ export async function chargerFiches(cles: CleFiches): Promise<Map<string, FicheR
         nom: v.nom, prenom: v.prenom, segments: etapes, villeDepart: v.villeDepart, villeArrivee: v.villeArrivee,
         dateDepart: v.dateDepart, dateRetour: v.dateRetour, passeport, notes: v.notes, trajet: v.trajet, transport: v.transport,
       }),
-      accorde: v.item.status === "APPROVED", refus: refusDuPoste(v.item.status),
+      accorde: v.item.status === "APPROVED", refus: refusDuPoste(v.item),
       itemId: v.item.id, careBeneficiaryId: null, poste: v.item.label,
       budget: v.item.amountGranted != null ? toNumber(v.item.amountGranted) : null, fournisseur: v.item.supplier,
       operation: op, sujetId: v.item.reservationDossierId,
@@ -223,7 +226,7 @@ export async function chargerFiches(cles: CleFiches): Promise<Map<string, FicheR
       dates: datesDe(arrivee, depart),
       empreinte: empreinteHotel({ nom: nomComplet(h), hotel: h.hotel, ville: h.ville, dateArrivee: arrivee, dateDepart: depart, typeChambre: h.typeChambre, notes: h.notes }),
       manques: manquesHebergement({ hotel: h.hotel, ville: h.ville, dateArrivee: arrivee, dateDepart: depart }),
-      accorde: h.item.status === "APPROVED", refus: refusDuPoste(h.item.status),
+      accorde: h.item.status === "APPROVED", refus: refusDuPoste(h.item),
       itemId: h.item.id, careBeneficiaryId: null, poste: h.item.label,
       budget: h.item.amountGranted != null ? toNumber(h.item.amountGranted) : null, fournisseur: h.item.supplier,
       operation: op, sujetId: h.item.reservationDossierId,

@@ -8,6 +8,7 @@ import { updateRegulatoryProduct, type ActionResult } from "@/lib/actions/regula
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { TextField, TextAreaField, SelectField, optionsFromMap } from "@/components/shared/form-fields";
+import { optionsPays, paysCanonique } from "@/lib/pays";
 import { DciAssociationField } from "./dci-field";
 import { useRafraichir } from "@/components/shared/use-rafraichir";
 import { MANUFACTURING_STATUS, REGULATORY_CATEGORY, PRODUCT_CHANNEL, PRIORITY, REGULATORY_STATUS, ROLE_LABELS, PHARMA_FORM, DOSAGE_UNIT } from "@/lib/labels";
@@ -138,7 +139,7 @@ export function EditProductButton({ product, users, suppliers, companies, canSet
             <TextField label="Classe thérapeutique" name="therapeuticClass" placeholder="Hypolipémiant" defaultValue={product.therapeuticClass ?? undefined} />
             <SelectField label="Fournisseur" name="supplierId" options={suppliers.map((s) => ({ value: s.id, label: s.name }))} placeholder="— Aucun —" defaultValue={product.supplierId ?? ""} />
             <TextField label="Laboratoire partenaire (optionnel)" name="partnerLab" placeholder="Ex. Pharma Lab" defaultValue={product.partnerLab ?? undefined} />
-            <TextField label="Pays d'origine" name="countryOfOrigin" placeholder="Inde" defaultValue={product.countryOfOrigin ?? undefined} />
+            <SelectField label="Pays d'origine" name="countryOfOrigin" options={optionsPays(product.countryOfOrigin)} placeholder="— Choisir le pays —" defaultValue={paysCanonique(product.countryOfOrigin) ?? undefined} />
             {canSetStructural ? (
               <SelectField label="Statut de fabrication" name="manufacturingStatus" options={optionsFromMap(MANUFACTURING_STATUS)} defaultValue={product.manufacturingStatus} />
             ) : (

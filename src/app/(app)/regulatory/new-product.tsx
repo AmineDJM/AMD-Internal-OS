@@ -8,6 +8,7 @@ import { createRegulatoryProduct, type ActionResult } from "@/lib/actions/regula
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { TextField, TextAreaField, SelectField, optionsFromMap } from "@/components/shared/form-fields";
+import { optionsPays, paysCanonique } from "@/lib/pays";
 import { DciAssociationField } from "./dci-field";
 import { DciDuplicateBanner, useDciDuplicate } from "./dci-duplicate-banner";
 import { CtdALaCreation } from "./ctd-creation";
@@ -167,7 +168,7 @@ export function NewProductButton({ users, suppliers, companies, lockOnCreate = f
             <TextField label="Classe thérapeutique" name="therapeuticClass" placeholder="Hypolipémiant" defaultValue={p?.therapeuticClass ?? undefined} />
             <SelectField label="Fournisseur" name="supplierId" options={suppliers.map((s) => ({ value: s.id, label: s.name }))} placeholder="— Aucun —" defaultValue={p?.supplierId ?? undefined} />
             <TextField label="Laboratoire partenaire (optionnel)" name="partnerLab" placeholder="Ex. Pharma Lab" defaultValue={p?.partnerLab ?? undefined} />
-            <TextField label="Pays d'origine" name="countryOfOrigin" placeholder="Inde" defaultValue={p?.countryOfOrigin ?? undefined} />
+            <SelectField label="Pays d'origine" name="countryOfOrigin" options={optionsPays(p?.countryOfOrigin)} placeholder="— Choisir le pays —" defaultValue={paysCanonique(p?.countryOfOrigin) ?? undefined} />
             <SelectField label="Statut de fabrication" name="manufacturingStatus" options={optionsFromMap(MANUFACTURING_STATUS)} defaultValue={p?.manufacturingStatus ?? "IMPORTATION"} />
             <SelectField label="Priorité" name="priority" options={optionsFromMap(PRIORITY)} defaultValue="MEDIUM" />
             <SelectField label="Statut initial" name="status" options={optionsFromMap(REGULATORY_STATUS)} defaultValue="PRE_SUBMISSION" />

@@ -3,7 +3,8 @@
 import * as React from "react";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Input, Label, Select } from "@/components/ui/input";
+import { optionsPays, paysCanonique } from "@/lib/pays";
 import { Tableur, type ColonneDeTableur } from "@/components/grille/tableur";
 import { useRafraichir } from "@/components/shared/use-rafraichir";
 import { useConfirmer } from "@/components/ui/dialogue";
@@ -66,7 +67,14 @@ export function FournisseursBoard({ fournisseurs, canCreate, canEdit, canDelete 
             {CHAMPS.map((c) => (
               <div key={c.name}>
                 <Label htmlFor={`f-${c.name}`}>{c.label}{c.name === "name" ? " *" : ""}</Label>
-                <Input id={`f-${c.name}`} name={c.name} type={c.name === "contactEmail" ? "email" : c.name === "phone" ? "tel" : undefined} required={c.name === "name"} defaultValue={edition === "nouveau" ? "" : ((edition[c.name] as string | null) ?? "")} />
+                {c.name === "country" ? (
+                  <Select id="f-country" name="country" defaultValue={edition === "nouveau" ? "" : (paysCanonique(edition.country) ?? "")}>
+                    <option value="">— Choisir le pays —</option>
+                    {optionsPays(edition === "nouveau" ? null : edition.country).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </Select>
+                ) : (
+                  <Input id={`f-${c.name}`} name={c.name} type={c.name === "contactEmail" ? "email" : c.name === "phone" ? "tel" : undefined} required={c.name === "name"} defaultValue={edition === "nouveau" ? "" : ((edition[c.name] as string | null) ?? "")} />
+                )}
               </div>
             ))}
             {edition !== "nouveau" && (

@@ -15,7 +15,7 @@ export interface SponsoringRow {
   city: string;
   amountRequested: number | null;
   amountGranted: number | null;
-  strategicImportance: string;
+  strategicImportance: string | null;
   status: string;
   requester: string;
 }
@@ -39,8 +39,8 @@ export function SponsoringTable({ rows }: { rows: SponsoringRow[] }) {
       accessor: (r) => r.amountRequested ?? 0, render: (r) => formatCurrency(r.amountRequested) },
     { key: "amountGranted", header: "Accordé", align: "right", sortable: true,
       accessor: (r) => r.amountGranted ?? 0, render: (r) => formatCurrency(r.amountGranted) },
-    { key: "strategicImportance", header: "Importance", sortable: true, accessor: (r) => r.strategicImportance,
-      render: (r) => <StatusBadge map={PRIORITY} value={r.strategicImportance} /> },
+    { key: "strategicImportance", header: "Importance", sortable: true, accessor: (r) => r.strategicImportance ?? "",
+      render: (r) => (r.strategicImportance ? <StatusBadge map={PRIORITY} value={r.strategicImportance} /> : <span className="text-muted-foreground">—</span>) },
     { key: "status", header: "Statut", sortable: true, accessor: (r) => SPONSORING_STATUS[r.status]?.label ?? r.status,
       render: (r) => <StatusBadge map={SPONSORING_STATUS} value={r.status} /> },
   ];

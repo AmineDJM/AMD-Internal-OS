@@ -80,7 +80,10 @@ suite("Assistant IA — demande de sponsoring de bout en bout", () => {
   it("rien donné : ce qui manque est NOMMÉ, dans l'ordre — l'agent posera la première question", async () => {
     const p = await SPONSORING_CREATION.proposer({}, admin);
     expect("manque" in p && p.manque[0]).toMatch(/institution/);
-    expect("manque" in p && p.manque.some((m) => /demande du médecin/.test(m))).toBe(true);
+    // FACULTATIFS depuis le 06/12/2026 (Direction) : la demande du médecin, les deux montants et l'importance —
+    // l'agent ne les réclame plus.
+    const manque = "manque" in p ? p.manque.join(" | ") : "";
+    expect(manque).not.toMatch(/demande du médecin|sponsoring demandé|que vous suggérez|importance stratégique/);
   });
 
   it("le médecin reconnu dans l'annuaire PRÉ-REMPLIT la spécialité et la wilaya", async () => {

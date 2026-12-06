@@ -1,6 +1,5 @@
 import * as React from "react";
 import type { EntityType } from "@prisma/client";
-import { ancrePoste } from "@/lib/chemins/ad-pro";
 import { WorkflowPanel, type EtapeDeFrise, type StatutDeLaDemande } from "@/components/workflow/workflow-panel";
 import type { GesteAVous } from "./fiche";
 import { BoutonVersAncre } from "./lien-vers-poste";
@@ -40,13 +39,14 @@ export function gesteDuCircuit(entityType: EntityType, entityId: string, view: V
   };
 }
 
-/** UN POSTE ATTEND LA PERSONNE QUI REGARDE : la carte le nomme et y mène ; le geste reste sur la carte du poste. */
+/**
+ * UN POSTE ATTEND LA PERSONNE QUI REGARDE : la carte le NOMME ; le geste reste sur la carte du poste, dans le tableau
+ * « Postes » juste en dessous. Plus de bouton « Ouvrir le poste » ici (Direction, 06/12/2026) : il n'était pas nécessaire —
+ * la ligne du tableau porte déjà « Ouvrir ».
+ */
 function gesteDuPoste(poste: { id: string; titre: string; geste: string } | null): GesteAVous | null {
   if (!poste) return null;
-  return {
-    cle: `poste:${poste.id}`, titre: `${minuscule(poste.geste)} — poste « ${poste.titre} »`,
-    contenu: <BoutonVersAncre ancre={ancrePoste(poste.id)}>Ouvrir le poste</BoutonVersAncre>,
-  };
+  return { cle: `poste:${poste.id}`, titre: `${minuscule(poste.geste)} — poste « ${poste.titre} »`, contenu: null };
 }
 
 /** LA PORTE DU DG SUR LE TOTAL : à qui statue, quand elle attend sa décision (la carte au-dessus des postes porte le geste). */

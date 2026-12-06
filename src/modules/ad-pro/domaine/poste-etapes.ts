@@ -108,6 +108,11 @@ export interface FaitsPoste {
   fichesPersonnes?: number;
   /** Le poste vit dans un sponsoring INDIRECT : ses fiches par personne sont facultatives. */
   priseEnChargeIndirecte?: boolean;
+  /**
+   * La création du poste validée par la Direction Marketing (Direction, 06/12/2026) — `false` : pas encore, le brouillon
+   * attend sa validation ; absente : non lue (aucune attente n'en naît ; l'action garde la règle de toute façon).
+   */
+  creationValidee?: boolean;
 }
 
 /** Ce que la personne qui regarde peut faire — calculé au serveur, jamais deviné ici. */
@@ -140,7 +145,7 @@ export interface RegardPoste {
 }
 
 export type CleGeste =
-  | "REPARTIR" | "CHIFFRER" | "SOUMETTRE" | "VALIDER_OPS" | "DECIDER" | "MONTANT" | "BUDGET"
+  | "REPARTIR" | "CHIFFRER" | "VALIDER_CREATION" | "SOUMETTRE" | "VALIDER_OPS" | "DECIDER" | "MONTANT" | "BUDGET"
   | "DEMANDER_BC" | "GENERER_BC" | "VISER_BC" | "VERIFIER_BC" | "DEMANDER_PAIEMENT"
   /** La facture est déjà là : le geste ouvre la case « Paiement », qui demande le paiement (`toutEstFacture`). */
   | "PAIEMENT_A_DEMANDER";
@@ -236,6 +241,8 @@ export function faitsDuPoste(r: {
   voyageurs?: readonly unknown[];
   hebergements?: readonly unknown[];
   priseEnChargeIndirecte?: boolean;
+  /** La création validée par la Direction Marketing (ISO) — `null` : pas encore ; absente : non lue. */
+  creationValideeLe?: string | null;
 }): FaitsPoste {
   return {
     kind: r.kind, voie: r.voie ?? null, status: r.status, amountEstimated: r.amountEstimated, amountGranted: r.amountGranted,
@@ -243,6 +250,7 @@ export function faitsDuPoste(r: {
     expenseOrderStatus: r.expenseOrder?.status ?? null, expenseOrderCentral: r.expenseOrder?.centralStatus ?? null,
     lignesStock: r.lignesStock.length, orderSansCentre: r.orderSansCentre,
     opsDecidedAt: r.opsDecidedAt ?? null, demandeBC: r.demandeBC?.etat ?? "AUCUNE",
+    creationValidee: r.creationValideeLe === undefined ? undefined : r.creationValideeLe !== null,
     bc: r.pieces?.bc ? (r.pieces.bc.etape ?? "HORS_CIRCUIT") : null, factures: r.pieces?.factures.length ?? 0,
     toutFacture: r.pieces?.bcs ? toutEstFacture({ bcs: r.pieces.bcs, factures: r.pieces.factures }) : undefined,
     devis: (r.pieces?.devis ?? []).filter((d) => !d.annulee).length,
@@ -428,6 +436,13 @@ export function prochainPas(p: FaitsPoste, r: RegardPoste): ProchainPas {
   }
 
   if (STATUTS_EDITABLES.includes(p.status)) {
+    // LA CRÉATION ATTEND LA DIRECTION MARKETING (Direction, 06/12/2026) : ni « Soumettre » ni l'assistante avant qu'elle l'ait
+    // validée — c'est SON geste ; les autres lisent qui on attend (`creationAValider`, la règle de l'action).
+    if (p.status === "DRAFT" && p.creationValidee === false) {
+      return (droits.marketing || droits.marketingSurSaDemande) && !r.fige
+        ? { geste: { cle: "VALIDER_CREATION", libelle: "Valider la création du poste" }, attente: null }
+        : { geste: null, attente: `En attente — ${qui2} valide la création de ce poste ; il pourra ensuite être soumis et envoyé à l'assistante.` };
+    }
     if (!editer) {
       return {
         geste: null,

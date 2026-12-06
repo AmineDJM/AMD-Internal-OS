@@ -101,6 +101,10 @@ export function AdProEditButton({
                     // porte aux variantes orthographiques que le formulaire d'origine interdit.
                     <Select id={`edit-${f.key}`} name={f.key} defaultValue={defaultValue} required={Boolean(f.requis)}>
                       {!f.requis && <option value="">— Non renseigné —</option>}
+                      {/* Une valeur ENREGISTRÉE que le menu ne connaît pas (un pays saisi à la main avant le menu
+                          déroulant, un type retiré) reste choisie : sinon le menu montrerait son premier choix et
+                          « Enregistrer » l'effacerait en silence. */}
+                      {defaultValue && !f.options.some((o) => o.value === defaultValue) && <option value={defaultValue}>{defaultValue}</option>}
                       {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </Select>
                   ) : (

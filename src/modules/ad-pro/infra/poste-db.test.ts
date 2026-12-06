@@ -72,7 +72,8 @@ suite("Ad & Pro — un poste, ses droits et ses deux paroles", () => {
     posteId = (await prisma.adProItem.create({
       data: {
         eventId, kind: "CATERING", label: `${TAG}Traiteur`, supplier: "Les Oliviers",
-        amountEstimated: 120000, createdById: kamId,
+        // Sa création VALIDÉE par la Direction Marketing (règle du 06/12/2026) : ce banc mesure les demandes à l'assistante.
+        amountEstimated: 120000, createdById: kamId, creationValideeLe: new Date(),
       },
       select: { id: true },
     })).id;

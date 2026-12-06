@@ -99,7 +99,8 @@ suite("L'assistante de direction avec ses clés Ad & Pro : ses gestes, pas ceux 
     billetterie = (await prisma.adProItem.create({ data: { eventId: ev, label: `${TAG}Billetterie`, kind: "TICKETING", status: "PENDING", amountGranted: 124_750, supplier: "Genius Travel" } })).id;
     // SA PROPRE DEMANDE (recette 03/12/2026, suite) : un événement qu'elle a déposé, prévalidé, et son poste en brouillon.
     ev3 = (await prisma.event.create({ data: { name: `${TAG}Son séminaire`, requesterId: u.ast, requestStatus: "APPROVED" } })).id;
-    sonBrouillon = (await prisma.adProItem.create({ data: { eventId: ev3, label: `${TAG}Salle du séminaire`, kind: "VENUE", status: "DRAFT", amountEstimated: 60_000 } })).id;
+    // Sa création est VALIDÉE par la Direction Marketing (règle du 06/12/2026) : ce banc mesure les droits du demandeur.
+    sonBrouillon = (await prisma.adProItem.create({ data: { eventId: ev3, label: `${TAG}Salle du séminaire`, kind: "VENUE", status: "DRAFT", amountEstimated: 60_000, creationValideeLe: new Date() } })).id;
   }, 120_000);
 
   afterAll(async () => {

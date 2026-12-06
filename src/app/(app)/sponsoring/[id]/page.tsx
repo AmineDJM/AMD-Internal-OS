@@ -14,12 +14,11 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { PageHeader } from "@/components/shared/page-header";
 import { MenuDossier } from "@/components/shared/menu-dossier";
 import type { DocItem } from "@/components/documents/document-list";
-import { AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, attachHint, breakdown, canEditAdProRequest, isAdProDecided, bilanCloture, etatPostesSponsoring, peutCloturer, quiCloture as quiClotureDe, LIBELLE_QUI_CLOTURE, barreDesEtapes, refusSuppressionDefinitive } from "@/modules/ad-pro/partage";
+import { budgetDesPostesAccordes, noteBudgetDesPostes, AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, attachHint, canEditAdProRequest, isAdProDecided, bilanCloture, etatPostesSponsoring, peutCloturer, quiCloture as quiClotureDe, LIBELLE_QUI_CLOTURE, barreDesEtapes, refusSuppressionDefinitive } from "@/modules/ad-pro/partage";
 import { onlyofficeConfigured } from "@/lib/onlyoffice";
 import { SPONSORING_STATUS, SPONSORING_NATURE, PRIORITY, ROLE_LABELS } from "@/lib/labels";
 import { WorkflowPanel, WithdrawForm, HistoriqueDuCircuit, type EtapeDeFrise, type StatutDeLaDemande } from "@/components/workflow/workflow-panel";
 import { circuitPourLaBarre } from "@/lib/workflow/frise-circuit";
-import { resumeDuCircuit } from "@/lib/workflow/resume-circuit";
 import { AppealPanel } from "./decision-panel";
 import { ThirdPartyButton } from "./third-party-button";
 import { InvolvementConversations } from "@/modules/ad-pro/ecrans/involvement-conversations";
@@ -149,7 +148,6 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
   // L'ÉTAPE QUI TRANCHE cette demande — la dernière de SA route (la vue retire déjà les étapes hors
   // parcours) : c'est elle que l'appel rouvre (§118.186, R04), et la phrase doit la nommer.
   const etapeQuiTranche = workflow?.steps[workflow.steps.length - 1]?.title ?? null;
-  const fmt = (v: unknown) => (v ? formatCurrency(toNumber(v as never)) : null);
 
   // Corriger la demande : le demandeur tant qu'elle n'est pas tranchée, la Direction toujours.
   const sponsoringDecided = isAdProDecided("SPONSORING", req.status);
@@ -236,18 +234,12 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
     </>
   );
 
-  // L'ARGENT, EN UN BANDEAU (Direction, 07/10) : demandé, suggéré, affecté aux postes, accordé.
-  const ventilation = breakdown(items, req.amountGranted != null ? toNumber(req.amountGranted) : null);
-  const accorde = fmt(req.amountGranted);
+  // LE BUDGET DE LA DEMANDE (Direction, 06/12/2026) : la somme des postes accordés — seule case de « Montants et budget ».
+  const budgetDemande = budgetDesPostesAccordes(items);
   const medecin = [req.doctor, req.specialty].filter(Boolean).join(" · ");
   // LE DÉLÉGUÉ MÉDICAL SUIT SANS LES MONTANTS DES POSTES (15/11/2026 ; recette du 21/11) : il garde ce qu'il a demandé et
   // suggéré, pas ce qui est affecté ni accordé.
   const suiviSimple = contexte.suiviSimple;
-  const resumeMontants = [
-    fmt(req.amountRequested) ? `demandé ${fmt(req.amountRequested)}` : null,
-    suiviSimple ? null : `affecté ${formatCurrency(ventilation.totalRequestedDzd)}`,
-    !suiviSimple && accorde ? `accordé ${accorde}` : null,
-  ].filter(Boolean).join(" · ");
 
   // ── LA FICHE SIMPLIFIÉE (maquette « Fiche Ad & Pro » validée, 24/11/2026) : la barre d'étapes, la carte « À vous », la
   // demande, le tableau des postes, puis « Plus d'informations ». Mêmes données, mêmes composants, mêmes gestes. ──
@@ -314,7 +306,24 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
 
       <BlocHistorique user={user} type="SPONSORING" id={req.id} />
 
-      <BarreEtapes etapes={barre} />
+      {/* LE CIRCUIT DÉTAILLÉ, DANS LA BARRE (Direction, 06/12/2026) : « Détails du circuit » le déplie sous les étapes — la
+          frise complète et la phrase de statut, sans les gestes (ils sont dans « À vous ») ; il n'est plus une section de
+          « Plus d'informations ». */}
+      <BarreEtapes
+        etapes={barre}
+        details={(
+          <>
+          {workflow ? (
+            <WorkflowPanel entityType="SPONSORING" entityId={req.id} view={workflow} compact partie="frise" suite={suite} statut={statutDemande} gestes={gestes} />
+          ) : (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">Circuit indisponible.</p>
+              {gestes}
+            </div>
+          )}
+          </>
+        )}
+      />
       <CarteAVous gestes={aVous} />
 
       <CarteLaDemande
@@ -325,7 +334,14 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
           { label: "Produit", valeur: req.product },
         ]}
         description={req.description}
-      />
+      >
+        {/* LE BUDGET, SEUL (Direction, 06/12/2026) : la SOMME DES POSTES ACCORDÉS — chaque poste validé s'y ajoute. Les
+            autres cases de « Montants et budget » ne s'affichent plus (`budgetDesPostesAccordes`). Le délégué médical, qui suit
+            sans les montants des postes (15/11/2026), ne la voit pas. */}
+        {!suiviSimple && <BandeauArgent>
+          <Chiffre label="Budget de la demande" valeur={formatCurrency(budgetDemande.total)} note={noteBudgetDesPostes(budgetDemande.postes)} />
+        </BandeauArgent>}
+      </CarteLaDemande>
 
       {/* LES POSTES DE LA DEMANDE — « dans les postes on voit tous les postes relatifs à cette demande » (§118.151). Le
           premier est le sponsoring lui-même, né à la pré-validation de la tenue, en attente de la Direction Marketing (direct :
@@ -358,33 +374,12 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
       <SectionDeclaration etape={declaration}>{panneauDeclaration}</SectionDeclaration>
 
       {/* PLUS D'INFORMATIONS, REPLIÉ : tout le reste de la fiche, chaque partie avec son composant d'avant. */}
-      <PlusDInformations resume={resumeMontants || null}>
-        <SectionRepliable titre="Montants et budget" resume={resumeMontants}>
-          <BandeauArgent>
-            <Chiffre label="Demandé (médecin)" valeur={fmt(req.amountRequested) ?? "—"} />
-            <Chiffre label="Suggéré (délégué)" valeur={fmt(req.amountProposed) ?? "—"} />
-            {!suiviSimple && (<>
-            <Chiffre
-              label="Affecté aux postes"
-              valeur={formatCurrency(ventilation.totalRequestedDzd)}
-              note={ventilation.additionalDzd > 0
-                ? `dont ${formatCurrency(ventilation.additionalDzd)} en rallonge`
-                : `${ventilation.itemCount} poste${ventilation.itemCount > 1 ? "s" : ""}`}
-              ton={ventilation.additionalDzd > 0 ? "attente" : undefined}
-            />
-            <Chiffre
-              label={etatPostes.closParLaCloture ? "Accordé (clôture)" : "Accordé"}
-              valeur={accorde ?? (regleDeLaTenue ? "À la validation finale" : "—")}
-              discret={!accorde}
-            />
-            </>)}
-          </BandeauArgent>
-        </SectionRepliable>
+      <PlusDInformations>
         <SectionRepliable titre="Détails de la demande" resume={[req.nature ? SPONSORING_NATURE[req.nature] : null, pmUser?.name].filter(Boolean).join(" · ")}>
           <div className="space-y-3">
             <Faits>
               <Fait label="Nature" valeur={req.nature ? SPONSORING_NATURE[req.nature] : null} />
-              <Fait label="Importance" valeur={PRIORITY[req.strategicImportance]?.label ?? req.strategicImportance} />
+              <Fait label="Importance" valeur={req.strategicImportance ? (PRIORITY[req.strategicImportance]?.label ?? req.strategicImportance) : null} />
               <Fait label="Référent Direction Marketing" valeur={pmUser?.name} />
               {req.validatedBy && <Fait label="Validé par" valeur={req.validatedBy} />}
             </Faits>
@@ -424,23 +419,14 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
             path={`/sponsoring/${req.id}`}
           />
         </SectionRepliable>
-        {/* LE CIRCUIT DÉTAILLÉ : la frise complète (circuit, postes, validation finale, déclaration) et la phrase de statut —
-            sans les gestes, qui sont dans « À vous » ; la clôture et l'appel y restent quand ce n'est pas leur moment. */}
-        <SectionRepliable titre="Circuit de validation détaillé" resume={statutDemande?.phrase ?? resumeDuCircuit(workflow)}>
-          {workflow ? (
-            <WorkflowPanel entityType="SPONSORING" entityId={req.id} view={workflow} compact partie="frise" suite={suite} statut={statutDemande} gestes={gestes} />
-          ) : (
-            <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">Circuit indisponible.</p>
-              {gestes}
-            </div>
-          )}
-        </SectionRepliable>
-        <SectionTracabilite
-          creeeLe={formatDateTime(req.createdAt)}
-          modifieeLe={formatDateTime(req.updatedAt)}
-          historique={user.role === "SUPER_ADMIN" && workflow && workflow.events.length > 0 ? <HistoriqueDuCircuit events={workflow.events} /> : null}
-        />
+        {/* « TRAÇABILITÉ ET HISTORIQUE » : le Super Admin SEUL la voit (Direction, 06/12/2026). */}
+        {user.role === "SUPER_ADMIN" && (
+          <SectionTracabilite
+            creeeLe={formatDateTime(req.createdAt)}
+            modifieeLe={formatDateTime(req.updatedAt)}
+            historique={workflow && workflow.events.length > 0 ? <HistoriqueDuCircuit events={workflow.events} /> : null}
+          />
+        )}
       </PlusDInformations>
     </div>
   );

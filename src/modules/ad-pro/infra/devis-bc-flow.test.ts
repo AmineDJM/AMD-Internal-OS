@@ -76,7 +76,7 @@ import { getAccess, hasGlobalView, userCan, type SessionUser } from "@/lib/rbac"
 import { canAccessEntity } from "@/lib/entity-access";
 import { canEditCompanyId } from "@/lib/company";
 import { addAdProItem, submitAdProItem, requestAdProItemOrder, approveAdProItemOrder } from "../actions-postes";
-import { decideAdProItem, retirerDemandeBC } from "../actions-postes-decision";
+import { decideAdProItem, retirerDemandeBC, validerCreationPoste } from "../actions-postes-decision";
 import { ajouterDevisPoste, retirerDevisDuPoste, demanderPaiementPoste } from "../actions-postes-paiement";
 import { validerLignesDuDevis, enregistrerLignesDuDevis, lireLesLignesDuDevis, genererBonDeCommandePoste, validerEtEnvoyerBcPoste, preparerBrouillonPoste, modifierApercuBcPoste, apercuBcPoste, historiqueBrouillonBcPoste } from "../actions-postes-lignes";
 import { signerBonDeCommande } from "@/lib/actions/bc-signature-actions";
@@ -274,6 +274,8 @@ suite("Ad & Pro — lignes de devis validées → un BC par devis, régénérabl
     await comme("kam");
     const a = await addAdProItem(undefined, fd({ parent: "CONGRESS_NATIONAL", parentId, kind: "PRINTING", label: `${TAG}${label}`, amountEstimated: String(montant), supplier: fournisseur }));
     ok(a);
+    // LA CRÉATION VALIDÉE PAR LA DIRECTION MARKETING (06/12/2026) — le geste de l'écran, avant toute soumission.
+    await comme("dm"); ok(await validerCreationPoste(undefined, fd({ id: a.id! })));
     await dgValideLeTotal(parentId);
     return a.id!;
   }
@@ -978,6 +980,9 @@ suite("Ad & Pro — lignes de devis validées → un BC par devis, régénérabl
     const add = await addAdProItem(undefined, fd({ parent: "CONGRESS_NATIONAL", parentId: congres2, kind: "PRINTING", label: `${TAG}Stand de Tlemcen`, amountEstimated: "1200000", supplier: "Imprimerie Alpha" }));
     ok(add);
     const ps = add.id!;
+    // LA CRÉATION VALIDÉE PAR LA DIRECTION MARKETING (06/12/2026) — avant, ni soumission ni assistante.
+    await comme("dm"); ok(await validerCreationPoste(undefined, fd({ id: ps })));
+    ACTOR = await acteur(u.kam2, "MEDICAL_DELEGATE");
     ok(await submitAdProItem(undefined, fd({ id: ps })));
     await comme("dm");
     ok(await decideAdProItem(undefined, fd({ id: ps, decision: "APPROVED", amountGranted: "1200000", budgetCategoryId: catId })));

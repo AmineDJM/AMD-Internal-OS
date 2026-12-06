@@ -542,7 +542,7 @@ export async function loadItem(id: string, user: SessionUser) {
       expenseOrderId: true, promoMaterialId: true, status: true, budgetKind: true,
       budgetCategoryId: true, orderStage: true, adminRequestId: true, orderRequestedById: true,
       orderRequestedAt: true, orderDirectionAt: true, orderVisaAmount: true, orderVisaSupplier: true,
-      reservationDossierId: true, opsDecidedAt: true, orderNote: true, repartitionId: true,
+      reservationDossierId: true, opsDecidedAt: true, orderNote: true, repartitionId: true, creationValideeLe: true,
       sponsoringId: true, congressNationalId: true, congressInternationalId: true, eventId: true, otherRequestId: true,
       montantPayeHistorique: true, voie: true, principal: true, conformiteRequise: true,
       // LE DEMANDEUR DE LA DEMANDE (recette 03/12/2026, suite) — lu dans la même requête : les gestes du demandeur se jugent

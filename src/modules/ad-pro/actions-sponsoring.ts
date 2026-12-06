@@ -6,8 +6,8 @@ import { requireUser, requireUserAuNomDeLaVue } from "@/lib/session";
 import { userCan, hasGlobalView, hasRole, anyRoleFilter, type SessionUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { moneyEntityOf } from "@/lib/company";
-import { readMultiField, lireMedecinsDemande, bilanCloture, peutCloturer, quiCloture, refusCloture, type QuiCloture, POSTE_DE_LA_NATURE } from "@/modules/ad-pro/partage";
-import { businessUnitDuDemandeur, referentAInscrire, postesPourCloture } from "@/modules/ad-pro/api";
+import { readMultiField, lireMedecinsDemande, splitMulti, bilanCloture, peutCloturer, quiCloture, refusCloture, type QuiCloture, POSTE_DE_LA_NATURE } from "@/modules/ad-pro/partage";
+import { businessUnitDuDemandeur, referentAInscrire, postesPourCloture, relierMedecinsCoches } from "@/modules/ad-pro/api";
 import { normalizeCity } from "@/lib/geo/algeria";
 import { createWithRetry, referenceDeSerie } from "@/lib/refs";
 import { recordAudit } from "@/lib/audit";
@@ -78,18 +78,16 @@ export async function createSponsoring(
   const nature = natureLue && NATURES_SPONSORING.includes(natureLue) ? natureLue : null;
   const demandeParLeMedecin = fdNum(formData, "amountRequested");
   const suggereParLeDelegue = fdNum(formData, "amountProposed");
+  const importanceLue = fdStr(formData, "strategicImportance") as Priority | null;
   const manquants = [
     !medecins ? "le ou les médecins concernés" : null,
     !produits ? "le ou les produits concernés" : null,
     !fdStr(formData, "city") ? "la ville (wilaya)" : null,
     !fdStr(formData, "specialty") ? "la spécialité" : null,
     !fdStr(formData, "type") ? "le type" : null,
-    // Les deux montants que la Direction a nommés — ceux d'une DEMANDE, pas d'un budget : le
-    // budget se décide poste par poste puis à la clôture (§118.151).
-    demandeParLeMedecin == null ? "le sponsoring demandé par le médecin (DZD)" : null,
-    suggereParLeDelegue == null ? "le sponsoring suggéré par le délégué (DZD)" : null,
+    // Les deux montants (demandé, suggéré) et l'importance stratégique sont FACULTATIFS depuis le
+    // 06/12/2026 (Direction) : ils ne figurent plus ici. Saisis, ils restent contrôlés plus bas.
     !nature ? "la nature du sponsoring (direct à l'association, ou indirect — prise en charge)" : null,
-    !fdStr(formData, "strategicImportance") ? "l'importance stratégique" : null,
   ].filter((x): x is string => x !== null);
   if (manquants.length > 0) {
     return { ok: false, error: `Demande incomplète — il manque : ${manquants.join(", ")}.` };
@@ -98,20 +96,14 @@ export async function createSponsoring(
     return { ok: false, error: "Un montant de sponsoring ne peut pas être négatif." };
   }
 
-  // ─── LA DEMANDE DU MÉDECIN : UNE PIÈCE, ET UN SCAN ────────────────────────────────────
+  // ─── LA DEMANDE DU MÉDECIN : FACULTATIVE, MAIS UN SCAN ────────────────────────────────
   //
-  // C'est le document que tout le circuit lit — le National Sales pour juger l'opportunité,
-  // Direction Marketing pour arbitrer le budget. Les formats admis sont ceux d'un scan ou d'un
-  // courrier ; on refuse une image brute non pas par principe mais parce que la Direction a
-  // demandé un PDF ou un Word, et qu'un `accept` de formulaire ne s'applique qu'au sélecteur.
+  // Facultative depuis le 06/12/2026 (Direction) : une demande part sans elle. Jointe, c'est le
+  // document que tout le circuit lit — le National Sales pour juger l'opportunité, Direction
+  // Marketing pour arbitrer le budget —, et ses formats restent ceux d'un scan ou d'un courrier ;
+  // on refuse une image brute parce que la Direction a demandé un PDF ou un Word, et qu'un `accept`
+  // de formulaire ne s'applique qu'au sélecteur.
   const pieces = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-  if (pieces.length === 0) {
-    return {
-      ok: false,
-      error: "La demande du médecin est obligatoire : joignez-la scannée (PDF ou Word). "
-        + "Le document original doit par ailleurs être déposé au bureau du secrétariat.",
-    };
-  }
   const horsFormat = pieces.filter((f) => !FORMATS_DEMANDE_MEDECIN.test(f.name)).map((f) => f.name);
   if (horsFormat.length > 0) {
     return {
@@ -196,7 +188,8 @@ export async function createSponsoring(
       amountProposed: suggereParLeDelegue,
       nature,
       product: produits,
-      strategicImportance: (fdStr(formData, "strategicImportance") as Priority) ?? "MEDIUM",
+      // Facultative : laissée vide, elle reste vide (pas de « Moyenne » que personne n'a choisie).
+      strategicImportance: importanceLue,
       status: init.status as SponsoringStatus,
       requesterId: user.id,
       createdById: user.id,
@@ -239,6 +232,9 @@ export async function createSponsoring(
   });
   const nbPieces = attached.saved + annexesJointes.saved;
   const manque = [attached.error, annexesJointes.error].filter(Boolean).join(" ");
+  // LES MÉDECINS COCHÉS DANS L'ANNUAIRE deviennent les « médecins concernés » de la demande (recette du 06/12/2026) :
+  // sans ce lien, la carte en comptait zéro alors que la création en avait coché plusieurs.
+  await relierMedecinsCoches("SPONSORING", created.id, splitMulti(medecins), user.id);
 
   await recordAudit({ actorId: user.id, action: "CREATE", module: "Sponsoring", entityType: "SPONSORING", entityId: created.id, summary: `Demande ${created.reference} — ${institution} — sponsoring ${nature === "DIRECT" ? "direct" : "indirect"}, son poste naît à la prévalidation${nbPieces > 0 ? ` (${nbPieces} pièce(s) jointe(s))` : ""}` });
   // LE CIRCUIT NAÎT AVEC LA DEMANDE et prévient chaque acteur de SON parcours (décision #1, 27/10/2026).

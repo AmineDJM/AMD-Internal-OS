@@ -123,6 +123,8 @@ export interface ItemRow {
   /** Premier temps de validation franchi (Direction des opérations) — `null` tant qu'il ne l'est pas (§118.204). */
   opsDecidedAt: string | null;
   opsDecisionNote: string | null;
+  /** La création validée par la Direction Marketing (Direction, 06/12/2026) — `null` : pas encore ; absente : non lue. */
+  creationValideeLe?: string | null;
   /** La chaîne d'achat du poste : devis / pro forma → bon de commande → factures. */
   pieces: PiecesDuPoste;
   /** La demande de BC OUVERTE chez l'assistante, s'il y en a une. */

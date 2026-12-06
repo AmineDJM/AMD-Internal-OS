@@ -20,6 +20,7 @@ import type { PchTenderDTO, PchOrderDTO } from "@/lib/queries/pch";
 import type { Market360 } from "@/lib/queries/market-360";
 import { OrderExecution } from "./order-execution";
 import { journal } from "@/lib/journal";
+import { optionsPays, paysCanonique } from "@/lib/pays";
 
 type Action = (fd: FormData) => Promise<{ ok: boolean; error?: string }>;
 
@@ -74,7 +75,12 @@ export function EditTenderButton({ tender, canDelete, users = [], businessUnits 
             </W>
             <W full label="Produits"><Textarea name="products" defaultValue={t.products} /></W>
             <W label="Fournisseur"><Input name="supplier" defaultValue={t.supplier} /></W>
-            <W label="Pays du fournisseur"><Input name="supplierCountry" defaultValue={t.supplierCountry} /></W>
+            <W label="Pays du fournisseur">
+              <Select name="supplierCountry" defaultValue={paysCanonique(t.supplierCountry) ?? ""}>
+                <option value="">— Choisir le pays —</option>
+                {optionsPays(t.supplierCountry).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </Select>
+            </W>
             <W label="Quantité"><Input name="quantity" type="number" inputMode="numeric" defaultValue={t.quantity} /></W>
             <W label="Valeur (DZD)"><Input name="value" type="number" step="any" inputMode="decimal" defaultValue={t.value ?? ""} /></W>
             <W label="Client"><Input name="client" defaultValue={t.client} /></W>

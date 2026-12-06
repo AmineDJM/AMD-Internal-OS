@@ -211,9 +211,15 @@ export function canSubmitItem(item: {
   fichesPersonnes?: number;
   /** Le poste vit dans un sponsoring INDIRECT : les fiches par personne y sont facultatives. */
   priseEnChargeIndirecte?: boolean;
+  /**
+   * La création validée par la Direction Marketing (Direction, 06/12/2026) — `null` : pas encore, refus ; absente : non
+   * lue par l'appelant, pas de refus (l'action de soumission, elle, la lit toujours).
+   */
+  creationValideeLe?: Date | string | null;
 }): { ok: boolean; reason?: string } {
   if (item.status === "PENDING") return { ok: false, reason: "Ce poste est déjà en attente de la Direction." };
   if (item.status === "APPROVED") return { ok: false, reason: "Ce poste est déjà accordé." };
+  if (creationAValider(item)) return { ok: false, reason: REFUS_CREATION_NON_VALIDEE };
   if (item.kind === "STOCK_MATERIAL") {
     return (item.lignesStock ?? 0) > 0
       ? { ok: true }
@@ -355,3 +361,22 @@ export function canRemoveItem(
 export function budgetKindLocked(item: { status: AdProItemStatus }): boolean {
   return item.status === "APPROVED" || item.status === "REJECTED";
 }
+
+/**
+ * LA CRÉATION D'UN POSTE ATTEND LA DIRECTION MARKETING (Direction, 06/12/2026) — « si quelqu'un crée un poste, il ne peut
+ * ni le soumettre ni l'envoyer à l'assistante tant que la Direction Marketing ne l'a pas validé ». Un brouillon dont la
+ * création n'est pas validée (`creationValideeLe` nul — LU, pas absent) : ni « Soumettre », ni devis demandé à
+ * l'assistante, ni fiche de voyage ou d'hôtel envoyée. Le matériel du stock n'est pas concerné : il n'engage pas d'argent
+ * et ne passe pas par l'assistante (§118.167). Un poste qui a quitté le brouillon l'a passée. Fonction PURE — testée.
+ */
+export function creationAValider(p: {
+  status: AdProItemStatus | string;
+  kind?: AdProItemKind | string | null;
+  creationValideeLe?: Date | string | null;
+}): boolean {
+  return p.creationValideeLe === null && p.status === "DRAFT" && p.kind !== "STOCK_MATERIAL";
+}
+
+/** Le refus, dit une fois : la soumission, la demande de devis et l'envoi des fiches à l'assistante le partagent. */
+export const REFUS_CREATION_NON_VALIDEE =
+  "La Direction Marketing doit d'abord valider la création de ce poste — vous pourrez ensuite le soumettre et l'envoyer à l'assistante.";

@@ -43,8 +43,13 @@ const jour = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00.000Z`) : n
  * `obligatoire` : le poste ne se soumet pas sans au moins une fiche — sauf dans un sponsoring
  * indirect, où elles restent possibles mais facultatives (la règle est `refusFichesPersonnes`).
  */
-export function BlocHebergements({ itemId, hebergements, nomsSuggeres, peutEditer, obligatoire, busy, run, envois, moiId }: {
+export function BlocHebergements({ itemId, hebergements, nomsSuggeres, peutEditer, peutEnvoyer = true, obligatoire, busy, run, envois, moiId }: {
   itemId: string;
+  /**
+   * Les fiches peuvent-elles partir chez l'assistante ? Non tant que la Direction Marketing n'a pas validé la création
+   * du poste (Direction, 06/12/2026) — elles se préparent quand même : seul l'envoi attend.
+   */
+  peutEnvoyer?: boolean;
   hebergements: HebergementVue[];
   nomsSuggeres: string[];
   peutEditer: boolean;
@@ -71,7 +76,7 @@ export function BlocHebergements({ itemId, hebergements, nomsSuggeres, peutEdite
         <span className="font-medium text-foreground">Fiches hôtellerie ({hebergements.length})</span>
         {!obligatoire && <span className="text-muted-foreground">· facultatives (sponsoring indirect)</span>}
       </div>
-      <BandeauEnvois envois={hebergements.map((h) => envois?.[h.id])} lot={{ itemId }} peutEditer={peutEditer} busy={busy} run={run} />
+      <BandeauEnvois envois={hebergements.map((h) => envois?.[h.id])} lot={{ itemId }} peutEditer={peutEditer && peutEnvoyer} busy={busy} run={run} />
 
       {hebergements.length === 0 ? (
         <p className="text-muted-foreground">
@@ -110,7 +115,7 @@ export function BlocHebergements({ itemId, hebergements, nomsSuggeres, peutEdite
                   )}
                 </div>
                 {h.notes && <p className="text-muted-foreground">{h.notes}</p>}
-                <EnvoiFiche envoi={envois?.[h.id]} peutEditer={peutEditer} busy={busy} run={run} moiId={moiId} />
+                <EnvoiFiche envoi={envois?.[h.id]} peutEditer={peutEditer && peutEnvoyer} busy={busy} run={run} moiId={moiId} />
 
                 {mode === "MENU" && peutEditer && (
                   <div className="flex flex-wrap gap-1.5 rounded-lg border border-border bg-secondary/30 p-1.5" role="menu">

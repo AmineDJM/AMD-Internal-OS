@@ -22,6 +22,7 @@ import { useRafraichir } from "@/components/shared/use-rafraichir";
 import { Retour } from "@/components/ui/retour";
 import { actionFailureMessage } from "@/lib/action-outcome";
 import { wilayaOptions } from "@/lib/geo/algeria";
+import { optionsPays, paysCanonique } from "@/lib/pays";
 import { sansBloquer } from "@/lib/journal";
 
 /**
@@ -189,7 +190,12 @@ function EventFields({ e, responsibles, referentiels = {}, descriptionEnTete }: 
           {wilayas.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
         </Select>
       </W>
-      <W label="Pays" facultatif><Input name="country" defaultValue={e?.country ?? "Algérie"} /></W>
+      <W label="Pays" facultatif>
+        <Select name="country" defaultValue={paysCanonique(e?.country) ?? "Algérie"}>
+          <option value="">— Choisir le pays —</option>
+          {optionsPays(e?.country).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </Select>
+      </W>
       <Section>Public, budget et produits</Section>
       {specialites.length > 0 ? (
         <W label="Spécialité" facultatif>

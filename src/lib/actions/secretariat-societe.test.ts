@@ -128,7 +128,8 @@ suite("les demandes au secrétariat arrivent dans le bureau cloisonné", () => {
         select: { id: true },
       });
       return (await prisma.adProItem.create({
-        data: { eventId: ev.id, kind: "CATERING", label: `${TAG} Traiteur ${suffixe}`, supplier: "Les Oliviers", amountEstimated: 120000, createdById: u.kam },
+        // Sa création VALIDÉE par la Direction Marketing (règle du 06/12/2026) : ce banc mesure les demandes à l'assistante.
+        data: { eventId: ev.id, kind: "CATERING", label: `${TAG} Traiteur ${suffixe}`, supplier: "Les Oliviers", amountEstimated: 120000, createdById: u.kam, creationValideeLe: new Date() },
         select: { id: true },
       })).id;
     };

@@ -33,14 +33,15 @@ describe("Le formulaire de sponsoring", () => {
   // LES CHAMPS QUE LA DIRECTION A RENDUS OBLIGATOIRES (09/2026)
   // ─────────────────────────────────────────────────────────────────────────────────────────
 
-  it("la demande du médecin est OBLIGATOIRE, en scan PDF ou Word, et porte la mention du secrétariat", () => {
-    // Ce qui le ferait tomber : rendre la pièce facultative. C'est le document que tout le
-    // circuit lit — le National Sales pour juger l'opportunité, Direction Marketing pour
-    // arbitrer le budget — et sans lui chaque demande repartait par la messagerie.
+  it("la demande du médecin est FACULTATIVE (Direction, 06/12/2026) — mais reste un scan PDF ou Word, avec la mention du secrétariat", () => {
+    // Facultative : une demande part sans elle. Jointe, elle reste bornée aux formats d'un scan
+    // ou d'un courrier, et l'original se dépose toujours au bureau du secrétariat.
     const f = sponsoringCreateFields({});
-    const piece = find(f, "files");
-    expect(piece).toMatchObject({ type: "file", required: true, multiple: true, accept: ".pdf,.doc,.docx" });
-    expect((piece as unknown as { hint?: string }).hint).toContain("bureau du secrétariat");
+    const piece = find(f, "files") as unknown as { required?: boolean; hint?: string };
+    expect(piece).toMatchObject({ type: "file", multiple: true, accept: ".pdf,.doc,.docx" });
+    expect(piece.required, "la pièce n'est plus exigée").toBeFalsy();
+    expect(piece.hint).toContain("Facultatif");
+    expect(piece.hint).toContain("bureau du secrétariat");
   });
 
   it("à côté de la demande du médecin, d'AUTRES pièces de tout type (Excel compris), facultatives", () => {
@@ -88,19 +89,21 @@ describe("Le formulaire de sponsoring", () => {
     expect(find(f, "specialty")).toMatchObject({ type: "text", required: true });
   });
 
-  it("type, budgets et importance sont OBLIGATOIRES — et n'ont plus de valeur pré-remplie", () => {
+  it("le type reste OBLIGATOIRE ; les deux montants et l'importance sont FACULTATIFS (06/12/2026) — aucun n'a de valeur pré-remplie", () => {
     // LE DÉFAUT MESURÉ : « Type » valait « Congrès » et « Importance stratégique » valait
     // « Moyenne » par défaut. Une demande envoyée sans y toucher sortait donc avec une nature et
     // une priorité que personne n'avait décidées — et c'est sur elles que l'arbitrage se fait.
+    // Facultative, l'importance garde cette règle : laissée vide, elle reste vide.
     const f = sponsoringCreateFields({});
-    for (const nom of ["type", "strategicImportance"]) {
+    for (const [nom, requis] of [["type", true], ["strategicImportance", false]] as const) {
       const champ = find(f, nom) as unknown as { required?: boolean; defaultValue?: string; placeholder?: string };
-      expect(champ.required, nom).toBe(true);
+      expect(Boolean(champ.required), nom).toBe(requis);
       expect(champ.defaultValue, `${nom} : une valeur pré-remplie EST une décision prise à la place du demandeur`).toBeUndefined();
       expect(champ.placeholder, nom).toContain("Choisir");
     }
-    expect(find(f, "amountRequested")).toMatchObject({ required: true });
-    expect(find(f, "amountProposed")).toMatchObject({ required: true });
+    for (const nom of ["amountRequested", "amountProposed"]) {
+      expect((find(f, nom) as unknown as { required?: boolean }).required, nom).toBeFalsy();
+    }
   });
 
   it("la Business Unit DÉDUITE n'est PAS demandée : le champ disparaît (Direction, 05/10)", () => {

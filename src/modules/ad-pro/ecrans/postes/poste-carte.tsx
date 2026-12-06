@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { canRemoveItem, ITEM_KIND_LABELS, ITEM_STATUS_LABELS, type AdProParent } from "../../domaine/postes";
 import { updateAdProItem, deleteAdProItem, linkPromoMaterial, submitAdProItem, demanderPieceSecretariat, requestAdProItemOrder, approveAdProItemOrder } from "../../actions-postes";
-import { repartirPoste, retirerDemandeBC, modifierDemandeBC, annulerOrdrePoste, demanderRevisionPoste, genererDemandeDevisPoste, referenceDemandeDevisPoste } from "../../actions-postes-decision";
+import { repartirPoste, validerCreationPoste, retirerDemandeBC, modifierDemandeBC, annulerOrdrePoste, demanderRevisionPoste, genererDemandeDevisPoste, referenceDemandeDevisPoste } from "../../actions-postes-decision";
 import { ajouterDevisPoste, retirerDevisDuPoste, demanderPaiementPoste } from "../../actions-postes-paiement";
 import { ChampReference } from "@/components/references/champ-reference";
 import { deleteDocument } from "@/lib/actions/document-actions";
@@ -121,6 +121,8 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
   // LA PORTE DU DG (27/10/2026) : la même pour tous les postes de la demande — la carte la lit, l'action la garde.
   const faits = { ...faitsDuPoste(item), porteDg: porteDg?.etat, porteDgPhrase: porteDg?.phrase ?? null };
   const pas = prochainPas(faits, regard);
+  // LA CRÉATION ATTEND LA DIRECTION MARKETING (06/12/2026) : rien ne part à l'assistante avant — ni devis, ni fiches.
+  const creationEnAttente = item.status === "DRAFT" && faits.creationValidee === false;
   const etapes = etapesDuPoste(faits);
   const { titre, nature } = titreDuPoste(item);
   // LE PARCOURS AGENCE (15/11/2026) : sa frise et SON geste remplacent ceux d'avant ; l'assistante chargée du poste y travaille.
@@ -164,6 +166,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
       return;
     }
     if (cle === "SOUMETTRE") void run(`submit:${item.id}`, () => submitAdProItem(undefined, fdOf()), "Poste soumis pour validation.");
+    if (cle === "VALIDER_CREATION") void run(`valider-creation:${item.id}`, () => validerCreationPoste(undefined, fdOf()), "Création du poste validée — le demandeur peut le soumettre et l'envoyer à l'assistante.");
     // « Vérifier et valider le BC » (Direction, 11/2026) : le BC est né avec la validation des lignes — le geste ouvre la
     // case « Bon de commande », où il se télécharge et où sa version signée se dépose. « Demander le paiement » (la facture
     // est là, recette du 23/11/2026) : la case « Paiement » porte la demande.
@@ -245,7 +248,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
   }
   // DEMANDER UN DEVIS (ou réclamer la facture) À L'ASSISTANTE — la liste canonique et sa garde
   // d'enchaînement (`peutDemanderPiece`), jamais deux boutons écrits à la main (§118.5).
-  if (regard.canEdit && !stock) {
+  if (regard.canEdit && !stock && !creationEnAttente) {
     const naturesOuvertes = item.demandes.filter((d) => d.status !== "DONE" && d.status !== "CANCELLED").map((d) => d.nature);
     NATURES_PIECE_SECRETARIAT.map((n) => {
       const garde = peutDemanderPiece(n, { ouvertes: naturesOuvertes, bcDemande: item.orderStage !== "NONE" });
@@ -760,7 +763,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
             // Les voyageurs sont une précision d'EXÉCUTION : ils se tiennent à jour même sur une
             // demande clôturée, comme le bon de commande.
             peutEditer={regard.canEdit}
-            peutReserver={item.status !== "REJECTED"}
+            peutReserver={item.status !== "REJECTED" && !creationEnAttente}
             busy={busy}
             run={run}
             // §118.205 : la somme des devis retenus se compare au montant accordé (sans le changer), et le BC
@@ -783,6 +786,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
             hebergements={item.hebergements}
             nomsSuggeres={item.nomsSuggeres}
             peutEditer={regard.canEdit}
+            peutEnvoyer={!creationEnAttente}
             obligatoire={!item.priseEnChargeIndirecte}
             busy={busy}
             run={run}

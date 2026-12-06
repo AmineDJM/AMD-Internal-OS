@@ -17,7 +17,7 @@ import { getAccess, type SessionUser } from "@/lib/rbac";
 import { sendLegalInvoiceToSettlement } from "@/lib/actions/legal-actions";
 import { consommerDepensePoste, imputerDepensePoste } from "@/lib/actions/budget-depense-poste-actions";
 import { addAdProItem, submitAdProItem } from "../actions-postes";
-import { decideAdProItem } from "../actions-postes-decision";
+import { decideAdProItem, validerCreationPoste } from "../actions-postes-decision";
 import { validateDeclarationByDirection } from "@/lib/actions/medical-info-actions";
 import { transferAdProRequest } from "../actions-transfert";
 import { statuerSurLeTotal } from "./porte-dg";
@@ -190,6 +190,11 @@ suite("Audit Ad & Pro — les règles du circuit tenues hors de l'écran du post
     await comme("kam");
     const a = await addAdProItem(undefined, fd({ parent: "CONGRESS_NATIONAL", parentId: parent, kind: "PRINTING", label: `${TAG}Kakémonos`, amountEstimated: "1500000", supplier: "Imprimerie Alpha" }));
     expect(a.ok, a.error).toBe(true);
+    // LA CRÉATION VALIDÉE PAR LA DIRECTION MARKETING (06/12/2026) — le geste de l'écran, avant toute soumission.
+    await comme("dm");
+    const vc = await validerCreationPoste(undefined, fd({ id: a.id! }));
+    expect(vc.ok, vc.ok === false ? vc.error : "").toBe(true);
+    await comme("kam");
     // Le poste SOUMIS d'abord (un brouillon retient l'ouverture de la déclaration) — l'ordre réel est « soumis, puis déclaré ».
     const s = await submitAdProItem(undefined, fd({ id: a.id! }));
     expect(s.ok, s.error).toBe(true);

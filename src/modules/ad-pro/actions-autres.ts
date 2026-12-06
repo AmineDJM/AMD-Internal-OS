@@ -4,12 +4,12 @@ import type { AdProOtherStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireUser, requireUserAuNomDeLaVue } from "@/lib/session";
 import { userCan, hasGlobalView, type SessionUser } from "@/lib/rbac";
-import { retirerVisaEnAttente, ecrireAuFil, gammeImposee } from "@/modules/ad-pro/api";
+import { retirerVisaEnAttente, ecrireAuFil, gammeImposee, relierMedecinsCoches } from "@/modules/ad-pro/api";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { createWithRetry, referenceDeSerie } from "@/lib/refs";
 import { companyIdForNew } from "@/lib/company";
-import { readMultiField, lireMedecinsDemande } from "@/modules/ad-pro/partage";
+import { readMultiField, lireMedecinsDemande, splitMulti } from "@/modules/ad-pro/partage";
 import { statutAutreDepuisCircuit } from "@/lib/workflow/autre-statut";
 import { adProInit } from "@/lib/workflow/origin";
 import {
@@ -120,6 +120,8 @@ export async function createAdProOtherRequest(_prev: ActionResult | undefined, f
     const jointes = await attachFiles({
       files: pieces, entityType: "AD_PRO_OTHER", entityId: req.id, uploadedById: user.id, category: "SUPPORTING_DOC",
     });
+    // Les médecins cochés dans l'annuaire deviennent les « médecins concernés » de la demande (recette du 06/12/2026).
+    await relierMedecinsCoches("AD_PRO_OTHER", req.id, splitMulti(couple.medecins), user.id);
     await audit(user, req.id, "CREATE", `Demande « autre » créée — ${req.reference}${jointes.saved > 0 ? ` (${jointes.saved} pièce(s) jointe(s))` : ""}`);
     // LE CIRCUIT NAÎT AVEC LA DEMANDE et prévient chaque acteur de SON parcours (décision #1, 27/10/2026) :
     // plus de rôles écrits à la main ici, plus de visa du centre à la création.

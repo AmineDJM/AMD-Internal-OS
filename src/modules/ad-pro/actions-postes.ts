@@ -10,7 +10,7 @@ import { reporterLesPostesDeclares, signalerPostesALaDeclaration, ouvrirDeclarat
 import { toNumber } from "@/lib/utils";
 import { moneyEntityOf } from "@/lib/company";
 import { notifyUser, notifyRoles, notifyModule } from "@/lib/notify";
-import { canSubmitItem, canRequestPurchaseOrder, canRemoveItem, budgetKindLocked, ITEM_KINDS, ITEM_KIND_LABELS, PIECE_SECRETARIAT, NATURES_PIECE_SECRETARIAT, peutDemanderPiece, titrePiece, TITRE_BC_A_ETABLIR, type NaturePieceSecretariat, siegeAuCentreAdPro, REFUS_BC_CENTRE_AD_PRO, lireRepartition, ecrireRepartition, sansBonDeCommande, justificatifDirectMinuscule, VERSEMENT_SANS_BC, nomComplet, porteDesVoyageurs, refusChangementNatureFiches, gesteVisaPoste, memePrestataire, opsFranchiALaSoumission, libelleTemps, attenteDuTemps } from "@/modules/ad-pro/partage";
+import { canSubmitItem, creationAValider, REFUS_CREATION_NON_VALIDEE, canRequestPurchaseOrder, canRemoveItem, budgetKindLocked, ITEM_KINDS, ITEM_KIND_LABELS, PIECE_SECRETARIAT, NATURES_PIECE_SECRETARIAT, peutDemanderPiece, titrePiece, TITRE_BC_A_ETABLIR, type NaturePieceSecretariat, siegeAuCentreAdPro, REFUS_BC_CENTRE_AD_PRO, lireRepartition, ecrireRepartition, sansBonDeCommande, justificatifDirectMinuscule, VERSEMENT_SANS_BC, nomComplet, porteDesVoyageurs, refusChangementNatureFiches, gesteVisaPoste, memePrestataire, opsFranchiALaSoumission, libelleTemps, attenteDuTemps } from "@/modules/ad-pro/partage";
 import { createWithRetry, referenceDeSerie } from "@/lib/refs";
 import { fdStr, fdNum, type ActionResult } from "@/lib/actions/types";
 import { refusPorteDgDuPoste, signalerPorteDgSiBesoin, lireLaMarcheDuBC, notificationDuCentreBC, REFUS_MARCHE_PRISE, assistantesDeDirection, demandesBCDesPostes, creerPosteEtFiches, lireFichesDuFormulaire, bcEtablisDuPoste, refusCategoriePourLaDemande } from "@/modules/ad-pro/api";
@@ -129,10 +129,16 @@ export async function addAdProItem(_prev: ActionResult | undefined, formData: Fo
     const where = { [PARENTS[parentRaw].column]: parentId } as Record<string, string>;
     const last = await prisma.adProItem.findFirst({ where, orderBy: { position: "desc" }, select: { position: true } });
 
+    // LA CRÉATION VALIDÉE D'OFFICE quand la Direction Marketing (ou le Super Admin) crée (Direction, 06/12/2026) ; pour
+    // tout autre, le poste attend sa validation — ni soumission ni assistante avant (`creationAValider`).
+    const tranche = await peutTrancherSur(user, { parent: parentRaw, id: parentId });
+    const valideeDOffice = tranche.marketing || Boolean(tranche.marketingSurSaDemande); // elle valide, même sur SA demande
     const data = {
       ...where,
       kind,
       label,
+      creationValideeLe: valideeDOffice ? new Date() : null,
+      creationValideeParId: valideeDOffice ? user.id : null,
       notes: fdStr(formData, "notes"),
       supplier: fdStr(formData, "supplier"),
       amountEstimated: kind === "STOCK_MATERIAL" ? null : amountEstimated ?? null,
@@ -179,6 +185,10 @@ export async function addAdProItem(_prev: ActionResult | undefined, formData: Fo
     // UN POSTE AJOUTÉ CHANGE LE TOTAL (27/10/2026) : s'il franchit le seuil — ou dépasse ce que le DG a
     // validé —, la porte se ferme ; le DG est prévenu de ce nouveau total, comme pour tout changement de montant.
     await signalerPorteDgSiBesoin(parentRaw, parentId);
+    // LA DIRECTION MARKETING EST PRÉVENUE du poste dont la création attend sa validation (Direction, 06/12/2026).
+    if (!valideeDOffice && kind !== "STOCK_MATERIAL") {
+      await prevenirLeTemps("MARKETING", tranche.demandeur, "Poste à valider", `${info.ref} — ${ITEM_KIND_LABELS[kind]} « ${label} » : sa création attend votre validation, avant sa soumission et tout envoi à l'assistante.`, lienPosteAdPro(parentRaw, parentId, created.id));
+    }
     // LE POSTE « PAR UNE AGENCE » EN UN GESTE (23/11/2026) : soumis avec son cahier des charges, prospection demandée.
     const cahier = voie === "AGENCE" ? fdStr(formData, "cahierDesCharges") : null;
     const suite = cahier ? await lancerLePosteAgence({ user, itemId: created.id, owner: { parent: parentRaw, id: parentId }, cahier, assistanteId: fdStr(formData, "assistanteId"), soumettre: (fd) => submitAdProItem(undefined, fd) }) : null;
@@ -186,7 +196,7 @@ export async function addAdProItem(_prev: ActionResult | undefined, formData: Fo
     // de SON accord (montant et budget) — « Soumettre pour validation » n'a de sens que pour une autre partie prenante. La
     // soumission ordinaire (`submitAdProItem`), mêmes gardes et même trace ; refusée, le poste reste en brouillon, et le dit.
     let enAttente: string | null = null;
-    if (!suite && kind !== "STOCK_MATERIAL" && (await peutTrancherSur(user, { parent: parentRaw, id: parentId })).marketing) {
+    if (!suite && kind !== "STOCK_MATERIAL" && tranche.marketing) {
       const fdSoumettre = new FormData();
       fdSoumettre.set("id", created.id);
       const s = await submitAdProItem(undefined, fdSoumettre).catch(sansBloquer("ad-pro-item-actions.addAdProItem.soumettreDOffice", null));
@@ -544,6 +554,7 @@ export async function submitAdProItem(_prev: ActionResult | undefined, formData:
     // UNE FICHE PAR PERSONNE (Direction, 06/10) — facultative dans un sponsoring indirect.
     fichesPersonnes: await compterFichesPersonnes(item),
     priseEnChargeIndirecte: priseEnChargeIndirecte(item, info),
+    creationValideeLe: item.creationValideeLe,
   });
   if (!check.ok) return { ok: false, error: check.reason ?? "Soumission impossible." };
 
@@ -683,6 +694,8 @@ export async function demanderPieceSecretariat(_prev: ActionResult | undefined, 
   if (!canEditItems(user, owner)) return { ok: false, error: "Non autorisé." };
   const refusStock = refusArgentSurPosteStock(item.kind, "un devis, un bon de commande ou une facture");
   if (refusStock) return { ok: false, error: refusStock };
+  // Rien ne part à l'assistante avant que la Direction Marketing ait validé la création du poste (06/12/2026).
+  if (creationAValider(item)) return { ok: false, error: REFUS_CREATION_NON_VALIDEE };
 
   const garde = peutDemanderPiece(nature, {
     ouvertes: await piecesOuvertes(id),

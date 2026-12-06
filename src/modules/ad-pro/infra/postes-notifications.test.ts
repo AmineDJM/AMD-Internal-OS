@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, userCan, type SessionUser } from "@/lib/rbac";
 import { addAdProItem, submitAdProItem } from "../actions-postes";
-import { decideAdProItem } from "../actions-postes-decision";
+import { decideAdProItem, validerCreationPoste } from "../actions-postes-decision";
 import { getActionCenter } from "@/lib/queries/action-center";
 
 let dbOk = false;
@@ -93,17 +93,23 @@ suite("Postes Ad & Pro — ceux qui décident sont prévenus (validation et lect
 
   it("PLUS DE RALLONGE À L'AJOUT (Direction, 23/11/2026) : un « hors budget » envoyé naît inclus, sans bruit — sa soumission demande la validation", async () => {
     ACTOR = await acteur(u.kam, "MEDICAL_DELEGATE");
+    const sollicitations = await recues("VALIDATION_REQUIRED");
     const r = await addAdProItem(undefined, fd({ parent: "CONGRESS_NATIONAL", parentId: congres, label: `${RUN} Billet d'avion`, kind: "TICKETING", amountEstimated: "45000", budgetKind: "ADDITIONAL" }));
     expect(r.ok, JSON.stringify(r)).toBe(true);
     expect((await prisma.adProItem.findUniqueOrThrow({ where: { id: r.ok ? r.id! : "" } })).budgetKind, "le budgetKind envoyé est ignoré").toBe("INCLUDED");
     expect(await recues("GENERIC")).toBe(0);
+    // LA CRÉATION À VALIDER (Direction, 06/12/2026) : la Direction Marketing est sollicitée une fois — c'est SON geste.
+    expect(await recues("VALIDATION_REQUIRED"), "la création attend la Direction Marketing").toBe(sollicitations + 1);
+    ACTOR = await acteur(u.dm, "PRODUCT_MANAGER");
+    expect((await validerCreationPoste(undefined, fd({ id: r.ok ? r.id! : "" }))).ok).toBe(true);
+    ACTOR = await acteur(u.kam, "MEDICAL_DELEGATE");
     // UNE BILLETTERIE SE SOUMET AVEC AU MOINS UN VOYAGEUR (Direction, 06/10).
     await prisma.adProVoyageur.create({ data: { itemId: r.ok ? r.id! : "", nom: "Haddad", prenom: "Amel" } });
     const s = await submitAdProItem(undefined, fd({ id: r.ok ? r.id! : "" }));
     expect(s.ok, JSON.stringify(s)).toBe(true);
     // UN SEUL TEMPS (27/10/2026) : la soumission va DROIT à la Direction Marketing — la Direction des
     // opérations n'est pas sollicitée.
-    expect(await recues("VALIDATION_REQUIRED"), "la Direction Marketing est sollicitée").toBe(1);
+    expect(await recues("VALIDATION_REQUIRED"), "la Direction Marketing est sollicitée").toBe(sollicitations + 2);
     expect(await recues("VALIDATION_REQUIRED", "ops"), "la Direction des opérations ne l'est plus").toBe(0);
     expect((await prisma.adProItem.findUniqueOrThrow({ where: { id: r.ok ? r.id! : "" } })).opsDecidedAt, "l'ancien premier temps est franchi d'office, tracé").not.toBeNull();
     const cle = `poste-${r.ok ? r.id! : ""}`;

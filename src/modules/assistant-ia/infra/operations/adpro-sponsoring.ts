@@ -18,8 +18,9 @@ import { avertissementBudget } from "./budget";
  *     `createSponsoring`) — l'agent les demande UN PAR UN ;
  *   • elle PRÉ-REMPLIT ce qui se lit : la spécialité et la wilaya des médecins reconnus dans
  *     l'annuaire médical — celui que la personne peut voir (`scopeMedicalDoctors`) ;
- *   • elle exige la PIÈCE : la demande du médecin, scannée en PDF ou Word, déjà dans le Drive ou
- *     glissée dans la conversation ;
+ *   • elle joint la PIÈCE quand la personne en a une : la demande du médecin, scannée en PDF ou Word, déjà
+ *     dans le Drive ou glissée dans la conversation (facultative depuis le 06/12/2026, comme les deux montants
+ *     et l'importance stratégique) ;
  *   • elle cherche un DOUBLON parmi les demandes que la personne voit (même institution, six mois) ;
  *   • elle dit si le montant franchit le SEUIL du Directeur Général.
  *
@@ -45,7 +46,8 @@ export const SPONSORING_CREATION: OperationIA = {
     "PRÉPARE une nouvelle demande de SPONSORING (Ad & Pro), exécutée à la confirmation par la même action que l'écran. "
     + "Appelle-la dès que tu as quelques éléments : elle répond `manque` avec ce qu'il faut encore demander — pose alors UNE seule question, la première. "
     + "Elle pré-remplit la spécialité et la wilaya depuis l'annuaire médical, cherche les doublons et dit le seuil du Directeur Général. "
-    + "La demande du médecin (scan PDF ou Word) est obligatoire : un fichier du Drive ou glissé dans la conversation (son nom ou son identifiant).",
+    + "La demande du médecin (scan PDF ou Word) est facultative — si la personne en a une : un fichier du Drive ou glissé dans la conversation (son nom ou son identifiant). "
+    + "Les deux montants (demandé, suggéré) et l'importance stratégique sont facultatifs aussi : ne les réclame pas.",
   schema: {
     type: "object",
     properties: {
@@ -99,17 +101,13 @@ export const SPONSORING_CREATION: OperationIA = {
       !specialite ? "la spécialité" : null,
       !type ? `le type (${SPONSORING_TYPES.join(", ")})` : null,
       !nature ? "la nature : direct (versé à l'association) ou indirect (prise en charge)" : null,
-      montantDemande == null ? "le sponsoring demandé par le médecin (DZD)" : null,
-      montantSuggere == null ? "le sponsoring que vous suggérez (DZD)" : null,
-      !importance ? "l'importance stratégique (basse, moyenne, haute, critique)" : null,
-      !refsDemande.length ? "la demande du médecin, scannée (PDF ou Word) : glissez-la dans la conversation ou nommez le fichier du Drive" : null,
     ].filter((x): x is string => x !== null);
     if (manque.length) {
       return { manque, ...(prerempli.length ? { precision: `Déjà déduit de l'annuaire médical : ${prerempli.join(", ")}.` } : {}) };
     }
     if ((montantDemande ?? 0) < 0 || (montantSuggere ?? 0) < 0) return { erreur: "Un montant de sponsoring ne peut pas être négatif." };
 
-    // LA PIÈCE EXIGÉE — visible par la personne, au bon format.
+    // LA PIÈCE, SI ELLE EST JOINTE — visible par la personne, au bon format.
     const demandes = await resoudrePieces(user, refsDemande);
     if ("erreur" in demandes) return { erreur: demandes.erreur };
     const horsFormat = demandes.filter((p) => !FORMATS_DEMANDE.test(p.nom));

@@ -23,6 +23,7 @@
 import { SPONSORING_TYPES, NATIONAL_EVENT_TYPE, EVENT_TYPE, EVENT_FORMAT, CONSULTING_BILLING_OPTIONS } from "@/lib/labels";
 import { etatAdProDuDossier } from "@/lib/promo-material/statut";
 import { MODE_LIBELLE } from "./prise-en-charge/fiches";
+import { optionsPays } from "@/lib/pays";
 
 // LE CONSULTING ET LES « AUTRES DEMANDES » (audit 360°, R11 et rapport 17 R13/R14) : absents de cette
 // liste, ils ne se corrigeaient jamais — même en brouillon —, et la seule issue d'un montant mal tapé
@@ -170,7 +171,7 @@ export const EDITABLE_FIELDS: Record<NatureEditable, readonly EditableField[]> =
   ],
   CONGRESS_INTERNATIONAL: [
     { key: "name", label: "Événement", type: "text", requis: "Le nom de l'événement est obligatoire." },
-    { key: "country", label: "Pays", type: "text" },
+    { key: "country", label: "Pays", type: "select", options: optionsPays() },
     { key: "city", label: "Ville", type: "text" },
     { key: "startDate", label: "Date de début", type: "date", requis: "La date de début est obligatoire." },
     { key: "endDate", label: "Date de fin", type: "date", requis: "La date de fin est obligatoire." },
@@ -191,7 +192,7 @@ export const EDITABLE_FIELDS: Record<NatureEditable, readonly EditableField[]> =
     { key: "format", label: "Format", type: "select", options: mapOptions(EVENT_FORMAT) },
     { key: "location", label: "Lieu", type: "text" },
     { key: "city", label: "Ville", type: "text" },
-    { key: "country", label: "Pays", type: "text" },
+    { key: "country", label: "Pays", type: "select", options: optionsPays() },
     { key: "startDate", label: "Date de début", type: "date" },
     { key: "endDate", label: "Date de fin", type: "date" },
     { key: "specialty", label: "Spécialité", type: "text" },

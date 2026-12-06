@@ -13,7 +13,7 @@ import { canAccessEntity } from "@/lib/entity-access";
 import { createSponsoring } from "../actions-sponsoring";
 import { advanceWorkflowInstance } from "@/lib/workflow/engine";
 import { addAdProItem, submitAdProItem, requestAdProItemOrder } from "../actions-postes";
-import { repartirPoste, decideAdProItem } from "../actions-postes-decision";
+import { repartirPoste, decideAdProItem, validerCreationPoste } from "../actions-postes-decision";
 import { ajouterVoyageur, modifierVoyageur, retirerVoyageur, demanderReservation, retirerReservation } from "../actions-postes-voyageurs";
 import { supprimerDemandeAdPro, apercuDeSuppression, restoreDeletedRecord } from "@/lib/actions/admin-delete-actions";
 import { createLegalDocument, updateLegalDocument } from "@/lib/actions/legal-actions";
@@ -410,6 +410,8 @@ suite("Ad & Pro — postes simplifiés : répartition, gestes, voyageurs, suppre
       SOUMETTRE: async () => { ACTOR = await acteur(nsId, "NATIONAL_SALES"); return submitAdProItem(undefined, fd({ id: hotellerie })); },
       // UN SEUL TEMPS (27/10/2026) : la Direction des opérations n'a plus de geste sur un poste — jamais proposé.
       VALIDER_OPS: null,
+      // Née de la répartition d'un poste EN ATTENTE, l'hôtellerie a quitté le brouillon : sa création n'attend rien.
+      VALIDER_CREATION: null,
       DECIDER: async () => {
         ACTOR = await acteur(pmChefId, "PRODUCT_MANAGER");
         return decideAdProItem(undefined, fd({ id: hotellerie, decision: "APPROVED", amountGranted: "450000", budgetCategoryId: catId }));
@@ -482,6 +484,10 @@ suite("Ad & Pro — postes simplifiés : répartition, gestes, voyageurs, suppre
     const add = await addAdProItem(undefined, fd({ parent: "SPONSORING", parentId: spoB, label: `${TAG}Billets Paris`, kind: "TICKETING", amountEstimated: "300000" }));
     expect(add.ok, add.ok === false ? add.error : "").toBe(true);
     billetterie = add.ok ? add.id! : "";
+    // LA CRÉATION VALIDÉE PAR LA DIRECTION MARKETING (06/12/2026) — avant, ni soumission ni fiche envoyée à l'assistante.
+    ACTOR = await acteur(pmChefId, "PRODUCT_MANAGER");
+    expect((await validerCreationPoste(undefined, fd({ id: billetterie }))).ok).toBe(true);
+    ACTOR = await acteur(nsId, "NATIONAL_SALES");
 
     const nomSeul = await ajouterVoyageur(undefined, fd({ itemId: billetterie, nom: "Dr Amel Haddad" }));
     expect(nomSeul.ok, nomSeul.ok === false ? nomSeul.error : "").toBe(true);

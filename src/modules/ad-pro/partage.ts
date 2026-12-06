@@ -11,6 +11,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 
+export { budgetDesPostesAccordes, noteBudgetDesPostes } from "./domaine/budget-demande";
 export { attachHint, canAttachToAdPro, isOwnBusiness } from "./domaine/attachments";
 // LE REGISTRE DES AVANTAGES AUX PROFESSIONNELS DE SANTÉ (Super Admin seul, 24/11/2026) — agrégation, concentration, fiche.
 export {
@@ -49,7 +50,7 @@ export { etatDuPaiement, facturePourPayer, justificatifDirect, justificatifDirec
 export { conformiteParDefaut, etapeAgence, type EtapeAgence, type EtapeFriseAgence, type FaitsAgence, type FaitsPosteAgence, friseAgence, type GesteAgence, LIBELLE_ETAPE_AGENCE, lireStatutConformite, pasAgence, type PasAgence, type RegardAgence, type StatutConformite, STATUTS_CONFORMITE, voieAgencePossible, voieParDefaut } from "./domaine/parcours-agence";
 export { type LigneSaisie, NATURES_DU_FICHIER, type NatureDuFichier, natureLaPlusProche, nomDuCahier, type PosteDuFichier, posteDepuisLaSaisie, versFormulaireDuPoste } from "./domaine/postes-fichier";
 export { type PostePropose, versFormulairePoste } from "./domaine/postes-luna";
-export { AD_PRO_PARENTS, type AdProParent, breakdown, budgetKindLocked, canEmitOrder, canRemoveItem, canRequestPurchaseOrder, canSubmitItem, ITEM_KIND_LABELS, ITEM_KINDS, PARENT_COLONNE, PARENT_ENTITE, parentDuPoste, REFUS_INDIRECT_NON_REPARTI } from "./domaine/postes";
+export { AD_PRO_PARENTS, type AdProParent, breakdown, budgetKindLocked, canEmitOrder, canRemoveItem, canRequestPurchaseOrder, canSubmitItem, creationAValider, REFUS_CREATION_NON_VALIDEE, ITEM_KIND_LABELS, ITEM_KINDS, PARENT_COLONNE, PARENT_ENTITE, parentDuPoste, REFUS_INDIRECT_NON_REPARTI } from "./domaine/postes";
 export { casesDeLaCategorie, type CellRow, detailsStockes, type DetailTrajet, deviseDuDevis, deviseDuPoste, etapesDuBillet, etapesStockees, hotelPrerempli, libelleNouveauPoste, lireDetailsTrajets, lireMode, lireMontant, lirePosteSaisi, manquesBillet, manquesHotel, montantLisible, type Perimetre, personnePasseport, personneVivante, peutMarquerRealisee, peutTeleverserBillet, resumeBillet, resumeDesFiches, resumeHotel, TAUX_USD_DZD_DEFAUT, tauxDeLaDemande, typePoste, versDzd } from "./domaine/prise-en-charge/fiches";
 export { cleLivret, natureDuLivret, peutLirePiecePriseEnCharge } from "./domaine/prise-en-charge/pieces-acces";
 export { estDirectionMarketing, etatDuPoste, etatDuProfessionnel, jugerNouveauPrix, LIBELLE_ETAPE_CIRCUIT_BC, MARGE_PRIX, refusAchatDeLaLigne, refusPaiementDuBc, resteAMettreEnBc, tientLesMontants, totalAPayer, type EtapeCircuitBc, type EtatAchat, type EtatLu, type StatutLigneAchat } from "./domaine/prise-en-charge/achats";

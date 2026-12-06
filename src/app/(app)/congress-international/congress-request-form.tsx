@@ -13,6 +13,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Input, Select, Label } from "@/components/ui/input";
 import { InfoBulle } from "@/components/ui/info-bulle";
 import { wilayaOptions } from "@/lib/geo/algeria";
+import { optionsPays } from "@/lib/pays";
 import { NATIONAL_EVENT_TYPE } from "@/lib/labels";
 import { businessUnitField, type ProductRow, type SpecialtyRow } from "@/modules/ad-pro/partage";
 import { actionFailureMessage } from "@/lib/action-outcome";
@@ -177,7 +178,12 @@ export function CongressRequestForm({
             </>
           ) : (
             <>
-              <Field label="Pays"><Input name="country" placeholder="Ex. France" /></Field>
+              <Field label="Pays">
+                <Select name="country" defaultValue="">
+                  <option value="">— Choisir le pays —</option>
+                  {optionsPays().map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </Select>
+              </Field>
               {/* LA VILLE SE SAISIT (Direction, 07/10) : un congrès international ne se tient pas dans une wilaya. */}
               <Field label="Ville"><Input name="city" placeholder="Ex. Paris" /></Field>
               <Field label="Date de début de l'événement" required><Input name="startDate" type="date" required /></Field>

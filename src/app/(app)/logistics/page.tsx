@@ -1,3 +1,4 @@
+import { optionsPays } from "@/lib/pays";
 import { requireModule } from "@/lib/session";
 import { userCan } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
@@ -48,7 +49,7 @@ export default async function LogisticsPage() {
               { type: "text", name: "dci", label: "DCI" },
               { type: "text", name: "dosage", label: "Dosage" },
               { type: "text", name: "supplier", label: "Fournisseur" },
-              { type: "text", name: "country", label: "Pays" },
+              { type: "select", name: "country", label: "Pays", options: optionsPays(), placeholder: "— Choisir le pays —" },
               { type: "number", name: "quantityOrdered", label: "Quantité commandée" },
               { type: "date", name: "orderDate", label: "Date de commande" },
               { type: "date", name: "estimatedDeparture", label: "Départ estimé" },

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Video } from "lucide-react";
 import { userCan, hasGlobalView, hasRole } from "@/lib/rbac";
 import { canAccessEntity } from "@/lib/entity-access";
-import { porteeModificationEvenement, canEditAdProRequest, isAdProDecided, breakdown, AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, attachHint, barreDesEtapes, postesTousRegles, refusSuppressionDefinitive, trancheLaDemande } from "@/modules/ad-pro/partage";
+import { budgetDesPostesAccordes, noteBudgetDesPostes, porteeModificationEvenement, canEditAdProRequest, isAdProDecided, AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, attachHint, barreDesEtapes, postesTousRegles, refusSuppressionDefinitive, trancheLaDemande } from "@/modules/ad-pro/partage";
 import { prisma } from "@/lib/prisma";
 import { getEventDetail, peutSupprimerUneDemandeAdPro, adProEditValues, loadAdProItems, adProBudgetOptions, contexteMaterielStock, contextePostes, droitsSurLesPostes, getAdProCreateData, porteurDeCles, requireModuleOuAgences } from "@/modules/ad-pro/api";
 import { PageHeader } from "@/components/shared/page-header";
@@ -30,7 +30,6 @@ import { Faits, Fait, BandeauArgent, Chiffre, SectionTracabilite } from "@/modul
 import { BarreEtapes, CarteAVous, CarteLaDemande, CartePostes, PlusDInformations, SectionDeclaration, SectionPieces, ligneDeLaDemande, type GesteAVous } from "@/modules/ad-pro/ecrans/fiche";
 import { droitsDesPostes, gesteDeLaDeclaration, gestesDesPostes } from "@/modules/ad-pro/ecrans/fiche-gestes";
 import { circuitPourLaBarre } from "@/lib/workflow/frise-circuit";
-import { resumeDuCircuit } from "@/lib/workflow/resume-circuit";
 import { SectionRepliable } from "@/components/shared/section-repliable";
 import { EspaceDiscussion } from "@/modules/ad-pro/ecrans/espace-discussion";
 import { promoMaterialOptions } from "@/modules/ad-pro/actions-postes";
@@ -135,8 +134,8 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
   const peutRetirer = Boolean(e.requestStatus) && Boolean(workflow?.peutRetirer);
   const menu = canManage || peutCorriger || peutImpliquer || peutRetirer || peutSupprimer;
 
-  // L'ARGENT, EN UN BANDEAU (Direction, 07/10) : budget estimé, enveloppe accordée, affecté aux postes, reste ou dépassement.
-  const ventilation = breakdown(items, e.finalAmount);
+  // LE BUDGET DE L'ÉVÉNEMENT (Direction, 06/12/2026) : la somme des postes accordés — seule case de « Montants et budget ».
+  const budgetDemande = budgetDesPostesAccordes(items);
   const dateTexte = [e.startDate && formatDate(e.startDate), e.endDate && formatDate(e.endDate)].filter(Boolean).join(" → ");
   const creeeLe = dates?.createdAt ?? null;
 
@@ -145,13 +144,6 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
   // LE DÉLÉGUÉ MÉDICAL SUIT SANS LES MONTANTS (15/11/2026 ; recette du 21/11) : « affecté 2 064 770 DZD » disait la somme des
   // postes accordés que ses cartes lui cachent. Il garde le budget qu'il a lui-même estimé.
   const suiviSimple = contexte.suiviSimple;
-  const resumeBudget = suiviSimple
-    ? (e.estimatedBudget !== null ? `Estimé ${formatCurrency(e.estimatedBudget)}` : "")
-    : [
-    e.finalAmount != null ? `Enveloppe ${formatCurrency(e.finalAmount)}` : e.estimatedBudget !== null ? `Estimé ${formatCurrency(e.estimatedBudget)}` : null,
-    `affecté ${formatCurrency(ventilation.totalRequestedDzd)}`,
-    ventilation.overrunDzd > 0 ? `dépassement ${formatCurrency(ventilation.overrunDzd)}` : ventilation.envelopeDzd != null ? `reste ${formatCurrency(ventilation.unallocatedDzd)}` : null,
-  ].filter(Boolean).join(" · ");
 
   // ── LA FICHE SIMPLIFIÉE (maquette « Fiche Ad & Pro » validée, 24/11/2026) : la barre d'étapes, la carte « À vous », la
   // demande, le tableau des postes, puis « Plus d'informations ». Mêmes données, mêmes composants, mêmes gestes. ──
@@ -239,7 +231,25 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
           sur la même question, et c'est la plus flatteuse qui gagnait (§118.5, §118.138).
           La SEULE frise de validation est celle du circuit de prise en charge — la barre d'étapes
           ci-dessous la résume — et `lib/events/statut.ts` interdit au formulaire d'écrire un verdict. */}
-      <BarreEtapes etapes={barre} />
+      {/* LE CIRCUIT DÉTAILLÉ, DANS LA BARRE (Direction, 06/12/2026) : « Détails du circuit » le déplie sous les étapes — la
+          frise complète et la phrase de statut, sans les gestes (ils sont dans « À vous ») ; il n'est plus une section de
+          « Plus d'informations ». */}
+      <BarreEtapes
+        etapes={barre}
+        details={(
+          <>
+          <EventFundingPanel
+            eventId={e.id}
+            requestSubmitted={!!e.requestStatus}
+            canSubmit={canSubmit}
+            workflow={workflow}
+            compact
+            partie="frise"
+            suite={suiteDeclaration}
+          />
+          </>
+        )}
+      />
       <CarteAVous gestes={aVous} />
 
       <CarteLaDemande
@@ -250,7 +260,14 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
           { label: "Produits", valeur: e.products },
         ]}
         description={e.description}
-      />
+      >
+        {/* LE BUDGET, SEUL (Direction, 06/12/2026) : la SOMME DES POSTES ACCORDÉS — chaque poste validé s'y ajoute. Les
+            autres cases de « Montants et budget » ne s'affichent plus (`budgetDesPostesAccordes`). Le délégué médical, qui suit
+            sans les montants des postes (15/11/2026), ne la voit pas. */}
+        {!suiviSimple && <BandeauArgent>
+          <Chiffre label="Budget de l'événement" valeur={formatCurrency(budgetDemande.total)} note={noteBudgetDesPostes(budgetDemande.postes)} />
+        </BandeauArgent>}
+      </CarteLaDemande>
 
       {/* POSTES de l'événement : consulting, traiteur, location de salle… chacun validé à part par la Direction, avec son
           budget et son bon de commande — comme sur le sponsoring. Un tableau ; « Ouvrir » déplie la carte complète du poste. */}
@@ -278,43 +295,7 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
       <SectionDeclaration etape={declaration}>{panneauDeclaration}</SectionDeclaration>
 
       {/* PLUS D'INFORMATIONS, REPLIÉ : tout le reste de la fiche, chaque partie avec son composant d'avant. */}
-      <PlusDInformations resume={resumeBudget || null}>
-        <SectionRepliable titre="Montants et budget" resume={resumeBudget}>
-          {suiviSimple ? (
-            <BandeauArgent>
-              <Chiffre label="Budget estimé" valeur={e.estimatedBudget !== null ? formatCurrency(e.estimatedBudget) : "—"} />
-            </BandeauArgent>
-          ) : (
-          <BandeauArgent>
-            {e.finalAmount != null ? (
-              <Chiffre
-                label="Enveloppe accordée" valeur={formatCurrency(e.finalAmount)}
-                note={e.estimatedBudget !== null ? `estimé : ${formatCurrency(e.estimatedBudget)}` : null}
-              />
-            ) : (
-              <Chiffre label="Budget estimé" valeur={e.estimatedBudget !== null ? formatCurrency(e.estimatedBudget) : "—"} note="enveloppe non tranchée" />
-            )}
-            <Chiffre
-              label="Affecté aux postes"
-              valeur={formatCurrency(ventilation.totalRequestedDzd)}
-              note={ventilation.additionalDzd > 0
-                ? `dont ${formatCurrency(ventilation.additionalDzd)} en rallonge`
-                : `${ventilation.itemCount} poste${ventilation.itemCount > 1 ? "s" : ""}`}
-              ton={ventilation.additionalDzd > 0 ? "attente" : undefined}
-            />
-            {ventilation.overrunDzd > 0 ? (
-              <Chiffre label="Dépassement" valeur={formatCurrency(ventilation.overrunDzd)} ton="alerte" />
-            ) : (
-              <Chiffre
-                label="Reste à affecter"
-                valeur={ventilation.envelopeDzd != null ? formatCurrency(ventilation.unallocatedDzd) : "—"}
-                note={ventilation.balanced ? "ventilation complète" : null}
-                ton={ventilation.balanced ? "succes" : undefined}
-              />
-            )}
-          </BandeauArgent>
-          )}
-        </SectionRepliable>
+      <PlusDInformations>
         <SectionRepliable titre="Détails de l'événement" resume={[e.responsibleName, EVENT_FORMAT[e.format] ?? e.format].filter(Boolean).join(" · ")}>
           <div className="space-y-3">
             <Faits>
@@ -371,23 +352,14 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
             path={`/events/${e.id}`}
           />
         </SectionRepliable>
-        {/* LE CIRCUIT DÉTAILLÉ : la frise complète et la phrase de statut, sans les gestes (ils sont dans « À vous »). */}
-        <SectionRepliable titre="Circuit de validation détaillé" resume={resumeDuCircuit(workflow, Boolean(e.requestStatus))}>
-          <EventFundingPanel
-            eventId={e.id}
-            requestSubmitted={!!e.requestStatus}
-            canSubmit={canSubmit}
-            workflow={workflow}
-            compact
-            partie="frise"
-            suite={suiteDeclaration}
+        {/* « TRAÇABILITÉ ET HISTORIQUE » : le Super Admin SEUL la voit (Direction, 06/12/2026). */}
+        {user.role === "SUPER_ADMIN" && (
+          <SectionTracabilite
+            creeeLe={dates ? formatDateTime(dates.createdAt) : "—"}
+            modifieeLe={dates ? formatDateTime(dates.updatedAt) : "—"}
+            historique={e.requestStatus && workflow && workflow.events.length > 0 ? <HistoriqueDuCircuit events={workflow.events} /> : null}
           />
-        </SectionRepliable>
-        <SectionTracabilite
-          creeeLe={dates ? formatDateTime(dates.createdAt) : "—"}
-          modifieeLe={dates ? formatDateTime(dates.updatedAt) : "—"}
-          historique={user.role === "SUPER_ADMIN" && e.requestStatus && workflow && workflow.events.length > 0 ? <HistoriqueDuCircuit events={workflow.events} /> : null}
-        />
+        )}
       </PlusDInformations>
     </div>
   );

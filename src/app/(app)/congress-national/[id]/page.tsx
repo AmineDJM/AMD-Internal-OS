@@ -16,7 +16,6 @@ import { CONGRESS_REQUEST_STATUS, ROLE_LABELS } from "@/lib/labels";
 import { CongressDetailView, AccompagnantsDeLaPriseEnCharge } from "../../congress-international/congress-detail-view";
 import { SectionRepliable } from "@/components/shared/section-repliable";
 import { circuitPourLaBarre } from "@/lib/workflow/frise-circuit";
-import { resumeDuCircuit } from "@/lib/workflow/resume-circuit";
 import { WithdrawForm } from "@/components/workflow/workflow-panel";
 import { MenuDossier } from "@/components/shared/menu-dossier";
 import { ThirdPartyInvolveButton } from "@/modules/ad-pro/ecrans/third-party-involve";
@@ -193,7 +192,17 @@ export default async function CongressNatDetailPage(props: { params: Promise<{ i
         </MenuDossier>
       </PageHeader>
       <BlocHistorique user={user} type="CONGRESS_NATIONAL" id={detail.id} />
-      <BarreEtapes etapes={barre} />
+      {/* LE CIRCUIT DÉTAILLÉ, DANS LA BARRE (Direction, 06/12/2026) : « Détails du circuit » le déplie sous les étapes — la
+          frise complète et la phrase de statut, sans les gestes (ils sont dans « À vous ») ; il n'est plus une section de
+          « Plus d'informations ». */}
+      <BarreEtapes
+        etapes={barre}
+        details={(
+          <>
+          <CongressDetailView enSection partie="frise" detail={detail} workflow={workflow} canInvolveThirdParty={false} entityType="CONGRESS_NATIONAL" entityId={detail.id} missionUsers={missionUsers} />
+          </>
+        )}
+      />
       <CarteAVous gestes={aVous} />
       {/* LA PRISE EN CHARGE EN UNE CARTE (Direction, 07/10) — la même que l'international. */}
       <CartePriseEnCharge
@@ -270,9 +279,6 @@ export default async function CongressNatDetailPage(props: { params: Promise<{ i
         </SectionRepliable>
         <SectionRepliable titre="Accompagnants et délégués" compte={missions.length} sansCadre>
           <AccompagnantsDeLaPriseEnCharge entityType="CONGRESS_NATIONAL" entityId={detail.id} missions={missions} missionUsers={missionUsers} canManageMissions={canManageMissions} currentUserId={user.id} path={`/congress-national/${detail.id}`} />
-        </SectionRepliable>
-        <SectionRepliable titre="Circuit de validation détaillé" resume={resumeDuCircuit(workflow)}>
-          <CongressDetailView enSection partie="frise" detail={detail} workflow={workflow} canInvolveThirdParty={false} entityType="CONGRESS_NATIONAL" entityId={detail.id} missionUsers={missionUsers} />
         </SectionRepliable>
       </PlusDInformations>
 

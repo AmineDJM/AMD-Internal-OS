@@ -57,7 +57,7 @@ import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis, retirerDocumentsEtContenu, retirerNoeudsDriveEtContenu } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, hasGlobalView, type SessionUser } from "@/lib/rbac";
 import { addAdProItem, submitAdProItem } from "../actions-postes";
-import { decideAdProItem, annulerOrdrePoste } from "../actions-postes-decision";
+import { decideAdProItem, annulerOrdrePoste, validerCreationPoste } from "../actions-postes-decision";
 import { ajouterDevisPoste, deposerFacturePoste, demanderPaiementPoste } from "../actions-postes-paiement";
 import { enregistrerLignesDuDevis, validerLignesDuDevis, genererBonDeCommandePoste, validerEtEnvoyerBcPoste } from "../actions-postes-lignes";
 import { signerBonDeCommande } from "@/lib/actions/bc-signature-actions";
@@ -226,6 +226,8 @@ suite("Audit Ad & Pro — devis multiples lus en natif, TVA jamais inventée, fa
     await comme("kam");
     const a = await addAdProItem(undefined, fd({ parent: "CONGRESS_NATIONAL", parentId, kind: "PRINTING", label: `${TAG}${label}`, amountEstimated: String(montant) }));
     ok(a);
+    // LA CRÉATION VALIDÉE PAR LA DIRECTION MARKETING (06/12/2026) — le geste de l'écran, avant toute soumission.
+    await comme("dm"); ok(await validerCreationPoste(undefined, fd({ id: a.id! }))); await comme("kam");
     ok(await submitAdProItem(undefined, fd({ id: a.id! })));
     await comme("dm"); ok(await decideAdProItem(undefined, fd({ id: a.id!, decision: "APPROVED", amountGranted: String(montant), budgetCategoryId: catId })));
     return a.id!;

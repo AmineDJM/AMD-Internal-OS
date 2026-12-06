@@ -1,3 +1,4 @@
+import { optionsPays } from "@/lib/pays";
 import { redirect } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { requireModule } from "@/lib/session";
@@ -43,7 +44,7 @@ export default async function AdminSuppliersPage() {
           action={createSupplier}
           fields={[
             { type: "text", name: "name", label: "Nom du fournisseur", required: true, full: true },
-            { type: "text", name: "country", label: "Pays" },
+            { type: "select", name: "country", label: "Pays", options: optionsPays(), placeholder: "— Choisir le pays —" },
             { type: "text", name: "contactEmail", label: "Email de contact" },
             { type: "textarea", name: "notes", label: "Notes internes" },
           ]}

@@ -1,3 +1,4 @@
+import { optionsPays } from "@/lib/pays";
 import { ArrowLeft } from "lucide-react";
 import { requireModule } from "@/lib/session";
 import { userCan, scopeBusinessDevelopment } from "@/lib/rbac";
@@ -57,7 +58,7 @@ export default async function BusinessDevelopmentOpportunitiesPage() {
               { type: "number", name: "estimatedPrice", label: "Prix estimé (DZD)" },
               { type: "text", name: "competitors", label: "Concurrents" },
               { type: "text", name: "potentialSupplier", label: "Fournisseur potentiel" },
-              { type: "text", name: "supplierCountry", label: "Pays fournisseur" },
+              { type: "select", name: "supplierCountry", label: "Pays fournisseur", options: optionsPays(), placeholder: "— Choisir le pays —" },
               { type: "text", name: "supplierContact", label: "Contact fournisseur" },
               { type: "select", name: "status", label: "Statut", options: optionsFromMap(BD_STATUS), defaultValue: "IDEA" },
               { type: "select", name: "priority", label: "Priorité", options: optionsFromMap(PRIORITY), defaultValue: "MEDIUM" },

@@ -27,7 +27,7 @@ import { attendreBloques, poserBarriere } from "@/lib/actions/internes/bancs-con
 import { getAccess, hasGlobalView, userCan, type SessionUser } from "@/lib/rbac";
 import { siegeAuCentreAdPro } from "../domaine/centre";
 import { addAdProItem, submitAdProItem, updateAdProItem, deleteAdProItem, requestAdProItemOrder, approveAdProItemOrder, demanderPieceSecretariat } from "../actions-postes";
-import { decideAdProItem, retirerDemandeBC, modifierDemandeBC, annulerOrdrePoste, demanderRevisionPoste } from "../actions-postes-decision";
+import { decideAdProItem, retirerDemandeBC, modifierDemandeBC, annulerOrdrePoste, demanderRevisionPoste, validerCreationPoste } from "../actions-postes-decision";
 import { demanderPaiementPoste } from "../actions-postes-paiement";
 import { submitDocumentRequest, decideDocumentRequest } from "@/lib/actions/document-request-actions";
 import { signerBonDeCommande } from "@/lib/actions/bc-signature-actions";
@@ -149,6 +149,8 @@ suite("Ad & Pro — réviser un poste : visa, demande de BC, ordre, décision, r
     ok(a);
     const id = a.id!;
     postes.push(id);
+    // LA CRÉATION VALIDÉE PAR LA DIRECTION MARKETING (06/12/2026) — le geste de l'écran, avant toute soumission.
+    await comme("pm"); ok(await validerCreationPoste(undefined, fd({ id }))); await comme("kam");
     ok(await submitAdProItem(undefined, fd({ id })));
     await comme("pm");
     ok(await decideAdProItem(undefined, fd({ id, decision: "APPROVED", amountGranted: String(montant), budgetCategoryId: catId })));

@@ -12,7 +12,7 @@ import { suitSansDetails } from "./domaine/suivi-delegue";
 import { toNumber } from "@/lib/utils";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser, notifyRoles } from "@/lib/notify";
-import { ITEM_KIND_LABELS, REFUS_INDIRECT_NON_REPARTI, lireRepartition, ecrireRepartition, STATUTS_EDITABLES, gesteVisaPoste, tempsEnAttente, opsFranchiALaSoumission, libelleTemps, sansBonDeCommande } from "@/modules/ad-pro/partage";
+import { ITEM_KIND_LABELS, creationAValider, REFUS_INDIRECT_NON_REPARTI, lireRepartition, ecrireRepartition, STATUTS_EDITABLES, gesteVisaPoste, tempsEnAttente, opsFranchiALaSoumission, libelleTemps, sansBonDeCommande } from "@/modules/ad-pro/partage";
 import { ajouterDevisPoste } from "./actions-postes-paiement";
 import { fdStr, fdNum, type ActionResult } from "@/lib/actions/types";
 import { annulerDemandesPiecesDuPoste, annulerBcNonSigne, bcEtablisDuPoste, bcVivantsDesPostes, refusAnnulationBcDuPoste, refusBcEtabli, refusCategoriePourLaDemande } from "@/modules/ad-pro/api";
@@ -709,4 +709,44 @@ async function deciderMaterielStock(
   }
   revalidatePath(CHEMIN_STOCK_PROMO);
   return { ok: true };
+}
+
+/**
+ * VALIDER LA CRÉATION D'UN POSTE (Direction, 06/12/2026) — « celui qui crée un poste ne peut ni le soumettre ni l'envoyer à
+ * l'assistante tant que la Direction Marketing ne l'a pas validé ». Le geste de la Direction Marketing (le Super Admin
+ * supplée) sur un brouillon dont la création attend. Il ne fixe ni montant ni budget : ceux-là se décident quand le poste
+ * est soumis (`decideAdProItem`). Le créateur du poste est prévenu : il peut le soumettre et l'envoyer à l'assistante.
+ */
+export async function validerCreationPoste(_prev: ActionResult | undefined, formData: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const id = fdStr(formData, "id");
+  if (!id) return { ok: false, error: "Poste non précisé." };
+  const found = await loadItem(id, user);
+  if (!found) return { ok: false, error: "Poste introuvable." };
+  if (found.historique) return { ok: false, error: REFUS_HISTORIQUE };
+  const { item, owner } = found;
+  if (!creationAValider(item)) return { ok: false, error: "La création de ce poste n'attend pas de validation." };
+  const droits = await peutTrancherSur(user, owner);
+  // La CRÉATION se valide aussi sur sa propre demande : seul l'accord du montant lui y est fermé (`peutTenir`).
+  if (!droits.marketing && !droits.marketingSurSaDemande) return { ok: false, error: `Seule ${libelleTemps("MARKETING", droits.demandeur)} valide la création d'un poste.` };
+  const clos = await refusSiClos(owner.parent, owner.id, { partir: false });
+  if (clos) return { ok: false, error: clos };
+  // Écriture CONDITIONNELLE : deux validations simultanées n'en écrivent qu'une.
+  const ecrit = await prisma.adProItem.updateMany({
+    where: { id, status: "DRAFT", creationValideeLe: null },
+    data: { creationValideeLe: new Date(), creationValideeParId: user.id, updatedById: user.id },
+  });
+  if (ecrit.count === 0) return { ok: false, error: "La création de ce poste vient d'être validée, ou il a changé d'état." };
+  await audit(user, owner.parent, owner.id, "UPDATE", `Création du poste « ${item.label} » validée par la Direction Marketing.`);
+  const auteur = await prisma.adProItem.findUnique({ where: { id }, select: { createdById: true } });
+  if (auteur?.createdById && auteur.createdById !== user.id) {
+    const info = await PARENTS[owner.parent].load(owner.id);
+    await notifyUser({
+      userId: auteur.createdById, type: "GENERIC", title: "Poste validé par la Direction Marketing",
+      body: `${info?.ref ?? "Demande Ad & Pro"} — « ${item.label} » : vous pouvez le soumettre et l'envoyer à l'assistante.`,
+      link: lienPosteAdPro(owner.parent, owner.id, id),
+    }).catch(sansBloquer("ad-pro-item-actions.validerCreationPoste.notifyUser"));
+  }
+  revalidate(owner.parent, owner.id);
+  return { ok: true, message: "Création du poste validée — le demandeur peut le soumettre et l'envoyer à l'assistante." };
 }

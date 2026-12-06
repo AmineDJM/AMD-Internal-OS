@@ -275,17 +275,17 @@ export function sponsoringCreateFields(opts: {
   return [
     ...businessUnitField(opts.businessUnits ?? [], opts.businessUnitDeduite ?? null),
     { type: "text", name: "institution", label: "Institution / Association", required: true },
-    // LA DEMANDE DU MÉDECIN — pièce OBLIGATOIRE, et scannée.
+    // LA DEMANDE DU MÉDECIN — pièce FACULTATIVE (Direction, 06/12/2026), mais toujours un scan.
     //
-    // C'est le document que tout le circuit lit : le National Sales pour juger l'opportunité,
-    // Direction Marketing pour arbitrer le budget. Une demande sans elle faisait un aller-retour
-    // par la messagerie à chaque fois. Les formats sont bornés à ceux d'un scan ou d'un courrier
-    // (PDF, Word) — le serveur revérifie, un `accept` ne fait que guider le sélecteur.
+    // C'est le document que tout le circuit lit quand il existe : le National Sales pour juger
+    // l'opportunité, Direction Marketing pour arbitrer le budget. Les formats restent bornés à ceux
+    // d'un scan ou d'un courrier (PDF, Word) — le serveur revérifie, un `accept` ne fait que guider
+    // le sélecteur.
     {
       type: "file", name: "files", label: "Demande(s) du médecin (scan PDF ou Word)",
-      required: true, multiple: true, full: true, accept: ".pdf,.doc,.docx",
-      hint: "Courrier ou demande du praticien, SCANNÉ (PDF ou Word). Plusieurs fichiers possibles. "
-        + "+ Document original obligatoirement au bureau du secrétariat.",
+      multiple: true, full: true, accept: ".pdf,.doc,.docx",
+      hint: "Facultatif. Courrier ou demande du praticien, SCANNÉ (PDF ou Word). Plusieurs fichiers possibles. "
+        + "S'il existe, le document original se dépose au bureau du secrétariat.",
     },
     // LES AUTRES PIÈCES — un tableau Excel de participants, un programme, un devis (Direction,
     // 10/2026). Elles ne remplacent pas la demande du médecin, qui reste un scan : elles
@@ -316,10 +316,13 @@ export function sponsoringCreateFields(opts: {
       hint: "Le sponsoring s'ajoute automatiquement comme premier POSTE de la demande, chiffré à ce que suggère le délégué. "
         + "Les autres postes (stand, prises en charge…) s'ajoutent après la pré-validation de la tenue.",
     },
-    { type: "number", name: "amountRequested", label: "Sponsoring demandé par le médecin (DZD)", required: true },
-    { type: "number", name: "amountProposed", label: "Sponsoring suggéré par le délégué (DZD)", required: true },
+    // LES DEUX MONTANTS ET L'IMPORTANCE SONT FACULTATIFS (Direction, 06/12/2026) : une demande part
+    // sans eux, et l'importance laissée vide reste VIDE — jamais « Moyenne » par défaut, une valeur
+    // que personne n'aurait choisie.
+    { type: "number", name: "amountRequested", label: "Sponsoring demandé par le médecin (DZD)" },
+    { type: "number", name: "amountProposed", label: "Sponsoring suggéré par le délégué (DZD)" },
     {
-      type: "select", name: "strategicImportance", label: "Importance stratégique", required: true,
+      type: "select", name: "strategicImportance", label: "Importance stratégique",
       options: optionsOf(PRIORITY), placeholder: "— Choisir l'importance —",
     },
     { type: "textarea", name: "description", label: "Description de la demande" },

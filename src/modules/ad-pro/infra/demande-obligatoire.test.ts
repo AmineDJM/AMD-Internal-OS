@@ -79,6 +79,7 @@ suite("Une demande de sponsoring INCOMPLÈTE est refusée par le serveur", () =>
     const demandes = await prisma.sponsoringRequest.findMany({ where: { institution: { startsWith: TAG } }, select: { id: true } });
     const ids = demandes.map((d) => d.id);
     if (ids.length) {
+      await prisma.adProMedecin.deleteMany({ where: { entityType: "SPONSORING", entityId: { in: ids } } }).catch(() => {});
       await retirerDocumentsEtContenu({ where: { entityType: "SPONSORING", entityId: { in: ids } } }).catch(() => {});
       await prisma.workflowStepEvent.deleteMany({ where: { instance: { entityId: { in: ids } } } }).catch(() => {});
       await prisma.workflowInstance.deleteMany({ where: { entityId: { in: ids } } }).catch(() => {});
@@ -88,6 +89,7 @@ suite("Une demande de sponsoring INCOMPLÈTE est refusée par le serveur", () =>
     await prisma.salesRepProfile.deleteMany({ where: { repId: { in: [kamId, nsId, autreId] } } }).catch(() => {});
     await prisma.notification.deleteMany({ where: { user: { email: { startsWith: TAG } } } }).catch(() => {});
     await prisma.businessUnit.deleteMany({ where: { name: { startsWith: TAG } } }).catch(() => {});
+    await prisma.medicalDoctor.deleteMany({ where: { name: { startsWith: TAG } } }).catch(() => {});
     await retirerComptesEtSemis({ where: { email: { startsWith: TAG } } }).catch(() => {});
   });
 
@@ -101,17 +103,15 @@ suite("Une demande de sponsoring INCOMPLÈTE est refusée par le serveur", () =>
     expect(r.ok).toBe(false);
     expect(r.error).toContain("wilaya");
     expect(r.error).toContain("spécialité");
-    // Le libellé que la Direction a nommé : un SPONSORING demandé, pas un « budget » (§118.151).
-    expect(r.error).toContain("sponsoring demandé par le médecin");
+    // Le montant demandé est FACULTATIF depuis le 06/12/2026 : le refus ne le réclame plus.
+    expect(r.error).not.toContain("sponsoring demandé par le médecin");
   });
 
   it.each([
     ["doctorIds", "médecins"],
     ["productIds", "produits"],
     ["type", "le type"],
-    ["amountProposed", "sponsoring suggéré par le délégué"],
     ["nature", "nature du sponsoring"],
-    ["strategicImportance", "importance stratégique"],
   ])("sans « %s », la demande est refusée en nommant « %s »", async (champ, attendu) => {
     const fd = complet();
     fd.delete(champ);
@@ -120,13 +120,37 @@ suite("Une demande de sponsoring INCOMPLÈTE est refusée par le serveur", () =>
     expect(r.ok === false ? r.error : "").toContain(attendu);
   });
 
-  it("SANS la demande du médecin : refus, avec la mention du bureau du secrétariat", async () => {
+  it("FACULTATIFS (Direction, 06/12/2026) : sans les deux montants, l'importance ni la demande du médecin, la demande passe — l'importance reste VIDE", async () => {
     const fd = complet();
-    fd.delete("files");
+    for (const champ of ["amountRequested", "amountProposed", "strategicImportance", "files"]) fd.delete(champ);
     const r = await createSponsoring(undefined, fd);
-    expect(r.ok).toBe(false);
-    expect(r.ok === false ? r.error : "").toContain("scannée");
-    expect(r.ok === false ? r.error : "").toContain("bureau du secrétariat");
+    expect(r.ok, r.ok === false ? r.error : "").toBe(true);
+    const cree = await prisma.sponsoringRequest.findUniqueOrThrow({ where: { id: r.ok ? r.id! : "" } });
+    expect(cree.amountRequested).toBeNull();
+    expect(cree.amountProposed).toBeNull();
+    // Pas de « Moyenne » que personne n'aurait choisie.
+    expect(cree.strategicImportance).toBeNull();
+    expect(await prisma.document.count({ where: { entityType: "SPONSORING", entityId: cree.id, category: "REQUEST_LETTER" } })).toBe(0);
+  });
+
+  it("LES MÉDECINS COCHÉS dans l'annuaire deviennent des « médecins concernés » de la demande (recette du 06/12/2026)", async () => {
+    // Le défaut : la création rangeait les noms cochés dans `doctor` (texte) et la carte « Médecins concernés », qui lit
+    // les LIENS, affichait « (0) — Aucun médecin relié à l'annuaire ».
+    const [a, b] = await Promise.all([
+      prisma.medicalDoctor.create({ data: { name: `${TAG}Dr Amrani` } }),
+      prisma.medicalDoctor.create({ data: { name: `${TAG}Dr Bouzid` } }),
+    ]);
+    const fd = complet();
+    fd.delete("doctorIds");
+    fd.append("doctorIds", a.name);
+    fd.append("doctorIds", b.name);
+    fd.set("doctorHorsAnnuaire", "Dr Hors Annuaire");
+    const r = await createSponsoring(undefined, fd);
+    expect(r.ok, r.ok === false ? r.error : "").toBe(true);
+    const liens = await prisma.adProMedecin.findMany({ where: { entityType: "SPONSORING", entityId: r.ok ? r.id! : "" }, select: { doctorId: true, role: true } });
+    // Les deux praticiens de l'annuaire, et eux seuls : le nom écrit hors annuaire n'a pas de fiche à relier.
+    expect(liens.map((l) => l.doctorId).sort()).toEqual([a.id, b.id].sort());
+    expect(new Set(liens.map((l) => l.role))).toEqual(new Set(["AUTRE"]));
   });
 
   it("une demande du médecin qui n'est NI un PDF NI un Word est refusée, en nommant le fichier", async () => {

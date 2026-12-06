@@ -35,6 +35,7 @@ export { lireFactureDuPoste } from "./infra/facture-poste-lecture";
 export { creerPosteEtFiches, donneesVoyageur, lireFichesDuFormulaire } from "./infra/fiches-poste";
 export { ecrireAuFil } from "./infra/fil";
 export { lireLaMarcheDuBC, notificationDuCentreBC, REFUS_MARCHE_PRISE, relacherLesPostesSousLeSeuil } from "./infra/marche-bc";
+export { type DemandeAvecMedecins, relierMedecinsCoches } from "./infra/medecins-coches";
 export { peutLirePasseportDuSujet, peutLirePieceDePriseEnCharge } from "./infra/passeport-acces";
 export { peutLireFichierDuPosteConfie } from "./infra/postes/discussion";
 // LES DROITS DE LA FICHE SUR SES POSTES — la règle des actions (`canEditItems`, `canAllocate`), lue par les cinq fiches (recette 03/12/2026).

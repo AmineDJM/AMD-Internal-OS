@@ -1,3 +1,4 @@
+import { optionsPays } from "@/lib/pays";
 import type { VisibleFieldDef } from "@/components/shared/create-record-button";
 
 /**
@@ -100,7 +101,7 @@ export const REQUEST_TYPE_FIELDS: Record<string, VisibleFieldDef[]> = {
     { type: "text", name: "nom", label: "Nom de la personne" },
     { type: "text", name: "fonction", label: "Fonction" },
     { type: "text", name: "organisme", label: "Organisme" },
-    { type: "text", name: "pays", label: "Pays" },
+    { type: "select", name: "pays", label: "Pays", options: optionsPays(), placeholder: "— Choisir le pays —" },
     { type: "text", name: "telephone", label: "Téléphone" },
     { type: "text", name: "email", label: "E-mail" },
     { type: "select", name: "typeAide", label: "Type d'aide", options: [{ value: "visa", label: "Visa" }, { value: "billet", label: "Billet" }, { value: "hotel", label: "Hôtel" }, { value: "invitation", label: "Invitation" }, { value: "formulaire", label: "Formulaire" }, { value: "autre", label: "Autre" }] },

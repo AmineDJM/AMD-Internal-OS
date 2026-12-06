@@ -23,7 +23,6 @@ import { MenuDossier } from "@/components/shared/menu-dossier";
 import { AdProEditButton } from "@/modules/ad-pro/ecrans/edit-request-button";
 import { WorkflowPanel, HistoriqueDuCircuit } from "@/components/workflow/workflow-panel";
 import { circuitPourLaBarre } from "@/lib/workflow/frise-circuit";
-import { resumeDuCircuit } from "@/lib/workflow/resume-circuit";
 import { getWorkflowForEntity } from "@/lib/queries/workflow";
 import { AdProItemsPanel } from "@/modules/ad-pro/ecrans/items-panel";
 import { PiecesLegalDeLaDemande } from "@/modules/ad-pro/ecrans/pieces-legal-demande";
@@ -163,7 +162,24 @@ export default async function AdProOtherDetailPage(props: { params: Promise<{ id
           porte du centre a pu rester posée. Les demandes nouvelles n'en ont plus : le DG valide le total des postes. */}
       <VisaCentreBanniere entityType="AD_PRO_OTHER" entityId={req.id} viewer={user} />
 
-      <BarreEtapes etapes={barre} />
+      {/* LE CIRCUIT DÉTAILLÉ, DANS LA BARRE (Direction, 06/12/2026) : « Détails du circuit » le déplie sous les étapes — la
+          frise complète et la phrase de statut, sans les gestes (ils sont dans « À vous ») ; il n'est plus une section de
+          « Plus d'informations ». */}
+      <BarreEtapes
+        etapes={barre}
+        details={(
+          <>
+          <div className="space-y-4">
+            {workflow && <WorkflowPanel entityType="AD_PRO_OTHER" entityId={req.id} view={workflow} compact partie="frise" />}
+            <OtherDecisionPanel
+              id={req.id}
+              status={statut}
+              canClose={(mine || mayDecide) && (statut === "APPROVED" || statut === "REFUSED")}
+            />
+          </div>
+          </>
+        )}
+      />
       <CarteAVous gestes={aVous} />
 
       <CarteLaDemande
@@ -240,23 +256,14 @@ export default async function AdProOtherDetailPage(props: { params: Promise<{ id
         <SectionRepliable titre="Discussion" sansCadre>
           <AdProDiscussionCard entityType="AD_PRO_OTHER" entityId={req.id} user={user} />
         </SectionRepliable>
-        {/* LE CIRCUIT DÉTAILLÉ : prévalidation, avis, renvoi, resoumission, appel — la frise et la phrase de statut, sans les
-            gestes de l'étape (ils sont dans « À vous ») ; la suite (« Terminée », l'annulation) reste ici. */}
-        <SectionRepliable titre="Circuit de validation détaillé" resume={resumeDuCircuit(workflow)}>
-          <div className="space-y-4">
-            {workflow && <WorkflowPanel entityType="AD_PRO_OTHER" entityId={req.id} view={workflow} compact partie="frise" />}
-            <OtherDecisionPanel
-              id={req.id}
-              status={statut}
-              canClose={(mine || mayDecide) && (statut === "APPROVED" || statut === "REFUSED")}
-            />
-          </div>
-        </SectionRepliable>
-        <SectionTracabilite
-          creeeLe={formatDateTime(req.createdAt)}
-          modifieeLe={formatDateTime(req.updatedAt)}
-          historique={user.role === "SUPER_ADMIN" && workflow && workflow.events.length > 0 ? <HistoriqueDuCircuit events={workflow.events} /> : null}
-        />
+        {/* « TRAÇABILITÉ ET HISTORIQUE » : le Super Admin SEUL la voit (Direction, 06/12/2026). */}
+        {user.role === "SUPER_ADMIN" && (
+          <SectionTracabilite
+            creeeLe={formatDateTime(req.createdAt)}
+            modifieeLe={formatDateTime(req.updatedAt)}
+            historique={workflow && workflow.events.length > 0 ? <HistoriqueDuCircuit events={workflow.events} /> : null}
+          />
+        )}
       </PlusDInformations>
     </div>
   );

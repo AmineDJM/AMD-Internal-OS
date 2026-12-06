@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { tempsEnAttente, peutTenir, estDirectionOperations, estDirectionMarketingPoste } from "@/modules/ad-pro/partage";
+import { tempsEnAttente, creationAValider, peutTenir, estDirectionOperations, estDirectionMarketingPoste } from "@/modules/ad-pro/partage";
 import { canAccessEntity } from "@/lib/entity-access";
 import { auNomDeQui } from "@/lib/hr/stand-in-resolve";
 import { getLeavesToDecide } from "@/modules/rh/api";
@@ -312,10 +312,11 @@ export async function getActionCenter(user: SessionUser) {
       // d'autre. On lit jusqu'à avoir de quoi remplir la file, borné à 5 lots.
       const LOT_POSTES = PLAFOND_DECISIONS * 4;
       const lirePostes = (skip: number) => prisma.adProItem.findMany({
-        where: { status: "PENDING", OR: decides.map((p) => ({ [p.colonne]: { not: null } })) },
+        // LA CRÉATION À VALIDER (Direction, 06/12/2026) rejoint la file : un brouillon qui attend la Direction Marketing.
+        where: { AND: [{ OR: [{ status: "PENDING" }, { status: "DRAFT", creationValideeLe: null, kind: { not: "STOCK_MATERIAL" } }] }, { OR: decides.map((p) => ({ [p.colonne]: { not: null } })) }] },
         select: {
           id: true, label: true, amountEstimated: true, budgetKind: true, addedAfterDecision: true, submittedAt: true, createdAt: true,
-          opsDecidedAt: true, status: true,
+          opsDecidedAt: true, status: true, creationValideeLe: true, kind: true,
           sponsoringId: true, congressNationalId: true, congressInternationalId: true, eventId: true, otherRequestId: true,
           sponsoring: { select: { requesterId: true } }, congressNational: { select: { requesterId: true } },
           congressInternational: { select: { requesterId: true } }, event: { select: { requesterId: true } },
@@ -337,7 +338,7 @@ export async function getActionCenter(user: SessionUser) {
           ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, secondaryRole: true } })
           : []).map((u) => [u.id, u]));
         for (const p of lot) {
-          const temps = tempsEnAttente(p);
+          const temps = tempsEnAttente(p) ?? (creationAValider(p) ? "MARKETING" : null);
           const rid = demandeurDe(p);
           if (temps !== null && peutTenir(temps, moi, rid ? demandeurs.get(rid) ?? null : null)) postes.push(p);
         }
@@ -360,9 +361,9 @@ export async function getActionCenter(user: SessionUser) {
           key: `poste-${p.id}`, objet: `AD_PRO_ITEM:${p.id}`, title: p.label,
           // UN SEUL TEMPS (27/10/2026) : `opsDecidedAt` est posé d'office à la soumission — il ne dit plus qu'une
           // Direction des opérations a validé le poste. La ligne dit ce qui reste à faire, chez la Direction Marketing.
-          subtitle: [hors, `poste à accepter — montant et budget à décider${montant}`].filter(Boolean).join(" · "),
+          subtitle: [hors, creationAValider(p) ? `création du poste à valider${montant}` : `poste à accepter — montant et budget à décider${montant}`].filter(Boolean).join(" · "),
           module: "Ad & Pro", href: `${parent.path}/${parentId}`, kind: "validation", priority: null, deadline: null,
-          depuis: (p.submittedAt ?? p.createdAt).toISOString(), owner: "", statusLabel: "À décider", statusTone: "warning",
+          depuis: (p.submittedAt ?? p.createdAt).toISOString(), owner: "", statusLabel: creationAValider(p) ? "À valider" : "À décider", statusTone: "warning",
           montant: p.amountEstimated != null ? toNumber(p.amountEstimated) : null,
         });
       }

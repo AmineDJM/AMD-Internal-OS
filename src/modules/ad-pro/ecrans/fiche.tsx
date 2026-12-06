@@ -46,10 +46,31 @@ const BARRE: Record<EtapeBarre["etat"], { barre: string; titre: string }> = {
 
 const DIT: Record<EtapeBarre["etat"], string> = { fait: "faite", en_cours: "en cours", a_venir: "à venir", refuse: "refusée" };
 
-/** « OÙ EN EST LA DEMANDE » — la barre d'étapes, sous l'en-tête. */
-export function BarreEtapes({ etapes }: { etapes: EtapeBarre[] }) {
+/**
+ * « OÙ EN EST LA DEMANDE » — la barre d'étapes, sous l'en-tête. Avec `details`, le CIRCUIT DÉTAILLÉ s'y déplie (Direction,
+ * 06/12/2026 : « le circuit de validation détaillé dans le circuit du haut — l'utilisateur clique sur Détails ») : un
+ * `<details>` natif, clavier et lecteurs d'écran compris, sans JavaScript.
+ */
+export function BarreEtapes({ etapes, details }: { etapes: EtapeBarre[]; details?: React.ReactNode }) {
   return (
     <section aria-label="Où en est la demande" className="rounded-[var(--radius)] border border-border bg-card px-4 py-3.5 shadow-sm sm:px-5">
+      <ListeEtapes etapes={etapes} />
+      {details && (
+        <details className="group/circuit mt-2">
+          <summary className="ml-auto flex w-fit cursor-pointer list-none items-center gap-1 rounded text-xs font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="h-3.5 w-3.5 transition-transform group-open/circuit:rotate-90" aria-hidden />
+            <span className="group-open/circuit:hidden">Détails du circuit</span>
+            <span className="hidden group-open/circuit:inline">Masquer les détails</span>
+          </summary>
+          <div className="mt-3 border-t border-border pt-3">{details}</div>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function ListeEtapes({ etapes }: { etapes: EtapeBarre[] }) {
+  return (
       <ol className="flex flex-col gap-2.5 sm:flex-row sm:gap-2">
         {etapes.map((e) => (
           <li
@@ -65,7 +86,6 @@ export function BarreEtapes({ etapes }: { etapes: EtapeBarre[] }) {
           </li>
         ))}
       </ol>
-    </section>
   );
 }
 
@@ -93,7 +113,7 @@ export function CarteAVous({ gestes }: { gestes: GesteAVous[] }) {
         <h2 id="a-vous" className="text-base font-semibold [overflow-wrap:anywhere]">À vous : {premier!.titre}</h2>
         {premier!.phrase && <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{premier!.phrase}</p>}
       </div>
-      <div>{premier!.contenu}</div>
+      {premier!.contenu != null && <div>{premier!.contenu}</div>}
       {autres.map((g) => (
         <div key={g.cle} className="space-y-2 border-t border-border pt-3">
           <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">Aussi : {g.titre}</h3>
@@ -105,7 +125,10 @@ export function CarteAVous({ gestes }: { gestes: GesteAVous[] }) {
   );
 }
 
-/** « LA DEMANDE » — quatre faits essentiels selon la nature, et la description. Le reste est dans « Plus d'informations ». */
+/**
+ * « LA DEMANDE » — quatre faits essentiels selon la nature, la description, puis ce que la page y ajoute : les montants et
+ * le budget (Direction, 06/12/2026 — ils étaient repliés dans « Plus d'informations »). Le reste est dans « Plus d'informations ».
+ */
 export function CarteLaDemande({ faits, description, children }: {
   faits: { label: string; valeur: React.ReactNode }[];
   description?: string | null;
@@ -138,8 +161,8 @@ export function CartePostes({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * « PLUS D'INFORMATIONS » — replié par défaut : montants, médecins, pièces, discussion, équipe, circuit détaillé,
- * traçabilité. Un `<details>` natif (clavier, lecteurs d'écran), chaque partie une section repliable à son tour.
+ * « PLUS D'INFORMATIONS » — replié par défaut : détails, médecins, pièces, discussion, équipe, circuit détaillé,
+ * traçabilité (Super Admin seul). Un `<details>` natif (clavier, lecteurs d'écran), chaque partie une section repliable à son tour.
  */
 export function PlusDInformations({ resume, children }: { resume?: string | null; children: React.ReactNode }) {
   return (
