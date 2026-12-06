@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { userCan, hasGlobalView, hasRole } from "@/lib/rbac";
 import { canAccessEntity } from "@/lib/entity-access";
 import { prisma } from "@/lib/prisma";
-import { getCongressDetail, peutSupprimerUneDemandeAdPro, loadAdProItems, adProBudgetOptions, categoriesQuiConviennentALaDemande, contexteMaterielStock, contextePostes, droitsSurLesPostes, getCareDossier, envoiAuxFinances, adProEditValues, requireModuleOuAgences, vueAchatsPec } from "@/modules/ad-pro/api";
+import { getCongressDetail, peutSupprimerUneDemandeAdPro, loadAdProItems, adProBudgetOptions, categoriesQuiConviennentALaDemande, contexteMaterielStock, contextePostes, droitsSurLesPostes, getCareDossier, envoiAuxFinances, adProEditValues, requireModuleOuAgences, vueAchatsPec, faitsDeReouverture, quiRouvreLaDemande } from "@/modules/ad-pro/api";
 import { getEntityMissions } from "@/lib/queries/missions";
 import { getWorkflowForEntity } from "@/lib/queries/workflow";
 import { PageHeader } from "@/components/shared/page-header";
@@ -34,7 +34,8 @@ import { InvolvementConversations } from "@/modules/ad-pro/ecrans/involvement-co
 import { CarePanel } from "@/modules/ad-pro/ecrans/prise-en-charge/care-panel";
 import { careDirectoryOptions, carePromoOptions } from "@/modules/ad-pro/actions-prise-en-charge-logistique";
 import { BoutonLivret } from "@/modules/ad-pro/ecrans/prise-en-charge/bouton-livret";
-import { peutMarquerRealisee, peutTeleverserBillet, resumeDesFiches, canEditAdProRequest, isAdProDecided, AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, siegeAuCentreAdPro, barreDesEtapes, refusSuppressionDefinitive } from "@/modules/ad-pro/partage";
+import { peutMarquerRealisee, peutTeleverserBillet, resumeDesFiches, canEditAdProRequest, isAdProDecided, AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, siegeAuCentreAdPro, barreDesEtapes, refusSuppressionDefinitive, peutRouvrir, REOUVERTURE } from "@/modules/ad-pro/partage";
+import { RouvrirLaDemande } from "@/modules/ad-pro/ecrans/rouvrir-demande";
 import { AdProTransferButton } from "@/modules/ad-pro/ecrans/transfer-button";
 import { AdProEditButton } from "@/modules/ad-pro/ecrans/edit-request-button";
 import { BackLink } from "@/components/shared/back-link";
@@ -134,6 +135,10 @@ export default async function CongressNatDetailPage(props: { params: Promise<{ i
       { requesterId: detail.requesterId },
     ),
   };
+  // ROUVRIR UNE PRISE EN CHARGE RÉALISÉE (Direction, 06/12/2026) — la règle de `rouvrirPriseEnCharge`, lue au serveur : la
+  // Direction Marketing (ou la Direction sur un parcours d'avant le 27/10), le Super Admin, jamais le demandeur. À la vue.
+  const peutRouvrirLaDemande = detail.requestStatus === REOUVERTURE.CONGRESS_NATIONAL.close
+    && peutRouvrir(faitsDeReouverture(user, [detail.requesterId]), await quiRouvreLaDemande("CONGRESS_NATIONAL", detail.id));
 
   // Corriger la demande : le demandeur tant qu'elle n'est pas tranchée, la Direction toujours.
   const requestDecided = isAdProDecided("CONGRESS_NATIONAL", detail.requestStatus);
@@ -203,6 +208,7 @@ export default async function CongressNatDetailPage(props: { params: Promise<{ i
         )}
       />
       <CarteAVous gestes={aVous} />
+      {peutRouvrirLaDemande && <RouvrirLaDemande nature="CONGRESS_NATIONAL" id={detail.id} phrase="Prise en charge réalisée" />}
       {/* LA PRISE EN CHARGE EN UNE CARTE (Direction, 07/10) — la même que l'international. */}
       <CartePriseEnCharge
         evenement={{ eventType: detail.eventType, location: detail.location, ville: detail.ville, pays: detail.pays, medecinsOrigine: detail.medecinsOrigine, date: detail.date, endDate: detail.endDate, requester: detail.requester, initiative: detail.initiative }}

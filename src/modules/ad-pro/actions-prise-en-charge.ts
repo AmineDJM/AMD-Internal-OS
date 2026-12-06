@@ -10,8 +10,8 @@ import { toNumber } from "@/lib/utils";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser, notifyRoles } from "@/lib/notify";
 import { createExpenseOrder } from "@/modules/finances/api";
-import { careProgress, defaultCells, financeReadiness, quoteConflicts, OPINION_LABELS, SERVICE_KIND_LABELS, casesDeLaCategorie, deviseDuDevis, deviseDuPoste, hotelPrerempli, libelleNouveauPoste, lireMontant, montantLisible, typePoste, versDzd, peutMarquerRealisee, refusDejaTransmise, TAUX_USD_DZD_DEFAUT } from "@/modules/ad-pro/partage";
-import { envoiAuxFinances, envoyerAuxFinancesUneFois, ENVOI_FINANCES_CHAMP, ENVOI_FINANCES_RESUME, peutSaisirLesDevis, demandePrevalidee, prendreLesCasesDuDevis, refusEngagementPriseEnCharge, rendreLaReserveDuDevis, REFUS_NON_PREVALIDEE, refusSiPorteDgFermee, signalerPorteDgSiBesoin } from "@/modules/ad-pro/api";
+import { careProgress, defaultCells, financeReadiness, quoteConflicts, OPINION_LABELS, SERVICE_KIND_LABELS, casesDeLaCategorie, deviseDuDevis, deviseDuPoste, hotelPrerempli, libelleNouveauPoste, lireMontant, montantLisible, typePoste, versDzd, peutMarquerRealisee, refusDejaTransmise, TAUX_USD_DZD_DEFAUT, peutRouvrir, refusReouverture, REFUS_MOTIF_REOUVERTURE, REFUS_REOUVERTURE_CONCURRENTE, REOUVERTURE } from "@/modules/ad-pro/partage";
+import { envoiAuxFinances, envoyerAuxFinancesUneFois, ENVOI_FINANCES_CHAMP, ENVOI_FINANCES_RESUME, peutSaisirLesDevis, demandePrevalidee, prendreLesCasesDuDevis, refusEngagementPriseEnCharge, rendreLaReserveDuDevis, REFUS_NON_PREVALIDEE, refusSiPorteDgFermee, signalerPorteDgSiBesoin, faitsDeReouverture, quiRouvreLaDemande } from "@/modules/ad-pro/api";
 import { fdStr, fdNum, type ActionResult } from "@/lib/actions/types";
 import { canAccessEntity } from "@/lib/entity-access";
 import { creerProfilMedecin } from "@/lib/medical/profil-rapide";
@@ -817,6 +817,59 @@ export async function marquerPriseEnChargeRealisee(_prev: ActionResult | undefin
   revalidate(scopeRaw, requestId);
   revalidatePath("/ad-pro");
   return { ok: true, message: "Prise en charge marquée réalisée." };
+}
+
+/**
+ * ROUVRIR UNE PRISE EN CHARGE RÉALISÉE (Direction, 06/12/2026) — « quand une demande est validée et clôturée, elle peut être
+ * réouverte par la Direction Marketing ».
+ *
+ * « Marquer réalisée » est la clôture d'une prise en charge VALIDÉE : `requestStatus` APPROVED → COMPLETED, et l'état de
+ * l'événement avec. Rouverte, elle revient à l'état d'AVANT — validée : `requestStatus` APPROVED, `status` VALIDATED, ce que le
+ * circuit écrit en la validant (`projectApprove`). Ses professionnels et ses postes se reprennent ; son envoi aux Finances,
+ * déjà tracé, ne se refait pas, et « Marquer réalisée » la referme. Une demande annulée ou transférée (`CANCELLED`) n'a pas
+ * été clôturée : elle ne se rouvre pas ici.
+ *
+ * La règle commune (`domaine/reouverture.ts`) : la Direction Marketing (la Direction sur un parcours gelé avant le 27/10 qui
+ * s'arrêtait à elle), le Super Admin toujours, JAMAIS le demandeur — qui peut marquer réalisée sa propre demande, mais pas en
+ * rouvrir l'argent ; un MOTIF obligatoire, que le demandeur reçoit. L'écriture est CONDITIONNELLE (`COMPLETED`) : deux clics
+ * simultanés ne rouvrent qu'une fois, avec un seul audit et un seul avis.
+ */
+export async function rouvrirPriseEnCharge(formData: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const scopeRaw = fdStr(formData, "scope") ?? "";
+  const requestId = fdStr(formData, "requestId");
+  if (!isScope(scopeRaw) || !requestId) return { ok: false, error: "Demande non précisée." };
+  const req = await loadRequest(scopeRaw, requestId);
+  // LA DIRECTION MARKETING, PAR SA FICHE : elle rouvre les demandes qu'elle voit — pas un identifiant deviné.
+  if (!req || !(await canAccessEntity(user, SPEC[scopeRaw].module, requestId, "VIEW"))) return { ok: false, error: "Demande introuvable." };
+  const { close, rouverte } = REOUVERTURE[SPEC[scopeRaw].module];
+  if (req.requestStatus !== close) return { ok: false, error: "Seule une prise en charge marquée réalisée se rouvre." };
+  const qui = await quiRouvreLaDemande(SPEC[scopeRaw].module, requestId);
+  if (!peutRouvrir(faitsDeReouverture(user, [req.requesterId]), qui)) return { ok: false, error: refusReouverture(qui) };
+  // L'état et le droit d'abord, le motif ensuite : on ne demande pas pourquoi rouvrir ce qui ne se rouvre pas (§118.18).
+  const motif = fdStr(formData, "reason");
+  if (!motif) return { ok: false, error: REFUS_MOTIF_REOUVERTURE };
+
+  const data = { requestStatus: rouverte, status: "VALIDATED" as const, updatedById: user.id };
+  const n = scopeRaw === "NATIONAL"
+    ? await prisma.congressNational.updateMany({ where: { id: requestId, requestStatus: close }, data })
+    : await prisma.congressInternational.updateMany({ where: { id: requestId, requestStatus: close }, data });
+  if (n.count === 0) return { ok: false, error: REFUS_REOUVERTURE_CONCURRENTE };
+
+  await recordAudit({
+    actorId: user.id, module: SPEC[scopeRaw].module, entityType: SPEC[scopeRaw].module, entityId: requestId,
+    action: "UPDATE", field: "requestStatus", oldValue: close, newValue: rouverte,
+    summary: `Prise en charge « ${req.name} » rouverte (réalisée → validée) — motif : ${motif}`,
+  });
+  if (req.requesterId && req.requesterId !== user.id) {
+    await notifyUser({
+      userId: req.requesterId, type: "GENERIC", title: "Prise en charge rouverte",
+      body: `${req.name} : ${motif}`, link: `${SPEC[scopeRaw].path}/${requestId}`,
+    }).catch(sansBloquer("care-actions.rouvrirPriseEnCharge.notifyUser"));
+  }
+  revalidate(scopeRaw, requestId);
+  revalidatePath("/ad-pro");
+  return { ok: true, id: requestId, message: "Prise en charge rouverte : elle redevient validée, et « Marquer réalisée » la refermera." };
 }
 
 /**

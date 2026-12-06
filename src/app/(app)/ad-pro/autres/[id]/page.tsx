@@ -10,10 +10,10 @@ import { PageHeader } from "@/components/shared/page-header";
 import { VisaCentreBanniere } from "@/modules/ad-pro/ecrans/visa-centre-banniere";
 import { SupprimerDemandeAdPro } from "@/modules/ad-pro/ecrans/supprimer-demande";
 import { SupprimerDefinitivementDemandeAdPro } from "@/modules/ad-pro/ecrans/supprimer-definitivement";
-import { peutSupprimerUneDemandeAdPro, adProEditValues, loadAdProItems, adProBudgetOptions, contexteMaterielStock, contextePostes, droitsSurLesPostes, requireModuleOuAgences } from "@/modules/ad-pro/api";
+import { peutSupprimerUneDemandeAdPro, adProEditValues, loadAdProItems, adProBudgetOptions, contexteMaterielStock, contextePostes, droitsSurLesPostes, requireModuleOuAgences, faitsDeReouverture, quiRouvreLaDemande } from "@/modules/ad-pro/api";
 import { BackLink } from "@/components/shared/back-link";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, attachHint, canEditAdProRequest, isAdProDecided, barreDesEtapes, refusSuppressionDefinitive } from "@/modules/ad-pro/partage";
+import { AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, attachHint, canEditAdProRequest, isAdProDecided, barreDesEtapes, refusSuppressionDefinitive, peutRouvrir, REOUVERTURE } from "@/modules/ad-pro/partage";
 import type { DocItem } from "@/components/documents/document-list";
 import { AD_PRO_OTHER_STATUS, ROLE_LABELS } from "@/lib/labels";
 import { OtherDecisionPanel } from "./decision-panel";
@@ -29,6 +29,7 @@ import { PiecesLegalDeLaDemande } from "@/modules/ad-pro/ecrans/pieces-legal-dem
 import { Faits, Fait, SectionTracabilite } from "@/modules/ad-pro/ecrans/carte-demande";
 import { BarreEtapes, CarteAVous, CarteLaDemande, CartePostes, PlusDInformations, SectionPieces, ligneDeLaDemande, type GesteAVous } from "@/modules/ad-pro/ecrans/fiche";
 import { droitsDesPostes, gesteDuCircuit, gestesDesPostes } from "@/modules/ad-pro/ecrans/fiche-gestes";
+import { RouvrirLaDemande } from "@/modules/ad-pro/ecrans/rouvrir-demande";
 import { promoMaterialOptions } from "@/modules/ad-pro/actions-postes";
 
 export const dynamic = "force-dynamic";
@@ -136,6 +137,10 @@ export default async function AdProOtherDetailPage(props: { params: Promise<{ id
     ...postes.gestes,
   ].filter((g): g is GesteAVous => g !== null);
   const peutSupprimer = await peutSupprimerUneDemandeAdPro(user, "AD_PRO_OTHER", req.id);
+  // ROUVRIR UNE DEMANDE TERMINÉE (Direction, 06/12/2026) — la règle de `rouvrirAutreDemande`, lue au serveur : la Direction
+  // Marketing (ou la Direction sur un parcours d'avant le 27/10), le Super Admin, jamais l'auteur. Le geste se monte à la vue.
+  const peutRouvrirLaDemande = statut === REOUVERTURE.AD_PRO_OTHER.close
+    && peutRouvrir(faitsDeReouverture(user, [req.requesterId]), await quiRouvreLaDemande("AD_PRO_OTHER", req.id));
   const montant = req.amount != null ? formatCurrency(toNumber(req.amount)) : null;
 
   return (
@@ -181,6 +186,7 @@ export default async function AdProOtherDetailPage(props: { params: Promise<{ id
         )}
       />
       <CarteAVous gestes={aVous} />
+      {peutRouvrirLaDemande && <RouvrirLaDemande nature="AD_PRO_OTHER" id={req.id} phrase="Demande terminée : ses postes sont arrêtés" />}
 
       <CarteLaDemande
         faits={[

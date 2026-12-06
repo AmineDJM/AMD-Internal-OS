@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, Loader2, Lock, RotateCcw } from "lucide-react";
-import { cloturerSponsoring, rouvrirSponsoring } from "@/modules/ad-pro/actions-sponsoring";
-import { Button } from "@/components/ui/button";
+import { AlertCircle, Loader2, Lock } from "lucide-react";
+import { cloturerSponsoring } from "@/modules/ad-pro/actions-sponsoring";
 import { InfoBulle } from "@/components/ui/info-bulle";
 import { Textarea } from "@/components/ui/input";
 import { formatCurrency } from "@/lib/utils";
@@ -33,7 +32,7 @@ export function ClosurePanel({
   id: string;
   statut: string;
   bilan: BilanAffiche;
-  /** Tient l'autorité de la clôture (et de la réouverture) sur CETTE demande. */
+  /** Tient l'autorité de la clôture sur CETTE demande. */
   peutAgir: boolean;
   /** « la Direction Marketing » ou « la Direction (…) » — qui agit, dit en clair. */
   quiCloture: string;
@@ -41,49 +40,23 @@ export function ClosurePanel({
   cloture: { le: string; par: string | null; note: string | null; montant: number | null } | null;
 }) {
   const [note, setNote] = React.useState("");
-  const [motif, setMotif] = React.useState("");
-  const [rouvrir, setRouvrir] = React.useState(false);
-  // Gardé (levée, délai) et rafraîchi par `useAction` : clôturer ou rouvrir ne peut plus figer le panneau.
-  const { busy: pending, err, setErr, run } = useAction();
+  // Gardé (levée, délai) et rafraîchi par `useAction` : clôturer ne peut plus figer le panneau.
+  const { busy: pending, err, run } = useAction();
 
   const agir = (fn: (fd: FormData) => Promise<{ ok: boolean; error?: string }>, champs: Record<string, string>) => {
     const fd = new FormData();
     fd.set("id", id);
     for (const [k, v] of Object.entries(champs)) if (v.trim()) fd.set(k, v.trim());
-    void run(() => fn(fd), () => { setNote(""); setMotif(""); setRouvrir(false); });
+    void run(() => fn(fd), () => { setNote(""); });
   };
 
-  // ── CLÔTURÉE : ce qui a été arrêté, et le geste qui rouvre ──
+  // ── CLÔTURÉE : ce qui a été arrêté ──
   // Dans la carte « La demande » (Direction, 07/10), la phrase de statut dit déjà « validée et clôturée le …, par … » et
-  // le bandeau le montant accordé : restent la note de clôture et le geste qui rouvre.
+  // le bandeau le montant accordé : reste la note de clôture. LE GESTE QUI ROUVRE N'EST PLUS ICI (Direction, 06/12/2026) :
+  // rangé avec le circuit dans « Détails du circuit », fermé par défaut, la Direction Marketing ne le trouvait pas. La fiche
+  // le monte À LA VUE pour qui peut rouvrir (`RouvrirLaDemande`, le même geste que les autres natures), note comprise.
   if (cloture) {
-    if (!cloture.note && !peutAgir) return null;
-    return (
-      <div className="space-y-3 text-sm">
-        {cloture.note && <p className="text-muted-foreground [overflow-wrap:anywhere]">« {cloture.note} »</p>}
-        {peutAgir && (
-          rouvrir ? (
-            <div className="space-y-2">
-              <Textarea
-                value={motif} onChange={(e) => setMotif(e.target.value)} className="min-h-[60px]"
-                placeholder="Pourquoi rouvrir ? (obligatoire — une facture d'un autre montant, un poste oublié…)"
-              />
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" disabled={pending || !motif.trim()} onClick={() => agir(rouvrirSponsoring, { reason: motif })}>
-                  {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />} Rouvrir la demande
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => { setRouvrir(false); setErr(null); }}>Annuler</Button>
-              </div>
-            </div>
-          ) : (
-            <Button size="sm" variant="ghost" onClick={() => setRouvrir(true)}>
-              <RotateCcw className="h-4 w-4" /> Rouvrir la demande
-            </Button>
-          )
-        )}
-        {err && <Erreur texte={err} />}
-      </div>
-    );
+    return cloture.note ? <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">« {cloture.note} »</p> : null;
   }
 
   // ── PAS ENCORE PRÉ-VALIDÉE : la clôture vient après la tenue — la frise de « La demande » le montre ──

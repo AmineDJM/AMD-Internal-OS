@@ -56,6 +56,8 @@ export { cleLivret, natureDuLivret, peutLirePiecePriseEnCharge } from "./domaine
 export { estDirectionMarketing, etatDuPoste, etatDuProfessionnel, jugerNouveauPrix, LIBELLE_ETAPE_CIRCUIT_BC, MARGE_PRIX, refusAchatDeLaLigne, refusPaiementDuBc, resteAMettreEnBc, tientLesMontants, totalAPayer, type EtapeCircuitBc, type EtatAchat, type EtatLu, type StatutLigneAchat } from "./domaine/prise-en-charge/achats";
 export { etatApresRetrait, fichiersDeLaCase, phraseDepot, principalApresDepot } from "./domaine/prise-en-charge/pieces";
 export { beneficiaryName, careProgress, defaultCells, financeReadiness, OPINION_LABELS, piecesADemander, piecesAttendues, quoteConflicts, refusDejaTransmise, SERVICE_KIND_LABELS } from "./domaine/prise-en-charge/regles";
+// ROUVRIR UNE DEMANDE VALIDÉE ET CLÔTURÉE (Direction, 06/12/2026) — la Direction Marketing, le Super Admin, jamais l'auteur.
+export { type NatureReouvrable, peutRouvrir, peutRouvrirLeContrat, REFUS_MOTIF_REOUVERTURE, REFUS_REOUVERTURE_CONCURRENTE, refusReouverture, refusReouvertureContrat, REOUVERTURE, type Reouverture } from "./domaine/reouverture";
 export { ecrireRepartition } from "./domaine/repartition-ecriture";
 export { lireRepartition } from "./domaine/repartition";
 export { estDemandeAdProSupprimable, REFUS_SUPPRESSION_AD_PRO } from "./domaine/suppression";

@@ -10,13 +10,14 @@ import { onlyofficeConfigured } from "@/lib/onlyoffice";
 import { PageHeader } from "@/components/shared/page-header";
 import { VisaCentreBanniere } from "@/modules/ad-pro/ecrans/visa-centre-banniere";
 import { SupprimerDemandeAdPro } from "@/modules/ad-pro/ecrans/supprimer-demande";
-import { peutSupprimerUneDemandeAdPro, contextePiecesLiees, adProEditValues } from "@/modules/ad-pro/api";
+import { peutSupprimerUneDemandeAdPro, contextePiecesLiees, adProEditValues, faitsDeReouverture } from "@/modules/ad-pro/api";
 import { BackLink } from "@/components/shared/back-link";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DocumentUpload } from "@/components/documents/document-upload";
-import { AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, billingSuffix, isOverdue, isContractEditable, isAwaitingDecision, totalCommitment, canEditAdProRequest, isAdProDecided } from "@/modules/ad-pro/partage";
+import { AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, billingSuffix, isOverdue, isContractEditable, isAwaitingDecision, totalCommitment, canEditAdProRequest, isAdProDecided, peutRouvrirLeContrat, REOUVERTURE } from "@/modules/ad-pro/partage";
+import { RouvrirLaDemande } from "@/modules/ad-pro/ecrans/rouvrir-demande";
 import { LinkedRecords } from "@/components/pieces/linked-records";
 import type { DocItem } from "@/components/documents/document-list";
 import { CONSULTING_STATUS, CONSULTING_BILLING } from "@/lib/labels";
@@ -98,6 +99,10 @@ export default async function ConsultingContractPage(props: { params: Promise<{ 
   // Ce que la personne peut ouvrir, déposer, créer parmi les pièces liées — la règle commune du
   // pôle, lue sur le module du CONTRAT (Consulting ou RH selon son pôle, §118.150).
   const ctxPieces = await contextePiecesLiees(user, moduleDuContrat);
+  // ROUVRIR UN CONTRAT ARRIVÉ À TERME (Direction, 06/12/2026) — la règle de `rouvrirContratConsulting`, lue au serveur : la
+  // Direction Marketing sur le pôle Ad & Pro, le Super Admin, jamais son porteur. Le geste se monte à la vue, au-dessus des autres.
+  const peutRouvrirCeContrat = contract.status === REOUVERTURE.CONSULTING_CONTRACT.close
+    && peutRouvrirLeContrat(faitsDeReouverture(user, [contract.requesterId, contract.createdById]), pole);
   // TRANSFÉRER : modifier des DEUX côtés (`transfertAutorise`), la même règle que l'action.
   const versPole = poleOppose(pole);
   const canTransfer = transfertAutorise({
@@ -229,6 +234,13 @@ export default async function ConsultingContractPage(props: { params: Promise<{ 
           />
         </div>
 
+        <div className="space-y-4">
+        {peutRouvrirCeContrat && (
+          <RouvrirLaDemande
+            nature="CONSULTING_CONTRACT" id={contract.id}
+            phrase={`Arrivé à terme${contract.endDate ? ` — fin le ${formatDate(contract.endDate.toISOString())}` : ""}`}
+          />
+        )}
         <ConsultingActions
           id={contract.id}
           status={contract.status}
@@ -246,6 +258,7 @@ export default async function ConsultingContractPage(props: { params: Promise<{ 
             <TransferPanel id={contract.id} depuis={LIBELLE_POLE[pole]} vers={versPole} versLibelle={LIBELLE_POLE[versPole]} />
           ) : null}
         />
+        </div>
       </div>
           {/* LA SECTION DISCUSSION — le fil CANONIQUE, monté sur les sept natures du pôle. */}
       <DiscussionEnBulle entityType="CONSULTING_CONTRACT" entityId={contract.id} user={user} />

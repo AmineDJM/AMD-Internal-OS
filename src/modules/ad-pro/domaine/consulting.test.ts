@@ -38,13 +38,17 @@ describe("Le cycle de vie d'un contrat", () => {
     expect(nextConsultingStatus("ACTIVE", "CANCEL")).toBe("CANCELLED");
   });
 
-  it("une fin est une fin — on ne rouvre pas un contrat clos", () => {
-    // Rouvrir effacerait la date à laquelle la relation s'est terminée : celle qu'on cherche
-    // justement quand on se demande jusqu'à quand on a travaillé ensemble.
-    for (const move of ["SUBMIT", "APPROVE", "REFUSE", "EXPIRE", "CANCEL"] as const) {
+  it("une fin est une fin pour les gestes ordinaires — un contrat clos ne se resoumet, ne se revalide ni ne réexpire", () => {
+    for (const move of ["SUBMIT", "APPROVE", "REFUSE", "EXPIRE", "CANCEL", "RETURN"] as const) {
       expect(nextConsultingStatus("EXPIRED", move), move).toBeNull();
       expect(nextConsultingStatus("CANCELLED", move), move).toBeNull();
     }
+  });
+
+  it("ROUVRIR (Direction, 06/12/2026) : seul un contrat ARRIVÉ À TERME se rouvre, et il redevient en cours", () => {
+    expect(nextConsultingStatus("EXPIRED", "REOPEN")).toBe("ACTIVE");
+    // L'annulation est définitive ; un contrat vivant n'a rien à rouvrir.
+    for (const s of ["CANCELLED", "ACTIVE", "DRAFT", "AWAITING_VALIDATION"]) expect(nextConsultingStatus(s, "REOPEN"), s).toBeNull();
   });
 
   it("un statut inconnu ne fabrique pas de transition", () => {

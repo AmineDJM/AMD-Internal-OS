@@ -42,6 +42,7 @@ import { porteLeRoleQuiTranche } from "@/lib/personnes/referents-gamme";
 import { etapeDeclaration } from "@/lib/medical-info/etape-ad-pro";
 import { EtapeDeclarationAdPro } from "../../information-medicale/etape-declaration-ad-pro";
 import { ClosurePanel } from "./closure-panel";
+import { RouvrirLaDemande } from "@/modules/ad-pro/ecrans/rouvrir-demande";
 
 
 // Une page qui dépend de QUI regarde ne se met jamais en cache : la même adresse rend autre chose pour le
@@ -208,7 +209,17 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
   // ils restent avec le circuit détaillé, dans « Plus d'informations » — jamais aux deux endroits.
   const clotureAVous = peutAgirSurLaCloture && enPostes && bilan.cloturable;
   const appelAVous = canAppeal && req.status === "REFUSED";
-  const panneauCloture = (req.status !== "CLOSED" || etatPostes.closParLaCloture) ? (
+  // ROUVRIR, À LA VUE (Direction, 06/12/2026 : « quand une demande est validée et clôturée, elle peut être réouverte par la
+  // Direction Marketing ») : le geste vivait dans le panneau de la clôture, donc dans « Détails du circuit », replié par
+  // défaut — la Direction Marketing ne le voyait pas. Il se monte sous la barre pour qui tient la clôture (la même règle que
+  // `rouvrirSponsoring`), avec la note ; le panneau de la clôture ne le porte plus.
+  const reouverture = etatPostes.closParLaCloture && peutAgirSurLaCloture ? (
+    <RouvrirLaDemande
+      nature="SPONSORING" id={req.id} note={req.closingNote}
+      phrase={`Validée et clôturée${req.closedAt ? ` le ${formatDate(req.closedAt)}` : ""}${closer?.name ? `, par ${closer.name}` : ""}`}
+    />
+  ) : null;
+  const panneauCloture = (req.status !== "CLOSED" || etatPostes.closParLaCloture) && !reouverture ? (
     <ClosurePanel
       id={req.id}
       statut={req.status}
@@ -324,6 +335,7 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
         )}
       />
       <CarteAVous gestes={aVous} />
+      {reouverture}
 
       <CarteLaDemande
         faits={[

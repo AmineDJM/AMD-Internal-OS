@@ -238,7 +238,9 @@ export const PARENTS: Record<AdProParent, ParentSpec> = {
         id: r.id, ref: r.reference, beneficiary: r.beneficiary ?? r.title,
         decided: r.status === "APPROVED" || r.status === "DONE", tardif: false,
         clos: r.status === "DONE",
-        closPhrase: "Cette demande est marquée terminée : ses postes, leurs montants et leurs budgets sont arrêtés.",
+        // Le refus NOMME le remède depuis qu'il existe (réouverture, Direction, 06/12/2026 — §118.63).
+        closPhrase: "Cette demande est marquée terminée : ses postes, leurs montants et leurs budgets sont arrêtés. "
+          + "Pour corriger, la Direction Marketing la rouvre depuis sa fiche (« Rouvrir la demande »), puis la marque terminée à nouveau.",
         refusee: r.status === "REFUSED" || r.status === "CANCELLED",
         requesterId: r.requesterId, companyId: r.companyId,
       };

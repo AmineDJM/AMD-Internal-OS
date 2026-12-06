@@ -11,9 +11,11 @@ import { lienLigneCentreAdPro } from "@/lib/chemins/ad-pro";
 import { createWithRetry, referenceDeSerie } from "@/lib/refs";
 import { companyIdForNew } from "@/lib/company";
 import { attachFiles } from "@/lib/attach-files";
-import { readMultiField, lireMedecinsDemande, nextConsultingStatus, isContractEditable } from "@/modules/ad-pro/partage";
+import { readMultiField, lireMedecinsDemande, nextConsultingStatus, isContractEditable, peutRouvrirLeContrat, refusReouvertureContrat, REFUS_MOTIF_REOUVERTURE, REFUS_REOUVERTURE_CONCURRENTE, REOUVERTURE } from "@/modules/ad-pro/partage";
 import { fdStr, fdNum, type ActionResult } from "@/lib/actions/types";
-import { ajusterVisaAuMontant, phraseGesteVisa, poserVisaAdPro, blocageCentreAdPro, retirerVisaEnAttente, ecrireAuFil, gammeImposee } from "@/modules/ad-pro/api";
+import { ajusterVisaAuMontant, phraseGesteVisa, poserVisaAdPro, blocageCentreAdPro, retirerVisaEnAttente, ecrireAuFil, gammeImposee, faitsDeReouverture } from "@/modules/ad-pro/api";
+import { canAccessEntity } from "@/lib/entity-access";
+import { sansBloquer } from "@/lib/journal";
 import { toNumber, formatDate } from "@/lib/utils";
 import { recordEvent } from "@/lib/events/ledger";
 import { reaiguillerLesBCDe, LOT_ORIGINE } from "@/lib/bons-de-commande/aiguillage";
@@ -496,6 +498,62 @@ export async function closeConsultingContract(formData: FormData): Promise<Actio
   } catch (err) {
     console.error("[consulting] closeConsultingContract failed", err);
     return { ok: false, error: "L'opération a échoué." };
+  }
+}
+
+/**
+ * ROUVRIR UN CONTRAT ARRIVÉ À TERME (Direction, 06/12/2026) — « quand une demande est validée et clôturée, elle peut être
+ * réouverte par la Direction Marketing ».
+ *
+ * Validé, un contrat est EN COURS (`ACTIVE`) ; « Arrivé à terme » le clôt (`EXPIRED`). Rouvert, il redevient en cours — l'état
+ * d'AVANT la clôture, rien de plus : sa fin (`endDate`) ne bouge pas (aller au-delà, c'est « Prolonger » et son avenant), sa
+ * validation reste celle d'origine, et le journal garde la clôture comme la réouverture. Un contrat ANNULÉ ne se rouvre pas :
+ * rompre est définitif (`nextConsultingStatus`).
+ *
+ * La règle commune (`modules/ad-pro/domaine/reouverture.ts`) : la Direction Marketing, le Super Admin toujours, JAMAIS son
+ * porteur ; un MOTIF obligatoire, que le porteur reçoit. L'écriture est CONDITIONNELLE (`EXPIRED`) : deux clics simultanés ne
+ * rouvrent qu'une fois. Un contrat passé aux RH (§118.150) n'est plus une demande Ad & Pro : la Direction Marketing n'y
+ * tranche rien, seul le Super Admin le rouvre.
+ */
+export async function rouvrirContratConsulting(formData: FormData): Promise<ActionResult> {
+  try {
+    const user = await requireUser();
+    const id = fdStr(formData, "id");
+    if (!id) return { ok: false, error: "Contrat introuvable." };
+    const c = await prisma.consultingContract.findUnique({ where: { id } });
+    // LA PORTE DE LA FICHE : le module de SON pôle, sa société — hors d'elle, le contrat n'existe pas pour cette personne.
+    if (!c || !peutSurLeContrat(user, c, "VIEW") || !(await canAccessEntity(user, "CONSULTING_CONTRACT", id, "VIEW"))) {
+      return { ok: false, error: "Contrat introuvable." };
+    }
+    const next = nextConsultingStatus(c.status, "REOPEN");
+    if (!next) return { ok: false, error: "Seul un contrat arrivé à terme se rouvre — un contrat annulé ne se rouvre pas : l'annulation est définitive." };
+    // UN CONTRAT N'A PAS DE CIRCUIT : sa réouverture revient à la Direction Marketing — sur le pôle Ad & Pro seulement.
+    const pole = poleDe(c.pole);
+    if (!peutRouvrirLeContrat(faitsDeReouverture(user, [c.requesterId, c.createdById]), pole)) {
+      return { ok: false, error: refusReouvertureContrat(pole) };
+    }
+    // L'état et le droit d'abord, le motif ensuite : on ne demande pas pourquoi rouvrir ce qui ne se rouvre pas (§118.18).
+    const motif = fdStr(formData, "reason");
+    if (!motif) return { ok: false, error: REFUS_MOTIF_REOUVERTURE };
+
+    const ecrite = await prisma.consultingContract.updateMany({
+      where: { id, status: REOUVERTURE.CONSULTING_CONTRACT.close },
+      data: { status: next as ConsultingStatus, updatedById: user.id },
+    });
+    if (ecrite.count === 0) return { ok: false, error: REFUS_REOUVERTURE_CONCURRENTE };
+
+    if (c.requesterId && c.requesterId !== user.id) {
+      await notifyUser({
+        userId: c.requesterId, type: "GENERIC", title: "Contrat de consulting rouvert",
+        body: `${c.reference} — ${c.title} : ${motif}`, link: `${PATH}/${id}`,
+      }).catch(sansBloquer("consulting-actions.rouvrirContratConsulting.notifyUser"));
+    }
+    await audit(user, id, "UPDATE", `Contrat rouvert (arrivé à terme → en cours) — ${c.reference} — motif : ${motif}`);
+    revalidate(id);
+    return { ok: true, id, message: "Contrat rouvert : il redevient en cours, à la même date de fin." };
+  } catch (err) {
+    console.error("[consulting] rouvrirContratConsulting failed", err);
+    return { ok: false, error: "La réouverture a échoué." };
   }
 }
 

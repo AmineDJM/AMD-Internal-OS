@@ -366,6 +366,7 @@ const DETTE_HERITEE: Record<string, string[]> = {
     "src/modules/ad-pro/infra/referent-de-la-gamme.ts → src/lib/personnes/referents-gamme",
     "src/modules/ad-pro/infra/requetes/demandes.ts → src/lib/company",
     // Les notifications, la réservation des fiches (logistique), le secrétariat, le texte non fiable remis au modèle.
+    "src/modules/ad-pro/actions-autres.ts → src/lib/notify", // la réouverture d'une demande terminée prévient son demandeur (06/12/2026)
     "src/modules/ad-pro/actions-centre.ts → src/lib/notify",
     "src/modules/ad-pro/actions-congres.ts → src/lib/notify",
     "src/modules/ad-pro/actions-edition.ts → src/lib/notify",

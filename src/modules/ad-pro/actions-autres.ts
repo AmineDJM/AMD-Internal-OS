@@ -4,12 +4,14 @@ import type { AdProOtherStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireUser, requireUserAuNomDeLaVue } from "@/lib/session";
 import { userCan, hasGlobalView, type SessionUser } from "@/lib/rbac";
-import { retirerVisaEnAttente, ecrireAuFil, gammeImposee, relierMedecinsCoches } from "@/modules/ad-pro/api";
+import { retirerVisaEnAttente, ecrireAuFil, gammeImposee, relierMedecinsCoches, faitsDeReouverture, quiRouvreLaDemande } from "@/modules/ad-pro/api";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
+import { notifyUser } from "@/lib/notify";
+import { sansBloquer } from "@/lib/journal";
 import { createWithRetry, referenceDeSerie } from "@/lib/refs";
 import { companyIdForNew } from "@/lib/company";
-import { readMultiField, lireMedecinsDemande, splitMulti } from "@/modules/ad-pro/partage";
+import { readMultiField, lireMedecinsDemande, splitMulti, peutRouvrir, refusReouverture, REFUS_MOTIF_REOUVERTURE, REFUS_REOUVERTURE_CONCURRENTE, REOUVERTURE } from "@/modules/ad-pro/partage";
 import { statutAutreDepuisCircuit } from "@/lib/workflow/autre-statut";
 import { adProInit } from "@/lib/workflow/origin";
 import {
@@ -291,5 +293,60 @@ export async function closeAdProOtherRequest(formData: FormData): Promise<Action
   } catch (err) {
     console.error("[ad-pro-other] closeAdProOtherRequest failed", err);
     return { ok: false, error: "L'opération a échoué." };
+  }
+}
+
+/**
+ * ROUVRIR UNE DEMANDE « AUTRE » TERMINÉE (Direction, 06/12/2026) — « quand une demande est validée et clôturée, elle peut
+ * être réouverte par la Direction Marketing ».
+ *
+ * « Terminée » (`DONE`) est la clôture d'une demande PRÉVALIDÉE (`closeAdProOtherRequest`) : ses postes, leurs montants et
+ * leurs budgets sont arrêtés. Rouverte, elle revient à l'état d'AVANT — prévalidée (`APPROVED`) — : ses postes se reprennent,
+ * et « Terminée » la referme. Rien d'autre n'est à défaire : la clôture n'a touché ni son circuit (resté conclu) ni ses
+ * postes. Une ANNULATION, elle, est définitive (son motif l'a dit) : elle ne se rouvre pas ici.
+ *
+ * La règle commune (`domaine/reouverture.ts`) : la Direction Marketing — la Direction sur un parcours gelé avant le 27/10
+ * qui s'arrêtait à elle —, le Super Admin toujours, JAMAIS son auteur (qui, lui, peut la marquer terminée : clore sa demande
+ * ne rouvre l'argent de personne, la rouvrir si) ; un MOTIF obligatoire, que le demandeur reçoit. L'écriture est
+ * CONDITIONNELLE (`status: DONE`) : deux clics simultanés ne rouvrent qu'une fois, avec un seul audit et un seul avis.
+ */
+export async function rouvrirAutreDemande(formData: FormData): Promise<ActionResult> {
+  try {
+    const user = await requireUser();
+    const id = fdStr(formData, "id");
+    if (!id) return { ok: false, error: "Demande introuvable." };
+    const req = await prisma.adProOtherRequest.findUnique({
+      where: { id }, select: { id: true, reference: true, title: true, status: true, requesterId: true },
+    });
+    // Hors de la porte de sa fiche, la demande est introuvable — la même phrase que son absence.
+    if (!req || !(await canAccessEntity(user, "AD_PRO_OTHER", id, "VIEW"))) return { ok: false, error: "Demande introuvable." };
+    const { close, rouverte } = REOUVERTURE.AD_PRO_OTHER;
+    if (req.status !== close) {
+      return { ok: false, error: "Seule une demande marquée terminée se rouvre — une demande annulée ne se rouvre pas : l'annulation est définitive." };
+    }
+    const qui = await quiRouvreLaDemande("AD_PRO_OTHER", id);
+    if (!peutRouvrir(faitsDeReouverture(user, [req.requesterId]), qui)) return { ok: false, error: refusReouverture(qui) };
+    // L'état et le droit d'abord, le motif ensuite : on ne demande pas pourquoi rouvrir ce qui ne se rouvre pas (§118.18).
+    const motif = fdStr(formData, "reason");
+    if (!motif) return { ok: false, error: REFUS_MOTIF_REOUVERTURE };
+
+    const fait = await prisma.adProOtherRequest.updateMany({
+      where: { id, status: close },
+      data: { status: rouverte, updatedById: user.id },
+    });
+    if (fait.count === 0) return { ok: false, error: REFUS_REOUVERTURE_CONCURRENTE };
+
+    await audit(user, id, "UPDATE", `Demande rouverte (terminée → prévalidée) — ${req.reference} — motif : ${motif}`);
+    if (req.requesterId && req.requesterId !== user.id) {
+      await notifyUser({
+        userId: req.requesterId, type: "GENERIC", title: "Demande rouverte",
+        body: `${req.reference} — ${req.title} : ${motif}`, link: `${PATH}/${id}`,
+      }).catch(sansBloquer("ad-pro-other-actions.rouvrirAutreDemande.notifyUser"));
+    }
+    revalidate(id);
+    return { ok: true, id, message: "Demande rouverte : elle redevient prévalidée, et ses postes se reprennent." };
+  } catch (err) {
+    console.error("[ad-pro-other] rouvrirAutreDemande failed", err);
+    return { ok: false, error: "La réouverture a échoué." };
   }
 }

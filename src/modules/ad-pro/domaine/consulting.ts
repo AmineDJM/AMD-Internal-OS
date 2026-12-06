@@ -32,7 +32,12 @@ export type ConsultingMove =
   /** Le terme est atteint. */
   | "EXPIRE"
   /** On rompt en cours de route. */
-  | "CANCEL";
+  | "CANCEL"
+  /**
+   * La Direction Marketing ROUVRE un contrat arrivé à terme (Direction, 06/12/2026 — `domaine/reouverture.ts`) : il
+   * redevient en cours. Jamais un contrat annulé : l'annulation est définitive.
+   */
+  | "REOPEN";
 
 /**
  * Ce qu'un contrat peut devenir, depuis où il en est. `null` = le geste n'a pas de sens ici, et
@@ -44,9 +49,13 @@ const MOVES: Record<ConsultingState, Partial<Record<ConsultingMove, ConsultingSt
   // rien n'a commencé.
   AWAITING_VALIDATION: { APPROVE: "ACTIVE", REFUSE: "CANCELLED", RETURN: "DRAFT", CANCEL: "CANCELLED" },
   ACTIVE: { EXPIRE: "EXPIRED", CANCEL: "CANCELLED" },
-  // Une fin est une fin. Rouvrir un contrat clos effacerait la date à laquelle il s'est terminé —
-  // celle qu'on cherche justement quand on se demande jusqu'à quand on a travaillé ensemble.
-  EXPIRED: {},
+  // UNE FIN EST UNE FIN POUR LES GESTES ORDINAIRES — on ne resoumet, ne revalide ni ne réexpire un contrat clos. Une
+  // seule exception, décidée (Direction, 06/12/2026 : « quand une demande est validée et clôturée, elle peut être
+  // réouverte par la Direction Marketing ») : le contrat ARRIVÉ À TERME — validé, puis clos — se ROUVRE, motif exigé.
+  // Il n'efface aucune date : sa fin (`endDate`) ne bouge pas, et le journal garde la clôture comme la réouverture —
+  // c'est là qu'on cherche jusqu'à quand on a travaillé ensemble. Le contrat ANNULÉ ne se rouvre jamais : rompre est
+  // définitif, et son motif l'a dit.
+  EXPIRED: { REOPEN: "ACTIVE" },
   CANCELLED: {},
 };
 
