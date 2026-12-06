@@ -81,11 +81,16 @@ function construire(): Map<string, InfoModele> {
 }
 
 /**
- * LES CHAMPS TECHNIQUES (K10a, décision 0041) — tenus par une tâche planifiée, pas par une personne : comme `updatedAt`,
- * ni comparés (le rappel mensuel d'une caisse ne fait pas d'un plan « modifié depuis ») ni restaurés.
+ * LES CHAMPS TECHNIQUES (K10a, décision 0041) — tenus par une tâche planifiée, ou par la mécanique d'un geste (un verrou),
+ * pas par une personne : comme `updatedAt`, ni comparés (le rappel mensuel d'une caisse ne fait pas d'un plan « modifié
+ * depuis ») ni restaurés.
  */
 const CHAMPS_TECHNIQUES: Readonly<Record<string, readonly string[]>> = {
   PettyCashPlan: ["lastReminderPeriod"],
+  // LA PRISE D'UN CIRCUIT (§118.186, `workflow/engine/prise.ts`) : posée au début d'un geste, rendue à sa fin — jamais une
+  // donnée. Comparée, elle faisait refuser tout un geste « Agir comme » inscrit en deux lots (la prise relue encore tenue
+  // dans le premier : « claimedAt vaut maintenant — », recette du 06/12/2026) ; restaurée, elle reverrouillait le circuit.
+  WorkflowInstance: ["claimedAt"],
 };
 
 export function infoModele(nom: string): InfoModele | null {

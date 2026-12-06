@@ -9,8 +9,8 @@ import { fdStr, type ActionResult } from "@/lib/actions/types";
 import { getUtilisateurReel } from "@/lib/session";
 import { revalidatePath } from "next/cache";
 import { annulerGeste } from "@/lib/effets/annulation";
-import { gestesADefaire, type GesteLu } from "@/lib/effets/recette-a-defaire";
-import type { Prisma } from "@prisma/client";
+import { gestesDeRecette } from "@/lib/effets/agir-comme-liste";
+import { aTenterApres, auteursDeLaDemande, curseurDe, derivesAPurger, type GesteLu } from "@/lib/effets/recette-a-defaire";
 
 /**
  * Démarre la « Vue exacte » : le Super Admin visualise l'OS comme l'utilisateur
@@ -114,33 +114,59 @@ export async function annulerToutAgirComme(personneId: string): Promise<ActionRe
 }
 
 /**
- * DÉFAIRE LA RECETTE (Direction, 06/12/2026 : « supprime tout ce qu'on a fait en Agir comme, ne garde rien ») — les gestes que
- * VOUS avez faits en « Agir comme », hors travail de fond capté avant le correctif n° 31, et ceux de votre compte qui ont touché
- * une fiche née de la recette (`gestesADefaire`) ; jamais ceux d'un autre Super Admin. Du plus récent au plus ancien, toutes
- * personnes confondues. Par tranches de 45 s : l'écran rappelle l'action tant qu'elle avance. Un geste refusé (une fiche a
- * changé depuis, hors recette) reste, et la réponse le dit. Chaque annulation est journalisée (elle se rétablit).
+ * DÉFAIRE LA RECETTE (Direction, 06/12/2026 : « supprime tout ce qu'on a fait en Agir comme, ne garde rien ») — les gestes
+ * faits en « Agir comme » par UN Super Admin, hors travail de fond capté avant le correctif n° 31, et ceux de son compte qui
+ * ont touché une fiche née de la recette (`gestesADefaire`). Par défaut les VÔTRES ; ceux d'un AUTRE Super Admin seulement
+ * sur choix explicite (`auteurId`, relu en base : un compte qui n'est pas Super Admin est refusé) — la recette a été jouée à
+ * deux comptes. Plusieurs `auteurId` : leurs gestes ENSEMBLE, du plus récent au plus ancien, sans quoi le geste ancien de l'un
+ * est refusé parce qu'un geste plus récent de l'autre a touché la même fiche. Du plus récent au plus ancien, toutes personnes
+ * confondues. Par tranches de 45 s : l'écran rappelle l'action avec `suite` tant que le passage avance, et chaque tranche
+ * reprend APRÈS le dernier geste tenté (un refusé n'est pas retenté dans le même passage). Un geste refusé (une fiche a changé
+ * depuis, hors recette) reste, et la réponse le dit. Chaque annulation est journalisée (elle se rétablit), et chaque tranche
+ * laisse à l'audit qui a cliqué et de qui étaient les gestes.
  */
-export async function annulerGestesDeRecette(): Promise<ActionResult & { faits?: number; restants?: number; refus?: string[] }> {
+export async function annulerGestesDeRecette(formData: FormData = new FormData()): Promise<ActionResult & { faits?: number; restants?: number; refus?: string[]; suite?: string | null }> {
   const r = await superAdminReel();
   if ("error" in r) return { ok: false, error: r.error };
-  const lire = async (where: Prisma.AssistantGesteJournalWhereInput): Promise<GesteLu[]> => (await prismaBrut.assistantGesteJournal.findMany({
-    where: { ...where, annuleLe: null, origine: { not: "annulation" } },
-    orderBy: { creeLe: "desc" },
-    select: { id: true, creeLe: true, libelle: true, effets: { where: { type: "ECRITURE" }, select: { modele: true, enregistrementId: true, operation: true } } },
-  })).map((g) => ({ id: g.id, creeLe: g.creeLe, libelle: g.libelle, ecritures: g.effets }));
-  const agirComme = await lire({ parVueExacteId: r.u.id });
-  const debut = agirComme.length ? agirComme[agirComme.length - 1]!.creeLe : null;
-  const directs = debut ? await lire({ principalId: r.u.id, parVueExacteId: null, creeLe: { gte: debut } }) : [];
-  const liste = gestesADefaire(agirComme, directs);
+  const demandes = formData.getAll("auteurId").map(String);
+  const comptes = demandes.length
+    ? await prismaBrut.user.findMany({ where: { id: { in: demandes } }, select: { id: true, name: true, role: true } })
+    : [];
+  const choix = auteursDeLaDemande({ id: r.u.id, name: r.u.name, role: r.u.role }, demandes, comptes);
+  if ("error" in choix) return { ok: false, error: choix.error };
+  const noms = new Map(choix.auteurs.map((a) => [a.id, a.name]));
+  const liste = await gestesDeRecette(choix.auteurs.map((a) => a.id));
+  const aTenter = aTenterApres(liste, fdStr(formData, "suite"));
   const fin = Date.now() + 45_000;
   let faits = 0;
+  let dernier: GesteLu | null = null;
   const refus: string[] = [];
-  for (const g of liste) {
+  for (const g of aTenter) {
     if (Date.now() > fin) break;
+    dernier = g;
+    // Les index DÉRIVÉS des documents nés de ce geste (texte du Drive, bibliothèque) d'abord : posés après coup par
+    // l'indexation, ils empêcheraient le moteur de retirer les documents. Ils se recalculent ; une ligne déjà retirée est
+    // pour le moteur « sans objet ».
+    const { noeuds, pieces } = derivesAPurger(g);
+    if (noeuds.length) await prismaBrut.driveTextIndex.deleteMany({ where: { nodeId: { in: noeuds } } }).catch(() => undefined);
+    if (pieces.length) {
+      await prismaBrut.bibliothequePassage.deleteMany({ where: { pieceId: { in: pieces } } }).catch(() => undefined);
+      await prismaBrut.bibliothequeFiche.deleteMany({ where: { pieceId: { in: pieces } } }).catch(() => undefined);
+    }
     const res = await annulerGeste(g.id, r.u);
-    if ("refus" in res) refus.push(`« ${g.libelle} » (${g.creeLe.toISOString().slice(0, 16).replace("T", " ")} UTC) : ${res.refus}`);
+    const qui = choix.auteurs.length > 1 ? `${noms.get(g.auteurId ?? "") ?? "?"} — ` : "";
+    if ("refus" in res) refus.push(`${qui}« ${g.libelle} » (${g.creeLe.toISOString().slice(0, 16).replace("T", " ")} UTC) : ${res.refus}`);
     else faits++;
   }
+  // Le passage continue APRÈS le dernier geste tenté, s'il en reste à tenter ; sinon il est allé au bout.
+  const suite = dernier && dernier !== aTenter[aTenter.length - 1] ? curseurDe(dernier) : null;
+  if (dernier) {
+    const auteurs = choix.auteurs.map((a) => (a.id === r.u.id ? `${a.name} (lui-même)` : a.name)).join(" et ");
+    await recordAudit({
+      actorId: r.u.id, action: "UPDATE", module: "Administration",
+      summary: `Défaire la recette — gestes de ${auteurs}, défaits par ${r.u.name} : ${faits} défait(s), ${refus.length} refusé(s), ${liste.length - faits} restant(s).`.slice(0, 500),
+    });
+  }
   revalidatePath("/admin/agir-comme");
-  return { ok: true, faits, restants: liste.length - faits, refus: refus.slice(0, 40), message: `${faits} geste(s) défait(s), ${liste.length - faits} restant(s).` };
+  return { ok: true, faits, restants: liste.length - faits, refus: refus.slice(0, 40), suite, message: `${faits} geste(s) défait(s), ${liste.length - faits} restant(s).` };
 }

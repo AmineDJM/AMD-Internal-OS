@@ -1,4 +1,6 @@
+import type { Prisma } from "@prisma/client";
 import { prismaBrut } from "@/lib/prisma";
+import { gestesADefaire, type GesteLu } from "./recette-a-defaire";
 
 /**
  * LES GESTES FAITS EN « AGIR COMME » (Direction, 16/11/2026) — ce que le Super Admin a fait dans la peau d'une personne, du
@@ -36,4 +38,65 @@ export async function gestesAgirComme(limite = 300): Promise<GesteAgirComme[]> {
     annuleLe: g.annuleLe?.toISOString() ?? null,
     issue: (g.annulation as { resume?: string } | null)?.resume ?? null,
   }));
+}
+
+/** Les gestes du journal encore à défaire — ni annulés, ni eux-mêmes une annulation —, du plus récent au plus ancien. */
+async function lireGestes(where: Prisma.AssistantGesteJournalWhereInput, auteurId: string): Promise<GesteLu[]> {
+  return (await prismaBrut.assistantGesteJournal.findMany({
+    where: { ...where, annuleLe: null, origine: { not: "annulation" } },
+    orderBy: { creeLe: "desc" },
+    select: { id: true, creeLe: true, libelle: true, effets: { where: { type: "ECRITURE" }, select: { modele: true, enregistrementId: true, operation: true } } },
+  })).map((g) => ({ id: g.id, creeLe: g.creeLe, libelle: g.libelle, ecritures: g.effets, auteurId }));
+}
+
+/**
+ * CE QUE « DÉFAIRE LA RECETTE » LIT D'UN SUPER ADMIN (06/12/2026) — ses gestes en « Agir comme », et ceux de SON compte
+ * depuis le premier d'entre eux. Le tri (ce qui est de la recette, ce qui ne l'est pas) est celui de `gestesADefaire`.
+ */
+async function journalDeRecette(auteurId: string): Promise<{ agirComme: GesteLu[]; directs: GesteLu[] }> {
+  const agirComme = await lireGestes({ parVueExacteId: auteurId }, auteurId);
+  const debut = agirComme.length ? agirComme[agirComme.length - 1]!.creeLe : null;
+  const directs = debut ? await lireGestes({ principalId: auteurId, parVueExacteId: null, creeLe: { gte: debut } }, auteurId) : [];
+  return { agirComme, directs };
+}
+
+const ensemble = (lus: readonly { agirComme: GesteLu[]; directs: GesteLu[] }[]): GesteLu[] =>
+  gestesADefaire(lus.flatMap((l) => l.agirComme), lus.flatMap((l) => l.directs));
+
+/**
+ * LES GESTES DE RECETTE À DÉFAIRE d'un ou de plusieurs Super Admins (déjà vérifiés par l'appelant), ENSEMBLE, du plus récent
+ * au plus ancien. Un seul auteur : exactement sa recette à lui.
+ */
+export async function gestesDeRecette(auteurIds: readonly string[]): Promise<GesteLu[]> {
+  return ensemble(await Promise.all(auteurIds.map(journalDeRecette)));
+}
+
+export interface AuteurDeRecette {
+  id: string;
+  nom: string;
+  /** Ses gestes de recette encore à défaire. */
+  restants: number;
+}
+
+/**
+ * LES SUPER ADMINS QUI ONT ENCORE DES GESTES DE RECETTE À DÉFAIRE (06/12/2026) — un bouton chacun sur la page « Agir comme »
+ * (l'action revérifie l'auteur choisi), et le nombre de leurs gestes ENSEMBLE : défaits d'un seul passage, aucun geste de
+ * l'un n'est refusé parce qu'un geste plus récent de l'autre a touché la même fiche. Un compte qui n'est plus Super Admin
+ * n'a pas de bouton.
+ */
+export async function auteursDeRecette(): Promise<{ auteurs: AuteurDeRecette[]; ensemble: number }> {
+  const marques = await prismaBrut.assistantGesteJournal.findMany({
+    where: { parVueExacteId: { not: null }, annuleLe: null, origine: { not: "annulation" } },
+    distinct: ["parVueExacteId"], select: { parVueExacteId: true },
+  });
+  const ids = marques.map((m) => m.parVueExacteId).filter((id): id is string => Boolean(id));
+  const comptes = ids.length
+    ? await prismaBrut.user.findMany({ where: { id: { in: ids }, role: "SUPER_ADMIN" }, select: { id: true, name: true }, orderBy: { name: "asc" } })
+    : [];
+  const lus = await Promise.all(comptes.map(async (c) => ({ c, j: await journalDeRecette(c.id) })));
+  const retenus = lus.map((l) => ({ ...l, restants: ensemble([l.j]).length })).filter((l) => l.restants > 0);
+  return {
+    auteurs: retenus.map((l) => ({ id: l.c.id, nom: l.c.name, restants: l.restants })),
+    ensemble: retenus.length > 1 ? ensemble(retenus.map((l) => l.j)).length : retenus[0]?.restants ?? 0,
+  };
 }

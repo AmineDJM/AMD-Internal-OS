@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getUtilisateurReel } from "@/lib/session";
-import { gestesAgirComme } from "@/lib/effets/agir-comme-liste";
+import { auteursDeRecette, gestesAgirComme } from "@/lib/effets/agir-comme-liste";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { BackLink } from "@/components/shared/back-link";
@@ -13,12 +13,15 @@ export const dynamic = "force-dynamic";
 /**
  * « AGIR COMME — VOS GESTES » (Direction, 16/11/2026) — ce que le Super Admin a fait dans la peau d'une personne, geste par
  * geste, et le bouton qui l'annule (ou tout ce qui a été fait pour une personne). Super Admin RÉEL seulement, hors de toute vue.
+ * « Défaire la recette » (06/12/2026) : un bouton par Super Admin qui a encore des gestes de recette à défaire — les vôtres,
+ * ceux d'un autre Super Admin sur choix explicite, ou tous ensemble.
  */
 export default async function AgirCommePage() {
   const u = await getUtilisateurReel();
   if (!u) redirect("/login");
   if (u.role !== "SUPER_ADMIN") redirect("/mon-espace");
   const gestes = await gestesAgirComme();
+  const recette = !u.visualise && gestes.length > 0 ? await auteursDeRecette() : null;
   return (
     <div className="space-y-5">
       <BackLink href="/admin">
@@ -33,7 +36,7 @@ export default async function AgirCommePage() {
           Une vue est encore ouverte : quittez-la (bouton « Quitter » en haut à droite) avant d’annuler.
         </p>
       )}
-      {!u.visualise && gestes.length > 0 && <DefaireRecette />}
+      {recette && recette.auteurs.length > 0 && <DefaireRecette moiId={u.id} auteurs={recette.auteurs} ensemble={recette.ensemble} />}
       {gestes.length === 0 ? (
         <EmptyState title="Aucun geste en « Agir comme »" description="Ouvrez la fiche d’un utilisateur dans l’administration et cliquez « Agir comme cet utilisateur » : chaque geste fait dans sa peau apparaîtra ici." />
       ) : (
