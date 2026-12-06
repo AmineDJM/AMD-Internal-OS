@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { Prisma, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/settings";
@@ -193,10 +194,35 @@ async function demandeursEtNoms(parent: AdProParent, parentIds: readonly string[
 }
 
 /**
+ * UN SEUL SIGNAL AU DG PAR GESTE (recette 06/12/2026, R5) — un geste qui touche plusieurs postes (choisir les agences : la
+ * scission, puis l'accord de chaque poste) changeait le total à chaque pas, et chaque nouveau total prévenait le DG : deux
+ * alertes « total à valider », la première sur un total intermédiaire (voire au-dessus du seuil quand le total final ne l'est
+ * pas). Le geste s'exécute dans ce cadre : les signaux y sont retenus, puis rejoués UNE fois, sur le total final — y compris
+ * après un échec partiel. Un drapeau du formulaire aurait permis à n'importe quel appel de faire taire le DG : pas ici.
+ */
+const signauxDifferes = new AsyncLocalStorage<Map<string, { parent: AdProParent; parentId: string }>>();
+
+export async function unSeulSignalPorteDg<T>(geste: () => Promise<T>): Promise<T> {
+  const retenus = new Map<string, { parent: AdProParent; parentId: string }>();
+  try {
+    return await signauxDifferes.run(retenus, geste);
+  } finally {
+    // Hors du cadre : chaque demande touchée est signalée pour de bon, une fois, sur son total d'arrivée.
+    for (const d of retenus.values()) await signalerPorteDgSiBesoin(d.parent, d.parentId);
+  }
+}
+
+/**
  * PRÉVENIR LE DG quand la porte vient de se fermer pour un NOUVEAU total — appelé après chaque
  * changement de poste. Un même total n'est signalé qu'une fois. Ne lève jamais.
  */
 export async function signalerPorteDgSiBesoin(parent: AdProParent, parentId: string): Promise<void> {
+  // Dans un geste qui touche plusieurs postes (`unSeulSignalPorteDg`), le signal attend la fin du geste.
+  const differes = signauxDifferes.getStore();
+  if (differes) {
+    differes.set(`${parent}:${parentId}`, { parent, parentId });
+    return;
+  }
   try {
     const p = await lirePorteDg(parent, parentId);
     if (p.etat !== "EN_ATTENTE") return;

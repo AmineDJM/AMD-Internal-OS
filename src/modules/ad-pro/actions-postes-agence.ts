@@ -18,6 +18,7 @@ import { controleRenforce, REFUS_VUE_EXACTE } from "@/lib/signature-en-ligne/sec
 import { apposerSignatureEnLigne, enSuppleance, titreSignataire } from "@/lib/signature-en-ligne/signer-bc";
 import { PARENTS, revalidate, audit, loadItem, REFUS_HISTORIQUE, peutTrancherSur, refusAvantPrevalidation, refusDemandeFermee, devisDuPoste, estAssistanteDuPoste, ouvrirDeclarationSiPostesValides, signalerPostesALaDeclaration, seDeclareALInformationMedicale, refusSiClos, reprojeterMontantDemande } from "./infra/postes/commun";
 import { ecrireChoixDesAgences, defaireLesLignesRetenues, RefusChoixAgences } from "./infra/postes/scission-agence";
+import { unSeulSignalPorteDg } from "./infra/porte-dg";
 import { devisDesPostes, refusCategoriePourLaDemande } from "@/modules/ad-pro/api";
 import { libellePosteScinde, lireLignesCochees, nomAgence, planDuChoix, suiteBudgetAChoisir } from "./domaine/choix-agences";
 import { decideAdProItem } from "./actions-postes-decision";
@@ -173,6 +174,12 @@ async function accorderLePoste(
  * est scindé, un poste par agence — chacune sera payée à part, avec son BC, sa réception, sa facture.
  */
 async function retenirLesAgences(formData: FormData, lire: LectureDuChoix): Promise<ActionResult> {
+  // UN SEUL SIGNAL AU DG (recette 06/12/2026, R5) : la scission puis l'accord de chaque poste ne préviennent le DG qu'une fois,
+  // sur le total final.
+  return unSeulSignalPorteDg(() => retenirLesAgencesSansSignalIntermediaire(formData, lire));
+}
+
+async function retenirLesAgencesSansSignalIntermediaire(formData: FormData, lire: LectureDuChoix): Promise<ActionResult> {
   const user = await requireUser();
   const c = await cadreAgence(user, fdStr(formData, "id"));
   if ("error" in c) return { ok: false, error: c.error };

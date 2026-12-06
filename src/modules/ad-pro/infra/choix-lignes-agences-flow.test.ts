@@ -98,6 +98,8 @@ suite("Ad & Pro — la Direction Marketing retient des LIGNES de plusieurs devis
   const postesDuCongres = () => prisma.adProItem.findMany({ where: { congressNationalId: congres }, select: { id: true } });
   /** La demande dont le circuit est conclu (la déclaration peut s'y ouvrir) — le banc « budget en parallèle » (recette 24/11/2026). */
   let congresDeclare = "", defId = "";
+  /** Le banc « un seul signal au DG » (recette 06/12/2026, R5) : sa demande à lui, et le DG qui reçoit l'alerte. */
+  let congresR5 = "", dgId = "";
 
   beforeAll(async () => {
     const mk = async (n: string, role: SessionUser["role"]) =>
@@ -114,8 +116,10 @@ suite("Ad & Pro — la Direction Marketing retient des LIGNES de plusieurs devis
   }, 60_000);
 
   afterAll(async () => {
+    if (dgId) await prisma.notification.deleteMany({ where: { userId: dgId } }).catch(() => {});
     const postes = [
       ...(await postesDuCongres().catch(() => [])),
+      ...(congresR5 ? await prisma.adProItem.findMany({ where: { congressNationalId: congresR5 }, select: { id: true } }).catch(() => []) : []),
       ...(congresDeclare ? await prisma.adProItem.findMany({ where: { congressNationalId: congresDeclare }, select: { id: true } }).catch(() => []) : []),
     ].map((p) => p.id);
     const ids = Object.values(u).filter(Boolean);
@@ -133,9 +137,9 @@ suite("Ad & Pro — la Direction Marketing retient des LIGNES de plusieurs devis
     await prisma.adProItemDecision.deleteMany({ where: { itemId: { in: postes } } }).catch(() => {});
     await prisma.adProExecutionPoste.deleteMany({ where: { itemId: { in: postes } } }).catch(() => {});
     await prisma.adProItem.deleteMany({ where: { id: { in: postes } } }).catch(() => {});
-    await prisma.adProPorteDg.deleteMany({ where: { entityId: congres } }).catch(() => {});
+    await prisma.adProPorteDg.deleteMany({ where: { entityId: { in: [congres, congresR5].filter(Boolean) } } }).catch(() => {});
     await prisma.auditLog.deleteMany({ where: { OR: [{ entityId: { in: [congres, ...postes, ...docs] } }, { actorId: { in: ids } }] } }).catch(() => {});
-    await prisma.congressNational.deleteMany({ where: { id: { in: [congres, congresDeclare].filter(Boolean) } } }).catch(() => {});
+    await prisma.congressNational.deleteMany({ where: { id: { in: [congres, congresDeclare, congresR5].filter(Boolean) } } }).catch(() => {});
     await prisma.budgetCategoryLine.deleteMany({ where: { id: catId } }).catch(() => {});
     await prisma.budgetEnvelope.deleteMany({ where: { id: envId } }).catch(() => {});
     await prisma.notification.deleteMany({ where: { userId: { in: ids } } }).catch(() => {});
@@ -243,6 +247,23 @@ suite("Ad & Pro — la Direction Marketing retient des LIGNES de plusieurs devis
     expect(await prisma.adProItemPiece.count({ where: { itemId: ne.id, nature: "DEVIS" } }), "le poste né ne porte que le devis de son agence").toBe(1);
 
     expect(await prisma.auditLog.count({ where: { entityId: congres, summary: { contains: "scindé par agence" } } })).toBe(1);
+  });
+
+  it("UN SEUL SIGNAL AU DG (recette 06/12/2026, R5) : la scission au-dessus du seuil le prévient UNE fois, sur le total final", async () => {
+    // En production : deux alertes « total à valider », la première sur un total intermédiaire (l'origine accordée seule).
+    dgId = (await prisma.user.create({ data: { name: `${TAG}dg`, email: `${TAG}dg@t.dz`, role: "GENERAL_MANAGER", passwordHash: "x" }, select: { id: true } })).id;
+    congresR5 = (await prisma.congressNational.create({ data: { name: `${TAG}Congrès de Constantine`, requesterId: u.kam, requestStatus: "APPROVED" }, select: { id: true } })).id;
+    const id = await posteATrancher("Stand", congresR5);
+    const alpha = await devis(id, `${TAG}Alpha R5`, [{ ref: "Stand", q: 1, p: 1_100_000 }]);
+    const beta = await devis(id, `${TAG}Beta R5`, [{ ref: "Kakemonos", q: 1, p: 200_000 }]);
+    ACTOR = await acteur(u.dm, "PRODUCT_MANAGER");
+    const r = await retenirLignesDesAgences(formulaire(id, [[alpha.pieceId, alpha.lignes[0]!], [beta.pieceId, beta.lignes[0]!]]));
+    expect(r.ok, r.error).toBe(true);
+    expect(r.message).toContain("Poste scindé en 2 postes");
+    const alertes = await prisma.notification.findMany({ where: { userId: dgId, title: { startsWith: "Ad & Pro — total" }, link: { contains: congresR5 } } });
+    expect(alertes, "une seule alerte pour le geste, pas une par poste accordé").toHaveLength(1);
+    const porte = await prisma.adProPorteDg.findUniqueOrThrow({ where: { entityType_entityId: { entityType: "CONGRESS_NATIONAL", entityId: congresR5 } } });
+    expect(Number(porte.signaleMontant), "le total final : 1 309 000 + 238 000 TTC").toBe(1_547_000);
   });
 
   it("« RETENIR CETTE AGENCE » (un devis entier) passe par le même chemin : toutes ses lignes, un seul poste", async () => {

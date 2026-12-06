@@ -27,6 +27,7 @@ import { aiguillerBC } from "@/lib/bons-de-commande/aiguillage";
 import { sansBloquer } from "@/lib/journal";
 import { PARENTS, revalidate, canEditItems, canAllocate, demandeurDe, peutTrancherSur, prevenirLeTemps, audit, refusSiClos, reprojeterMontantDemande, loadItem, REFUS_HISTORIQUE, etatBcDe, FINANCES_BC, appliquerGesteVisa, cloreDemandesAuBureau, resumeRepartition, postesRepartis, recordDecision, envoyerDemandeBC, libellesArticles, signalerAuSujet, type DemandeDesPostes } from "./infra/postes/commun";
 import { actionReversible } from "@/lib/effets/reversible";
+import { signalerPorteDgSiBesoin } from "./infra/porte-dg";
 
 /**
  * POSTES AD & PRO — DÉCIDER, RÉPARTIR, CORRIGER : la décision de la Direction sur un poste, la répartition d'un
@@ -115,6 +116,9 @@ export async function repartirPoste(_prev: ActionResult | undefined, formData: F
     console.error("[ad-pro-item] répartition impossible", err);
     return { ok: false, error: "La répartition n'a pas pu être enregistrée : rien n'a changé. Réessayez dans un instant." };
   }
+  // LE TOTAL A PU BOUGER (recette 06/12/2026, R5) : la répartition ne prévenait jamais le DG — un écart au poste d'origine pouvait
+  // faire passer la demande au-dessus du seuil sans qu'il le sache. Un seul signal, sur le total réparti.
+  await signalerPorteDgSiBesoin(owner.parent, owner.id);
   const estime = item.amountEstimated != null ? toNumber(item.amountEstimated) : null;
   // L'ÉCART SE DIT, il ne se refuse pas : le délégué peut avoir ajusté en répartissant. Le taire
   // laisserait croire que le total n'a pas bougé.
