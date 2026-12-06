@@ -18,7 +18,7 @@ import { continuousCash, canSpendFromFund } from "@/lib/general-means/continuous
 import { openRemittances, refusHorsServiceMoyensGeneraux, serviceDesMoyensGeneraux } from "@/lib/queries/general-means";
 import { toNumber } from "@/lib/utils";
 import { createExpenseOrder } from "@/modules/finances/api";
-import { ordreDeRemise } from "@/lib/general-means/remettre";
+import { ordreDeRemise, estUneRallonge } from "@/lib/general-means/remettre";
 import { etatRemise, refusConfirmationRemise } from "@/lib/general-means/remise-centre";
 import { fdStr, fdNum, fdCase, type ActionResult } from "@/lib/actions/types";
 import { refusAnnulationRallonge } from "@/lib/annulations/regles";
@@ -196,6 +196,9 @@ export async function allotPettyCash(formData: FormData): Promise<ActionResult> 
  * C'est CE geste qui fait compter la somme dans la caisse (Super Admin, 24/11/2026) : payée par les
  * Finances, une remise reste « à confirmer » et hors du solde. Afficher un fonds qu'on n'a pas encore
  * en main conduit à engager des dépenses qu'on ne peut pas payer.
+ *
+ * La RALLONGE, elle, compte dès son accord (Direction, 06/12/2026) : elle n'a pas de réception à confirmer,
+ * et le refus le dit (`refusConfirmationRemise`).
  */
 export async function confirmPettyCashReceipt(formData: FormData): Promise<ActionResult> { return annulable("petty-cash-actions:confirmPettyCashReceipt", "Confirmer la réception d'une caisse", async () => {
   const user = await requireUser();
@@ -205,7 +208,7 @@ export async function confirmPettyCashReceipt(formData: FormData): Promise<Actio
     where: { id },
     include: {
       department: { select: { name: true, id: true } },
-      expenseOrder: { select: { status: true, centralStatus: true } },
+      expenseOrder: { select: { status: true, centralStatus: true, label: true } },
     },
   });
   if (!cash) return { ok: false, error: "Caisse introuvable." };
@@ -214,10 +217,11 @@ export async function confirmPettyCashReceipt(formData: FormData): Promise<Actio
   }
   // ON NE CONFIRME PAS AVOIR REÇU CE QUI N'EST PAS PARTI (§118.176) : tant que le centre n'a pas
   // autorisé la remise et que les Finances ne l'ont pas payée, il n'y a rien à recevoir. Une
-  // remise d'avant la règle (sans ordre) se confirme comme avant.
+  // remise d'avant la règle (sans ordre) se confirme comme avant. Une rallonge comptée, jamais :
+  // elle est dans la caisse depuis son accord (Direction, 06/12/2026).
   const refusAttente = refusConfirmationRemise(etatRemise({
     aUnOrdre: Boolean(cash.expenseOrderId), ordre: cash.expenseOrder, transactionId: cash.transactionId,
-  }));
+  }), estUneRallonge(cash.expenseOrder));
   if (cash.status !== "ALLOTTED") return { ok: false, error: "Cette réception est déjà confirmée." };
   if (refusAttente) return { ok: false, error: refusAttente };
 
@@ -506,7 +510,8 @@ export async function annulerRallongeCaisse(formData: FormData): Promise<ActionR
  *
  * Accorder exactement ce qui a été demandé serait le cas particulier, pas la règle : les RH
  * ajustent. Le montant retenu est donc celui qu'elles saisissent, et il s'AJOUTE au fonds du
- * mois — ouvrir une seconde caisse rendrait le solde indécidable.
+ * mois — ouvrir une seconde caisse rendrait le solde indécidable. Il y compte DÈS L'ACCORD
+ * (Direction, 06/12/2026) : le centre de paiement et les Finances suivent pour le dossier.
  */
 export async function decidePettyCashTopUp(formData: FormData): Promise<ActionResult> { return annulable("petty-cash-actions:decidePettyCashTopUp", "Décider d'une rallonge de caisse", async () => {
   const user = await requireUser();
@@ -551,12 +556,15 @@ export async function decidePettyCashTopUp(formData: FormData): Promise<ActionRe
   // Sans bon de remise, la rallonge accordée attend sa pièce AVANT le centre (`AWAITING_PROOF`) : les phrases le disent.
   let sansBon = false;
   if (decision === "APPROVED" && granted > 0) {
-    // ── LA RALLONGE PASSE PAR LE CENTRE DE PAIEMENT (§118.202) ─────────────────────────────
+    // ── LA RALLONGE PASSE PAR LE CENTRE DE PAIEMENT (§118.202), ET COMPTE DÈS SON ACCORD ────
     //
     // « La rallonge de caisse doit passer dans le centre de paiement » (la Direction, 04/10/2026).
-    // Accordée, elle devient une REMISE comme les autres : son ordre attend le centre, puis les
-    // Finances ; payée, elle compte dans le fond dès que le caissier confirme sa réception. Elle ne s'écrit plus
-    // au livre ici : c'est le règlement de l'ordre qui le fait, là où l'argent quitte la banque.
+    // Accordée, elle devient une REMISE avec son ordre : bon de remise, centre, puis Finances — le
+    // dossier suit. Mais « En caisse » monte du montant accordé DÈS MAINTENANT (Direction, 06/12/2026) :
+    // ni le paiement ni une confirmation de réception ne la retiennent hors du solde ; un refus du centre
+    // ou une annulation l'en font sortir (`statutPourLeFond`, remise-centre.ts). Elle se reconnaît à son
+    // ordre, rédigé « rallonge » (`estUneRallonge`). Elle ne s'écrit pas au livre ici : c'est le règlement
+    // de l'ordre qui le fait, là où l'argent quitte la banque.
     const holder = req.allotment.holderId ?? req.requestedById;
     const holderName = holder ? (await prisma.user.findUnique({ where: { id: holder }, select: { name: true } }))?.name ?? null : null;
     let ordre: { id: string; reference: string; centralStatus: string } | null = null;
@@ -588,14 +596,16 @@ export async function decidePettyCashTopUp(formData: FormData): Promise<ActionRe
     reference = ordre.reference;
     sansBon = ordre.centralStatus === "AWAITING_PROOF";
   }
-  const ouEnEst = sansBon ? "en attente du bon de remise (pas encore au centre de paiement)" : "envoyés au centre de paiement";
+  // CE QUE DEVIENT LE DOSSIER — l'argent, lui, est déjà dans la caisse (Direction, 06/12/2026).
+  const dossier = sansBon ? "attend son bon de remise avant de partir au centre de paiement" : "part au centre de paiement";
+  const montant = `${granted.toLocaleString("fr-FR")} DZD`;
 
   if (req.requestedById) {
     await notifyUser({
       userId: req.requestedById, type: "GENERIC",
       title: decision === "APPROVED" ? "Rallonge accordée" : "Rallonge refusée",
       body: decision === "APPROVED"
-        ? `${granted} DZD accordés, ${ouEnEst}${reference ? ` (${reference})` : ""} : autorisés puis payés par les Finances, ils compteront dans la caisse quand vous en confirmerez la réception${note ? ` — ${note}` : ""}`
+        ? `${montant} accordés${reference ? ` : ils comptent dès maintenant dans la caisse, sans confirmation de réception. Le dossier de paiement (${reference}) ${dossier}, puis aux Finances — pour la régularisation, sans retenir le solde` : ""}${note ? ` — ${note}` : ""}`
         : `Demande refusée${note ? ` — ${note}` : ""}`,
       link: lienRallongeCaisse(id),
     });
@@ -603,14 +613,14 @@ export async function decidePettyCashTopUp(formData: FormData): Promise<ActionRe
   await recordAudit({
     actorId: user.id, action: decision === "APPROVED" ? "VALIDATE" : "REFUSE", module: "Budgets",
     entityType: "BUDGET", entityId: req.allotment.departmentId,
-    summary: `Rallonge de caisse ${decision === "APPROVED" ? `accordée (${granted} DZD${reference ? `, ${sansBon ? "en attente du bon de remise" : "envoyée au centre de paiement"} : ${reference}` : ""})` : "refusée"} — ${req.allotment.department.name}`,
+    summary: `Rallonge de caisse ${decision === "APPROVED" ? `accordée (${granted} DZD${reference ? `, comptée dans la caisse dès l'accord ; dossier ${sansBon ? "en attente du bon de remise" : "envoyé au centre de paiement"} : ${reference}` : ""})` : "refusée"} — ${req.allotment.department.name}`,
   });
   revalidatePath(PATH);
   revalidatePath("/centre-de-paiement");
   if (reference && sansBon) {
-    return { ok: true, message: `Rallonge accordée (${reference}), mais PAS encore envoyée au centre de paiement : il manque le bon de remise. Joignez-le au dossier de paiement — elle partira alors seule au centre.` };
+    return { ok: true, message: `Rallonge accordée : ${montant} comptent dès maintenant dans la caisse. Son dossier de paiement (${reference}) n'est PAS encore envoyé au centre de paiement : il manque le bon de remise. Joignez-le au dossier de paiement — il partira alors seul au centre, puis aux Finances, sans retenir le solde.` };
   }
-  return { ok: true, message: reference ? `Rallonge accordée et envoyée au centre de paiement (${reference}) : autorisée, elle passera aux Finances ; payée, elle comptera dans la caisse dès que le caissier en confirme la réception.` : undefined };
+  return { ok: true, message: reference ? `Rallonge accordée : ${montant} comptent dès maintenant dans la caisse. Son dossier de paiement part au centre de paiement (${reference}), puis aux Finances — pour la régularisation, sans retenir le solde.` : undefined };
 }); }
 
 /**

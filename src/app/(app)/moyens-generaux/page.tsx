@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InfoBulle } from "@/components/ui/info-bulle";
 import { moisParDefaut, titreMois, totauxDuMois } from "@/lib/general-means/ecran";
+import { rallongeComptee } from "@/lib/general-means/remise-centre";
 import { assurerNaturesMoyensGeneraux, societeDuDepartement } from "@/lib/general-means/natures-store";
 import { ParNatureMois } from "./par-nature-mois";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -172,7 +173,9 @@ export default async function MoyensGenerauxPage(props: { searchParams: Promise<
   const nomDuMois = (ym: string) => titreMois(ym).split(" ")[0].toLowerCase();
   const nonClassees = view.expenses.filter((e) => e.parts.some((p) => p.nature === null)).length;
   const fund = view.cash?.fund ?? null;
-  const derniereRemise = view.cash?.remittances.find((r) => r.centre === "VERSEE") ?? view.cash?.remittances[0] ?? null;
+  // « REMIS LE » : la dernière somme entrée au fond — versée, ou une rallonge comptée dès son accord (Direction, 06/12/2026).
+  const derniereRemise = view.cash?.remittances.find((r) => r.centre === "VERSEE" || (r.rallonge && rallongeComptee(r.centre)))
+    ?? view.cash?.remittances[0] ?? null;
   const totalAnnee = view.consumed + view.otherConsumed;
 
   return (
@@ -241,7 +244,8 @@ export default async function MoyensGenerauxPage(props: { searchParams: Promise<
               La part de la caisse de l&apos;exercice en main — le même argent, pas un budget à côté. Elle est continue : chaque remise
               s&apos;ajoute au fond et garde sa date — une fois autorisée par le centre de paiement et payée par les Finances, quand la
               personne qui la détient confirme l&apos;avoir reçue. Chaque dépense en est
-              déduite, justificatif à l&apos;appui, jusqu&apos;à épuisement — moment où elle demande une rallonge.
+              déduite, justificatif à l&apos;appui, jusqu&apos;à épuisement — moment où elle demande une rallonge. Une rallonge accordée
+              compte aussitôt dans la caisse ; son dossier suit ensuite le centre de paiement et les Finances.
             </InfoBulle>
           </CardHeader>
           <CardContent className="p-4 pt-2">

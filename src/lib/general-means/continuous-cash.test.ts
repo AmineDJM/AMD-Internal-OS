@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  continuousCash, fundExcluding, canSpendFromFund, cashWarning, remittanceSpent, LOW_CASH_RATIO,
+  continuousCash, fundExcluding, fundHandle, canSpendFromFund, cashWarning, remittanceSpent, LOW_CASH_RATIO,
   type CashRemittance,
 } from "./continuous-cash";
 
@@ -12,6 +12,7 @@ const remise = (o: Partial<CashRemittance> & { amount: number }): CashRemittance
   status: o.status ?? "RECEIVED",
   expenses: o.expenses ?? [],
   amount: o.amount,
+  imputable: o.imputable,
 });
 
 const depense = (amount: number, id = `e${++seq}`) => ({ id, amount });
@@ -102,6 +103,22 @@ describe("décidé n'est pas détenu", () => {
     ];
     expect(continuousCash(rows).currentId).toBe("b");
     expect(continuousCash([...rows].reverse()).currentId).toBe("b");
+  });
+
+  it("UNE RALLONGE EN MAIN DONT L'ARGENT N'EST PAS VERSÉ compte dans le fond, mais la dépense va sur une autre remise en main (Direction, 06/12/2026)", () => {
+    const rows = [
+      remise({ id: "mensuelle", remittedAt: "2026-10-31T09:00:00Z", amount: 24_000, expenses: [depense(17_510)] }),
+      remise({ id: "rallonge", remittedAt: "2026-12-02T09:00:00Z", amount: 1_510, imputable: false }),
+    ];
+    const cash = continuousCash(rows);
+    expect([cash.remitted, cash.received, cash.remaining]).toEqual([25_510, 25_510, 8_000]);
+    // Refusée par le centre, la rallonge sortirait du fond avec ce qui y est imputé : la dépense va sur la mensuelle.
+    expect(cash.currentId).toBe("mensuelle");
+    expect(fundHandle(rows)?.id).toBe("mensuelle");
+    // Seule en main, elle reçoit la dépense : refuser la dépense laisserait un argent compté impossible à dépenser.
+    const seule = [remise({ id: "rallonge-seule", amount: 1_510, imputable: false }), remise({ id: "a-confirmer", amount: 5_000, status: "ALLOTTED" })];
+    expect(continuousCash(seule).currentId).toBe("rallonge-seule");
+    expect(fundHandle(seule)).toEqual(expect.objectContaining({ id: "rallonge-seule", status: "RECEIVED" }));
   });
 });
 

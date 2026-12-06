@@ -31,6 +31,24 @@
  * qu'elle attend, et elle ne se solde pas avec le fond : la solder ferait payer par les Finances une
  * remise déjà close, que personne ne pourrait plus recevoir.
  *
+ * ── LA RALLONGE COMPTE DÈS SON ACCORD (Direction, 06/12/2026) ───────────────────────────────
+ *
+ * « En caisse » monte du montant accordé dès que la rallonge est accordée. Le centre de paiement et les
+ * Finances suivent toujours, pour le dossier — bon de remise, autorisation, paiement —, mais ne retiennent
+ * plus le solde. LES REMISES MENSUELLES GARDENT LA RÈGLE DU 24/11 ci-dessus.
+ *
+ * Une rallonge accordée est donc DANS LE FOND, en main, quel que soit l'état de son argent (sans bon, au
+ * centre, à payer, versée), et sans confirmation de réception — elle ne se confirme pas (`refusConfirmationRemise`),
+ * une confirmation d'avant cette décision ne la compte pas une seconde fois, et le paiement des Finances n'y
+ * ajoute rien. Elle n'en sort que REFUSÉE par le
+ * centre ou ANNULÉE : sa somme quitte alors le solde, les dépenses déjà faites dessus restent comptées.
+ * Comptée, elle se solde avec le fond — elle y est (`attendHorsDuFond`). Tant que son argent n'est pas versé,
+ * une dépense va de préférence sur une autre remise en main (`remiseImputable`) : refusée, la rallonge
+ * emporterait ce qui y est imputé.
+ *
+ * Elle se reconnaît à son ORDRE, rédigé « Rallonge de caisse d'avance » (`estUneRallonge`, `remettre.ts`) :
+ * c'est ce qui est en base — une rallonge accordée avant cette décision compte à la lecture, sans migration.
+ *
  * ── L'HISTORIQUE RESTE LISIBLE ──────────────────────────────────────────────────────────────
  *
  * Une remise d'AVANT la règle n'a pas d'ordre : elle est versée, et se confirme comme avant. Une
@@ -75,7 +93,9 @@ export function etatRemise(r: RemiseBrute): EtatRemise {
   return "EN_ATTENTE";
 }
 
-export const ETAT_REMISE_LABEL: Record<EtatRemise, { label: string; tone: "warning" | "success" | "neutral" | "danger" }> = {
+type Libelle = { label: string; tone: "warning" | "success" | "neutral" | "danger" };
+
+export const ETAT_REMISE_LABEL: Record<EtatRemise, Libelle> = {
   SANS_BON: { label: "Attend son bon de remise", tone: "warning" },
   EN_ATTENTE: { label: "En attente du centre de paiement", tone: "warning" },
   A_VERSER: { label: "Autorisée — à payer par les Finances", tone: "warning" },
@@ -84,23 +104,84 @@ export const ETAT_REMISE_LABEL: Record<EtatRemise, { label: string; tone: "warni
   ANNULEE: { label: "Annulée", tone: "neutral" },
 };
 
-/** La remise attend-elle encore l'argent ? Elle n'est alors ni dans le fond, ni à solder. */
+/**
+ * La remise attend-elle encore l'argent ? Elle n'est alors ni dans le fond, ni à solder — pour une remise
+ * mensuelle : une rallonge comptée, elle, est dans le fond (`attendHorsDuFond`).
+ */
 export function remiseEnAttente(etat: EtatRemise): boolean {
   return etat === "SANS_BON" || etat === "EN_ATTENTE" || etat === "A_VERSER";
+}
+
+/**
+ * LA RALLONGE ACCORDÉE COMPTE-T-ELLE DANS LE FOND ? (Direction, 06/12/2026) — oui, quel que soit l'état de son
+ * argent, sauf refusée par le centre de paiement ou annulée.
+ */
+export function rallongeComptee(etat: EtatRemise): boolean {
+  return etat !== "REFUSEE" && etat !== "ANNULEE";
+}
+
+/**
+ * LA REMISE ATTEND-ELLE SON ARGENT EN DEHORS DU FOND ? — ni dans le fond, ni à solder, ni à confirmer. La remise
+ * mensuelle en circuit, jamais une rallonge : comptée depuis son accord, elle se solde avec le fond ; seul son
+ * dossier attend.
+ */
+export function attendHorsDuFond(etat: EtatRemise, rallonge: boolean): boolean {
+  return !rallonge && remiseEnAttente(etat);
+}
+
+/**
+ * UNE DÉPENSE PEUT-ELLE S'INSCRIRE SUR CETTE REMISE ? Pas, de préférence, sur une rallonge dont l'argent n'est pas
+ * encore versé : le centre peut encore la refuser, et elle sortirait du fond avec ce qui y est imputé. Le fond la
+ * compte en main ; la dépense va sur une autre remise en main quand il y en a une (`continuousCash`, `fundHandle`).
+ */
+export function remiseImputable(etat: EtatRemise, rallonge: boolean): boolean {
+  return !rallonge || etat === "VERSEE";
 }
 
 /** Payée par les Finances, pas encore confirmée par le caissier : hors du solde, en attente de son geste. */
 export const LIBELLE_A_CONFIRMER = "Versée — à confirmer par le caissier";
 
+/** Ce que le DOSSIER d'une rallonge comptée attend encore — l'argent, lui, est dans la caisse depuis l'accord. */
+const DOSSIER_RALLONGE: Partial<Record<EtatRemise, string>> = {
+  SANS_BON: "attend son bon de remise",
+  EN_ATTENTE: "en attente du centre de paiement",
+  A_VERSER: "autorisée, à payer par les Finances",
+};
+
 /**
  * LE LIBELLÉ D'UNE REMISE, argent ET réception confondus — une seule lecture pour le bandeau et
  * l'historique. Versée mais non confirmée, elle ne se dit pas « versée » tout court : la somme n'est
  * pas encore dans la caisse, et c'est le caissier qu'on attend.
+ *
+ * UNE RALLONGE COMPTÉE (Direction, 06/12/2026) se dit « Comptée », suivie de ce que son dossier attend encore :
+ * jamais « à confirmer », jamais « en attente » tout court — sa somme est dans la caisse.
  */
-export function libelleRemise(etat: EtatRemise, status: PettyCashStatus): { label: string; tone: "warning" | "success" | "neutral" | "danger" } {
+export function libelleRemise(etat: EtatRemise, status: PettyCashStatus, rallonge = false): Libelle {
+  if (rallonge && rallongeComptee(etat)) {
+    const dossier = DOSSIER_RALLONGE[etat];
+    if (status === "CLOSED") return dossier ? { label: `Soldée — ${dossier}`, tone: "neutral" } : PETTY_CASH_STATUS_LABEL.CLOSED;
+    return { label: dossier ? `Comptée — ${dossier}` : "Comptée — versée", tone: "success" };
+  }
   if (etat !== "VERSEE") return ETAT_REMISE_LABEL[etat];
   if (status === "ALLOTTED") return { label: LIBELLE_A_CONFIRMER, tone: "warning" };
   return PETTY_CASH_STATUS_LABEL[status];
+}
+
+/**
+ * LA PHRASE DU DOSSIER D'UNE RALLONGE COMPTÉE — ce qu'il attend encore, et de qui ; `null` quand il n'attend plus
+ * rien. Elle ne dit jamais que la somme est hors de la caisse : elle y est depuis l'accord (Direction, 06/12/2026).
+ */
+export function dossierDeLaRallonge(etat: EtatRemise): string | null {
+  switch (etat) {
+    case "SANS_BON":
+      return "Son dossier de paiement attend le bon de remise : sans lui, il n'est pas encore parti au centre de paiement.";
+    case "EN_ATTENTE":
+      return "Son dossier de paiement attend l'autorisation du centre de paiement, puis le paiement des Finances.";
+    case "A_VERSER":
+      return "Autorisée par le centre de paiement, elle attend son paiement par les Finances.";
+    default:
+      return null;
+  }
 }
 
 /**
@@ -111,8 +192,17 @@ export function libelleRemise(etat: EtatRemise, status: PettyCashStatus): { labe
  * « payé ») n'est plus en main : elle compte comme « à confirmer » — sa somme sort du solde, et les
  * dépenses déjà faites dessus restent comptées (l'argent dépensé est sorti du tiroir, quoi qu'il arrive
  * au paiement). L'ignorer tout à fait ferait disparaître ces dépenses avec elle.
+ *
+ * UNE RALLONGE (Direction, 06/12/2026) : en main dès son accord, quel que soit l'état de son argent, qu'elle ait
+ * été confirmée ou non — une seule fois. Refusée ou annulée, elle sort comme une remise qui attend : sa somme
+ * quitte le solde, les dépenses déjà faites dessus restent comptées.
  */
-export function statutPourLeFond(etat: EtatRemise, status: string, nbDepenses: number): string | null {
+export function statutPourLeFond(etat: EtatRemise, status: string, nbDepenses: number, rallonge = false): string | null {
+  if (rallonge) {
+    if (status === "CLOSED") return status;
+    if (rallongeComptee(etat)) return "RECEIVED";
+    return nbDepenses > 0 ? "ALLOTTED" : null;
+  }
   if (!remiseEnAttente(etat)) return status;
   if (status === "RECEIVED" || nbDepenses > 0) return "ALLOTTED";
   return null;
@@ -132,13 +222,19 @@ export function motifDuRefus(note: string | null): string | null {
   return note.slice(i + PREFIXE_REFUS_REMISE.length).trim() || null;
 }
 
+/** Une rallonge comptée ne se confirme pas : elle est dans la caisse depuis son accord (Direction, 06/12/2026). */
+export const REFUS_CONFIRMATION_RALLONGE =
+  "Cette rallonge compte dans la caisse depuis son accord : il n'y a pas de réception à confirmer — son dossier de paiement suit seul le centre de paiement et les Finances.";
+
 /**
  * POURQUOI LA DÉTENTRICE NE PEUT PAS ENCORE CONFIRMER — ou `null` quand elle le peut.
  *
  * Chaque refus nomme ce qu'on attend, et de qui : « impossible » ferait chercher une panne là où
- * il n'y a qu'une étape en cours.
+ * il n'y a qu'une étape en cours. Une rallonge comptée n'a rien à confirmer, à aucun moment : la confirmer
+ * ne la compterait pas une seconde fois, mais attesterait un geste qui n'a plus de sens.
  */
-export function refusConfirmationRemise(etat: EtatRemise): string | null {
+export function refusConfirmationRemise(etat: EtatRemise, rallonge = false): string | null {
+  if (rallonge && rallongeComptee(etat)) return REFUS_CONFIRMATION_RALLONGE;
   switch (etat) {
     case "VERSEE": return null;
     case "SANS_BON":
@@ -152,4 +248,54 @@ export function refusConfirmationRemise(etat: EtatRemise): string | null {
     case "ANNULEE":
       return "Cette remise a été annulée : il n'y a rien à recevoir.";
   }
+}
+
+/** L'écart toléré entre l'accord d'une rallonge et la naissance de sa remise — le même geste, quelques instants. */
+const FENETRE_ACCORD_MS = 10 * 60_000;
+const AVANCE_TOLEREE_MS = 5_000;
+
+/**
+ * LA REMISE QU'UN ACCORD DE RALLONGE A FAIT NAÎTRE — relue sans lien en base.
+ *
+ * La demande (`PettyCashTopUpRequest`) ne nomme pas la remise que son accord crée : son `allotmentId` est la caisse
+ * sur laquelle elle a été DEMANDÉE. Mais `decidePettyCashTopUp` écrit les deux dans le même geste — la décision
+ * (`decidedAt`, `decidedById`, `amountGranted`), puis aussitôt la remise : même montant, même auteur, née juste après,
+ * portant un ordre de rallonge. Chaque accord se rapproche donc de la PREMIÈRE remise de rallonge qui lui répond, et
+ * chaque remise ne répond qu'à un accord. Rien trouvé (rallonge d'avant le centre, remise hors des lignes lues) :
+ * l'accord reste sans remise, et l'écran s'en tient à la décision.
+ */
+export function apparierRallonges(
+  accords: readonly { id: string; decidedAt: Date | null; decidedById: string | null; amountGranted: number | null }[],
+  remises: readonly { id: string; createdAt: Date; createdById: string | null; amount: number; rallonge: boolean }[],
+): Map<string, string> {
+  const prises = new Set<string>();
+  const out = new Map<string, string>();
+  const tries = [...accords].filter((a) => a.decidedAt && a.amountGranted !== null && a.amountGranted > 0)
+    .sort((a, b) => a.decidedAt!.getTime() - b.decidedAt!.getTime());
+  const candidates = remises.filter((r) => r.rallonge).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  for (const a of tries) {
+    const t = a.decidedAt!.getTime();
+    const r = candidates.find((c) => !prises.has(c.id)
+      && c.amount === a.amountGranted
+      && (c.createdById ?? null) === (a.decidedById ?? null)
+      && c.createdAt.getTime() >= t - AVANCE_TOLEREE_MS
+      && c.createdAt.getTime() <= t + FENETRE_ACCORD_MS);
+    if (!r) continue;
+    prises.add(r.id);
+    out.set(a.id, r.id);
+  }
+  return out;
+}
+
+/**
+ * LE BADGE D'UNE RALLONGE ACCORDÉE (Direction, 06/12/2026) — il dit si sa somme compte dans la caisse. `remise` est
+ * l'état de l'argent de la remise que l'accord a fait naître (`apparierRallonges`) ; `null` quand elle n'est pas
+ * retrouvée : le badge s'en tient alors à l'accord, comme avant.
+ */
+export function libelleRallongeAccordee(montant: string, remise: EtatRemise | null): Libelle {
+  const accordee = `Accordée — ${montant}`;
+  if (remise === null) return { label: accordee, tone: "success" };
+  if (remise === "REFUSEE") return { label: `${accordee} · refusée par le centre de paiement`, tone: "danger" };
+  if (remise === "ANNULEE") return { label: `${accordee} · annulée`, tone: "neutral" };
+  return { label: `${accordee} · comptée dans la caisse`, tone: "success" };
 }

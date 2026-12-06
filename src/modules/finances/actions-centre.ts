@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser, notifyRoles, notifyModule } from "@/lib/notify";
 import { lienRemiseCaisse } from "@/lib/chemins/moyens-generaux";
+import { estUneRallonge } from "@/lib/general-means/remettre";
 import {
   sitsOnPaymentCentre, applyDecision, applyResubmission, canResubmitAuCentre as canResubmit, memeBeneficiaire,
   CENTRAL_DECISION_ISSUE, CENTRAL_DECISION_LABEL, CENTRAL_STATUS_LABEL, type CentralDecision, type CentralStatus,
@@ -48,6 +49,12 @@ const PATH = "/centre-de-paiement";
  * réception ne pourra donner. L'écran la montre « refusée par le centre », pas « soldée » : il le
  * lit sur l'ordre, qui le dit.
  *
+ * LA RALLONGE, comptée dans la caisse dès son accord (Direction, 06/12/2026), en sort au refus : sa somme quitte
+ * le solde. Des dépenses ont pu y être faites entre-temps — l'argent dépensé, lui, est sorti du tiroir : une
+ * remise qui en porte reste OUVERTE (le motif s'écrit quand même), sa somme hors du solde, ses dépenses comptées
+ * (`statutPourLeFond`), et elle se soldera avec le fond. Close, elle emporterait ses dépenses et le solde
+ * remonterait d'autant.
+ *
  * La paie refusée n'a rien à écrire : son état se lit sur l'ordre, et ses salaires redeviennent
  * « à envoyer » d'eux-mêmes (`virementCouvre`). Les RH qui l'ont envoyée sont prévenues comme tout
  * demandeur.
@@ -56,20 +63,29 @@ async function suitesDuRefus(orderId: string, motif: string): Promise<void> {
   try {
     const remise = await prisma.pettyCashAllotment.findUnique({
       where: { expenseOrderId: orderId },
-      select: { id: true, status: true, note: true, holderId: true, createdById: true, amount: true, department: { select: { name: true } } },
+      select: {
+        id: true, status: true, note: true, holderId: true, createdById: true, amount: true, department: { select: { name: true } },
+        expenseOrder: { select: { label: true } }, _count: { select: { expenses: true } },
+      },
     });
     if (!remise || remise.status !== "ALLOTTED") return;
     // Cette phrase est relue par l'écran pour afficher le motif (`motifDuRefus`, general-means/remise-centre.ts).
     const raison = `Refusée par le centre de paiement : ${motif}`;
+    // DES DÉPENSES Y SONT IMPUTÉES (une rallonge comptée dès son accord) : elle reste ouverte, sans quoi elles sortiraient du fond.
+    const garderOuverte = remise._count.expenses > 0;
     // porte d'écriture : appelé par `decidePayment` seul, après la porte de l'ordre — la remise de CET ordre.
     await prisma.pettyCashAllotment.updateMany({
       where: { id: remise.id, status: "ALLOTTED" },
-      data: { status: "CLOSED", note: remise.note ? `${remise.note} — ${raison}` : raison },
+      data: { ...(garderOuverte ? {} : { status: "CLOSED" as const }), note: remise.note ? `${remise.note} — ${raison}` : raison },
     });
+    const rallonge = estUneRallonge(remise.expenseOrder);
     if (remise.holderId && remise.holderId !== remise.createdById) {
+      const montant = `${Number(remise.amount).toLocaleString("fr-FR")} DZD`;
       await notifyUser({
-        userId: remise.holderId, type: "GENERIC", title: "Remise de caisse refusée",
-        body: `${Number(remise.amount).toLocaleString("fr-FR")} DZD annoncés pour la caisse ${remise.department.name} : refusés par le centre de paiement — ${motif.slice(0, 200)}`,
+        userId: remise.holderId, type: "GENERIC", title: rallonge ? "Rallonge de caisse refusée" : "Remise de caisse refusée",
+        body: rallonge
+          ? `${montant} de rallonge, comptés dans la caisse ${remise.department.name} depuis leur accord, en sortent : refusés par le centre de paiement — ${motif.slice(0, 200)}`
+          : `${montant} annoncés pour la caisse ${remise.department.name} : refusés par le centre de paiement — ${motif.slice(0, 200)}`,
         link: lienRemiseCaisse(remise.id),
       });
     }

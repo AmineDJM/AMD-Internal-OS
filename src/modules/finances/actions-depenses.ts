@@ -127,10 +127,13 @@ export async function settleExpenseOrder(formData: FormData): Promise<ActionResu
     revalidatePath("/finances");
     revalidatePath("/finances/paiements-a-faire");
     revalidatePath("/moyens-generaux");
+    // LA RALLONGE compte dans la caisse depuis son accord (Direction, 06/12/2026) : son paiement régularise le dossier.
     return {
       ok: true,
       message: versementRemise.dejaVersee ? undefined
-        : `Payé : ${versementRemise.montant.toLocaleString("fr-FR")} DZD pour la caisse d'avance ${versementRemise.departement} — ils y compteront quand le caissier en aura confirmé la réception.`,
+        : versementRemise.rallonge
+          ? `Payé : ${versementRemise.montant.toLocaleString("fr-FR")} DZD de rallonge pour la caisse d'avance ${versementRemise.departement} — ils y comptaient déjà depuis l'accord : rien à confirmer, le dossier est réglé.`
+          : `Payé : ${versementRemise.montant.toLocaleString("fr-FR")} DZD pour la caisse d'avance ${versementRemise.departement} — ils y compteront quand le caissier en aura confirmé la réception.`,
     };
   }
 

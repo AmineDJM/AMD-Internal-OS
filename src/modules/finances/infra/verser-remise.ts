@@ -6,6 +6,7 @@ import { blockedReason, canDisburse, type CentralStatus } from "../domaine/autho
 import { notifyUser } from "@/lib/notify";
 import { recordAudit } from "@/lib/audit";
 import { lienRemiseCaisse } from "@/lib/chemins/moyens-generaux";
+import { estUneRallonge } from "@/lib/general-means/remettre";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -26,6 +27,10 @@ import { lienRemiseCaisse } from "@/lib/chemins/moyens-generaux";
  * Une remise de nouveau payée après un « non payé » (l'annulation du paiement par les Finances) se
  * reconfirme : l'argent reçu la première fois n'est plus celui qui vient de partir.
  *
+ * LA RALLONGE (Direction, 06/12/2026) compte dans la caisse depuis son accord : son paiement ne fait que
+ * régulariser le dossier. Elle n'est ni remise « à confirmer », ni annoncée au caissier comme une somme à
+ * confirmer — il apprend seulement que son dossier est réglé, et le solde ne bouge pas.
+ *
  * UN SEUL ÉCRIVAIN DU VERSEMENT D'UNE REMISE (§118.5). L'écriture est conditionnelle sur ce qui a été
  * lu (statut, autorisation, montant, bénéficiaire) : deux appels simultanés ne versent qu'une fois,
  * et un ordre annulé ou révisé entre-temps ne verse rien.
@@ -33,7 +38,8 @@ import { lienRemiseCaisse } from "@/lib/chemins/moyens-generaux";
  */
 
 export type VersementRemise =
-  | { ok: true; dejaVersee: boolean; montant: number; departement: string }
+  /** `rallonge` : la remise d'une rallonge — déjà comptée dans la caisse, rien n'y est à confirmer. */
+  | { ok: true; dejaVersee: boolean; montant: number; departement: string; rallonge: boolean }
   | { ok: false; error: string };
 
 /**
@@ -59,7 +65,8 @@ export async function verserLaRemise(args: {
     select: { id: true, reference: true, label: true, amount: true, beneficiary: true, category: true, status: true, centralStatus: true, companyId: true },
   });
   if (!order) return { ok: false, error: "Ordre introuvable." };
-  if (order.status === "PAID") return { ok: true, dejaVersee: true, montant, departement };
+  const rallonge = estUneRallonge(order);
+  if (order.status === "PAID") return { ok: true, dejaVersee: true, montant, departement, rallonge };
   if (order.status !== "PENDING") return { ok: false, error: "Cet ordre a été annulé." };
   if (!canDisburse(order.centralStatus as CentralStatus)) {
     return { ok: false, error: blockedReason(order.centralStatus as CentralStatus) ?? "Ce paiement n'est pas autorisé." };
@@ -87,30 +94,41 @@ export async function verserLaRemise(args: {
     await tx.expenseOrder.update({ where: { id: order.id }, data: { transactionId: ecriture.id } });
     await tx.pettyCashAllotment.update({ where: { id: remise.id }, data: { transactionId: ecriture.id } });
     // PAYÉE ≠ REÇUE : la remise reste à confirmer par le caissier. Seule une remise confirmée puis
-    // « non payée » (paiement défait) repasse à confirmer — la première payée l'est déjà.
-    await tx.pettyCashAllotment.updateMany({
-      where: { id: remise.id, status: "RECEIVED" },
-      data: { status: "ALLOTTED", receivedAt: null },
-    });
+    // « non payée » (paiement défait) repasse à confirmer — la première payée l'est déjà. Une rallonge
+    // n'a rien à confirmer : elle est comptée depuis son accord, son état ne bouge pas.
+    if (!rallonge) {
+      await tx.pettyCashAllotment.updateMany({
+        where: { id: remise.id, status: "RECEIVED" },
+        data: { status: "ALLOTTED", receivedAt: null },
+      });
+    }
     return true;
   });
   if (!verse) {
     const relu = await prisma.expenseOrder.findUnique({ where: { id: order.id }, select: { status: true } });
-    if (relu?.status === "PAID") return { ok: true, dejaVersee: true, montant, departement };
+    if (relu?.status === "PAID") return { ok: true, dejaVersee: true, montant, departement, rallonge };
     return { ok: false, error: "Cet ordre a changé pendant le versement (annulé, révisé, ou son autorisation a bougé) : rien n'a été versé." };
   }
 
   await solderLeDossierCompagnon(order.id, order.reference, args.acteurId);
   if (remise.holderId) {
-    await notifyUser({
-      userId: remise.holderId, type: "VALIDATION_REQUIRED", title: "Caisse d'avance payée — confirmez la réception",
-      body: `${montant.toLocaleString("fr-FR")} DZD payés par les Finances pour la caisse ${departement} : confirmez les avoir reçus, ils compteront alors dans la caisse.`,
-      link: lienRemiseCaisse(remise.id),
-    });
+    await notifyUser(rallonge
+      ? {
+          userId: remise.holderId, type: "GENERIC", title: "Rallonge de caisse payée par les Finances",
+          body: `${montant.toLocaleString("fr-FR")} DZD de rallonge payés par les Finances pour la caisse ${departement} : ils y comptaient déjà depuis l'accord — rien à confirmer, le dossier est réglé.`,
+          link: lienRemiseCaisse(remise.id),
+        }
+      : {
+          userId: remise.holderId, type: "VALIDATION_REQUIRED", title: "Caisse d'avance payée — confirmez la réception",
+          body: `${montant.toLocaleString("fr-FR")} DZD payés par les Finances pour la caisse ${departement} : confirmez les avoir reçus, ils compteront alors dans la caisse.`,
+          link: lienRemiseCaisse(remise.id),
+        });
   }
   await recordAudit({
     actorId: args.acteurId, action: "UPDATE", module: "Budgets", entityType: "BUDGET", entityId: remise.departmentId,
-    summary: `Caisse d'avance — remise de ${montant} DZD payée par les Finances (${order.reference}), à confirmer par le caissier`,
+    summary: rallonge
+      ? `Caisse d'avance — rallonge de ${montant} DZD payée par les Finances (${order.reference}), déjà comptée dans la caisse depuis son accord`
+      : `Caisse d'avance — remise de ${montant} DZD payée par les Finances (${order.reference}), à confirmer par le caissier`,
   });
-  return { ok: true, dejaVersee: false, montant, departement };
+  return { ok: true, dejaVersee: false, montant, departement, rallonge };
 }
