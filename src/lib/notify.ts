@@ -104,7 +104,10 @@ const nouvelIdNotification = (): string => `c${globalThis.crypto.randomUUID().re
 export async function notifyRoles(
   roles: import("@prisma/client").UserRole[],
   input: Omit<NotifyInput, "userId">,
-) {
+): Promise<string[]> {
+  // REND LES PERSONNES PRÉVENUES (recette 06/12/2026) : l'appelant qui prévient ENSUITE des personnes
+  // nommées (les référents d'une gamme) saute celles que leur rôle vient de prévenir — sans quoi la
+  // Direction Marketing recevait chaque alerte d'étape deux fois.
   try {
     // UN NOM DE RÔLE INVENTÉ NE DOIT PAS FAIRE TAIRE TOUT L'ENVOI. Prisma refuse la requête
     // entière dès qu'une valeur n'appartient pas à l'énumération ; l'erreur atterrit dans le
@@ -114,14 +117,14 @@ export async function notifyRoles(
     if (connus.length !== roles.length) {
       console.error("[notify] rôle(s) inconnu(s) ignoré(s) :", roles.filter((r) => !(r in UserRoleValues)));
     }
-    if (connus.length === 0) return;
+    if (connus.length === 0) return [];
     const lus = await prisma.user.findMany({
       where: { ...anyRoleFilter(connus), isActive: true },
       select: { id: true },
     });
     // Un RÔLE n'est pas un accès : la console a pu fermer le module à l'un d'eux (`admettreDestinataires`).
     const users = (await admettreDestinataires(lus.map((u) => u.id), input.link, "collectif", "notifyRoles")).map((id) => ({ id }));
-    if (users.length === 0) return;
+    if (users.length === 0) return [];
     // UN DESTINATAIRE DISPARU NE DOIT PAS FAIRE TAIRE TOUT L'ENVOI — même règle que le rôle
     // inventé ci-dessus, par l'autre porte : les comptes sont LUS puis écrits, et l'un d'eux peut
     // s'effacer entre les deux. Sans le rejeu, la clé étrangère fait rejeter le lot ENTIER et
@@ -133,8 +136,10 @@ export async function notifyRoles(
       await rejouerNotifications(lignes, err);
     }
     await Promise.all(users.map((u) => sendPushToUser(u.id, { title: input.title, body: input.body, url: input.link ?? "/" })));
+    return users.map((u) => u.id);
   } catch (err) {
     console.error("[notify] failed (roles)", err);
+    return [];
   }
 }
 

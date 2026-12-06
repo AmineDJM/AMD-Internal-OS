@@ -132,8 +132,10 @@ export function aPrevenirPourLaGamme(args: {
   referents: readonly ReferentMarketing[];
   /** Le demandeur, qu'on ne prévient jamais de sa propre demande. */
   demandeurId?: string | null;
+  /** Les personnes que leur RÔLE vient de prévenir de la même étape : une alerte, pas deux (recette 06/12/2026). */
+  dejaPrevenus?: Iterable<string>;
 }): string[] {
-  const vus = new Set<string>();
+  const vus = new Set<string>(args.dejaPrevenus ?? []);
   const out: string[] = [];
   for (const r of args.referents) {
     const id = (r.userId ?? "").trim();

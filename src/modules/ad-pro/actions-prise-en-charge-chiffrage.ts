@@ -21,6 +21,7 @@ import { ecrirePrixDuPoste, lignesDesPostes, solliciterChiffrage } from "./infra
 import { lancerLesAchats } from "./infra/prise-en-charge/bc-pec";
 import { pilotePriseEnCharge, tientLesMontantsDe } from "./infra/requetes/achats-pec";
 import { demandePrevalidee } from "./infra/prise-en-charge/engagement";
+import { signalerPorteDgSiBesoin } from "./infra/porte-dg";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -235,6 +236,9 @@ export async function validerProfessionnelsPec(formData: FormData): Promise<Acti
       noms.push(await nameOf(p));
     }
     if (noms.length) await audit(user, d.scope, d.requestId, "UPDATE", `Montants validés par la Direction Marketing : ${noms.join(", ")}.`);
+    // DES MONTANTS VALIDÉS AU-DESSUS DU SEUIL PRÉVIENNENT LE DG tout de suite (recette 06/12/2026), comme un poste
+    // accordé ailleurs (`signalerPorteDgSiBesoin` ne signale qu'une fois chaque nouveau total) — « Valider seulement » compris.
+    if (noms.length) await signalerPorteDgSiBesoin(SPEC[d.scope].module, d.requestId);
     let message = noms.length ? `${noms.length} professionnel${noms.length > 1 ? "s" : ""} validé${noms.length > 1 ? "s" : ""} (${noms.join(", ")}).` : "";
     let bcId: string | null = null;
     if (lancer) {

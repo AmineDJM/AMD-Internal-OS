@@ -9,9 +9,11 @@ vi.mock("@/lib/session", () => ({ requireUser: async () => ACTOR, requireUserAuN
  * LES SEUILS SONT DES RÉGLAGES GLOBAUX (§118.132) : le banc les injecte. Le seuil des BC est BAS (tout BC de la prise en
  * charge passe au centre Ad & Pro) ; celui de la porte du DG sur le total est HAUT (le banc mesure le circuit d'achat).
  */
+// Le seuil du DG est HAUT par défaut ; le pas « 2 bis » l'abaisse le temps de vérifier que le DG est PRÉVENU (recette 06/12/2026).
+const reglages = vi.hoisted(() => ({ seuilDg: 900_000_000 }));
 vi.mock("@/lib/settings", async (importOriginal) => {
   const vrai = await importOriginal<typeof import("@/lib/settings")>();
-  return { ...vrai, getAppSettings: async () => ({ ...(await vrai.getAppSettings()), bcValidationThreshold: 1_000, adProDgThreshold: 900_000_000 }) };
+  return { ...vrai, getAppSettings: async () => ({ ...(await vrai.getAppSettings()), bcValidationThreshold: 1_000, adProDgThreshold: reglages.seuilDg }) };
 });
 /**
  * LA SIGNATURE EN LIGNE : le contrôle renforcé (mot de passe + code du téléphone) et le sceau du PDF sont éprouvés par
@@ -49,7 +51,7 @@ import { acheterLignePec, demanderPaiementBcPec, signerBcPec } from "../actions-
 import { deciderVisaCentreAdPro } from "../actions-centre";
 import { lignesBureauPecAchat, lignesBureauPecChiffrage, pageChiffrage, vueAchatsPec } from "./requetes/achats-pec";
 import { refusAchatHorsBcPec } from "./prise-en-charge/achats";
-import { totalDeLaDemande } from "./porte-dg";
+import { totalDeLaDemande, totauxEnAttenteDuDg } from "./porte-dg";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -199,6 +201,24 @@ suite("Prise en charge — circuit d'achat par BC numérotés (base réelle)", (
     expect(vue.aValider).toMatchObject({ total: 186_000 });
     expect(vue.aValider.ids.sort()).toEqual([P.a, P.b].sort());
     expect(vue.professionnels.find((p) => p.id === P.a)?.etat.libelle).toBe("Chiffré — à valider");
+  });
+
+  it("2 bis. au-dessus du seuil, « Valider et lancer les achats » valide, refuse le BC… et PRÉVIENT le DG (recette 06/12/2026)", async () => {
+    // Le défaut vu en production : la prise en charge restait bloquée EN SILENCE — ni alerte au DG, ni ligne au centre
+    // Ad & Pro, ni carte dans son Mon espace (`totauxEnAttenteDuDg` ne lit que les totaux SIGNALÉS).
+    reglages.seuilDg = 100_000;
+    try {
+      await comme("dm");
+      const r = await validerProfessionnelsPec(fd({ scope: "NATIONAL", requestId: pecId, lancer: "oui", budgetCategoryId: catId }));
+      expect(r.ok, msg(r)).toBe(true);
+      expect(r.message).toMatch(/Les achats ne sont pas lancés/);
+      expect(await prisma.carePecBc.count({ where: { congressNationalId: pecId } }), "aucun BC sans le DG").toBe(0);
+      const porte = await prisma.adProPorteDg.findUniqueOrThrow({ where: { entityType_entityId: { entityType: "CONGRESS_NATIONAL", entityId: pecId } } });
+      expect(Number(porte.signaleMontant), "le total est signalé au DG").toBe(186_000);
+      expect((await totauxEnAttenteDuDg()).some((t) => t.entityId === pecId), "la demande entre dans la file du DG").toBe(true);
+    } finally {
+      reglages.seuilDg = 900_000_000;
+    }
   });
 
   it("3. la DM « Valider et lancer les achats » : BC n°1 (vrai bon de commande), retenu jusqu'à sa signature", async () => {

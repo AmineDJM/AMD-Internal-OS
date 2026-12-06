@@ -15,7 +15,7 @@ import { montantLisible } from "../../domaine/prise-en-charge/fiches";
 import { type Scope, SPEC, CELL_FICHE_SELECT, loadRequest, parentWhere, versCellRow } from "./actions-commun";
 import { lignesDesPostes } from "./achats";
 import { refusEngagementPriseEnCharge } from "./engagement";
-import { refusSiPorteDgFermee } from "../porte-dg";
+import { refusSiPorteDgFermee, signalerPorteDgSiBesoin } from "../porte-dg";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -85,7 +85,12 @@ export async function lancerLesAchats(
     const refus = await refusEngagementPriseEnCharge(scope, requestId, postes.map((p) => p.cellId));
     if (refus) return { ok: false, error: refus };
     const refusDg = await refusSiPorteDgFermee(SPEC[scope].module, requestId);
-    if (refusDg) return { ok: false, error: refusDg };
+    if (refusDg) {
+      // LE DG EST PRÉVENU (recette 06/12/2026) : sans ce signal, la prise en charge n'entrait ni dans le centre
+      // Ad & Pro ni dans le Mon espace du DG (`totauxEnAttenteDuDg` ne lit que les totaux signalés) — bloquée en silence.
+      await signalerPorteDgSiBesoin(SPEC[scope].module, requestId);
+      return { ok: false, error: refusDg };
+    }
     const societe = req.companyId ?? (req.requesterId ? await moneyEntityOf(req.requesterId) : null);
     if (!societe) return { ok: false, error: "La demande n'est rattachée à aucune société : corrigez-la (l'entité qui paie) avant de lancer les achats." };
     if (opts.budgetCategoryId && (await prisma.budgetCategoryLine.count({ where: { id: opts.budgetCategoryId } })) === 0) {

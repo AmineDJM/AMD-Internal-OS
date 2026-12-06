@@ -58,16 +58,21 @@ export async function prevenirEtapeAtteinte(
   // National Sales ne peuvent ni ouvrir ni trancher ce dossier — l'alerte leur était un bruit.
   const superviseur = roles.includes(ROLE_LIE_A_LA_GAMME as UserRole) ? await superviseurDeLaGamme(entityType, entityId).catch(sansBloquer("engine.superviseurDeLaGamme", null)) : null;
   const aPrevenir = rolesAPrevenir(roles, superviseur);
-  if (aPrevenir.length) await notifyRoles(aPrevenir, { type, ...msg });
+  // CEUX QUE L'ÉTAPE A DÉJÀ PRÉVENUS — par leur rôle ou nommément — ne le sont pas une seconde fois comme
+  // référents de la gamme (recette 06/12/2026 : la Direction Marketing recevait chaque alerte en double).
+  const dejaPrevenus = new Set<string>(aPrevenir.length ? await notifyRoles(aPrevenir, { type, ...msg }) : []);
   const tenant = superviseurQuiTientLEtape(roles, superviseur);
-  if (tenant) await notifyUser({ userId: tenant.id, type, ...msg }).catch((err) => console.error("[workflow] notification du National Sales de la gamme impossible", err));
+  if (tenant) {
+    await notifyUser({ userId: tenant.id, type, ...msg }).catch((err) => console.error("[workflow] notification du National Sales de la gamme impossible", err));
+    dejaPrevenus.add(tenant.id);
+  }
   // LES RÉFÉRENTS DE LA GAMME s'AJOUTENT au rôle — et seulement là où l'étape NOMME ce rôle.
   // La décision est pure (`laGammeEstConcernee`) : l'écrire ici en lisant le slug ferait une
   // seconde vérité, fausse au premier circuit remanié (§118.5, §118.73).
   if (!laGammeEstConcernee(roles)) return;
   try {
     const referents = await referentsDeLaDemande(entityType, entityId);
-    for (const userId of aPrevenirPourLaGamme({ referents, demandeurId: requesterId })) {
+    for (const userId of aPrevenirPourLaGamme({ referents, demandeurId: requesterId, dejaPrevenus })) {
       await notifyUser({ userId, type, ...msg });
     }
   } catch (err) {

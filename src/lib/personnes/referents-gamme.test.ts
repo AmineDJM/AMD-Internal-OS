@@ -40,6 +40,13 @@ describe("les référents Direction Marketing d'une gamme", () => {
       .toEqual(["karim"]);
   });
 
+  it("une personne que son RÔLE vient de prévenir ne l'est pas une seconde fois (recette 06/12/2026)", () => {
+    // La Direction Marketing porte le rôle de l'étape ET est référente de la gamme : elle recevait
+    // chaque alerte deux fois (« Prévalidation (Direction Marketing) » ×2, « nouvelle demande » ×2).
+    expect(aPrevenirPourLaGamme({ referents: [AVEC("assia"), AVEC("karim")], dejaPrevenus: ["assia"] })).toEqual(["karim"]);
+    expect(aPrevenirPourLaGamme({ referents: [AVEC("assia")], dejaPrevenus: new Set(["assia"]) })).toEqual([]);
+  });
+
   it("un doublon ne prévient pas deux fois", () => {
     // La base l'interdit (contrainte d'unicité) ; le module ne s'y fie pas — une lecture qui
     // joindrait deux tables pourrait rendre la même personne deux fois.
