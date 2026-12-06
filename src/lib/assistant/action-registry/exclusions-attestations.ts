@@ -179,6 +179,9 @@ export function classerExclusionsAttestations(): void {
   X("LA DISCUSSION LUE (Direction, 06/12/2026) — la bulle de discussion d'une demande marque le fil comme lu à son ouverture pour éteindre son point rouge : une marque d'AFFICHAGE propre à la personne qui regarde, pas un geste métier ; Adam n'ouvre pas de bulle.", [
     "ad-pro-discussion-actions:marquerDiscussionLue",
   ]);
+  X("ROUVRIR UNE DEMANDE VALIDÉE ET CLÔTURÉE (Direction, 06/12/2026) — la Direction Marketing (le Super Admin toujours, jamais l'auteur) rouvre une demande « autre » terminée, une prise en charge réalisée ou un contrat de consulting arrivé à terme, motif obligatoire — est un geste d'écran neuf, et Adam est en pause de développement : aucun geste neuf ne lui est ouvert. Il se décide sur la fiche de la demande, devant ce qui a été clôturé et pourquoi.", [
+    "ad-pro-other-actions:rouvrirAutreDemande", "care-actions:rouvrirPriseEnCharge", "consulting-actions:rouvrirContratConsulting",
+  ]);
   X("sélecteur de la carte « Médecins concernés » d'une demande Ad & Pro (recherche dans l'annuaire : nom, spécialité, établissement) — une lecture de liste de choix, pas un geste métier (précédent : careDirectoryOptions) ; côté Chief, la résolution d'un praticien se fait par NOM dans les opérations d'annuaire", [
     "ad-pro-medecins-actions:chercherMedecinsAnnuaire",
   ]);

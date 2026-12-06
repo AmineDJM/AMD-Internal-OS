@@ -367,6 +367,7 @@ const DETTE_HERITEE: Record<string, string[]> = {
     "src/modules/ad-pro/infra/requetes/demandes.ts → src/lib/company",
     // Les notifications, la réservation des fiches (logistique), le secrétariat, le texte non fiable remis au modèle.
     "src/modules/ad-pro/actions-autres.ts → src/lib/notify", // la réouverture d'une demande terminée prévient son demandeur (06/12/2026)
+    "src/modules/ad-pro/domaine/edition.ts → src/lib/pays", // le pays d'une demande se choisit dans la liste commune des pays (Direction, 06/12/2026)
     "src/modules/ad-pro/actions-centre.ts → src/lib/notify",
     "src/modules/ad-pro/actions-congres.ts → src/lib/notify",
     "src/modules/ad-pro/actions-edition.ts → src/lib/notify",
@@ -538,7 +539,6 @@ const DETTE_HERITEE: Record<string, string[]> = {
     // vers le dossier d'origine, les lecteurs désignés et les fichiers émis de Legal, les sociétés de la personne, et la
     // règle unique des doublons de factures (`factures/recensement`). Cibles : celles des blocs ci-dessus.
     "src/modules/finances/actions-comptabilite.ts → src/lib/attach-files",
-    "src/modules/finances/actions-comptabilite.ts → src/lib/entity-href",
     "src/modules/finances/actions-comptabilite.ts → src/lib/lecteurs/legal",
     "src/modules/finances/actions-comptabilite.ts → src/lib/notify",
     "src/modules/finances/actions-comptabilite.ts → src/lib/queries/porte-ecriture",
