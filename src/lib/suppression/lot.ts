@@ -427,6 +427,11 @@ export interface InstantaneLot {
   /** Les liens de la tête vers une branche, rétablis APRÈS les branches (absent d'un lot ancien : aucun). */
   liensTete?: Inventaire["liensTete"];
   resume: string[];
+  /**
+   * CE QUE LE GESTE A DIT DE LUI-MÊME — « Purge de recette (Agir comme) — passé outre : la pièce … a été signée par les
+   * Finances » (`coeur.ts`, `OptionsSuppression`). La corbeille le montre ; absent : une suppression ordinaire.
+   */
+  motif?: string;
 }
 
 /**

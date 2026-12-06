@@ -36,6 +36,8 @@ export default async function CorbeillePage() {
     // corbeille montrerait « Sponsoring SP-2026-014 » sans dire que sa déclaration d'information
     // médicale et ses postes sont dans la même entrée.
     emportes: lotResume(r.lot),
+    // CE QUE LE GESTE A DIT DE LUI-MÊME — une purge de recette nomme les faits qu'elle a passés outre (BC signé…).
+    motif: lotMotif(r.lot),
   }));
 
   return (
@@ -61,4 +63,10 @@ function lotResume(lot: unknown): string[] {
   if (!lot || typeof lot !== "object") return [];
   const resume = (lot as { resume?: unknown }).resume;
   return Array.isArray(resume) ? resume.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** Le motif d'un lot (`InstantaneLot.motif`) — absent d'une suppression ordinaire. */
+function lotMotif(lot: unknown): string | null {
+  const motif = lot && typeof lot === "object" ? (lot as { motif?: unknown }).motif : null;
+  return typeof motif === "string" && motif ? motif : null;
 }

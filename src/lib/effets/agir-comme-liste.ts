@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prismaBrut } from "@/lib/prisma";
-import { gestesADefaire, type GesteLu } from "./recette-a-defaire";
+import { gestesADefaire, naissanceDeRecette, type CreationLue, type GesteLu, type NaissanceDeRecette } from "./recette-a-defaire";
 
 /**
  * LES GESTES FAITS EN « AGIR COMME » (Direction, 16/11/2026) — ce que le Super Admin a fait dans la peau d'une personne, du
@@ -99,4 +99,40 @@ export async function auteursDeRecette(): Promise<{ auteurs: AuteurDeRecette[]; 
     auteurs: retenus.map((l) => ({ id: l.c.id, nom: l.c.name, restants: l.restants })),
     ensemble: retenus.length > 1 ? ensemble(retenus.map((l) => l.j)).length : retenus[0]?.restants ?? 0,
   };
+}
+
+/**
+ * LES FICHES NÉES DE LA RECETTE (purge de recette, 06/12/2026) — parmi les fiches de ces modèles (de ces identifiants,
+ * s'ils sont donnés), celles dont la première création au journal est un geste « Agir comme » (`naissanceDeRecette`),
+ * rendues par `Modele:id` avec ce geste. Une création, au journal, c'est un effet `ECRITURE` / `CREATE` qui nomme le
+ * modèle et l'identifiant de la ligne. Deux lectures, jamais une par geste : les créations faites en « Agir comme », puis
+ * TOUTES les créations de ces seules fiches (une fiche née d'un geste ordinaire en sort). Les annulations ne comptent pas :
+ * une fiche qu'une annulation a fait revenir n'est pas née de cette annulation.
+ */
+export async function naissancesDeRecette(modeles: readonly string[], ids?: readonly string[]): Promise<Map<string, NaissanceDeRecette>> {
+  const creation = { type: "ECRITURE", operation: "CREATE", modele: { in: [...modeles] } } satisfies Prisma.AssistantEffetWhereInput;
+  const enAgirComme = await prismaBrut.assistantEffet.findMany({
+    where: {
+      ...creation, enregistrementId: ids ? { in: [...ids] } : { not: null },
+      geste: { parVueExacteId: { not: null }, origine: { not: "annulation" } },
+    },
+    select: { enregistrementId: true }, distinct: ["enregistrementId"],
+  });
+  const fiches = enAgirComme.map((e) => e.enregistrementId).filter((id): id is string => Boolean(id));
+  if (!fiches.length) return new Map();
+  const creations = await prismaBrut.assistantEffet.findMany({
+    where: { ...creation, enregistrementId: { in: fiches }, geste: { origine: { not: "annulation" } } },
+    select: { modele: true, enregistrementId: true, geste: { select: { id: true, creeLe: true, principalId: true, parVueExacteId: true } } },
+  });
+  const parFiche = new Map<string, CreationLue[]>();
+  for (const e of creations) {
+    const cle = `${e.modele}:${e.enregistrementId}`;
+    parFiche.set(cle, [...(parFiche.get(cle) ?? []), { gesteId: e.geste.id, creeLe: e.geste.creeLe, principalId: e.geste.principalId, parVueExacteId: e.geste.parVueExacteId }]);
+  }
+  const nees = new Map<string, NaissanceDeRecette>();
+  for (const [cle, liste] of parFiche) {
+    const n = naissanceDeRecette(liste);
+    if (n) nees.set(cle, n);
+  }
+  return nees;
 }

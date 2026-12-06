@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/session";
+import { getUtilisateurReel, requireUser } from "@/lib/session";
 import { userCan, type Module, type Action } from "@/lib/rbac";
 import { canAccessEntity } from "@/lib/entity-access";
 import { prisma } from "@/lib/prisma";
@@ -27,6 +27,9 @@ import { peutSupprimerUneDemandePaiement } from "@/modules/finances/api";
 import { corbeillePermise, suppressionPermise } from "@/lib/suppression/delegation";
 import { sansBloquer } from "@/lib/journal";
 import { CHEMIN_PV_KAM } from "@/lib/chemins/rapports-terrain";
+import { formatDateTime } from "@/lib/utils";
+import { naissanceDeLaDemande } from "@/lib/actions/internes/demandes-de-recette";
+import { REFUS_PURGE_NON_NEE, REFUS_PURGE_RESERVEE, refusPurgeDeRecette } from "@/lib/effets/recette-a-defaire";
 
 export type { DeleteResult } from "@/lib/suppression/coeur";
 
@@ -160,6 +163,42 @@ export async function supprimerDemandeAdPro(formData: FormData): Promise<DeleteR
     revalidatePath("/mon-espace");
   }
   return r;
+}
+
+/**
+ * PURGER UNE DEMANDE NÉE DE LA RECETTE (Direction, 06/12/2026 : « supprime tout ce qu'on a fait en Agir comme, ne garde
+ * rien »). « Défaire la recette » ne retire pas tout : des demandes Ad & Pro nées des tests restent, et « Supprimer la
+ * demande » les refuse parce qu'une branche porte un fait qui a quitté l'ERP — le plus souvent un BC « signé par les
+ * Finances » pendant la recette, en « Agir comme ».
+ *
+ * Trois portes, dans cet ordre : le Super Admin RÉEL, hors de toute vue (`refusPurgeDeRecette`) ; une demande Ad & Pro ;
+ * NÉE DE LA RECETTE — sa première création au journal est un geste « Agir comme » (`naissanceDeLaDemande`), relue ici :
+ * une demande créée normalement est refusée, même porteuse des mêmes faits. Puis la MÊME suppression réversible que
+ * `supprimerDemandeAdPro`, à une différence près et pour ce seul appel : un fait qui a quitté l'ERP ne retient plus le
+ * lot — il part à la corbeille AVEC la demande et en revient avec elle, BC signé compris. Rien n'est détruit ; la trace et
+ * la corbeille disent « Purge de recette (Agir comme) » et NOMMENT les faits passés outre.
+ */
+export async function purgerDemandeDeRecette(formData: FormData): Promise<DeleteResult & { message?: string }> {
+  const reel = await getUtilisateurReel();
+  const refus = refusPurgeDeRecette(reel);
+  if (refus || !reel) return { ok: false, error: refus ?? REFUS_PURGE_RESERVEE };
+  const kind = String(formData.get("kind") ?? "");
+  const id = String(formData.get("id") ?? "");
+  if (!id || !isDeletableKind(kind) || !estDemandeAdProSupprimable(kind)) return { ok: false, error: "Élément invalide." };
+  const naissance = await naissanceDeLaDemande(kind, id);
+  if (!naissance) return { ok: false, error: REFUS_PURGE_NON_NEE };
+  const spec = DELETE_REGISTRY[kind];
+  const name = (await spec.describe(id)) ?? id;
+  const r = await supprimerReversible(
+    kind, id, reel.id,
+    `Purge de recette (Agir comme) — ${spec.label} « ${name} », créée en « Agir comme » par ${naissance.superAdmin} en tant que `
+      + `${naissance.personne} le ${formatDateTime(naissance.creeLe)} ; purgée par ${reel.name} (restaurable depuis la corbeille, avec ses éléments liés)`,
+    { faitsBloquent: false, motif: "Purge de recette (Agir comme)" },
+  );
+  if (!r.ok) return r;
+  for (const chemin of ["/ad-pro", "/mon-espace", "/admin/agir-comme", "/admin/corbeille"]) revalidatePath(chemin);
+  const outre = r.faitsPassesOutre?.length ? ` Passé outre : ${r.faitsPassesOutre.join(" ; ")}.` : "";
+  return { ...r, message: `« ${name} » est à la corbeille avec toutes ses branches, restaurables ensemble (Administration › Corbeille).${outre}` };
 }
 
 /**

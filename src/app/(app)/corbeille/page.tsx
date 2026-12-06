@@ -37,6 +37,7 @@ export default async function CorbeilleDesModulesPage() {
     restoredAt: r.restoredAt?.toISOString() ?? null,
     documents: Array.isArray(r.documents) ? (r.documents as unknown[]).length : 0,
     emportes: lotResume(r.lot),
+    motif: lotMotif(r.lot),
   }));
 
   return (
@@ -58,4 +59,10 @@ function lotResume(lot: unknown): string[] {
   if (!lot || typeof lot !== "object") return [];
   const resume = (lot as { resume?: unknown }).resume;
   return Array.isArray(resume) ? resume.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** Le motif d'un lot (une purge de recette nomme les faits qu'elle a passés outre) — absent d'une suppression ordinaire. */
+function lotMotif(lot: unknown): string | null {
+  const motif = lot && typeof lot === "object" ? (lot as { motif?: unknown }).motif : null;
+  return typeof motif === "string" && motif ? motif : null;
 }

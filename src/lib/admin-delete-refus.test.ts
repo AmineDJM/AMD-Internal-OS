@@ -132,12 +132,13 @@ describe("Cliquet — le refus est lu AVANT, aux deux portes", () => {
 
   it("les actions passent par le cœur — aucune ne supprime par son propre chemin", () => {
     const src = lire(ACTIONS);
-    // QUATRE portes, un seul cœur : la suppression du Super Admin, celle du créateur, celle d'une
-    // demande Ad & Pro par le directeur des opérations ou la directrice marketing (§118.175), et la
+    // CINQ portes, un seul cœur : la suppression du Super Admin, celle du créateur, celle d'une
+    // demande Ad & Pro par le directeur des opérations ou la directrice marketing (§118.175), la
     // suppression GROUPÉE des écritures « à imputer » (§118.176) — chaque élément de la sélection
-    // passe par le cœur, un par un, avec son refus lu avant.
-    expect(src.match(/supprimerReversible\(/g)?.length ?? 0, "superAdminDelete, deleteOwnRecord, supprimerDemandeAdPro ET superAdminDeleteMany").toBe(4);
-    for (const fn of ["superAdminDelete", "deleteOwnRecord", "supprimerDemandeAdPro", "superAdminDeleteMany"]) {
+    // passe par le cœur, un par un, avec son refus lu avant — et la PURGE DE RECETTE (06/12/2026) :
+    // une demande née d'un geste « Agir comme », au même cœur, ses faits passés outre et nommés.
+    expect(src.match(/supprimerReversible\(/g)?.length ?? 0, "superAdminDelete, deleteOwnRecord, supprimerDemandeAdPro, superAdminDeleteMany ET purgerDemandeDeRecette").toBe(5);
+    for (const fn of ["superAdminDelete", "deleteOwnRecord", "supprimerDemandeAdPro", "superAdminDeleteMany", "purgerDemandeDeRecette"]) {
       const corps = src.slice(src.indexOf(`export async function ${fn}(`));
       const fin = corps.indexOf("\nexport ", 1);
       expect((fin > 0 ? corps.slice(0, fin) : corps).includes("supprimerReversible("), `${fn} passe par le cœur`).toBe(true);
