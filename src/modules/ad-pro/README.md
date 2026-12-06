@@ -36,6 +36,9 @@ ses pièces, ses cases, ses devis). Lit `referentiels` (double écriture des per
   `domaine/avantages.ts` (agrégation par professionnel / année / nature, concentration, non-rattachés, fusions) par `partage` ;
   lecture `infra/requetes/avantages.ts` (`avantagesAdPro` : cases de prise en charge achetées / engagées, demandes qui désignent
   des praticiens) par `api`. La garde de rôle et le matériel remis en visite : `src/lib/queries/avantages.ts`. Aucune table.
+  Les POSTES d'une prise en charge (06/12/2026) : `attribuerPostePec` — fiches nominatives (Personne du référentiel, puis nom
+  comparé à la seule liste de la demande), sinon parts égales des professionnels acceptés, sinon « non rattachés » sur la
+  demande ; au centime, le reste à la première part. Stand, symposium, salle, traiteur… : `NATURES_POSTE_HORS_AVANTAGE`.
 - **Hors du module** (prochains lots) : le stock et le circuit du matériel promotionnel (`lib/promo/`,
   `lib/promo-material/`), le consulting (pôle partagé avec les RH), l'intégration des dépenses 2026
   (budget marketing), le ROI (intelligence terrain), les opérations d'Adam (`lib/agent/operations/adpro-*`).
