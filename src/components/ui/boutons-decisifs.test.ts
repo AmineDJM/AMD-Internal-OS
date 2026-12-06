@@ -50,6 +50,9 @@ const POINTS: Point[] = [
   ["src/app/(app)/consulting/[id]/actions-panel.tsx", "closeConsultingContract", 2],
   ["src/app/(app)/consulting/[id]/actions-panel.tsx", "prolongerConsultingContract", 1],
   ["src/app/(app)/ad-pro/autres/[id]/decision-panel.tsx", "closeAdProOtherRequest", 2],
+  // Prises en charge (Direction, 06/12/2026) : accepter un professionnel ; marquer réalisée une prise en charge en postes.
+  ["src/modules/ad-pro/ecrans/prise-en-charge/professionnels.tsx", 'decider(p, "APPROVED")', 1],
+  ["src/modules/ad-pro/ecrans/prise-en-charge/marquer-realisee.tsx", "Marquer réalisée", 1],
   // Congés, formations, avances, intérim, recrutement, dossier RH, paie
   ["src/components/hr/leave-approvals.tsx", 'decide("APPROVED")', 1],
   ["src/components/hr/leave-approvals.tsx", 'decide("REJECTED")', 1],

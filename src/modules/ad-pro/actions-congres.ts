@@ -101,7 +101,8 @@ export async function createCongressRequest(
     const connus = await prisma.medicalDoctor.count({ where: { id: { in: annuaire } } });
     if (connus !== annuaire.length) return { ok: false, error: "Un médecin choisi est introuvable dans l'annuaire — rechargez le formulaire." };
   }
-  // LE MODE DE PRISE EN CHARGE (Direction, 10/2026) : individuelle (par défaut) ou de groupe.
+  // LE MODE DE PRISE EN CHARGE (Direction, 10/2026) : individuelle (par défaut) ou de groupe. Il ne servait que la grille par
+  // professionnel d'avant : le formulaire ne le demande plus (06/12/2026) ; un appelant qui l'envoie encore (Adam) est lu.
   const modeBrut = fdStr(formData, "careMode");
   const careMode = modeBrut ? lireMode(modeBrut) : "INDIVIDUAL";
   if (!careMode) return { ok: false, error: "Mode de prise en charge inconnu : individuelle ou de groupe." };
@@ -171,8 +172,9 @@ export async function createCongressRequest(
     // simplement le nom de son référent.
     ...(init.productManagerId || referentGamme ? { productManagerId: init.productManagerId || referentGamme! } : {}),
     ...(init.preliminaryBySelf ? { preliminaryById: user.id, preliminaryAt: now } : {}),
-    // LE CIRCUIT D'ACHAT PAR BC NUMÉROTÉS (Super Admin, 24/11/2026) : toute demande née désormais le suit.
-    circuitAchatAt: now,
+    // PLUS DE CIRCUIT D'ACHAT PAR BC NUMÉROTÉS À LA NAISSANCE (Direction, 06/12/2026) : une prise en charge neuve se décrit par
+    // ses POSTES par nature (billetterie, hôtellerie, inscription…), comme un sponsoring. `circuitAchatAt` n'est plus écrit ;
+    // les demandes qui le portent déjà finissent dans leur circuit (« Dossier détaillé (circuit d'avant) » sur la fiche).
   };
 
   const created =

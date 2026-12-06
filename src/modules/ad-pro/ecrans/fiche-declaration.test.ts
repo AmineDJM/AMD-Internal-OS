@@ -89,8 +89,13 @@ describe("POINTS D'APPEL — chaque fiche qui montre la déclaration la passe à
     ["src/app/(app)/sponsoring/[id]/page.tsx", "SPONSORING"],
   ] as const;
 
+  // LES PRISES EN CHARGE (Direction, 06/12/2026) : la page lit l'étape et monte le panneau pour SA nature ; la fiche commune
+  // (`FichePriseEnCharge`) le range dans « À vous » et dans la section — on lit les deux.
+  const FICHE_PEC = "src/modules/ad-pro/ecrans/prise-en-charge/fiche-prise-en-charge.tsx";
+
   it.each(FICHES)("%s", (fichier, type) => {
-    const page = readFileSync(fichier, "utf8").replace(/\s+/g, " ");
+    const sources = type.startsWith("CONGRESS_") ? [fichier, FICHE_PEC] : [fichier];
+    const page = sources.map((f) => readFileSync(f, "utf8")).join("\n").replace(/\s+/g, " ");
     expect(page).toMatch(new RegExp(`etapeDeclaration\\( ?user, "${type}"`));
     expect(page).toContain(`<EtapeDeclarationAdPro etape={declaration} sourceType="${type}"`);
     expect(page).toContain("gesteDeLaDeclaration(declaration, panneauDeclaration)");
