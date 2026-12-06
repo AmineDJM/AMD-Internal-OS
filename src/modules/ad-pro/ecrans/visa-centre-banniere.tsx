@@ -1,5 +1,6 @@
 import type { EntityType } from "@prisma/client";
 import type { SessionUser } from "@/lib/rbac";
+import { formatDate } from "@/lib/utils";
 import { lireVisaDetail, montantPourLeVisa } from "../infra/visa";
 import { peutResoumettreAuCentre } from "../infra/requetes/centre";
 import { ResoumettreAuCentre } from "./resoumettre-au-centre";
@@ -16,7 +17,7 @@ export async function VisaCentreBanniere({ entityType, entityId, viewer }: {
 }) {
   const v = await lireVisaDetail(entityType, entityId);
   if (!v) return null;
-  const qui = [v.decideur, v.decidedAt ? v.decidedAt.toLocaleDateString("fr-FR") : null].filter(Boolean).join(" · ");
+  const qui = [v.decideur, v.decidedAt ? formatDate(v.decidedAt, { day: "2-digit", month: "2-digit", year: "numeric" }) : null].filter(Boolean).join(" · ");
   if (v.etat === "PENDING") {
     return (
       <div className="rounded-xl border border-warning/40 bg-warning/5 px-3 py-3 text-sm [overflow-wrap:anywhere] sm:px-4">

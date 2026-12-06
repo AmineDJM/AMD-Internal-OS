@@ -3,7 +3,7 @@ import type { ItemRow } from "../items-panel";
 import type { BcDePoste, PieceDePoste } from "../../infra/pieces-poste";
 import type { AgenceVue, FaitsAgence } from "../../domaine/parcours-agence";
 import { decritLesPostes, trancheLaDemande, type ClesDuModule, type PorteurDeCles } from "../../domaine/cles-de-geste";
-import { ouEnEstLePoste, posteQuiVousAttend, type DroitsDesPostes } from "./resume-poste";
+import { ouEnEstLePoste, porteMixte, porteSignalSeule, posteQuiVousAttend, type DroitsDesPostes } from "./resume-poste";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -194,5 +194,22 @@ describe("SUR SA PROPRE DEMANDE, l'assistante est la demandeuse : les gestes du 
     const bcADemander = poste({ id: "bc", label: "Salle", kind: "VENUE", status: "APPROVED", amountGranted: 120_000, budgetCategoryId: "b" });
     expect(ouEnEstLePoste(brouillon, droits(RADIA, { demandeur: true }))).toMatchObject({ geste: "Soumettre pour validation", aVous: true });
     expect(ouEnEstLePoste(bcADemander, droits(RADIA, { demandeur: true }))).toMatchObject({ geste: "Demander l'émission du BC", aVous: true });
+  });
+});
+
+describe("la porte du DG d'une demande MIXTE (recette 06/12/2026, R10)", () => {
+  type P = Pick<ItemRow, "voie" | "kind" | "status">;
+  const agence: P = { voie: "AGENCE", kind: "STAND" as ItemRow["kind"], status: "APPROVED" as ItemRow["status"] };
+  const direct: P = { voie: "DIRECT" as ItemRow["voie"], kind: "OTHER" as ItemRow["kind"], status: "APPROVED" as ItemRow["status"] };
+  it("le stand par une agence + l'association versée directement : mixte — ni « tout bloqué », ni « pour information »", () => {
+    expect(porteMixte([agence, agence, direct])).toBe(true);
+    expect(porteSignalSeule([agence, agence, direct])).toBe(false);
+  });
+  it("tout par une agence : signal seul, pas mixte ; rien par une agence : la porte d'avant", () => {
+    expect(porteMixte([agence, agence])).toBe(false);
+    expect(porteSignalSeule([agence, agence])).toBe(true);
+    expect(porteMixte([direct])).toBe(false);
+    // Un poste direct REFUSÉ ne compte plus : la demande redevient « tout par une agence ».
+    expect(porteMixte([agence, { ...direct, status: "REJECTED" as ItemRow["status"] }])).toBe(false);
   });
 });

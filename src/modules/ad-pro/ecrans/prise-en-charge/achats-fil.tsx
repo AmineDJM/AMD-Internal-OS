@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { formatDate } from "@/lib/utils";
 import { Loader2, Paperclip, Send, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
@@ -36,7 +37,7 @@ export function FilSujetPec({ fil }: { fil: FilSujetVue | null }) {
         {fil.messages.length === 0 && <li className="text-sm text-muted-foreground">Aucun message.</li>}
         {fil.messages.map((m) => (
           <li key={m.id} className="rounded-lg bg-secondary/40 px-3 py-2 text-sm">
-            <p className="text-xs text-muted-foreground">{m.auteur ?? "—"} · {new Date(m.quand).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
+            <p className="text-xs text-muted-foreground">{m.auteur ?? "—"} · {formatDate(m.quand, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
             {m.corps && <p className="whitespace-pre-line [overflow-wrap:anywhere]">{m.corps}</p>}
             {m.pieces.length > 0 && (
               <div className="mt-1 flex flex-wrap gap-2">

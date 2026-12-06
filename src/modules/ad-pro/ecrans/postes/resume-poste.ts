@@ -143,6 +143,14 @@ export function porteSignalSeule(items: Pick<ItemRow, "voie" | "kind" | "status"
   return items.some((i) => i.voie === "AGENCE") && items.every((i) => i.voie === "AGENCE" || i.kind === STOCK || i.status === "REJECTED");
 }
 
+/**
+ * DES POSTES PAR UNE AGENCE ET D'AUTRES VERSÉS DIRECTEMENT (recette du 06/12/2026, R10) : la porte du DG ne retient que les
+ * seconds — la carte le dit (`phrasePorteDgMixte`) au lieu d'annoncer « avant tout bon de commande ».
+ */
+export function porteMixte(items: Pick<ItemRow, "voie" | "kind" | "status">[]): boolean {
+  return items.some((i) => i.voie === "AGENCE") && !porteSignalSeule(items);
+}
+
 /** Le montant d'un poste dans le tableau : l'accordé, sinon l'estimé ; payé en historique, le montant payé. */
 export function montantDuPoste(it: Pick<ItemRow, "historique" | "amountGranted" | "amountEstimated">): number | null {
   if (it.historique) return it.historique.montant;

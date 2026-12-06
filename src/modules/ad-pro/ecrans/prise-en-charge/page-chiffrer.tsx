@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatDate } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requireUser } from "@/lib/session";
@@ -18,7 +19,7 @@ export async function PageChiffrerPec({ scope, id }: { scope: "NATIONAL" | "INTE
   const fil = await filDuSujetPec(scope, id);
   const pros = new Set(vue.lignes.map((l) => l.pro)).size;
   const demande = vue.chiffrage
-    ? `Demandé${vue.chiffrage.demandePar ? ` par ${vue.chiffrage.demandePar}` : ""} le ${new Date(vue.chiffrage.demandeLe).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`
+    ? `Demandé${vue.chiffrage.demandePar ? ` par ${vue.chiffrage.demandePar}` : ""} le ${formatDate(vue.chiffrage.demandeLe, { day: "numeric", month: "short" })}`
     : "Aucune demande ouverte — les montants restent modifiables";
   return (
     <div className="mx-auto max-w-5xl space-y-5">

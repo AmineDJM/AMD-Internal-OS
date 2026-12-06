@@ -52,6 +52,21 @@ export function porteDgOuverte(etat: EtatPorteDg): boolean {
 
 const dzd = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} DZD`;
 
+/** Ce que la porte EN ATTENTE bloque — la fin de sa phrase. */
+const AVANT_TOUT_ENGAGEMENT = "avant tout bon de commande ou paiement";
+
+/**
+ * UNE DEMANDE MIXTE — des postes par une agence ET des postes versés directement (recette du 06/12/2026, R10) : la porte
+ * ne bloque que les seconds ; les premiers passent par le visa de LEUR bon de commande (règle du 15/11, `refusPorteDgDuPoste`).
+ * La fiche disait « requise avant tout bon de commande ou paiement » pendant que les BC d'agence passaient : la phrase dit
+ * désormais ce que la porte retient. Les autres états (validée, à revoir, rallonge) ne disent rien de faux : inchangés.
+ */
+export function phrasePorteDgMixte(phrase: string | null): string | null {
+  return phrase
+    ? phrase.replace(AVANT_TOUT_ENGAGEMENT, "avant le paiement des postes versés directement — les postes d'agence passent, eux, par le visa de leur bon de commande")
+    : phrase;
+}
+
 /** La phrase de la porte — la même partout (carte du poste, fiche, centre, refus de l'action). */
 export function phrasePorteDg(etat: EtatPorteDg, total: number, seuil: number | null | undefined, decision: DecisionDg | null): string | null {
   if (etat === "NON_REQUISE") return null;
@@ -61,7 +76,7 @@ export function phrasePorteDg(etat: EtatPorteDg, total: number, seuil: number | 
   if (decision?.statut === "VALIDEE") {
     return `Total porté à ${dzd(total)}, au-delà des ${dzd(decision.montant)} validés par le Directeur Général : sa validation est de nouveau requise (seuil ${s}).`;
   }
-  return `Total de ${dzd(total)} au-dessus du seuil de ${s} : la validation du Directeur Général est requise avant tout bon de commande ou paiement.`;
+  return `Total de ${dzd(total)} au-dessus du seuil de ${s} : la validation du Directeur Général est requise ${AVANT_TOUT_ENGAGEMENT}.`;
 }
 
 /** Le refus d'une action qui engagerait de l'argent porte fermée — `null` quand elle est ouverte. */

@@ -8,7 +8,7 @@ import { formatCurrency } from "@/lib/utils";
 import { useRafraichir } from "@/components/shared/use-rafraichir";
 import { actionFailureMessage } from "@/lib/action-outcome";
 import { statuerTotalDg } from "@/lib/actions/porte-dg-actions";
-import type { EtatPorteDg } from "@/lib/seuils/porte-dg-total";
+import { phrasePorteDgMixte, type EtatPorteDg } from "@/lib/seuils/porte-dg-total";
 import type { AdProParent } from "../domaine/postes";
 
 /**
@@ -18,11 +18,13 @@ import type { AdProParent } from "../domaine/postes";
  * total, le seuil et où en est la validation ; le DG (ou le Super Admin) y statue : « Valider le
  * total », ou « Renvoyer en révision » avec un motif transmis aux parties prenantes.
  */
-export function CartePorteDg({ parent, parentId, porte, signalSeul = false }: {
+export function CartePorteDg({ parent, parentId, porte, signalSeul = false, mixte = false }: {
   parent: AdProParent;
   parentId: string;
   /** Tous les postes d'argent de la demande passent par une agence : le total n'est plus qu'un signal (15/11/2026). */
   signalSeul?: boolean;
+  /** Des postes par une agence ET d'autres versés directement : la porte ne retient que les seconds (R10). */
+  mixte?: boolean;
   porte: { etat: EtatPorteDg; phrase: string | null; total: number; seuil: number | null; note: string | null; peutStatuer: boolean };
 }) {
   const { enCours, rafraichir } = useRafraichir();
@@ -54,6 +56,7 @@ export function CartePorteDg({ parent, parentId, porte, signalSeul = false }: {
   };
 
   const ouverte = porte.etat === "VALIDEE";
+  const phrase = mixte ? phrasePorteDgMixte(porte.phrase) : porte.phrase;
   // TOUS LES POSTES PASSENT PAR UNE AGENCE (15/11/2026) : le DG les vise BC par BC au-dessus du seuil — le total ne fait que
   // le signaler. Dire « validation requise avant tout bon de commande » serait faux : on l'annonce pour information.
   if (signalSeul && !ouverte) {
@@ -82,7 +85,7 @@ export function CartePorteDg({ parent, parentId, porte, signalSeul = false }: {
         </Badge>
         <span className="ml-auto font-semibold tabular-nums">{formatCurrency(porte.total)}</span>
       </div>
-      {porte.phrase && <p className="mt-1 text-xs text-muted-foreground">{porte.phrase}</p>}
+      {phrase && <p className="mt-1 text-xs text-muted-foreground">{phrase}</p>}
       {porte.etat === "A_REVOIR" && porte.note && <p className="mt-1 text-xs">Motif : {porte.note}</p>}
       {porte.peutStatuer && !ouverte && (
         <div className="mt-2 space-y-2">

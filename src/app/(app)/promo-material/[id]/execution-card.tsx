@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { formatDate } from "@/lib/utils";
 import { AlertCircle, AlertTriangle, CheckCircle2, Circle, Clock, FileText, Loader2, PackageCheck, Pencil, Send, Stethoscope, Trash2, Undo2, Upload, Wand2, X, XCircle } from "lucide-react";
 import {
   genererBonsDeCommandePromo, modifierBonDeCommandePromo, annulerBonDeCommandePromo, marquerBonDeCommandeEnvoye,
@@ -453,7 +454,7 @@ function Facture({ id, f, agir, canReceive, options, formalite, deplie = false }
         <div className="min-w-0">
           <p className="font-medium [overflow-wrap:anywhere]">Facture {f.reference ?? "sans numéro"}{f.montant != null ? ` — ${formatDzd(f.montant)} TTC` : ""}</p>
           <p className="text-xs text-muted-foreground">
-            {f.date ? `du ${new Date(f.date).toLocaleDateString("fr-FR")} · ` : ""}{f.etatReglement}
+            {f.date ? `du ${formatDate(f.date, { day: "2-digit", month: "2-digit", year: "numeric" })} · ` : ""}{f.etatReglement}
             {f.demandeInfoMedicale ? ` · ${f.demandeInfoMedicale.nature} ${f.demandeInfoMedicale.reference}` : ""}
             {detail && enAttente.length > 0 && !f.paiementDemande ? ` · ${enAttente.length} ligne(s) à réceptionner` : ""}
           </p>
@@ -587,7 +588,7 @@ function FriseBcPromo({ etape, libelleEtape, envoyeLe, envoyer }: { etape: strin
   else if (!signe) lignes.push({ cle: "etat", ton: "a-venir", texte: libelleEtape });
   lignes.push(signe ? { cle: "signe", ton: "fait", texte: "Signé par les Finances" } : { cle: "signe", ton: "a-venir", texte: "Signature des Finances" });
   lignes.push(envoyeLe
-    ? { cle: "envoye", ton: "fait", texte: `Envoyé au fournisseur le ${new Date(envoyeLe).toLocaleDateString("fr-FR")}` }
+    ? { cle: "envoye", ton: "fait", texte: `Envoyé au fournisseur le ${formatDate(envoyeLe, { day: "2-digit", month: "2-digit", year: "numeric" })}` }
     : signe ? { cle: "envoye", ton: "en-cours", texte: "À envoyer au fournisseur", extra: envoyer } : { cle: "envoye", ton: "a-venir", texte: "Envoi au fournisseur" });
   const style: Record<Ton, { classe: string; icone: React.ReactNode }> = {
     "fait": { classe: "text-success", icone: <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> },

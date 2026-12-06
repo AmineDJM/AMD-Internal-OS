@@ -32,7 +32,7 @@ import { PosteCarte } from "./postes/poste-carte";
 import { estPosteStock, RAFRAICHISSEMENT } from "./postes/elements";
 import { AddItemForm, Figure } from "./postes/formulaires";
 import { PostesDepuisFichier } from "./postes-depuis-fichier";
-import { porteSignalSeule, regardDuPoste, type DroitsDesPostes } from "./postes/resume-poste";
+import { porteMixte, porteSignalSeule, regardDuPoste, type DroitsDesPostes } from "./postes/resume-poste";
 import { TableauDesPostes } from "./postes/tableau-postes";
 
 export type { LigneStockVue } from "./materiel-stock";
@@ -425,7 +425,7 @@ export function AdProItemsPanel({
       {contexte.porteDg && (
         <CartePorteDg
           parent={parent} parentId={parentId} porte={contexte.porteDg}
-          signalSeul={porteSignalSeule(items)}
+          signalSeul={porteSignalSeule(items)} mixte={porteMixte(items)}
         />
       )}
       {/* ── La ventilation, avant la liste : c'est la question qu'on se pose en arrivant. ── */}

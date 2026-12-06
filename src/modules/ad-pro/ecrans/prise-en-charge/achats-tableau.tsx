@@ -7,7 +7,7 @@ import { BoutonDecisif } from "@/components/ui/bouton-decisif";
 import { Input, Select } from "@/components/ui/input";
 import { Retour } from "@/components/ui/retour";
 import { useKeyedAction } from "@/components/shared/use-action";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import type { ActionResult } from "@/lib/actions/types";
 import type { VueAchatsPec } from "../../infra/requetes/achats-pec";
 import { bcEnCreation, ligneDuProchainBc } from "../../domaine/prise-en-charge/achats";
@@ -49,7 +49,9 @@ const fd = (o: Record<string, string>, multi: Record<string, string[]> = {}) => 
   return f;
 };
 const dzd = (n: number | null) => (n == null ? "—" : formatCurrency(n));
-const quand = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+// À l'heure d'Alger, au serveur comme au navigateur (recette du 06/12/2026, R10) : sans fuseau, les deux rendus différaient
+// après minuit (erreur React #418) et la date se lisait de la veille.
+const quand = (iso: string) => formatDate(iso, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const TON_ETAT: Record<string, string> = {
   A_VALIDER: "font-semibold text-primary", CHIFFRAGE_DEMANDE: "text-warning", VALIDE: "text-foreground", RETIRE_APRES_ACHAT: "font-semibold text-warning",
 };

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { formatDate } from "@/lib/utils";
 import { AlertCircle, CheckCircle2, FileText, Loader2, Pencil, Plus, RotateCcw, ScanText, Trash2, Undo2 } from "lucide-react";
 import {
   enregistrerDevisPromo, supprimerDevisPromo, choisirLignesPromo, demanderCorrectionDevisPromo,
@@ -505,7 +506,7 @@ export function PromoQuotesCard({
                 <p className="flex flex-wrap items-center gap-2 text-sm">
                   <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <a className="min-w-0 font-medium [overflow-wrap:anywhere] hover:underline" href={`/api/documents/${d.id}`} target="_blank" rel="noreferrer">{d.nom}</a>
-                  <span className="text-xs text-muted-foreground">{d.deposePar ? `déposé par ${d.deposePar}, ` : ""}le {new Date(d.le).toLocaleDateString("fr-FR")}</span>
+                  <span className="text-xs text-muted-foreground">{d.deposePar ? `déposé par ${d.deposePar}, ` : ""}le {formatDate(d.le, { day: "2-digit", month: "2-digit", year: "numeric" })}</span>
                 </p>
                 {peutRanger && (
                   <form
@@ -541,7 +542,7 @@ export function PromoQuotesCard({
                     <th key={q.id} className="min-w-[10rem] px-3 py-2 text-right font-medium">
                       <span className="block text-[0.8125rem] font-semibold text-foreground">{q.supplierName}</span>
                       <span className="block font-normal [overflow-wrap:anywhere]">
-                        {q.reference ? `n° ${q.reference}` : "sans n°"}{q.quoteDate ? ` · ${new Date(q.quoteDate).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}` : ""}
+                        {q.reference ? `n° ${q.reference}` : "sans n°"}{q.quoteDate ? ` · ${formatDate(q.quoteDate, { day: "2-digit", month: "2-digit" })}` : ""}
                         {" · "}
                         {q.documentId && q.documentName
                           ? <a href={`/api/documents/${q.documentId}`} target="_blank" rel="noreferrer" className="text-primary hover:underline" aria-label={`Ouvrir le fichier du devis ${q.documentName}`}>{q.documentName}</a>

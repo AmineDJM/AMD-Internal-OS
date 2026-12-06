@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { toNumber } from "@/lib/utils";
+import { formatDate, toNumber } from "@/lib/utils";
 import type { SessionUser } from "@/lib/rbac";
 import { getAppSettings } from "@/lib/settings";
 import { sansBloquer } from "@/lib/journal";
@@ -109,7 +109,8 @@ const LIBELLE_PIECE: Record<string, string> = {
 };
 
 const dzd = (n: number): string => `${Math.round(n).toLocaleString("fr-FR")}`;
-const jour = (d: Date): string => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+// À l'heure d'Alger (recette du 06/12/2026, R10) : lu en UTC, un paiement d'après minuit se datait de la veille.
+const jour = (d: Date): string => formatDate(d, { day: "numeric", month: "short" });
 
 function familleDe(o: { sourceType: string | null; payrollWire: unknown; pettyCashAllotment: unknown }): FamilleOrdre {
   if (o.payrollWire || o.sourceType === "PAYROLL") return "PAIE";

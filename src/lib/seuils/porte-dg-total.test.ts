@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { etatPorteDg, porteDgOuverte, phrasePorteDg, refusPorteDg, type DecisionDg } from "@/lib/seuils/porte-dg-total";
+import { etatPorteDg, porteDgOuverte, phrasePorteDg, phrasePorteDgMixte, refusPorteDg, type DecisionDg } from "@/lib/seuils/porte-dg-total";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -102,5 +102,18 @@ describe("la porte du DG — au centime (lot V1, 03/11/2026)", () => {
   });
   it("un centime de plus que le validé rouvre la porte", () => {
     expect(etatPorteDg(300_000.31, 100_000, { statut: "VALIDEE", montant: 300_000.3 })).toBe("EN_ATTENTE");
+  });
+});
+
+describe("une demande MIXTE — agence et postes directs : la porte dit ce qu'elle retient (recette 06/12/2026, R10)", () => {
+  it("EN ATTENTE : « avant le paiement des postes versés directement », plus « avant tout bon de commande » ; les autres états, inchangés", () => {
+    const attente = phrasePorteDg("EN_ATTENTE", 1_823_200, 1_000_000, null);
+    expect(attente).toMatch(/requise avant tout bon de commande ou paiement\.$/);
+    const mixte = phrasePorteDgMixte(attente)!;
+    expect(mixte).toMatch(/^Total de 1.823.200 DZD au-dessus du seuil de 1.000.000 DZD : la validation du Directeur Général est requise avant le paiement des postes versés directement — les postes d'agence passent, eux, par le visa de leur bon de commande\.$/);
+    expect(mixte).not.toMatch(/avant tout bon de commande/);
+    const validee = phrasePorteDg("VALIDEE", 1_823_200, 1_000_000, { statut: "VALIDEE", montant: 1_823_200 });
+    expect(phrasePorteDgMixte(validee)).toBe(validee);
+    expect(phrasePorteDgMixte(null)).toBeNull();
   });
 });

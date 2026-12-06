@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { toNumber } from "@/lib/utils";
+import { formatDate, toNumber } from "@/lib/utils";
 import type { SessionUser } from "@/lib/rbac";
 import { sansBloquer } from "@/lib/journal";
 import {
@@ -39,7 +39,8 @@ import { natureDeLOrdreBv, LIBELLE_NATURE_BV } from "@/lib/regulatory/bv-circuit
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 
-const jour = (d: Date | string): string => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+// À l'heure d'Alger (recette du 06/12/2026, R10) : lu en UTC, un fait d'après minuit se datait de la veille.
+const jour = (d: Date | string): string => formatDate(d, { day: "numeric", month: "short" });
 const dzd = (n: number): string => Math.round(n).toLocaleString("fr-FR");
 
 /** Où en est un BC : signé par la Direction Marketing, visé par son centre, signé par les Finances. */
