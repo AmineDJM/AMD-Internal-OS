@@ -130,6 +130,8 @@ export const REFERENTS: readonly Referent[] = [
     raison: "un message qui cite la demande : même raison." },
   { modele: "EntityMention", champType: "entityType", champId: "entityId", conduite: "HISTOIRE",
     raison: "l'index des mentions : il sait déjà ignorer un objet disparu." },
+  { modele: "DiscussionLecture", champType: "entityType", champId: "entityId", conduite: "HISTOIRE",
+    raison: "la marque « lu » d'un fil de discussion (bulle, 06/12/2026) : une marque d'affichage propre à chaque personne — sans effet si la demande disparaît, encore juste si elle revient de la corbeille (ses commentaires reviennent avec elle, sous le même identifiant)." },
   { modele: "KnowledgeItem", champType: "sourceType", champId: "sourceId", conduite: "HISTOIRE",
     raison: "l'index de connaissance : une entrée périmée s'y retrouve sans rien casser." },
   { modele: "KnowledgeEntity", champType: "refType", champId: "refId", conduite: "HISTOIRE",
