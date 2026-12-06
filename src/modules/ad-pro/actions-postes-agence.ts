@@ -16,12 +16,13 @@ import { CHEMIN_BC_A_SIGNER } from "@/lib/bons-de-commande/aiguillage";
 import { etatDuBC } from "@/lib/bons-de-commande/etat";
 import { controleRenforce, REFUS_VUE_EXACTE } from "@/lib/signature-en-ligne/second-facteur";
 import { apposerSignatureEnLigne, enSuppleance, titreSignataire } from "@/lib/signature-en-ligne/signer-bc";
-import { PARENTS, revalidate, audit, loadItem, REFUS_HISTORIQUE, peutTrancherSur, refusAvantPrevalidation, refusDemandeFermee, devisDuPoste, estAssistanteDuPoste, ouvrirDeclarationSiPostesValides, signalerPostesALaDeclaration, seDeclareALInformationMedicale, refusSiClos, reprojeterMontantDemande } from "./infra/postes/commun";
+import { PARENTS, revalidate, audit, loadItem, REFUS_HISTORIQUE, peutTrancherSur, canEditItems, refusAvantPrevalidation, refusDemandeFermee, devisDuPoste, estAssistanteDuPoste, ouvrirDeclarationSiPostesValides, signalerPostesALaDeclaration, seDeclareALInformationMedicale, refusSiClos, reprojeterMontantDemande } from "./infra/postes/commun";
 import { ecrireChoixDesAgences, defaireLesLignesRetenues, RefusChoixAgences } from "./infra/postes/scission-agence";
 import { unSeulSignalPorteDg } from "./infra/porte-dg";
 import { devisDesPostes, refusCategoriePourLaDemande } from "@/modules/ad-pro/api";
 import { libellePosteScinde, lireLignesCochees, nomAgence, planDuChoix, suiteBudgetAChoisir } from "./domaine/choix-agences";
 import { decideAdProItem } from "./actions-postes-decision";
+import { creationAValider, REFUS_CREATION_NON_VALIDEE } from "./domaine/postes";
 import { preparerBrouillonPoste, validerEtEnvoyerBcPoste } from "./actions-postes-lignes";
 
 /**
@@ -61,7 +62,12 @@ export async function demanderProspection(formData: FormData): Promise<ActionRes
   const c = await cadreAgence(user, fdStr(formData, "id"));
   if ("error" in c) return { ok: false, error: c.error };
   const { item, owner, info, exec } = c;
-  if (!(await marketing(user, owner))) return { ok: false, error: "La prospection d'agences se demande par la Direction Marketing." };
+  // QUI ENVOIE À L'ASSISTANTE (Direction, 06/12/2026) : la Direction Marketing, comme avant — et, une fois la création du poste
+  // validée par elle, qui décrit les postes de la demande (le délégué qui l'a ajouté) : « ensuite, on peut l'envoyer à Radia ».
+  if (!(await marketing(user, owner))) {
+    if (!canEditItems(user, owner)) return { ok: false, error: "La prospection d'agences se demande par la Direction Marketing — ou, une fois la création du poste validée, par qui décrit les postes de la demande." };
+    if (creationAValider(item)) return { ok: false, error: REFUS_CREATION_NON_VALIDEE };
+  }
   const avant = refusAvantPrevalidation(info) ?? refusDemandeFermee(info);
   if (avant) return { ok: false, error: avant };
   if (exec?.prospectionDemandeeAt) return { ok: false, error: "La prospection est déjà demandée pour ce poste." };

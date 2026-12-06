@@ -66,7 +66,7 @@ export async function lancerLePosteAgence(a: {
     update: { cahierDesCharges: a.cahier },
   });
   if (!s) {
-    return "Poste ajouté avec son cahier des charges — en attente de la Direction Marketing, qui valide sa création et lance la prospection d'agences auprès de l'assistante de direction.";
+    return "Poste ajouté avec son cahier des charges — en attente de la Direction Marketing, qui valide sa création ; vous l'enverrez ensuite à l'assistante de direction, qui lancera la prospection d'agences.";
   }
   if (!s.ok) {
     return `Poste ajouté en brouillon, son cahier des charges gardé — il n'a pas pu être soumis : ${minuscule(s.error ?? "soumission refusée.")}`;

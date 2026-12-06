@@ -409,11 +409,41 @@ export function AdProItemsPanel({
     </div>
   );
   const enTete = tableau ? <h2 className="text-base font-semibold">Postes · {items.length}</h2> : null;
+  const retours = (
+    <>
+      {msg && (
+        <p className={`flex items-start gap-2 rounded-xl px-3 py-2 text-sm ${msg.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
+          {msg.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0" />}
+          {msg.text}
+        </p>
+      )}
+      {/* UN GESTE ACCEPTÉ QUI A QUELQUE CHOSE À SIGNALER (06/12/2026) — l'ancien dossier détaillé d'une prise en charge vit
+          encore : une billetterie ou une hôtellerie ajoutée ici pourrait réserver deux fois. Dit à part, jamais en vert. */}
+      {msg?.avertissement && (
+        <p role="alert" className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{msg.avertissement}</span>
+        </p>
+      )}
+    </>
+  );
 
   // LE DÉLÉGUÉ SUIT SANS LES DÉTAILS (Direction, 15/11/2026) : les étapes de ses postes, pas leurs montants ni leurs pièces.
+  // IL AJOUTE SES POSTES (Direction, 06/12/2026) — le même formulaire, sans montant ; chacun attend la validation de sa création
+  // par la Direction Marketing, puis il l’envoie à l’assistante depuis son suivi.
   if (contexte.suiviSimple) {
-    const suivi = <SuiviSimple items={items} moiId={contexte.userId} chemin={parentLink} parent={parent} />;
-    return enTete ? <div className="space-y-3">{enTete}{suivi}</div> : suivi;
+    const ajout = canEdit && !contexte.ajoutFerme;
+    return (
+      <div className="space-y-3">
+        {(enTete || ajout) && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">{enTete}{ajout && boutonsAjout}</div>
+        )}
+        {phraseAjoutFerme}
+        {ajout && formulaireAjout}
+        {retours}
+        <SuiviSimple items={items} moiId={contexte.userId} chemin={parentLink} parent={parent} canEdit={canEdit} assistantes={contexte.assistantes} />
+      </div>
+    );
   }
 
   return (
@@ -547,20 +577,7 @@ export function AdProItemsPanel({
         </ul>
       )}
 
-      {msg && (
-        <p className={`flex items-start gap-2 rounded-xl px-3 py-2 text-sm ${msg.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
-          {msg.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0" />}
-          {msg.text}
-        </p>
-      )}
-      {/* UN GESTE ACCEPTÉ QUI A QUELQUE CHOSE À SIGNALER (06/12/2026) — l'ancien dossier détaillé d'une prise en charge vit
-          encore : une billetterie ou une hôtellerie ajoutée ici pourrait réserver deux fois. Dit à part, jamais en vert. */}
-      {msg?.avertissement && (
-        <p role="alert" className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-          <span className="min-w-0 [overflow-wrap:anywhere]">{msg.avertissement}</span>
-        </p>
-      )}
+      {retours}
 
       {/* ── Ajouter ── (fermé dès que les postes sont déclarés à l'information médicale : l'action le refuserait) */}
       {!tableau && phraseAjoutFerme}

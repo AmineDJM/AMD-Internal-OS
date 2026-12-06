@@ -15,7 +15,8 @@ import { retirerComptesEtSemis, retirerDocumentsEtContenu } from "@/lib/actions/
 import { canAccessEntity } from "@/lib/entity-access";
 import { peutOuvrirDocument } from "@/lib/entity-access/ouverture-pieces";
 import { getAccess, type SessionUser } from "@/lib/rbac";
-import { addAdProItem, submitAdProItem } from "../actions-postes";
+import { addAdProItem, submitAdProItem, demanderPieceSecretariat } from "../actions-postes";
+import { demanderProspection } from "../actions-postes-agence";
 import { decideAdProItem, validerCreationPoste } from "../actions-postes-decision";
 import { REFUS_CREATION_NON_VALIDEE } from "../domaine/postes";
 import { addAdProComment } from "../actions-discussion";
@@ -122,7 +123,7 @@ suite("Ad & Pro — l'ajout d'un poste en un geste, l'accord sur pièce, la disc
     expect(r.ok, JSON.stringify(r)).toBe(true);
     // LA CRÉATION ATTEND LA DIRECTION MARKETING (Direction, 06/12/2026) : plus de soumission d'office — elle valide la
     // création en lançant la prospection.
-    expect(r.ok ? r.message : "").toMatch(/en attente de la Direction Marketing, qui valide sa création et lance la prospection/);
+    expect(r.ok ? r.message : "").toMatch(/en attente de la Direction Marketing, qui valide sa création ; vous l.enverrez ensuite à l.assistante/);
     const poste = await prisma.adProItem.findUniqueOrThrow({ where: { id: r.ok ? r.id! : "" }, include: { execution: true } });
     expect(poste.status).toBe("DRAFT");
     expect(poste.creationValideeLe).toBeNull();
@@ -130,6 +131,45 @@ suite("Ad & Pro — l'ajout d'un poste en un geste, l'accord sur pièce, la disc
     expect(poste.execution?.prospectionDemandeeAt, "seule la Direction Marketing lance la prospection").toBeNull();
     expect(poste.execution?.assistanteId).toBeNull();
     expect(await prisma.notification.count({ where: { userId: u.dm, type: "VALIDATION_REQUIRED", link: { contains: poste.id }, createdAt: { gte: DEBUT } } })).toBe(1);
+  });
+
+  it("LE DÉLÉGUÉ ENVOIE SON POSTE À L'ASSISTANTE une fois sa création validée (Direction, 06/12/2026) — par une agence : la prospection", async () => {
+    ACTOR = await acteur(u.kam, "MEDICAL_DELEGATE");
+    const cahier = "4 kakémonos 80 × 200, livrés le 10/12.";
+    const r = await addAdProItem(undefined, fd({ parent: "CONGRESS_NATIONAL", parentId: congres, kind: "PRINTING", label: `${TAG}Kakémonos`, voie: "AGENCE", cahierDesCharges: cahier }));
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    const id = r.ok ? r.id! : "";
+    const tropTot = await demanderProspection(fd({ id, assistanteId: u.ast, cahierDesCharges: cahier }));
+    expect(tropTot.ok ? "" : tropTot.error, "rien ne part avant la validation de la création").toBe(REFUS_CREATION_NON_VALIDEE);
+    ACTOR = await acteur(u.dm, "PRODUCT_MANAGER");
+    expect((await validerCreationPoste(undefined, fd({ id }))).ok).toBe(true);
+    ACTOR = await acteur(u.kam, "MEDICAL_DELEGATE");
+    const envoi = await demanderProspection(fd({ id, assistanteId: u.ast, cahierDesCharges: cahier }));
+    expect(envoi.ok, JSON.stringify(envoi)).toBe(true);
+    const poste = await prisma.adProItem.findUniqueOrThrow({ where: { id }, include: { execution: true } });
+    expect(poste.status, "le poste attend désormais le choix de la Direction Marketing").toBe("PENDING");
+    expect(poste.execution?.prospectionDemandeeAt).not.toBeNull();
+    expect(poste.execution?.prospectionDemandeeParId).toBe(u.kam);
+    expect(poste.execution?.assistanteId).toBe(u.ast);
+    expect(await prisma.notification.count({ where: { userId: u.ast, type: "ASSIGNMENT", link: `/agences/${id}`, createdAt: { gte: DEBUT } } }), "l'assistante est prévenue").toBe(1);
+    // Une personne étrangère à la demande ne l'envoie pas.
+    ACTOR = await acteur(u.etranger, "COORDINATOR");
+    expect((await demanderProspection(fd({ id, assistanteId: u.ast, cahierDesCharges: cahier }))).ok).toBe(false);
+  });
+
+  it("LE DÉLÉGUÉ ENVOIE SON POSTE À L'ASSISTANTE une fois sa création validée — payé directement : la demande de devis", async () => {
+    ACTOR = await acteur(u.kam, "MEDICAL_DELEGATE");
+    const r = await addAdProItem(undefined, fd({ parent: "CONGRESS_NATIONAL", parentId: congres, kind: "CATERING", label: `${TAG}Pause-café`, voie: "DIRECT" }));
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    const id = r.ok ? r.id! : "";
+    const tropTot = await demanderPieceSecretariat(undefined, fd({ id, nature: "DEVIS", note: "Pause-café pour 40 personnes." }));
+    expect(tropTot.ok ? "" : tropTot.error).toBe(REFUS_CREATION_NON_VALIDEE);
+    ACTOR = await acteur(u.dm, "PRODUCT_MANAGER");
+    expect((await validerCreationPoste(undefined, fd({ id }))).ok).toBe(true);
+    ACTOR = await acteur(u.kam, "MEDICAL_DELEGATE");
+    const envoi = await demanderPieceSecretariat(undefined, fd({ id, nature: "DEVIS", note: "Pause-café pour 40 personnes." }));
+    expect(envoi.ok, JSON.stringify(envoi)).toBe(true);
+    expect(await prisma.administrativeRequest.count({ where: { linkedEntityType: "AD_PRO_ITEM", linkedEntityId: id, requesterId: u.kam } }), "la demande de devis est chez le secrétariat").toBe(1);
   });
 
   it("UN POSTE PAYÉ DIRECTEMENT, ajouté SANS montant : il se soumet, et la Direction Marketing l'accepte avec la pro forma — montant et « payé à » confirmés", async () => {
