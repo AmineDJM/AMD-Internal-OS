@@ -142,7 +142,7 @@
    "AD_PRO",
    "ECRITURES"
   ],
-  "simulable": "oui",
+  "simulable": "inconnu",
   "annulation": "retour",
   "appelable": true
  },
@@ -162,7 +162,7 @@
    "AD_PRO",
    "ECRITURES"
   ],
-  "simulable": "oui",
+  "simulable": "inconnu",
   "annulation": "retour",
   "appelable": true
  },
@@ -780,6 +780,16 @@
  },
  "ad-pro-item-actions:updateAdProItem": {
   "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
+ "ad-pro-item-actions:validerCreationPoste": {
+  "risque": "R4",
   "familles": [
    "AD_PRO",
    "ECRITURES"
@@ -6270,6 +6280,15 @@
   "appelable": true
  },
  "impersonation-actions:annulerGesteAgirComme": {
+  "risque": "R1",
+  "familles": [
+   "ECRITURES"
+  ],
+  "simulable": "inconnu",
+  "annulation": "retour",
+  "appelable": false
+ },
+ "impersonation-actions:annulerGestesDeRecette": {
   "risque": "R1",
   "familles": [
    "ECRITURES"

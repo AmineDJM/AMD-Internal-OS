@@ -173,6 +173,9 @@ export function classerExclusionsAttestations(): void {
   X("LES MÉDECINS CONCERNÉS, EN LOT (recette 24/11/2026) — relier d'un geste plusieurs praticiens de l'annuaire cochés dans la liste déroulante de la carte « Médecins concernés », tous avec le même rôle — est un geste d'écran neuf, et Adam est en pause de développement : aucun geste neuf ne lui est ouvert. Il se décide devant l'annuaire (nom, spécialité, établissement sous les yeux, cases à cocher) : un homonyme se choisit à l'écran, pas par un nom lu.", [
     "ad-pro-medecins-actions:ajouterMedecinsConcernes",
   ]);
+  X("LA CRÉATION D'UN POSTE, VALIDÉE PAR LA DIRECTION MARKETING (Direction, 06/12/2026) — le brouillon d'un poste attend qu'elle valide sa création avant toute soumission et tout envoi à l'assistante — est un geste d'écran neuf, et Adam est en pause de développement : aucun geste neuf ne lui est ouvert. Il se décide sur la carte du poste, devant sa nature, son libellé et la demande qui le porte.", [
+    "ad-pro-item-actions:validerCreationPoste",
+  ]);
   X("sélecteur de la carte « Médecins concernés » d'une demande Ad & Pro (recherche dans l'annuaire : nom, spécialité, établissement) — une lecture de liste de choix, pas un geste métier (précédent : careDirectoryOptions) ; côté Chief, la résolution d'un praticien se fait par NOM dans les opérations d'annuaire", [
     "ad-pro-medecins-actions:chercherMedecinsAnnuaire",
   ]);
@@ -202,6 +205,8 @@ export function classerExclusionsAttestations(): void {
     "impersonation-actions:startImpersonation", "impersonation-actions:stopImpersonation", "impersonation-actions:startActingAs",
     // « Agir comme » (16/11/2026) : défaire ce que le Super Admin a fait dans la peau d'une personne — un clic de sa console.
     "impersonation-actions:annulerGesteAgirComme", "impersonation-actions:annulerToutAgirComme",
+    // « Défaire la recette » (06/12/2026) : le même geste, en lot sur les seuls gestes de test — un bouton de la console.
+    "impersonation-actions:annulerGestesDeRecette",
     "supplier-portal-actions:supplierLogin", "supplier-portal-actions:supplierLogout",
     "mail-actions:connectMailbox", "mail-actions:disconnectMailbox", "microsoft-mail-actions:disconnectMicrosoftMail",
     // Même raison pour l'identité Google d'Adam : brancher ou débrancher une boîte passe par un
