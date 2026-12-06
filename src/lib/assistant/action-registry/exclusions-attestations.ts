@@ -176,6 +176,9 @@ export function classerExclusionsAttestations(): void {
   X("LA CRÉATION D'UN POSTE, VALIDÉE PAR LA DIRECTION MARKETING (Direction, 06/12/2026) — le brouillon d'un poste attend qu'elle valide sa création avant toute soumission et tout envoi à l'assistante — est un geste d'écran neuf, et Adam est en pause de développement : aucun geste neuf ne lui est ouvert. Il se décide sur la carte du poste, devant sa nature, son libellé et la demande qui le porte.", [
     "ad-pro-item-actions:validerCreationPoste",
   ]);
+  X("LA DISCUSSION LUE (Direction, 06/12/2026) — la bulle de discussion d'une demande marque le fil comme lu à son ouverture pour éteindre son point rouge : une marque d'AFFICHAGE propre à la personne qui regarde, pas un geste métier ; Adam n'ouvre pas de bulle.", [
+    "ad-pro-discussion-actions:marquerDiscussionLue",
+  ]);
   X("sélecteur de la carte « Médecins concernés » d'une demande Ad & Pro (recherche dans l'annuaire : nom, spécialité, établissement) — une lecture de liste de choix, pas un geste métier (précédent : careDirectoryOptions) ; côté Chief, la résolution d'un praticien se fait par NOM dans les opérations d'annuaire", [
     "ad-pro-medecins-actions:chercherMedecinsAnnuaire",
   ]);

@@ -1,4 +1,5 @@
 import { BlocHistorique } from "@/modules/ad-pro/ecrans/bloc-historique";
+import { DiscussionEnBulle } from "@/modules/ad-pro/ecrans/discussion-en-bulle";
 import { demandeurAfficheDe } from "@/lib/budget-marketing/integration-serveur";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -33,11 +34,9 @@ import { Faits, Fait, BandeauArgent, Chiffre, SectionTracabilite } from "@/modul
 import { BarreEtapes, CarteAVous, CarteLaDemande, CartePostes, PlusDInformations, SectionDeclaration, SectionPieces, ligneDeLaDemande, type GesteAVous } from "@/modules/ad-pro/ecrans/fiche";
 import { droitsDesPostes, gesteDuCircuit, gesteDeLaDeclaration, gestesDesPostes } from "@/modules/ad-pro/ecrans/fiche-gestes";
 import { SectionRepliable } from "@/components/shared/section-repliable";
-import { EspaceDiscussion } from "@/modules/ad-pro/ecrans/espace-discussion";
 import { AdProTransferButton } from "@/modules/ad-pro/ecrans/transfer-button";
 import { AdProEditButton } from "@/modules/ad-pro/ecrans/edit-request-button";
 import { BackLink } from "@/components/shared/back-link";
-import { AdProDiscussionCard } from "@/modules/ad-pro/ecrans/discussion-card";
 import { MedecinsConcernesSection } from "@/modules/ad-pro/ecrans/medecins-concernes";
 import { porteLeRoleQuiTranche } from "@/lib/personnes/referents-gamme";
 import { etapeDeclaration } from "@/lib/medical-info/etape-ad-pro";
@@ -402,12 +401,6 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
           {/* LES PIÈCES LEGAL RATTACHÉES À LA DEMANDE ELLE-MÊME, hors postes — d'avant les postes, ou qui ne sont pas des achats. */}
           <PiecesLegalDeLaDemande spectateur={user} entityType="SPONSORING" entityId={req.id} />
         </SectionPieces>
-        <SectionRepliable titre="Discussion" sansCadre>
-          <EspaceDiscussion>
-            <AdProDiscussionCard entityType="SPONSORING" entityId={req.id} user={user} />
-            <InvolvementConversations threads={involvementThreads} currentUserId={user.id} canManage={hasGlobalView(user)} />
-          </EspaceDiscussion>
-        </SectionRepliable>
         <SectionRepliable titre="Accompagnants et délégués" compte={missions.length} sansCadre>
           <MissionAssignmentsCard
             entityType="SPONSORING"
@@ -428,6 +421,12 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
           />
         )}
       </PlusDInformations>
+      {/* LA DISCUSSION EN BULLE FLOTTANTE (Direction, 06/12/2026) : le fil de la demande et les échanges avec les personnes
+          impliquées, dans la bulle en bas à droite — un point rouge dit les nouveaux messages. */}
+      <DiscussionEnBulle
+        entityType="SPONSORING" entityId={req.id} user={user}
+        autres={<InvolvementConversations threads={involvementThreads} currentUserId={user.id} canManage={hasGlobalView(user)} />}
+      />
     </div>
   );
 }

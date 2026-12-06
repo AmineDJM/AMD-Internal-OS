@@ -255,6 +255,16 @@
   "annulation": "compensation",
   "appelable": true
  },
+ "ad-pro-discussion-actions:marquerDiscussionLue": {
+  "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "inconnu",
+  "annulation": "retour",
+  "appelable": true
+ },
  "ad-pro-edit-actions:updateAdProRequest": {
   "risque": "R4",
   "familles": [

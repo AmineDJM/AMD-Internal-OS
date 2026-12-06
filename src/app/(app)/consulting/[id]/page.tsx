@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { DiscussionEnBulle } from "@/modules/ad-pro/ecrans/discussion-en-bulle";
 import { ArrowLeft } from "lucide-react";
 import { requireUser, requireModule } from "@/lib/session";
 import { userCan, hasGlobalView } from "@/lib/rbac";
@@ -20,7 +21,6 @@ import { LinkedRecords } from "@/components/pieces/linked-records";
 import type { DocItem } from "@/components/documents/document-list";
 import { CONSULTING_STATUS, CONSULTING_BILLING } from "@/lib/labels";
 import { ConsultingActions, type ContractTask } from "./actions-panel";
-import { AdProDiscussionCard } from "@/modules/ad-pro/ecrans/discussion-card";
 import {
   MODULE_DU_POLE, CHEMIN_LISTE_POLE, LIBELLE_POLE, poleDe, poleOppose, transfertAutorise,
 } from "@/lib/lecteurs/consulting";
@@ -248,7 +248,7 @@ export default async function ConsultingContractPage(props: { params: Promise<{ 
         />
       </div>
           {/* LA SECTION DISCUSSION — le fil CANONIQUE, monté sur les sept natures du pôle. */}
-      <AdProDiscussionCard entityType="CONSULTING_CONTRACT" entityId={contract.id} user={user} />
+      <DiscussionEnBulle entityType="CONSULTING_CONTRACT" entityId={contract.id} user={user} />
 </div>
   );
 }

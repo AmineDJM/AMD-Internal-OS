@@ -3474,6 +3474,20 @@ model AdProRapprochement {
 /// qu'une fois, quel que soit le nombre d'endroits où elle vit. La lecture elle-même passe par le lecteur de pièces
 /// (`pieces-lues/service.ts`, cache `LecturePiece`) ; ici, le résumé utile au rapprochement. `NON_LUE` : format, taille ou
 /// échec — la pièce se rapproche encore par son nom et ses métadonnées, et n'est pas relue en boucle.
+/// LA LECTURE D'UNE DISCUSSION (Direction, 06/12/2026) — la bulle de discussion d'une demande Ad & Pro montre un point
+/// rouge quand un message des AUTRES est arrivé depuis la dernière ouverture de la personne. Une ligne par personne et par fil ;
+/// identifiants SANS relation Prisma (une marque de lecture, pas une donnée métier : elle ne retient rien).
+model DiscussionLecture {
+  id         String     @id @default(cuid())
+  userId     String
+  entityType EntityType
+  entityId   String
+  luLe       DateTime   @default(now())
+
+  @@unique([userId, entityType, entityId])
+  @@index([entityType, entityId])
+}
+
 model AdProRapprochementLecture {
   id          String   @id @default(cuid())
   empreinte   String   @unique

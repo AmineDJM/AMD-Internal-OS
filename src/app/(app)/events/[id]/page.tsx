@@ -1,4 +1,5 @@
 import { BlocHistorique } from "@/modules/ad-pro/ecrans/bloc-historique";
+import { DiscussionEnBulle } from "@/modules/ad-pro/ecrans/discussion-en-bulle";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Video } from "lucide-react";
 import { userCan, hasGlobalView, hasRole } from "@/lib/rbac";
@@ -31,12 +32,10 @@ import { BarreEtapes, CarteAVous, CarteLaDemande, CartePostes, PlusDInformations
 import { droitsDesPostes, gesteDeLaDeclaration, gestesDesPostes } from "@/modules/ad-pro/ecrans/fiche-gestes";
 import { circuitPourLaBarre } from "@/lib/workflow/frise-circuit";
 import { SectionRepliable } from "@/components/shared/section-repliable";
-import { EspaceDiscussion } from "@/modules/ad-pro/ecrans/espace-discussion";
 import { promoMaterialOptions } from "@/modules/ad-pro/actions-postes";
 import { toNumber } from "@/lib/utils";
 import { onlyofficeConfigured } from "@/lib/onlyoffice";
 import type { DocItem } from "@/components/documents/document-list";
-import { AdProDiscussionCard } from "@/modules/ad-pro/ecrans/discussion-card";
 import { etapeDeclaration } from "@/lib/medical-info/etape-ad-pro";
 import { EtapeDeclarationAdPro } from "../../information-medicale/etape-declaration-ad-pro";
 import { MedecinsConcernesSection } from "@/modules/ad-pro/ecrans/medecins-concernes";
@@ -335,12 +334,6 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
           {/* LES PIÈCES LEGAL RATTACHÉES À LA DEMANDE ELLE-MÊME, hors postes — d'avant les postes, ou qui ne sont pas des achats. */}
           <PiecesLegalDeLaDemande spectateur={user} entityType="EVENT" entityId={e.id} />
         </SectionPieces>
-        <SectionRepliable titre="Discussion" sansCadre>
-          <EspaceDiscussion>
-            <AdProDiscussionCard entityType="EVENT" entityId={e.id} user={user} />
-            <InvolvementConversations threads={involvementThreads} currentUserId={user.id} canManage={hasGlobalView(user)} />
-          </EspaceDiscussion>
-        </SectionRepliable>
         <SectionRepliable titre="Équipe Adventum" compte={missions.length} resume={missions.length === 0 ? "Personne d'invité" : undefined} sansCadre>
           <MissionAssignmentsCard
             entityType="EVENT"
@@ -361,6 +354,12 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
           />
         )}
       </PlusDInformations>
+      {/* LA DISCUSSION EN BULLE FLOTTANTE (Direction, 06/12/2026) : le fil de la demande et les échanges avec les personnes
+          impliquées, dans la bulle en bas à droite — un point rouge dit les nouveaux messages. */}
+      <DiscussionEnBulle
+        entityType="EVENT" entityId={e.id} user={user}
+        autres={<InvolvementConversations threads={involvementThreads} currentUserId={user.id} canManage={hasGlobalView(user)} />}
+      />
     </div>
   );
 }

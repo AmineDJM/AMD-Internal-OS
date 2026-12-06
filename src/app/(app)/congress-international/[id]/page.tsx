@@ -1,4 +1,5 @@
 import { BlocHistorique } from "@/modules/ad-pro/ecrans/bloc-historique";
+import { DiscussionEnBulle } from "@/modules/ad-pro/ecrans/discussion-en-bulle";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { userCan, hasGlobalView, hasRole } from "@/lib/rbac";
@@ -32,12 +33,10 @@ import { peutMarquerRealisee, peutTeleverserBillet, resumeDesFiches, canEditAdPr
 import { AdProTransferButton } from "@/modules/ad-pro/ecrans/transfer-button";
 import { AdProEditButton } from "@/modules/ad-pro/ecrans/edit-request-button";
 import { BackLink } from "@/components/shared/back-link";
-import { AdProDiscussionCard } from "@/modules/ad-pro/ecrans/discussion-card";
 import { MedecinsConcernesSection } from "@/modules/ad-pro/ecrans/medecins-concernes";
 import { onlyofficeConfigured } from "@/lib/onlyoffice";
 import { AdProItemsPanel } from "@/modules/ad-pro/ecrans/items-panel";
 import { PiecesLegalDeLaDemande } from "@/modules/ad-pro/ecrans/pieces-legal-demande";
-import { EspaceDiscussion } from "@/modules/ad-pro/ecrans/espace-discussion";
 import { InvolvementConversations } from "@/modules/ad-pro/ecrans/involvement-conversations";
 import { promoMaterialOptions } from "@/modules/ad-pro/actions-postes";
 import { formatDate, toNumber } from "@/lib/utils";
@@ -269,16 +268,16 @@ export default async function CongressIntlDetailPage(props: { params: Promise<{ 
       <PlusDInformations>
         {/* LES MÉDECINS CONCERNÉS (Direction, 08/10) — choisis dans l'annuaire : le lien que lisent le cockpit marketing et la fiche du praticien. */}
         <MedecinsConcernesSection user={user} entityType="CONGRESS_INTERNATIONAL" entityId={detail.id} />
-        <SectionRepliable titre="Discussion" sansCadre>
-          <EspaceDiscussion>
-            <AdProDiscussionCard entityType="CONGRESS_INTERNATIONAL" entityId={detail.id} user={user} />
-            <InvolvementConversations threads={involvementThreads} currentUserId={user.id} canManage={hasGlobalView(user)} />
-          </EspaceDiscussion>
-        </SectionRepliable>
         <SectionRepliable titre="Accompagnants et délégués" compte={missions.length} sansCadre>
           <AccompagnantsDeLaPriseEnCharge entityType="CONGRESS_INTERNATIONAL" entityId={detail.id} missions={missions} missionUsers={missionUsers} canManageMissions={canManageMissions} currentUserId={user.id} path={`/congress-international/${detail.id}`} />
         </SectionRepliable>
       </PlusDInformations>
+      {/* LA DISCUSSION EN BULLE FLOTTANTE (Direction, 06/12/2026) : le fil de la demande et les échanges avec les personnes
+          impliquées, dans la bulle en bas à droite — un point rouge dit les nouveaux messages. */}
+      <DiscussionEnBulle
+        entityType="CONGRESS_INTERNATIONAL" entityId={detail.id} user={user}
+        autres={<InvolvementConversations threads={involvementThreads} currentUserId={user.id} canManage={hasGlobalView(user)} />}
+      />
 
     </div>
   );

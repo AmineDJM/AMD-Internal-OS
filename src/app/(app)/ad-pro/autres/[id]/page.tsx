@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { DiscussionEnBulle } from "@/modules/ad-pro/ecrans/discussion-en-bulle";
 import { ArrowLeft } from "lucide-react";
 import { userCan, hasGlobalView } from "@/lib/rbac";
 import { canAccessEntity } from "@/lib/entity-access";
@@ -16,7 +17,6 @@ import { AD_PRO_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, canAttachToAdPro, 
 import type { DocItem } from "@/components/documents/document-list";
 import { AD_PRO_OTHER_STATUS, ROLE_LABELS } from "@/lib/labels";
 import { OtherDecisionPanel } from "./decision-panel";
-import { AdProDiscussionCard } from "@/modules/ad-pro/ecrans/discussion-card";
 import { MedecinsConcernesSection } from "@/modules/ad-pro/ecrans/medecins-concernes";
 import { SectionRepliable } from "@/components/shared/section-repliable";
 import { MenuDossier } from "@/components/shared/menu-dossier";
@@ -252,10 +252,6 @@ export default async function AdProOtherDetailPage(props: { params: Promise<{ id
           {/* LES PIÈCES LEGAL RATTACHÉES À LA DEMANDE ELLE-MÊME, hors postes — d'avant les postes, ou qui ne sont pas des achats. */}
           <PiecesLegalDeLaDemande spectateur={user} entityType="AD_PRO_OTHER" entityId={req.id} />
         </SectionPieces>
-        {/* LA SECTION DISCUSSION — le fil CANONIQUE, monté sur les sept natures du pôle. */}
-        <SectionRepliable titre="Discussion" sansCadre>
-          <AdProDiscussionCard entityType="AD_PRO_OTHER" entityId={req.id} user={user} />
-        </SectionRepliable>
         {/* « TRAÇABILITÉ ET HISTORIQUE » : le Super Admin SEUL la voit (Direction, 06/12/2026). */}
         {user.role === "SUPER_ADMIN" && (
           <SectionTracabilite
@@ -265,6 +261,9 @@ export default async function AdProOtherDetailPage(props: { params: Promise<{ id
           />
         )}
       </PlusDInformations>
+      {/* LA DISCUSSION EN BULLE FLOTTANTE (Direction, 06/12/2026) : le fil de la demande et les échanges avec les personnes
+          impliquées, dans la bulle en bas à droite — un point rouge dit les nouveaux messages. */}
+      <DiscussionEnBulle entityType="AD_PRO_OTHER" entityId={req.id} user={user} />
     </div>
   );
 }

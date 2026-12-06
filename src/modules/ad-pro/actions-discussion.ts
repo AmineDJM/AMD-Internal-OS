@@ -3,7 +3,7 @@
 import type { EntityType } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
-import { prisma } from "@/lib/prisma";
+import { prisma, prismaBrut } from "@/lib/prisma";
 import { canAccessEntity } from "@/lib/entity-access";
 import { entityHref } from "@/lib/entity-href";
 import { AD_PRO_ENTITY_TYPE } from "@/modules/ad-pro/partage";
@@ -122,4 +122,25 @@ export async function addAdProComment(formData: FormData): Promise<ActionResult>
     if (path) revalidatePath(path);
   }
   return { ok: true, id: message.id, ...(avertissement ? { message: avertissement } : {}) };
+}
+
+/**
+ * LA DISCUSSION LUE (Direction, 06/12/2026) — la bulle de discussion l'écrit à son ouverture : la pastille rouge compte
+ * ensuite les messages des AUTRES arrivés depuis. Une marque d'affichage, pas un geste métier : écrite par le client BRUT,
+ * elle n'entre pas au journal des gestes (« Agir comme » n'a rien à défaire d'une lecture). La personne doit pouvoir lire
+ * la fiche — la même porte que le fil (`canAccessEntity`).
+ */
+export async function marquerDiscussionLue(formData: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const entityType = fdStr(formData, "entityType") as EntityType | null;
+  const entityId = fdStr(formData, "entityId");
+  if (!entityType || !entityId || !ENTITES_AD_PRO.has(entityType)) return { ok: false, error: "Discussion non précisée." };
+  if (!(await canAccessEntity(user, entityType, entityId, "VIEW"))) return { ok: false, error: "Discussion introuvable." };
+  const luLe = new Date();
+  await prismaBrut.discussionLecture.upsert({
+    where: { userId_entityType_entityId: { userId: user.id, entityType, entityId } },
+    create: { userId: user.id, entityType, entityId, luLe },
+    update: { luLe },
+  });
+  return { ok: true };
 }

@@ -1,4 +1,5 @@
 import { BlocHistorique } from "@/modules/ad-pro/ecrans/bloc-historique";
+import { DiscussionEnBulle } from "@/modules/ad-pro/ecrans/discussion-en-bulle";
 import { demandeurAfficheDe } from "@/lib/budget-marketing/integration-serveur";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
@@ -35,7 +36,6 @@ import { DocumentPreview } from "@/components/documents/document-preview";
 import { DocumentUpload } from "@/components/documents/document-upload";
 import { LinkedRecords } from "@/components/pieces/linked-records";
 import { chargerPiecesLiees } from "@/lib/queries/chaine-des-pieces";
-import { AdProDiscussionCard } from "@/modules/ad-pro/ecrans/discussion-card";
 import { MedecinsConcernesSection } from "@/modules/ad-pro/ecrans/medecins-concernes";
 import { Sections } from "@/components/shared/section-repliable";
 import { SupprimerDemandeAdPro } from "@/modules/ad-pro/ecrans/supprimer-demande";
@@ -609,7 +609,7 @@ export default async function PromoMaterialDetailPage(props: { params: Promise<{
           </details>
         )}
 
-        <AdProDiscussionCard entityType="PROMO_MATERIAL" entityId={pm.id} user={user} replie />
+        <DiscussionEnBulle entityType="PROMO_MATERIAL" entityId={pm.id} user={user} />
 
         {historique && (
           <details className="surface group">
@@ -714,7 +714,7 @@ export default async function PromoMaterialDetailPage(props: { params: Promise<{
           />
 
           {/* LA SECTION DISCUSSION — la MÊME que sur les six autres natures du pôle (§118.5). */}
-          <AdProDiscussionCard entityType="PROMO_MATERIAL" entityId={pm.id} user={user} />
+          <DiscussionEnBulle entityType="PROMO_MATERIAL" entityId={pm.id} user={user} />
         </div>
 
         {/* Les cartes d'action de l'ANCIEN parcours ne servent qu'aux dossiers d'avant la
