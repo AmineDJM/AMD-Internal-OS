@@ -7,7 +7,11 @@ import type { AdProItemKind, AdProItemStatus } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/utils";
 import { actionFailureMessage } from "@/lib/action-outcome";
-import { ITEM_KINDS, ITEM_KIND_LABELS, ITEM_STATUS_LABELS, ITEM_BUDGET_KIND_LABELS, type AdProParent } from "../../domaine/postes";
+import {
+  estParentPriseEnCharge, ITEM_KINDS, ITEM_KIND_LABELS, ITEM_STATUS_LABELS, ITEM_BUDGET_KIND_LABELS, libelleNature, natureParDefaut, natureProposeeDe,
+  naturesProposees, type AdProParent,
+} from "../../domaine/postes";
+import type { PersonneDeLaListe } from "../../domaine/fiches-saisie";
 import { conformiteParDefaut, voieAgencePossible, voieParDefaut } from "../../domaine/parcours-agence";
 import { phraseAucuneCategorie } from "../../domaine/categorie-budgetaire";
 import { decideAdProItem } from "../../actions-postes-decision";
@@ -26,6 +30,7 @@ import type { PosteFrere } from "./poste-carte";
 import { estPosteStock, RANGEE_ACTIONS } from "./elements";
 import { PieceDeLAccordDirect } from "./accord-direct";
 import { BandeauLecture, MarqueIa } from "./depot-devis";
+import { ChoixNature } from "./choix-nature";
 import { sansBonDeCommande } from "../../domaine/poste-etapes";
 
 // Les petits formulaires de la carte d'un poste : décision, demande et visa du BC, pièces, secrétariat,
@@ -631,7 +636,7 @@ export function FormulaireRepartition({ origine, busy, onSubmit, onCancel }: {
 
 // ─────────────────────────────── Ajouter / modifier ───────────────────────────────
 
-export function AddItemForm({ parent, parentId, decided, busy, onCancel, onSubmit, assistantes = [], marketing = false, initial, libelleAnnuler = "Annuler" }: {
+export function AddItemForm({ parent, parentId, decided, busy, onCancel, onSubmit, assistantes = [], marketing = false, initial, libelleAnnuler = "Annuler", professionnels = [] }: {
   parent: AdProParent; parentId: string; decided: boolean; busy: boolean; onCancel: () => void; onSubmit: (fd: FormData) => void;
   /** Les assistantes de direction — la Direction Marketing choisit celle qui prospecte, dans le même geste. */
   assistantes?: { id: string; name: string }[];
@@ -644,20 +649,39 @@ export function AddItemForm({ parent, parentId, decided, busy, onCancel, onSubmi
   initial?: { kind?: AdProItemKind; label?: string; notes?: string; cahierDesCharges?: string };
   /** Le libellé du bouton qui renonce (« Annuler » ; « Retirer » pour une proposition de l'IA). */
   libelleAnnuler?: string;
+  /** Les professionnels d'une prise en charge (06/12/2026) : « Tous les professionnels » en fait une fiche chacun. */
+  professionnels?: readonly PersonneDeLaListe[];
 }) {
   // NI « PAYÉ À », NI « MONTANT ESTIMÉ », NI « DÉJÀ COUVERT PAR LE BUDGET ? » (Direction, 23/11/2026) : le montant et le
   // bénéficiaire viennent des pièces — les lignes retenues des devis d'agence, la pro forma ou la facture d'un poste payé
   // directement —, et tout poste naît « inclus ». « SPONSORING INDIRECT » se donne en NATURES (§118.175) : sa répartition
   // crée un poste par nature.
-  const natureInitiale = initial?.kind ?? "STAND";
-  const [nature, setNature] = React.useState<AdProItemKind>(natureInitiale);
-  const [voie, setVoie] = React.useState<"AGENCE" | "DIRECT" | null>(voieParDefaut(natureInitiale));
+  // LES NATURES DE LA DEMANDE (Direction, 06/12/2026) : celles d'une prise en charge (billetterie d'abord, préréglages, besoins
+  // ponctuels), la liste d'avant ailleurs. Un préréglage remplit le libellé (modifiable) et propose sa voie.
+  const natures = React.useMemo(() => naturesProposees(parent, initial?.kind), [parent, initial?.kind]);
+  const depart = (initial?.kind ? natureProposeeDe(natures, { kind: initial.kind, label: initial.label }) : null)
+    ?? natures.find((n) => n.cle === natureParDefaut(parent)) ?? natures[0]!;
+  const [cle, setCle] = React.useState(depart.cle);
+  const choix = natures.find((n) => n.cle === cle) ?? depart;
+  const nature = choix.kind;
+  const [voie, setVoie] = React.useState<"AGENCE" | "DIRECT" | null>(depart.voie);
+  const [libelle, setLibelle] = React.useState(initial?.label ?? depart.libellePoste ?? "");
+  const [fiches, setFiches] = React.useState<FicheBrouillon[]>([]);
+  // Le libellé qu'un préréglage a posé : changer de nature le remplace ; un libellé TAPÉ, lui, ne s'écrase jamais.
+  const libelleAuto = React.useRef<string | null>(initial?.label ? null : depart.libellePoste);
+  const choisirNature = (c: string) => {
+    const n = natures.find((x) => x.cle === c);
+    if (!n) return;
+    setCle(n.cle);
+    setVoie(n.voie);
+    setFiches([]);
+    if (!libelle.trim() || libelle === libelleAuto.current) { setLibelle(n.libellePoste ?? ""); libelleAuto.current = n.libellePoste; }
+  };
   const stock = nature === NATURE_MATERIEL_STOCK;
   const indirect = nature === "INDIRECT_SUPPORT";
   const parAgence = !stock && !indirect && voie === "AGENCE";
   // LES FICHES SAISIES AVEC LE POSTE (Direction, 10/2026) : billetterie → voyageurs, hôtellerie → personnes logées.
   const natureFiches = porteDesVoyageurs(nature) ? "VOYAGEUR" as const : porteDesHebergements(nature) ? "HEBERGEMENT" as const : null;
-  const [fiches, setFiches] = React.useState<FicheBrouillon[]>([]);
   return (
     <form
       onSubmit={(e) => {
@@ -670,21 +694,15 @@ export function AddItemForm({ parent, parentId, decided, busy, onCancel, onSubmi
     >
       <input type="hidden" name="parent" value={parent} />
       <input type="hidden" name="parentId" value={parentId} />
+      <input type="hidden" name="kind" value={nature} />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <label className="text-xs">
-          Nature
-          <select
-            name="kind" value={nature} onChange={(e) => { const k = e.target.value as AdProItemKind; setNature(k); setVoie(voieParDefaut(k)); setFiches([]); }}
-            className="mt-1 w-full rounded-lg border border-border bg-background px-2.5 py-2 text-base outline-none focus:border-primary/60 sm:text-sm"
-          >
-            {ITEM_KINDS.map((k) => <option key={k} value={k}>{ITEM_KIND_LABELS[k]}</option>)}
-          </select>
-        </label>
+        <ChoixNature natures={natures} valeur={choix.cle} onChange={choisirNature} />
         <label className="text-xs">
           Libellé
           <input
-            name="label" required defaultValue={initial?.label}
-            placeholder={stock ? "Matériel du stand — congrès SAHO" : indirect ? "Sponsoring indirect — congrès SAHO" : "Stand 12 m² — hall B"}
+            name="label" required value={libelle} onChange={(e) => setLibelle(e.target.value)}
+            placeholder={stock ? "Matériel du stand — congrès SAHO" : indirect ? "Sponsoring indirect — congrès SAHO"
+              : estParentPriseEnCharge(parent) ? `${choix.libelle} — congrès SAHO` : "Stand 12 m² — hall B"}
             className="mt-1 w-full rounded-lg border border-border bg-background px-2.5 py-2 text-base outline-none focus:border-primary/60 sm:text-sm"
           />
         </label>
@@ -692,7 +710,7 @@ export function AddItemForm({ parent, parentId, decided, busy, onCancel, onSubmi
 
       {indirect && <EditeurRepartition />}
 
-      {natureFiches && <FichesNouveauPoste key={natureFiches} nature={natureFiches} fiches={fiches} onChange={setFiches} />}
+      {natureFiches && <FichesNouveauPoste key={natureFiches} nature={natureFiches} fiches={fiches} onChange={setFiches} professionnels={professionnels} />}
 
       {stock && (
         <p className="rounded-lg bg-secondary/40 px-2.5 py-1.5 text-xs text-muted-foreground">
@@ -701,8 +719,9 @@ export function AddItemForm({ parent, parentId, decided, busy, onCancel, onSubmi
         </p>
       )}
 
-      {/* COMMENT CE POSTE SE PAIE (parcours agence, 15/11/2026) — proposé selon la nature, modifiable. */}
-      {!stock && !indirect && <ChoixVoie key={nature} kind={nature} onVoie={setVoie} />}
+      {/* COMMENT CE POSTE SE PAIE (parcours agence, 15/11/2026) — proposé selon la nature, modifiable ; un préréglage propose
+          le sien (l'inscription au congrès : directement, sans BC — 06/12/2026). */}
+      {!stock && !indirect && <ChoixVoie key={choix.cle} kind={nature} voieActuelle={choix.preset ? choix.voie : undefined} onVoie={setVoie} />}
 
       {/* PAR UNE AGENCE, EN UN GESTE (Direction, 23/11/2026) : le cahier des charges se saisit avec le poste ; « Ajouter » le
           soumet et, pour la Direction Marketing, envoie la prospection à l'assistante (`addAdProItem` → `lancerLePosteAgence`). */}
@@ -765,8 +784,10 @@ export function AddItemForm({ parent, parentId, decided, busy, onCancel, onSubmi
  * Finances, et lui seul se verrouille avec l'ordre de dépense. La nature de budget (inclus /
  * rallonge) ne se choisit plus (Direction, 23/11/2026) : une rallonge d'avant le reste.
  */
-export function EditItemForm({ item, busy, onCancel, onSave }: {
+export function EditItemForm({ item, busy, onCancel, onSave, parent }: {
   item: ItemRow; busy: boolean; onCancel: () => void; onSave: (fd: FormData) => void;
+  /** La demande du poste : une prise en charge nomme ses natures à sa façon (« Billetterie », 06/12/2026) — toutes restent là. */
+  parent?: AdProParent;
 }) {
   const champ = "mt-1 w-full rounded-lg border border-border bg-background px-2.5 py-2 text-base outline-none focus:border-primary/60 sm:text-sm";
   // UN POSTE « MATÉRIEL DU STOCK » ne se décrit que par son libellé et ses précisions : ni montant,
@@ -790,7 +811,7 @@ export function EditItemForm({ item, busy, onCancel, onSave }: {
         <label className="text-xs">
           Nature
           <select name="kind" defaultValue={item.kind} className={champ}>
-            {ITEM_KINDS.map((k) => <option key={k} value={k}>{ITEM_KIND_LABELS[k]}</option>)}
+            {ITEM_KINDS.map((k) => <option key={k} value={k}>{libelleNature(k, parent, k === item.kind ? item.label : null)}</option>)}
           </select>
         </label>
         <label className="text-xs">Libellé<input name="label" required defaultValue={item.label} className={champ} /></label>

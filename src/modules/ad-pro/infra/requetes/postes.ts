@@ -34,6 +34,7 @@ import type { SignaturePrete } from "@/lib/signature-en-ligne/partage";
 import { droitsValidation, type DroitsValidation } from "../../domaine/validation-poste";
 import { envoisDesFiches } from "@/lib/queries/reservations-fiches";
 import { filsDesPostes } from "../postes/discussion";
+import { professionnelsDeLaPriseEnCharge } from "../postes/natures-pec";
 
 /**
  * CHARGEMENT DES POSTES D'UNE OPÉRATION AD & PRO — un seul endroit pour les quatre modules.
@@ -547,6 +548,11 @@ export interface ContextePostes {
   ajoutFerme: string | null;
   /** Modère la discussion des postes (le message d'un autre) — `canModerateEntity`, la porte des actions canoniques. */
   modereLesFils: boolean;
+  /**
+   * LES PROFESSIONNELS D'UNE PRISE EN CHARGE (Direction, 06/12/2026) — ceux qu'aucune décision n'a écartés, que « Tous les
+   * professionnels » reprend en une fiche chacun dans le formulaire d'un poste « Billetterie » ou « Hôtellerie ». Vide ailleurs.
+   */
+  professionnels: { prenom: string; nom: string }[];
 }
 
 const DEMANDEUR_DE: Record<AdProParent, (id: string) => Promise<string | null>> = {
@@ -591,5 +597,6 @@ export async function contextePostes(user: SessionUser, parent: AdProParent, par
     suiviSimple: suitSansDetails(moi ?? user),
     // Le fil d'un poste se modère comme celui de sa demande : `canModerateEntity(AD_PRO_ITEM)` délègue à elle.
     modereLesFils: await modereLaDemande(user, parent, parentId),
+    professionnels: await professionnelsDeLaPriseEnCharge(parent, parentId),
   };
 }

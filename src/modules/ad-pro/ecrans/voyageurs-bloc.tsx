@@ -505,10 +505,12 @@ function FormulaireVoyageur({ suggestions, defaut, busy, libelle, onSubmit, onCa
  * `lib/ad-pro/fiches-saisie`). Les noms des champs sont ceux que lit l'action ; les fichiers choisis remontent
  * au formulaire, qui les joint sous `<préfixe>passeport` et `<préfixe>documents`.
  */
-export function ChampsVoyageur({ prefixe = "", suggestions, defaut, passeports, setPasseports, documents, setDocuments }: {
+export function ChampsVoyageur({ prefixe = "", suggestions, defaut, nomInitial, passeports, setPasseports, documents, setDocuments }: {
   prefixe?: string;
   suggestions: string[];
   defaut?: VoyageurVue;
+  /** Le prénom et le nom d'une fiche NOUVELLE née de la liste d'une prise en charge (« Tous les professionnels », 06/12/2026). */
+  nomInitial?: { prenom: string; nom: string };
   passeports: File[];
   setPasseports: (f: File[]) => void;
   documents: File[];
@@ -517,7 +519,8 @@ export function ChampsVoyageur({ prefixe = "", suggestions, defaut, passeports, 
   const n = (cle: string) => `${prefixe}${cle}`;
   const [trajet, setTrajet] = React.useState<AdProTrajet>(defaut?.trajet ?? "ALLER_RETOUR");
   // Un voyageur d'avant la séparation porte son nom complet dans `nom` : on PROPOSE la coupe, la personne la corrige.
-  const initial = defaut && !defaut.prenom ? separerNom(defaut.nom) : { prenom: defaut?.prenom ?? "", nom: defaut?.nom ?? "" };
+  const initial = defaut && !defaut.prenom ? separerNom(defaut.nom)
+    : { prenom: defaut?.prenom ?? nomInitial?.prenom ?? "", nom: defaut?.nom ?? nomInitial?.nom ?? "" };
   const [prenom, setPrenom] = React.useState(initial.prenom);
   const [nom, setNom] = React.useState(initial.nom);
   const [etapes, setEtapes] = React.useState<Etape[]>(() =>

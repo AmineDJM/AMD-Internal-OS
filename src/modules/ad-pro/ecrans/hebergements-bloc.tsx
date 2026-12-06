@@ -238,18 +238,20 @@ function FormulaireHebergement({ suggestions, defaut, busy, libelle, onSubmit, o
  * (préfixe vide) et celui de l'ajout d'un poste « hôtellerie », qui en porte plusieurs (`lib/ad-pro/fiches-saisie`).
  * Les fichiers choisis remontent au formulaire, qui les joint sous `<préfixe>pieceIdentite` et `<préfixe>documents`.
  */
-export function ChampsHebergement({ prefixe = "", suggestions, defaut, pieces, setPieces, documents, setDocuments }: {
+export function ChampsHebergement({ prefixe = "", suggestions, defaut, nomInitial, pieces, setPieces, documents, setDocuments }: {
   prefixe?: string;
   suggestions: string[];
   defaut?: HebergementVue;
+  /** Le prénom et le nom d'une fiche NOUVELLE née de la liste d'une prise en charge (« Tous les professionnels », 06/12/2026). */
+  nomInitial?: { prenom: string; nom: string };
   pieces: File[];
   setPieces: (f: File[]) => void;
   documents: File[];
   setDocuments: (f: File[]) => void;
 }) {
   const n = (cle: string) => `${prefixe}${cle}`;
-  const [prenom, setPrenom] = React.useState(defaut?.prenom ?? "");
-  const [nom, setNom] = React.useState(defaut?.nom ?? "");
+  const [prenom, setPrenom] = React.useState(defaut?.prenom ?? nomInitial?.prenom ?? "");
+  const [nom, setNom] = React.useState(defaut?.nom ?? nomInitial?.nom ?? "");
   const [arrivee, setArrivee] = React.useState(defaut?.dateArrivee ?? "");
   const [depart, setDepart] = React.useState(defaut?.dateDepart ?? "");
   const listeChambres = `chambres-${defaut?.id ?? prefixe ?? "nouvelle"}`;

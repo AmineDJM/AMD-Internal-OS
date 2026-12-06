@@ -43,3 +43,28 @@ export function prefixesRecus(valeurs: readonly unknown[]): string[] | null {
 export function refusDeFiche(rang: number, nom: string | null, raison: string): string {
   return `Fiche ${rang}${nom ? ` (${nom})` : ""} : ${raison} Le poste n'a pas été créé.`;
 }
+
+/** Une personne de la liste d'une prise en charge, telle qu'une fiche la reprend (prénom, nom). */
+export interface PersonneDeLaListe { prenom: string; nom: string }
+
+/** La clé d'une personne : son prénom et son nom, en minuscules, espaces resserrés — deux saisies du même nom sont la même. */
+export const clePersonne = (p: PersonneDeLaListe): string => `${p.prenom} ${p.nom}`.toLocaleLowerCase("fr").replace(/\s+/g, " ").trim();
+
+/**
+ * « TOUS LES PROFESSIONNELS » (Direction, 06/12/2026) — les personnes de la liste qui n'ont pas encore leur fiche dans le
+ * formulaire (`dejaLa`), dans l'ordre de la liste, une seule fois chacune, sans dépasser `FICHES_MAX` fiches en tout ;
+ * `restants` : celles qui n'y tiennent plus (à ajouter ensuite depuis le poste).
+ */
+export function professionnelsAAjouter<P extends PersonneDeLaListe>(
+  liste: readonly P[], dejaLa: readonly (PersonneDeLaListe | null | undefined)[], fichesEnCours: number,
+): { aAjouter: P[]; restants: number } {
+  const vus = new Set(dejaLa.filter((p): p is PersonneDeLaListe => Boolean(p)).map(clePersonne));
+  const nouveaux = liste.filter((p) => {
+    const cle = clePersonne(p);
+    if (!p.nom.trim() || vus.has(cle)) return false;
+    vus.add(cle);
+    return true;
+  });
+  const place = Math.max(0, FICHES_MAX - Math.max(0, fichesEnCours));
+  return { aAjouter: nouveaux.slice(0, place), restants: Math.max(0, nouveaux.length - place) };
+}

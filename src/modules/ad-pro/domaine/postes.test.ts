@@ -1,6 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { breakdown, canEmitOrder, canSubmitItem, canRequestPurchaseOrder, canRemoveItem, budgetKindLocked, plannedGaps, ITEM_KINDS, ITEM_KIND_LABELS ,
   parentDuPoste, PARENT_COLONNE, PARENT_ENTITE, AD_PRO_PARENTS} from "./postes";
+import {
+  AIDE_INSCRIPTION_DIRECTE, avertissementDoubleReservation, clePreset, estParentPriseEnCharge, libelleNature, natureParDefaut, natureProposeeDe,
+  naturesProposees, presetDuPoste, PRESETS_POSTE, voieDuNouveauPoste, type AdProParent,
+} from "./postes";
+import { FICHES_MAX, professionnelsAAjouter } from "./fiches-saisie";
+import { voieParDefaut } from "./parcours-agence";
+import { sansBonDeCommande } from "./poste-etapes";
 
 /**
  * La ventilation décide de ce que la Direction voit et de ce que les Finances paient. Une
@@ -359,5 +366,192 @@ describe("le PARENT d'un poste — jamais deviné, jamais plausible", () => {
     expect(parentDuPoste({ ...vide, trainingId: "f1" })).toBeNull();
     // Et un poste qui porterait les DEUX n'est pas « une opération avec un détail en plus ».
     expect(parentDuPoste({ ...vide, sponsoringId: "a", trainingId: "f1" })).toBeNull();
+  });
+});
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ * LES NATURES D'UNE PRISE EN CHARGE (Direction, 06/12/2026) — « on a la prise en charge de la billetterie, de l'hôtellerie,
+ * mais également du déplacement, de l'alimentation, mais également le paiement du congrès… et d'autres postes ».
+ *
+ * Ce qui ferait tomber ces cas : un menu de prise en charge qui recommence par « Stand » ; une inscription qui repart par un
+ * bon de commande ; un frais de visa proposé sur un congrès national ; et, surtout, un sponsoring dont le menu bougerait —
+ * la prise en charge change de vocabulaire, PERSONNE d'autre.
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ */
+describe("naturesProposees — le menu « Nature » d'une prise en charge, et celui des autres", () => {
+  const AUTRES: AdProParent[] = ["SPONSORING", "EVENT", "AD_PRO_OTHER"];
+
+  it("hors prise en charge, le menu est EXACTEMENT celui d'avant : même ordre, mêmes libellés, ni groupe, ni aide, ni préréglage", () => {
+    for (const p of AUTRES) {
+      const menu = naturesProposees(p);
+      expect(menu.map((n) => [n.cle, n.kind, n.option, n.libelle]), p).toEqual(ITEM_KINDS.map((k) => [k, k, ITEM_KIND_LABELS[k], ITEM_KIND_LABELS[k]]));
+      expect(menu.every((n) => n.preset === null && n.aide === null && !n.ponctuelle && n.libellePoste === null), p).toBe(true);
+      // La voie proposée reste celle de la nature (`voieParDefaut`) — le formulaire d'avant, à l'identique.
+      expect(menu.map((n) => n.voie), p).toEqual(ITEM_KINDS.map((k) => voieParDefaut(k)));
+      expect(natureParDefaut(p), "le formulaire s'ouvrait sur « Stand »").toBe("STAND");
+      // Et la nature d'un poste se dit comme toujours — un libellé de préréglage n'y change rien.
+      for (const k of ITEM_KINDS) expect(libelleNature(k, p, "Inscription au congrès"), `${p} ${k}`).toBe(ITEM_KIND_LABELS[k]);
+      expect(estParentPriseEnCharge(p)).toBe(false);
+    }
+  });
+
+  it("une prise en charge NATIONALE : billetterie, hôtellerie, déplacement, repas ; inscription, per diem ; puis les besoins ponctuels", () => {
+    const menu = naturesProposees("CONGRESS_NATIONAL");
+    expect(menu.map((n) => n.cle)).toEqual([
+      "TICKETING", "ACCOMMODATION", "TRAVEL", "DINNER", clePreset("INSCRIPTION"), clePreset("PER_DIEM"),
+      "PRINTING", "SERVICE", "VENUE", "STAND", "SYMPOSIUM", "PROMO_MATERIAL", "STOCK_MATERIAL", "OTHER",
+    ]);
+    expect(menu.slice(0, 6).map((n) => n.libelle)).toEqual([
+      "Billetterie", "Hôtellerie", "Déplacement sur place", "Prise en charge des repas", "Inscription au congrès", "Per diem",
+    ]);
+    // Les besoins ponctuels forment le second groupe du menu ; « Autre poste » le ferme, pour l'exceptionnel.
+    expect(menu.filter((n) => n.ponctuelle).map((n) => n.cle)).toEqual(["PRINTING", "SERVICE", "VENUE", "STAND", "SYMPOSIUM", "PROMO_MATERIAL", "STOCK_MATERIAL", "OTHER"]);
+    expect(menu.at(-1)?.option).toBe("Autre poste");
+    expect(menu.find((n) => n.kind === "SERVICE")?.option).toBe("Prestation (interprète, guide, photographe)");
+    expect(menu.find((n) => n.kind === "PRINTING")?.libelle).toBe("Impression de poster");
+    // Ce que chaque entrée couvre se lit sous le menu — l'excédent de bagages va avec la billetterie, la taxe de séjour avec l'hôtel.
+    expect(menu.every((n) => Boolean(n.aide))).toBe(true);
+    expect(menu[0]!.aide).toMatch(/excédent de bagages/);
+    expect(menu[1]!.aide).toMatch(/taxe de séjour/);
+    expect(menu.find((n) => n.cle === "OTHER")?.aide, "l'assurance voyage n'est pas un préréglage : elle passe en « Autre »").toMatch(/assurance voyage/);
+    expect(natureParDefaut("CONGRESS_NATIONAL"), "une prise en charge s'ouvre sur la billetterie").toBe("TICKETING");
+  });
+
+  it("les FRAIS DE VISA ne sont proposés qu'à l'INTERNATIONAL — juste après l'inscription", () => {
+    const inter = naturesProposees("CONGRESS_INTERNATIONAL").map((n) => n.cle);
+    expect(inter.slice(4, 7)).toEqual([clePreset("INSCRIPTION"), clePreset("VISA"), clePreset("PER_DIEM")]);
+    expect(naturesProposees("CONGRESS_NATIONAL").map((n) => n.cle)).not.toContain(clePreset("VISA"));
+    expect(PRESETS_POSTE.VISA.internationale).toBe(true);
+  });
+
+  it("toute nature proposée existe (`ITEM_KINDS`), chaque entrée est unique — et une prise en charge ne propose pas le sponsoring", () => {
+    for (const p of AD_PRO_PARENTS) {
+      const menu = naturesProposees(p);
+      for (const n of menu) expect(ITEM_KINDS, `${p} › ${n.cle}`).toContain(n.kind);
+      expect(new Set(menu.map((n) => n.cle)).size, p).toBe(menu.length);
+      expect(new Set(menu.map((n) => n.option)).size, `${p} : deux entrées de même texte feraient choisir la mauvaise`).toBe(menu.length);
+    }
+    const pec = naturesProposees("CONGRESS_INTERNATIONAL").map((n) => n.kind);
+    for (const k of ["ASSOCIATION_SUPPORT", "INDIRECT_SUPPORT", "CONSULTING", "CATERING"] as const) expect(pec, k).not.toContain(k);
+    // Les préréglages sont des postes « Autre » (aucun changement de schéma dans cette phase).
+    for (const p of Object.values(PRESETS_POSTE)) expect(p.kind).toBe("OTHER");
+  });
+
+  it("un poste PROPOSÉ d'une nature que le menu ne propose pas y est ajouté en fin, au lieu d'être remplacé en silence", () => {
+    const menu = naturesProposees("CONGRESS_NATIONAL", "CONSULTING");
+    expect(menu.at(-1)).toMatchObject({ cle: "CONSULTING", kind: "CONSULTING", option: ITEM_KIND_LABELS.CONSULTING, ponctuelle: true });
+    expect(naturesProposees("CONGRESS_NATIONAL", "TICKETING")).toEqual(naturesProposees("CONGRESS_NATIONAL"));
+    expect(naturesProposees("SPONSORING", "CONSULTING")).toEqual(naturesProposees("SPONSORING"));
+  });
+});
+
+describe("les PRÉRÉGLAGES — reconnus à leur libellé, faute de champ où les marquer", () => {
+  it("un poste « Autre » dont le libellé COMMENCE par celui d'un préréglage le porte — casse, accents et espaces ignorés", () => {
+    expect(presetDuPoste({ kind: "OTHER", label: "Inscription au congrès" })).toBe("INSCRIPTION");
+    expect(presetDuPoste({ kind: "OTHER", label: "  inscription AU   CONGRES SAHO 2026" })).toBe("INSCRIPTION");
+    expect(presetDuPoste({ kind: "OTHER", label: "Frais de visa — Schengen" })).toBe("VISA");
+    expect(presetDuPoste({ kind: "OTHER", label: "Per diem (3 jours)" })).toBe("PER_DIEM");
+  });
+
+  it("ni une autre nature, ni un mot qui ne fait que commencer pareil, ni un libellé vide", () => {
+    expect(presetDuPoste({ kind: "SERVICE", label: "Inscription au congrès" })).toBeNull();
+    expect(presetDuPoste({ kind: "OTHER", label: "Per diems divers" }), "« diems » n'est pas « diem »").toBeNull();
+    expect(presetDuPoste({ kind: "OTHER", label: "Inscription" })).toBeNull();
+    expect(presetDuPoste({ kind: "OTHER", label: "Taxe d'inscription au congrès" })).toBeNull();
+    expect(presetDuPoste({ kind: "OTHER", label: "" })).toBeNull();
+    expect(presetDuPoste({ kind: "OTHER", label: null })).toBeNull();
+  });
+
+  it("`libelleNature` dit la nature comme la prise en charge la dit — le préréglage d'abord, une nature qu'elle ne propose pas comme toujours", () => {
+    for (const p of ["CONGRESS_NATIONAL", "CONGRESS_INTERNATIONAL"] as const) {
+      expect(libelleNature("TICKETING", p)).toBe("Billetterie");
+      expect(libelleNature("ACCOMMODATION", p)).toBe("Hôtellerie");
+      expect(libelleNature("DINNER", p)).toBe("Prise en charge des repas");
+      expect(libelleNature("OTHER", p, "Inscription au congrès — Pr Haddad")).toBe("Inscription au congrès");
+      expect(libelleNature("OTHER", p, "Per diem")).toBe("Per diem");
+      expect(libelleNature("OTHER", p, "Assurance voyage")).toBe("Autre poste");
+      expect(libelleNature("OTHER", p)).toBe("Autre poste");
+      expect(libelleNature("CATERING", p), "une nature d'avant reste lisible").toBe(ITEM_KIND_LABELS.CATERING);
+    }
+  });
+
+  it("l'entrée du menu d'un poste : son préréglage reconnu, sinon sa nature", () => {
+    const inter = naturesProposees("CONGRESS_INTERNATIONAL");
+    expect(natureProposeeDe(inter, { kind: "OTHER", label: "Inscription au congrès" })?.cle).toBe(clePreset("INSCRIPTION"));
+    expect(natureProposeeDe(inter, { kind: "OTHER", label: "Frais de visa" })?.cle).toBe(clePreset("VISA"));
+    expect(natureProposeeDe(inter, { kind: "OTHER", label: "Assurance voyage" })?.cle).toBe("OTHER");
+    // Le visa n'est pas au menu national : un poste qui en porte le libellé y reste un « Autre poste ».
+    expect(natureProposeeDe(naturesProposees("CONGRESS_NATIONAL"), { kind: "OTHER", label: "Frais de visa" })?.cle).toBe("OTHER");
+    expect(natureProposeeDe(naturesProposees("SPONSORING"), { kind: "OTHER", label: "Inscription au congrès" })?.cle).toBe("OTHER");
+    expect(natureProposeeDe(naturesProposees("CONGRESS_NATIONAL"), { kind: "CONSULTING" })).toBeNull();
+  });
+});
+
+describe("l'INSCRIPTION AU CONGRÈS se règle directement — sur la pro forma de l'organisateur, sans bon de commande", () => {
+  it("le préréglage propose la voie DIRECTE, sa phrase le dit ; la frise la lit « sans BC »", () => {
+    const inscription = naturesProposees("CONGRESS_NATIONAL").find((n) => n.preset === "INSCRIPTION")!;
+    expect(inscription).toMatchObject({ kind: "OTHER", libellePoste: "Inscription au congrès", voie: "DIRECT" });
+    expect(inscription.aide).toContain(AIDE_INSCRIPTION_DIRECTE);
+    expect(AIDE_INSCRIPTION_DIRECTE).toBe("réglée directement à l'organisateur sur sa facture pro forma");
+    expect(sansBonDeCommande({ kind: inscription.kind, voie: inscription.voie })).toBe(true);
+    // Les deux autres préréglages suivent la règle générale de leur nature (devis → BC → facture → paiement).
+    for (const p of ["PER_DIEM"] as const) {
+      expect(naturesProposees("CONGRESS_INTERNATIONAL").find((n) => n.preset === p)?.voie).toBe(voieParDefaut("OTHER"));
+    }
+  });
+
+  it("`voieDuNouveauPoste` : la voie envoyée l'emporte ; absente, celle du préréglage reconnu SUR UNE PRISE EN CHARGE ; sinon la règle d'avant", () => {
+    const base = { kind: "OTHER" as const, parent: "CONGRESS_INTERNATIONAL", label: "Inscription au congrès ESC 2027" };
+    expect(voieDuNouveauPoste({ ...base, saisie: null })).toBe("DIRECT");
+    expect(voieDuNouveauPoste({ ...base, saisie: "AGENCE" }), "la personne a choisi l'agence : on la suit").toBe("AGENCE");
+    expect(voieDuNouveauPoste({ ...base, saisie: "DIRECT" })).toBe("DIRECT");
+    expect(voieDuNouveauPoste({ ...base, saisie: "N'IMPORTE" }), "une valeur forgée ne devient pas une voie").toBeNull();
+    expect(voieDuNouveauPoste({ ...base, saisie: null, parent: "SPONSORING" }), "hors prise en charge : la règle d'avant").toBeNull();
+    expect(voieDuNouveauPoste({ ...base, saisie: null, label: "Per diem" }), "le per diem garde la règle générale").toBeNull();
+    expect(voieDuNouveauPoste({ ...base, saisie: null, label: "Taxi" })).toBeNull();
+    // « Par une agence » n'est retenue que pour une nature qui peut y passer — la garde d'avant, inchangée.
+    expect(voieDuNouveauPoste({ saisie: "AGENCE", kind: "TICKETING", parent: "CONGRESS_NATIONAL", label: "Billetterie" })).toBeNull();
+    expect(voieDuNouveauPoste({ saisie: "AGENCE", kind: "STAND", parent: "SPONSORING", label: "Stand" })).toBe("AGENCE");
+  });
+});
+
+describe("l'ancien DOSSIER DÉTAILLÉ encore actif — une billetterie ou une hôtellerie ajoutée le dit", () => {
+  const vide = { devis: 0, bc: 0, chiffrageOuvert: false, postesDeGroupe: 0, prestationsChiffrees: 0 };
+
+  it("rien à dire sans trace, sans dossier lu, ou pour une autre nature", () => {
+    expect(avertissementDoubleReservation("TICKETING", vide)).toBeNull();
+    expect(avertissementDoubleReservation("TICKETING", null)).toBeNull();
+    expect(avertissementDoubleReservation("OTHER", { ...vide, devis: 3 })).toBeNull();
+    expect(avertissementDoubleReservation("TRAVEL", { ...vide, bc: 1 })).toBeNull();
+  });
+
+  it("l'avertissement NOMME ce que le dossier porte encore, et le risque de la nature ajoutée", () => {
+    const billets = avertissementDoubleReservation("TICKETING", { devis: 2, bc: 1, chiffrageOuvert: true, postesDeGroupe: 0, prestationsChiffrees: 3 });
+    expect(billets).toMatch(/^Attention — le dossier détaillé de cette prise en charge est encore actif/);
+    expect(billets).toContain("2 devis, 1 BC de prise en charge, une demande de chiffrage ouverte, 3 prestations chiffrées");
+    expect(billets).toMatch(/billet ne doit pas être acheté deux fois/);
+    const hotel = avertissementDoubleReservation("ACCOMMODATION", { ...vide, postesDeGroupe: 1 });
+    expect(hotel).toContain("(1 poste de groupe)");
+    expect(hotel).toMatch(/chambre ne doit pas être réservée deux fois/);
+  });
+});
+
+describe("« Tous les professionnels » — une fiche par professionnel de la liste, une seule fois", () => {
+  const liste = [{ prenom: "Amel", nom: "Haddad" }, { prenom: "Karim", nom: "Benali" }, { prenom: "amel", nom: "HADDAD" }, { prenom: "Nora", nom: "Saïdi" }];
+
+  it("dans l'ordre de la liste, sans doublon, sans refaire une fiche déjà née de la liste", () => {
+    const r = professionnelsAAjouter(liste, [{ prenom: "Karim", nom: "Benali" }, undefined], 2);
+    expect(r.aAjouter.map((p) => p.nom)).toEqual(["Haddad", "Saïdi"]);
+    expect(r.restants).toBe(0);
+    expect(professionnelsAAjouter(liste, liste, 4).aAjouter, "tout le monde a sa fiche : le bouton n'a plus rien à faire").toEqual([]);
+  });
+
+  it("jamais au-delà des fiches qu'un formulaire accepte : le reste est compté, pas perdu en silence", () => {
+    const beaucoup = Array.from({ length: FICHES_MAX + 5 }, (_, i) => ({ prenom: "P", nom: `Nom${i}` }));
+    const r = professionnelsAAjouter(beaucoup, [], 3);
+    expect(r.aAjouter).toHaveLength(FICHES_MAX - 3);
+    expect(r.restants).toBe(8);
+    expect(professionnelsAAjouter([{ prenom: "Sans", nom: " " }], [], 0).aAjouter, "une ligne sans nom ne fait pas de fiche").toEqual([]);
   });
 });
