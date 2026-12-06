@@ -354,7 +354,7 @@ export function AdProItemsPanel({
       moduleLibelle={`Ad & Pro — ${kindLabel(parent === "AD_PRO_OTHER" ? "OTHER" : parent)}`}
       porteDg={contexte.porteDg}
       infoMed={contexte.infoMed === true}
-      signature={contexte.signature ?? { signature: false, cachet: false, code: false }}
+      signature={contexte.signature ?? { signature: false, cachet: false }}
       modereLeFil={contexte.modereLesFils === true}
     />
   );
