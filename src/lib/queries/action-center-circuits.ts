@@ -72,7 +72,8 @@ async function lignesBCASigner(user: SessionUser): Promise<ActionItem[]> {
       subtitle: [l.reference, l.counterparty, l.montant != null ? formatCurrency(l.montant) : null].filter(Boolean).join(" · "),
       module: "Bons de commande", href: lienBonDeCommande(l.id), kind: "validation" as const, priority: null, deadline: null,
       // Depuis quand il est À SIGNER, la file ne le date pas : on ne fabrique pas une ancienneté (§118.16).
-      depuis: null, owner: l.counterparty ?? "", statusLabel: "À signer et cacheter", statusTone: "warning" as const, montant: l.montant,
+      // La partie est déjà dans le sous-titre : la reprendre en « owner » la faisait lire deux fois sur la ligne (recette 06/12).
+      depuis: null, owner: "", statusLabel: "À signer et cacheter", statusTone: "warning" as const, montant: l.montant,
     }));
 }
 

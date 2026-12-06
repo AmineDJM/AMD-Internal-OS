@@ -1,7 +1,7 @@
 import type { CareBeneficiaryStatus, CareCurrency, CareServiceKind, CongressRequestStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasRole, type SessionUser } from "@/lib/rbac";
-import { formatCurrency, toNumber } from "@/lib/utils";
+import { toNumber } from "@/lib/utils";
 import { canAccessEntity } from "@/lib/entity-access";
 import { etatsDesBC } from "@/lib/bons-de-commande/etat";
 import { lienFichierEmis } from "@/lib/lecteurs/fichiers-emis";
@@ -562,12 +562,13 @@ async function tachesDirectionMarketingPec(user: SessionUser): Promise<TachePec[
     if (t && t.pros > 0) {
       out.push({
         key: `pec-achat-valider-${d.id}`, objet, title: d.nom, href, statusLabel: "Montants à valider", depuis: null, echeance: null,
-        subtitle: `${pluriel(t.pros, "professionnel")} chiffré${t.pros > 1 ? "s" : ""} à valider — ${formatCurrency(t.aValider)}`, montant: t.aValider,
+        // Le montant voyage à part (`montant`) : « Aujourd'hui » retire du détail un segment qui finit en DZD.
+        subtitle: `${pluriel(t.pros, "professionnel")} chiffré${t.pros > 1 ? "s" : ""} à valider`, montant: t.aValider,
       });
     } else if (t && t.postes > 0 && (await demandePrevalidee(d.scope, d.id)) && !(await refusSiPorteDgFermee(SPEC[d.scope].module, d.id))) {
       out.push({
         key: `pec-achat-lancer-${d.id}`, objet, title: d.nom, href, statusLabel: "Lancer les achats", depuis: null, echeance: null,
-        subtitle: `${pluriel(t.postes, "poste")} validé${t.postes > 1 ? "s" : ""} à mettre dans un BC — ${formatCurrency(t.reste)}`, montant: t.reste,
+        subtitle: `${pluriel(t.postes, "poste")} validé${t.postes > 1 ? "s" : ""} à mettre dans un BC — Lancer les achats`, montant: t.reste,
       });
     }
     for (const b of bcsDeLaDemande) {
