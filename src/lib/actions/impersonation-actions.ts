@@ -9,6 +9,8 @@ import { fdStr, type ActionResult } from "@/lib/actions/types";
 import { getUtilisateurReel } from "@/lib/session";
 import { revalidatePath } from "next/cache";
 import { annulerGeste } from "@/lib/effets/annulation";
+import { gestesADefaire, type GesteLu } from "@/lib/effets/recette-a-defaire";
+import type { Prisma } from "@prisma/client";
 
 /**
  * Démarre la « Vue exacte » : le Super Admin visualise l'OS comme l'utilisateur
@@ -109,4 +111,36 @@ export async function annulerToutAgirComme(personneId: string): Promise<ActionRe
   revalidatePath("/admin/agir-comme");
   if (refus.length) return { ok: false, error: `${faits} geste(s) annulé(s), ${refus.length} non annulé(s) — ${refus.join(" ; ")}`.slice(0, 1500) };
   return { ok: true, message: faits ? `${faits} geste(s) annulé(s).` : "Rien à annuler." };
+}
+
+/**
+ * DÉFAIRE LA RECETTE (Direction, 06/12/2026 : « supprime tout ce qu'on a fait en Agir comme, ne garde rien ») — les gestes que
+ * VOUS avez faits en « Agir comme », hors travail de fond capté avant le correctif n° 31, et ceux de votre compte qui ont touché
+ * une fiche née de la recette (`gestesADefaire`) ; jamais ceux d'un autre Super Admin. Du plus récent au plus ancien, toutes
+ * personnes confondues. Par tranches de 45 s : l'écran rappelle l'action tant qu'elle avance. Un geste refusé (une fiche a
+ * changé depuis, hors recette) reste, et la réponse le dit. Chaque annulation est journalisée (elle se rétablit).
+ */
+export async function annulerGestesDeRecette(): Promise<ActionResult & { faits?: number; restants?: number; refus?: string[] }> {
+  const r = await superAdminReel();
+  if ("error" in r) return { ok: false, error: r.error };
+  const lire = async (where: Prisma.AssistantGesteJournalWhereInput): Promise<GesteLu[]> => (await prismaBrut.assistantGesteJournal.findMany({
+    where: { ...where, annuleLe: null, origine: { not: "annulation" } },
+    orderBy: { creeLe: "desc" },
+    select: { id: true, creeLe: true, libelle: true, effets: { where: { type: "ECRITURE" }, select: { modele: true, enregistrementId: true, operation: true } } },
+  })).map((g) => ({ id: g.id, creeLe: g.creeLe, libelle: g.libelle, ecritures: g.effets }));
+  const agirComme = await lire({ parVueExacteId: r.u.id });
+  const debut = agirComme.length ? agirComme[agirComme.length - 1]!.creeLe : null;
+  const directs = debut ? await lire({ principalId: r.u.id, parVueExacteId: null, creeLe: { gte: debut } }) : [];
+  const liste = gestesADefaire(agirComme, directs);
+  const fin = Date.now() + 45_000;
+  let faits = 0;
+  const refus: string[] = [];
+  for (const g of liste) {
+    if (Date.now() > fin) break;
+    const res = await annulerGeste(g.id, r.u);
+    if ("refus" in res) refus.push(`« ${g.libelle} » (${g.creeLe.toISOString().slice(0, 16).replace("T", " ")} UTC) : ${res.refus}`);
+    else faits++;
+  }
+  revalidatePath("/admin/agir-comme");
+  return { ok: true, faits, restants: liste.length - faits, refus: refus.slice(0, 40), message: `${faits} geste(s) défait(s), ${liste.length - faits} restant(s).` };
 }

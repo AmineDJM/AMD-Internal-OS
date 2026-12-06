@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { BackLink } from "@/components/shared/back-link";
 import { ListeAgirComme } from "./liste-agir-comme";
+import { DefaireRecette } from "./defaire-recette";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export default async function AgirCommePage() {
           Une vue est encore ouverte : quittez-la (bouton « Quitter » en haut à droite) avant d’annuler.
         </p>
       )}
+      {!u.visualise && gestes.length > 0 && <DefaireRecette />}
       {gestes.length === 0 ? (
         <EmptyState title="Aucun geste en « Agir comme »" description="Ouvrez la fiche d’un utilisateur dans l’administration et cliquez « Agir comme cet utilisateur » : chaque geste fait dans sa peau apparaîtra ici." />
       ) : (
