@@ -35,6 +35,24 @@ Retours de la recette Ad & Pro du 06/12/2026 (Direction), livrés le jour même.
   `infra/reouverture-flow.test.ts`, `lib/meetings/presentiel.test.ts`, `lib/actions/reunion-presentiel-invitation-flow.test.ts`,
   `lib/pays.test.ts`.
 
+### CAISSE D'AVANCE : LA RALLONGE ACCORDÉE COMPTE DÈS SON ACCORD (2026-12-06)
+
+Décision de la Direction du 06/12/2026 : « En caisse » monte du montant accordé aussitôt ; le centre de paiement et les
+Finances suivent pour le dossier, sans retenir le solde. Les remises mensuelles gardent la règle du 24/11.
+- **La règle** (`lib/general-means/remise-centre.ts`) : une rallonge accordée est en main dans le fond quel que soit l'état
+  de son argent (sans bon, au centre, à payer, versée), sans confirmation de réception ; refusée par le centre ou annulée,
+  elle en sort (les dépenses déjà faites dessus restent comptées). Comptée, elle se solde avec le fond. Une dépense va de
+  préférence sur une remise déjà versée (`remiseImputable`, `continuousCash`).
+- **Lue sur ce qui est en base, sans migration** : la remise d'une rallonge se reconnaît à son ordre, rédigé « Rallonge de
+  caisse d'avance » par `ordreDeRemise` (`estUneRallonge`, `remettre.ts`) — les rallonges accordées avant la décision
+  comptent à la lecture.
+- **Aucun double compte** : la confirmation d'une rallonge est refusée en le disant ; le paiement des Finances
+  (`verserLaRemise`) régularise le dossier sans remettre la rallonge « à confirmer » ni le demander au caissier. Un refus du
+  centre ne clôt pas une remise qui porte des dépenses (`suitesDuRefus`).
+- **L'écran** : la ligne de la rallonge dit « Accordée — 1 510 DZD · comptée dans la caisse » (ou « refusée par le centre de
+  paiement »), sa carte dit ce que le dossier attend encore (bon de remise, centre, Finances). Banc :
+  `src/lib/actions/caisse-rallonge-comptee-flow.test.ts`.
+
 ### LE POUVOIR DES DIRECTEURS : RÉALLOCATION LIBRE DANS SON BUDGET, FORMATIONS AU DIRECTEUR DES OPÉRATIONS, BRAIN ET ADAM AU SUPER ADMIN (2026-11-24)
 
 Décisions du Super Admin du 24/11/2026 (section « Pouvoir des directeurs & données IA »).

@@ -2,8 +2,9 @@
  * L'ORDRE D'UNE REMISE DE CAISSE D'AVANCE — une seule rédaction (§118.176, §118.202).
  *
  * La remise mensuelle ET la rallonge accordée quittent la banque de la même façon : elles naissent
- * avec leur ORDRE DE DÉPENSE, en attente du centre de paiement, et rejoignent le fond une fois
- * autorisées puis versées. Ce module ne porte que la RÉDACTION de l'ordre (libellé, bénéficiaire,
+ * avec leur ORDRE DE DÉPENSE, en attente du centre de paiement. La remise rejoint le fond une fois
+ * autorisée, versée et reçue ; la rallonge, dès son accord (Direction, 06/12/2026 — `remise-centre.ts`),
+ * son ordre suivant le même circuit. Ce module ne porte que la RÉDACTION de l'ordre (libellé, bénéficiaire,
  * entité, notes) ; les écritures restent dans le corps de chaque action, où la dérivation des
  * contrats les lit (§118.137 : partager la rédaction, jamais l'écriture). Module PUR.
  */
@@ -21,8 +22,15 @@ export interface DemandeRemise {
   bonDeRemise?: File | null;
 }
 
+/**
+ * LE LIBELLÉ QUI DIT « RALLONGE » — écrit ici, relu par `estUneRallonge`. La règle de la rallonge (comptée dans la caisse
+ * dès son accord, Direction 06/12/2026, `remise-centre.ts`) se lit sur l'ordre de la remise : c'est ce qui est en base,
+ * pour les rallonges d'hier comme pour celles de demain, sans migration.
+ */
+export const LIBELLE_ORDRE_RALLONGE = "Rallonge de caisse d'avance";
+
 export function ordreDeRemise(d: DemandeRemise) {
-  const libelle = d.nature === "RALLONGE" ? "Rallonge de caisse d'avance" : "Caisse d'avance";
+  const libelle = d.nature === "RALLONGE" ? LIBELLE_ORDRE_RALLONGE : "Caisse d'avance";
   return {
     label: `${libelle} — ${d.departement.name} (${d.periode})`,
     amount: d.amount,
@@ -33,4 +41,17 @@ export function ordreDeRemise(d: DemandeRemise) {
     justificatif: d.bonDeRemise && d.bonDeRemise.size > 0 ? { fichier: d.bonDeRemise, nature: "CASH_VOUCHER" as const } : undefined,
     notes: `${d.nature === "RALLONGE" ? "Rallonge" : "Remise"} en caisse d'avance${d.holderName ? ` à ${d.holderName}` : ""} — ${d.departement.name}, ${d.periode}. Un achat payé sur la caisse s'impute ensuite à son budget : la remise elle-même ne se classe pas.`,
   };
+}
+
+/**
+ * CETTE REMISE EST-ELLE UNE RALLONGE ? — lu sur l'ordre qu'elle porte (`PettyCashAllotment.expenseOrder`).
+ *
+ * LE LIEN D'ABORD, LE LIBELLÉ ENSUITE : c'est le lien `expenseOrderId` qui fait de l'ordre celui d'une remise ; son libellé
+ * ne fait que dire laquelle des deux natures `ordreDeRemise` a rédigée. Ce libellé n'est tapé par personne et ne se
+ * retouche pas — le dossier compagnon de l'ordre ne se corrige pas (`refusDeCorrection`), seul chemin qui réécrit un
+ * libellé d'ordre. Sans ordre (remise d'avant le centre, ordre effacé) : pas de rallonge reconnue, la règle de la remise
+ * s'applique.
+ */
+export function estUneRallonge(ordre: { label: string } | null | undefined): boolean {
+  return Boolean(ordre?.label.startsWith(LIBELLE_ORDRE_RALLONGE));
 }

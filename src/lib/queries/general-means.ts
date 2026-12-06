@@ -6,7 +6,10 @@ import { mergeGrants, canViewDepartmentBudget, editableKindsOn, type DeptBudgetG
 import { headedDepartmentIds } from "@/lib/queries/department-budget";
 import { nextRechargeDate, type PettyCashStatus } from "@/lib/petty-cash";
 import { continuousCash, remittanceSpent, type ContinuousCash, type CashRemittance } from "@/lib/general-means/continuous-cash";
-import { etatRemise, remiseEnAttente, statutPourLeFond, motifDuRefus, type EtatRemise } from "@/lib/general-means/remise-centre";
+import {
+  etatRemise, attendHorsDuFond, remiseImputable, statutPourLeFond, motifDuRefus, apparierRallonges, type EtatRemise,
+} from "@/lib/general-means/remise-centre";
+import { estUneRallonge } from "@/lib/general-means/remettre";
 import { isFullyClassified } from "@/lib/budget/imputation";
 import { natureDeLaDepense, partsParNature, type PartDeNature } from "@/lib/general-means/ecran";
 import { getAppSettings } from "@/lib/settings";
@@ -68,6 +71,11 @@ export interface GeneralMeansRemittance {
   centre: EtatRemise;
   /** Le dossier de paiement de la remise qui ATTEND SON BON (`SANS_BON`) — c'est là qu'il se joint ; `null` sinon. */
   dossierHref: string | null;
+  /**
+   * LA REMISE D'UNE RALLONGE ACCORDÉE (lue sur son ordre, `estUneRallonge`) — comptée dans la caisse dès son accord
+   * (Direction, 06/12/2026), sans confirmation de réception ; son dossier suit seul le centre et les Finances.
+   */
+  rallonge: boolean;
   holder: string;
   receivedAt: string | null;
   note: string | null;
@@ -113,6 +121,12 @@ export interface GeneralMeansTopUp {
   decisionNote: string | null;
   /** Celle qui l'a demandée peut la retirer tant qu'elle n'est pas tranchée (décision du 04/10). */
   canCancel: boolean;
+  /**
+   * LA REMISE QUE L'ACCORD A FAIT NAÎTRE, et où en est son argent (`apparierRallonges`) — c'est elle qui dit si la
+   * rallonge compte dans la caisse (Direction, 06/12/2026) : refusée par le centre ou annulée, elle n'y est plus.
+   * `null` : pas accordée, ou remise non retrouvée (rallonge d'avant le centre de paiement).
+   */
+  remise: { id: string; centre: EtatRemise } | null;
 }
 
 export interface GeneralMeansView {
@@ -193,12 +207,14 @@ export async function openRemittances(
     select: {
       id: true, period: true, createdAt: true, amount: true, status: true, holderId: true,
       expenseOrderId: true, transactionId: true,
-      expenseOrder: { select: { status: true, centralStatus: true } },
+      expenseOrder: { select: { status: true, centralStatus: true, label: true } },
       expenses: { select: { id: true, amount: true } },
     },
   });
   return rows.map((r) => {
     const etat = etatRemise({ aUnOrdre: Boolean(r.expenseOrderId), ordre: r.expenseOrder, transactionId: r.transactionId });
+    // LA RALLONGE COMPTE DÈS SON ACCORD (Direction, 06/12/2026) — lue sur son ordre, comme l'écran la lit.
+    const rallonge = estUneRallonge(r.expenseOrder);
     return {
       id: r.id,
       period: r.period,
@@ -206,11 +222,12 @@ export async function openRemittances(
       amount: toNumber(r.amount),
       // Confirmée puis « non payée » par les Finances : plus en main (`statutPourLeFond`) — le même
       // calcul que l'écran, pour que la saisie ne dépense pas une somme que l'écran a retirée.
-      status: statutPourLeFond(etat, r.status, r.expenses.length) ?? r.status,
+      status: statutPourLeFond(etat, r.status, r.expenses.length, rallonge) ?? r.status,
       holderId: r.holderId,
       // UNE REMISE QUI ATTEND LE CENTRE OU LES FINANCES (§118.176) n'est pas encore dans le fond :
-      // elle ne se solde pas avec lui, et elle ne se confirme pas.
-      enAttenteDuCentre: remiseEnAttente(etat),
+      // elle ne se solde pas avec lui, et elle ne se confirme pas. Une rallonge comptée, si : elle y est.
+      enAttenteDuCentre: attendHorsDuFond(etat, rallonge),
+      imputable: remiseImputable(etat, rallonge),
       expenses: r.expenses.map((e) => ({ id: e.id, amount: toNumber(e.amount) })),
     };
   });
@@ -344,7 +361,7 @@ export async function getGeneralMeans(
     include: {
       holder: { select: { id: true, name: true } },
       expenses: { select: { id: true, amount: true } },
-      expenseOrder: { select: { status: true, centralStatus: true } },
+      expenseOrder: { select: { status: true, centralStatus: true, label: true } },
       topUps: {
         orderBy: { createdAt: "desc" },
         include: { requestedBy: { select: { name: true } } },
@@ -498,6 +515,7 @@ export async function getGeneralMeans(
       status: r.status as PettyCashStatus,
       centre: centreDe(r),
       dossierHref: r.expenseOrderId ? dossierDeLOrdre.get(r.expenseOrderId) ?? null : null,
+      rallonge: estUneRallonge(r.expenseOrder),
       holder: r.holder?.name ?? "",
       receivedAt: r.receivedAt ? r.receivedAt.toISOString() : null,
       note: r.note,
@@ -508,9 +526,12 @@ export async function getGeneralMeans(
   // quitté la banque : la compter « remise » ferait annoncer à la détentrice une somme à
   // confirmer qu'elle ne peut pas recevoir. Elle reste dans la liste, avec ce qu'elle attend.
   // Payée mais pas encore confirmée par le caissier, elle y entre « à confirmer » : remise, pas en main.
+  // LA RALLONGE ACCORDÉE, ELLE, Y EST EN MAIN DÈS SON ACCORD (Direction, 06/12/2026) — sauf refusée ou annulée.
   const fund = continuousCash(openRows.flatMap((r) => {
-    const status = statutPourLeFond(centreDe(r), r.status, r.expenses.length);
-    return status ? [{ ...asRemittance(r), status }] : [];
+    const etat = centreDe(r);
+    const rallonge = estUneRallonge(r.expenseOrder);
+    const status = statutPourLeFond(etat, r.status, r.expenses.length, rallonge);
+    return status ? [{ ...asRemittance(r), status, imputable: remiseImputable(etat, rallonge) }] : [];
   }));
   const cash: GeneralMeansCash | null = latest
     ? {
@@ -521,6 +542,17 @@ export async function getGeneralMeans(
         remittances: openRows.map(readable),
       }
     : null;
+
+  // LES RALLONGES DE TOUTES LES REMISES OUVERTES, chacune avec la remise que son accord a fait naître
+  // (`apparierRallonges`) : c'est l'argent de cette remise qui dit si la rallonge compte dans la caisse.
+  const demandes = openRows.flatMap((r) => r.topUps).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const remiseDeLAccord = apparierRallonges(
+    demandes.filter((t) => t.status === "APPROVED").map((t) => ({
+      id: t.id, decidedAt: t.decidedAt, decidedById: t.decidedById, amountGranted: t.amountGranted === null ? null : toNumber(t.amountGranted),
+    })),
+    remittanceRows.map((r) => ({ id: r.id, createdAt: r.createdAt, createdById: r.createdById, amount: toNumber(r.amount), rallonge: estUneRallonge(r.expenseOrder) })),
+  );
+  const remiseParId = new Map(remittanceRows.map((r) => [r.id, r]));
 
   /** La remise la plus récente, toutes confondues — refusée, c'est elle que le bandeau montre. */
   const derniere = remittanceRows[0] ?? null;
@@ -564,17 +596,21 @@ export async function getGeneralMeans(
     plan,
     // LES RALLONGES DE TOUTES LES REMISES OUVERTES. Les rattacher à la seule remise du mois
     // faisait disparaître une demande en attente le jour où une nouvelle somme arrivait.
-    topUps: openRows.flatMap((r) => r.topUps).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).map((t) => ({
-      id: t.id,
-      amountRequested: toNumber(t.amountRequested),
-      amountGranted: t.amountGranted === null ? null : toNumber(t.amountGranted),
-      reason: t.reason,
-      status: t.status as "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED",
-      requester: t.requestedBy?.name ?? "",
-      createdAt: t.createdAt.toISOString(),
-      decisionNote: t.decisionNote,
-      canCancel: t.requestedById === user.id && refusAnnulationRallonge(t.status) === null,
-    })),
+    topUps: demandes.map((t) => {
+      const remise = remiseParId.get(remiseDeLAccord.get(t.id) ?? "");
+      return {
+        id: t.id,
+        amountRequested: toNumber(t.amountRequested),
+        amountGranted: t.amountGranted === null ? null : toNumber(t.amountGranted),
+        reason: t.reason,
+        status: t.status as "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED",
+        requester: t.requestedBy?.name ?? "",
+        createdAt: t.createdAt.toISOString(),
+        decisionNote: t.decisionNote,
+        canCancel: t.requestedById === user.id && refusAnnulationRallonge(t.status) === null,
+        remise: remise ? { id: remise.id, centre: centreDe(remise) } : null,
+      };
+    }),
     history: closedRows.map(readable),
     expenses: allExpenses,
     estLeService,

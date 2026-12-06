@@ -5,7 +5,8 @@
  * L'argent qui sort et qui entre : les ORDRES DE DÉPENSE (un seul écrivain, `createExpenseOrder`,
  * qui fait naître tout ordre en attente du centre de paiement), leur révision et leur annulation
  * tant qu'ils ne sont pas réglés, le paiement d'une remise de caisse d'avance par les Finances
- * (`verserLaRemise` — elle compte dans la caisse à la confirmation du caissier, 24/11/2026), le règlement des factures, la trésorerie et
+ * (`verserLaRemise` — elle compte dans la caisse à la confirmation du caissier, 24/11/2026 ; une rallonge y compte dès
+ * son accord, 06/12/2026, son paiement ne fait que régulariser le dossier), le règlement des factures, la trésorerie et
  * les comptes, et les lectures des écrans `/finances`, `/centre-de-paiement`, `/validations/paiements`.
  *
  * Hors de `src/modules/finances/`, on importe CE fichier (ou `./partage` pour les règles pures,

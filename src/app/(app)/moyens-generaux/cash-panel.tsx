@@ -20,7 +20,9 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { periodLabel, MAX_RECHARGE_DAY } from "@/lib/petty-cash";
 import { cashWarning } from "@/lib/general-means/continuous-cash";
-import { libelleRemise, remiseEnAttente, LIBELLE_A_CONFIRMER } from "@/lib/general-means/remise-centre";
+import {
+  libelleRemise, remiseEnAttente, attendHorsDuFond, dossierDeLaRallonge, libelleRallongeAccordee, LIBELLE_A_CONFIRMER,
+} from "@/lib/general-means/remise-centre";
 import {
   allotPettyCash, confirmPettyCashReceipt, requestPettyCashTopUp, closePettyCash,
   decidePettyCashTopUp, setPettyCashPlan, annulerRallongeCaisse,
@@ -77,13 +79,15 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
    * 24/11/2026). Ailleurs, l'écran ne propose pas un geste que l'action refuserait après la saisie.
    */
   const peutRemettre = view.canAllot && view.estLeService;
-  /** Payées par les Finances, pas encore confirmées : hors du solde, jusqu'au geste du caissier. */
-  const versees = cash?.remittances.filter((r) => r.status === "ALLOTTED" && r.centre === "VERSEE") ?? [];
+  /** Payées par les Finances, pas encore confirmées : hors du solde, jusqu'au geste du caissier. Jamais une rallonge : elle compte depuis son accord. */
+  const versees = cash?.remittances.filter((r) => r.status === "ALLOTTED" && r.centre === "VERSEE" && !r.rallonge) ?? [];
   /** Celles que JE confirme — le caissier ; les autres les voient attendre, sans bouton. */
   const aConfirmer = view.isHolder ? versees : [];
   const aConfirmerAilleurs = view.isHolder ? [] : versees;
   /** Les remises demandées au centre, pas encore payées — montrées à part, hors du fond. */
-  const enAttente = cash?.remittances.filter((r) => remiseEnAttente(r.centre)) ?? [];
+  const enAttente = cash?.remittances.filter((r) => attendHorsDuFond(r.centre, r.rallonge)) ?? [];
+  /** Les rallonges accordées dont le DOSSIER suit encore son circuit — leur somme, elle, est dans la caisse (Direction, 06/12/2026). */
+  const rallongesEnCours = cash?.remittances.filter((r) => r.rallonge && remiseEnAttente(r.centre)) ?? [];
   const refusee = view.refusee;
 
   return (
@@ -94,10 +98,22 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
         <div id={ancreRemise(refusee.id)} className="flex flex-wrap items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm">
           <XCircle className="h-4 w-4 shrink-0 text-destructive" />
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-            <strong>{formatCurrency(refusee.amount)}</strong> demandés le {formatDate(refusee.remittedAt)}
-            {refusee.holder ? ` pour ${refusee.holder}` : ""} — refusés par le centre de paiement
-            {refusee.motif ? <> : « {refusee.motif} »</> : "."}
-            {peutRemettre && " Une nouvelle remise peut être envoyée."}
+            {refusee.rallonge ? (
+              // UNE RALLONGE REFUSÉE SORT DE LA CAISSE où elle comptait depuis son accord (Direction, 06/12/2026) — on le dit.
+              <>
+                Rallonge de <strong>{formatCurrency(refusee.amount)}</strong> accordée le {formatDate(refusee.remittedAt)}
+                {refusee.holder ? ` pour ${refusee.holder}` : ""} — refusée par le centre de paiement
+                {refusee.motif ? <> : « {refusee.motif} »</> : ""}. Elle ne compte plus dans la caisse
+                {refusee.spent > 0 ? " ; les dépenses déjà faites dessus restent comptées." : "."}
+              </>
+            ) : (
+              <>
+                <strong>{formatCurrency(refusee.amount)}</strong> demandés le {formatDate(refusee.remittedAt)}
+                {refusee.holder ? ` pour ${refusee.holder}` : ""} — refusés par le centre de paiement
+                {refusee.motif ? <> : « {refusee.motif} »</> : "."}
+                {peutRemettre && " Une nouvelle remise peut être envoyée."}
+              </>
+            )}
           </span>
           <Badge tone="danger" dot={false}>Refusé</Badge>
         </div>
@@ -161,6 +177,23 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
               </span>
               <Badge tone="warning" dot={false}>{libelleRemise(r.centre, r.status).label}</Badge>
               {/* SANS BON DE REMISE, PAS DE CENTRE (justificatif obligatoire, 24/11/2026) : le remède, d'un clic. */}
+              {r.centre === "SANS_BON" && r.dossierHref && (
+                <Link href={r.dossierHref} className="text-sm font-medium text-primary hover:underline">Joindre le bon de remise</Link>
+              )}
+            </div>
+          ))}
+
+          {/* LES RALLONGES ACCORDÉES DONT LE DOSSIER SUIT SON CIRCUIT (Direction, 06/12/2026) — leur somme compte dans la
+              caisse depuis l'accord : on dit seulement ce que le dossier attend encore (bon de remise, centre, Finances). */}
+          {rallongesEnCours.map((r) => (
+            <div key={r.id} id={ancreRemise(r.id)} className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/30 p-3 text-sm">
+              <HandCoins className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-[12rem] flex-1">
+                Rallonge de <strong>{formatCurrency(r.amount)}</strong> accordée le {formatDate(r.remittedAt)}
+                {r.holder ? ` pour ${r.holder}` : ""} — comptée dans la caisse.
+                {" "}{dossierDeLaRallonge(r.centre)}
+              </span>
+              <Badge tone={libelleRemise(r.centre, r.status, true).tone} dot={false}>{libelleRemise(r.centre, r.status, true).label}</Badge>
               {r.centre === "SANS_BON" && r.dossierHref && (
                 <Link href={r.dossierHref} className="text-sm font-medium text-primary hover:underline">Joindre le bon de remise</Link>
               )}
@@ -436,9 +469,14 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
                       )}
                     </span>
                   )
+                ) : t.status === "APPROVED" ? (
+                  // ACCORDÉE, ELLE COMPTE DANS LA CAISSE (Direction, 06/12/2026) — sauf si le centre a refusé sa remise.
+                  <Badge tone={libelleRallongeAccordee(formatCurrency(t.amountGranted ?? 0), t.remise?.centre ?? null).tone} dot={false}>
+                    {libelleRallongeAccordee(formatCurrency(t.amountGranted ?? 0), t.remise?.centre ?? null).label}
+                  </Badge>
                 ) : (
-                  <Badge tone={t.status === "APPROVED" ? "success" : t.status === "CANCELLED" ? "neutral" : "danger"} dot={false}>
-                    {t.status === "APPROVED" ? `Accordée — ${formatCurrency(t.amountGranted ?? 0)}` : t.status === "CANCELLED" ? "Retirée" : "Refusée"}
+                  <Badge tone={t.status === "CANCELLED" ? "neutral" : "danger"} dot={false}>
+                    {t.status === "CANCELLED" ? "Retirée" : "Refusée"}
                   </Badge>
                 )}
               </li>
@@ -469,7 +507,7 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
           </summary>
           <div className="space-y-3 border-t border-border p-3">
             {cash && cash.remittances.length > 0 && (
-              <RemittanceList title={`Remises en cours (${cash.remittances.length})`} rows={cash.remittances} dejaAncrees={new Set([...enAttente, ...versees].map((r) => r.id))} />
+              <RemittanceList title={`Remises en cours (${cash.remittances.length})`} rows={cash.remittances} dejaAncrees={new Set([...enAttente, ...rallongesEnCours, ...versees, ...(refusee ? [refusee] : [])].map((r) => r.id))} />
             )}
             {view.history.length > 0 && (
               <RemittanceList title="Remises soldées" rows={view.history} muted dejaAncrees={new Set(refusee ? [refusee.id] : [])} />
@@ -517,8 +555,8 @@ function RemittanceList({ title, rows, muted, dejaAncrees }: {
                 <TableCell className="sm:py-1.5">
                   {/* L'ARGENT D'ABORD (§118.176) : une remise pas encore payée — ou refusée — dit ce qu'elle
                       attend ; « soldée » sur une remise refusée ferait croire qu'elle a eu lieu. Payée, elle
-                      dit si le caissier l'a reçue. */}
-                  <Badge tone={libelleRemise(r.centre, r.status).tone} dot={false}>{libelleRemise(r.centre, r.status).label}</Badge>
+                      dit si le caissier l'a reçue. Une rallonge se dit « Comptée », et ce que son dossier attend. */}
+                  <Badge tone={libelleRemise(r.centre, r.status, r.rallonge).tone} dot={false}>{libelleRemise(r.centre, r.status, r.rallonge).label}</Badge>
                 </TableCell>
               </TableRow>
             ))}

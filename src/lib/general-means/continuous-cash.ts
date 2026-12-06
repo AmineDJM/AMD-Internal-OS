@@ -63,6 +63,12 @@ export interface CashRemittance {
   /** `ALLOTTED` (remise, réception non confirmée), `RECEIVED` (en main), `CLOSED` (soldée). */
   status: string;
   expenses: readonly CashExpense[];
+  /**
+   * UNE NOUVELLE DÉPENSE PEUT-ELLE S'Y INSCRIRE ? Faux pour une rallonge en main dont l'argent n'est pas encore versé
+   * (`remiseImputable`, Direction 06/12/2026) : elle compte dans le fond, mais refusée par le centre elle en sortirait
+   * avec ce qui y est imputé. Elle ne reçoit donc une dépense qu'à défaut d'une autre remise en main. Absent = oui.
+   */
+  imputable?: boolean;
 }
 
 export interface ContinuousCash {
@@ -94,6 +100,7 @@ export const LOW_CASH_RATIO = 0.2;
 
 const ouverte = (r: CashRemittance): boolean => r.status !== "CLOSED";
 const enMain = (r: CashRemittance): boolean => r.status === "RECEIVED";
+const imputable = (r: CashRemittance): boolean => r.imputable !== false;
 const sortie = (r: CashRemittance): number => r.expenses.reduce((a, e) => a + e.amount, 0);
 
 /** Ce qui est sorti d'une remise — exporté parce que l'historique l'affiche ligne à ligne. */
@@ -123,7 +130,8 @@ export function continuousCash(remittances: readonly CashRemittance[]): Continuo
     remaining,
     usedPercent: received > 0 ? Math.min(100, Math.round((spent / received) * 100)) : 0,
     remittanceCount: ouvertes.length,
-    currentId: enMainTriees[0]?.id ?? null,
+    // La plus récente en main OÙ UNE DÉPENSE PEUT S'INSCRIRE ; à défaut, la plus récente en main.
+    currentId: (enMainTriees.find(imputable) ?? enMainTriees[0])?.id ?? null,
     lowOnCash: received > 0 && remaining > 0 && remaining <= received * LOW_CASH_RATIO,
     overspent: remaining < 0,
     awaitingReceipt: ouvertes.some((r) => !enMain(r)),
@@ -149,11 +157,12 @@ export function fundExcluding(remittances: readonly CashRemittance[], expenseId:
  * Une dépense s'impute sur UNE remise — celle qu'on a en main. Mais quand rien n'est confirmé,
  * il faut pouvoir distinguer « aucune caisse » de « une somme attend votre confirmation » : les
  * deux se réparent par des gestes différents, et un message unique renverrait à la mauvaise porte.
- * On rend donc la remise en main si elle existe, sinon la plus récente encore à confirmer.
+ * On rend donc la remise en main si elle existe — de préférence une où une dépense peut s'inscrire
+ * (`imputable`) —, sinon la plus récente encore à confirmer.
  */
 export function fundHandle(remittances: readonly CashRemittance[]): { id: string; status: string } | null {
   const ouvertes = [...remittances.filter(ouverte)].sort((a, b) => b.remittedAt.localeCompare(a.remittedAt));
-  return ouvertes.find(enMain) ?? ouvertes[0] ?? null;
+  return ouvertes.find((r) => enMain(r) && imputable(r)) ?? ouvertes.find(enMain) ?? ouvertes[0] ?? null;
 }
 
 export interface SpendCheck {

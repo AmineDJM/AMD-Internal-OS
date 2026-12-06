@@ -133,7 +133,8 @@ export const RECEPTION_CAISSE: OperationIA = {
   async proposer(e, user): Promise<PropositionOperation> {
     const c = await caisseDe(user);
     if ("refus" in c) return { erreur: c.refus };
-    const attente = (c.vue.cash?.remittances ?? []).filter((r) => r.status === "ALLOTTED").sort((x, y) => x.remittedAt.localeCompare(y.remittedAt));
+    // Jamais une rallonge : elle compte dans la caisse dès son accord, sans réception à confirmer (Direction, 06/12/2026).
+    const attente = (c.vue.cash?.remittances ?? []).filter((r) => r.status === "ALLOTTED" && !r.rallonge).sort((x, y) => x.remittedAt.localeCompare(y.remittedAt));
     if (!attente.length) return { erreur: "Aucune remise n'attend votre confirmation de réception." };
     const montant = nombre(e, "montant");
     const visees = montant !== null ? attente.filter((r) => r.amount === montant) : attente;
