@@ -904,11 +904,11 @@ export async function nudgePaymentRequest(formData: FormData): Promise<ActionRes
     // le centre de paiement tant qu'il n'a pas autorisé, les Finances ensuite. La Direction reste prévenue d'une URGENCE.
     const title = kind === "URGENT" ? "Paiement signalé urgent" : "Relance sur une demande de paiement";
     const ordre = req.expenseOrderId
-      ? await prisma.expenseOrder.findUnique({ where: { id: req.expenseOrderId }, select: { status: true, centralStatus: true } })
+      ? await prisma.expenseOrder.findUnique({ where: { id: req.expenseOrderId }, select: { id: true, status: true, centralStatus: true, sourceType: true, sourceId: true, requestedById: true } })
       : null;
     await prevenirQuiALaMain({
       etat: etatDuPaiement({ ordre, demande: req }), title, body: message, dossierId: id,
-      recipientId: req.recipientId, demandeurId: req.requesterId, acteurId: user.id,
+      recipientId: req.recipientId, demandeurId: req.requesterId, acteurId: user.id, ordre,
     });
     if (kind === "URGENT") await notifyModule("PAYMENT_CENTRE", { type: "VALIDATION_REQUIRED", title, body: message, link: `${PATH}/${id}` });
     await recordAudit({

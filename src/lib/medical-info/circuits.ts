@@ -214,3 +214,17 @@ export function ordreGlobalALaValidation(d: { sourceType: string; declarationKin
   if (d.sourceType === "MEDICAL_INFO_DECLARATION" || d.sourceType === "LEGAL_DOCUMENT") return false;
   return circuitOfDeclaration(d) === "EVENT";
 }
+
+/**
+ * CE QUE LA VALIDATION FINALE A VALIDÉ, dit au demandeur (recette du 06/12/2026, R9) : « Information médicale — événement
+ * validé » arrivait pour un SPONSORING. La nature du dossier, accordée ; une nature inconnue reste une « déclaration ».
+ */
+export function objetValide(sourceType: string): string {
+  switch (sourceType) {
+    case "SPONSORING": return "sponsoring validé";
+    case "CONGRESS_NATIONAL":
+    case "CONGRESS_INTERNATIONAL": return "prise en charge validée";
+    case "EVENT": return "événement validé";
+    default: return "déclaration validée";
+  }
+}

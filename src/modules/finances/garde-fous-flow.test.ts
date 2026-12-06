@@ -13,6 +13,8 @@ import { settleExpenseOrder } from "./actions-depenses";
 import { chargerCentre } from "./infra/requetes/centre-paiement";
 import { signauxDeFractionnement } from "./infra/requetes/fractionnement";
 import { approbateursEnAmont } from "./infra/approbateurs-amont";
+import { notifyModule } from "@/lib/notify";
+import { personnesAyantLeModule } from "@/lib/notifications/admission";
 import {
   PAYMENT_CENTRE_REFUSAL, REFUS_AUTORISER_SA_DEMANDE, REFUS_AUTORISER_SON_APPROBATION, REFUS_REGLER_SON_AUTORISATION,
 } from "./partage";
@@ -92,6 +94,7 @@ suite("garde-fous de l'argent : centre de la Direction générale, séparation d
     await prisma.financeTransaction.deleteMany({ where: { OR: [{ id: { in: lus.map((l) => l.transactionId).filter((x): x is string => Boolean(x)) } }, { label: { startsWith: TAG } }] } }).catch(() => {});
     await prisma.budgetEnvelope.deleteMany({ where: { id: envId } }).catch(() => {});
     await prisma.notification.deleteMany({ where: { userId: { in: comptes } } }).catch(() => {});
+    await prisma.notification.deleteMany({ where: { title: { startsWith: TAG } } }).catch(() => {});
     await prisma.auditLog.deleteMany({ where: { actorId: { in: comptes } } }).catch(() => {});
     await retirerComptesEtSemis({ where: { id: { in: comptes } } }).catch(() => {});
   }, 60_000);
@@ -122,8 +125,15 @@ suite("garde-fous de l'argent : centre de la Direction générale, séparation d
     expect(p.ok, p.error).toBe(true);
   });
 
+  /** L'annonce « Autorisation de paiement demandée » d'un ordre de ce banc, chez une personne. */
+  const annonces = (userId: string, label: string) =>
+    prisma.notification.count({ where: { userId, title: "Autorisation de paiement demandée", body: { contains: `${TAG}${label}` } } });
+
   it("3. le DG n'autorise pas SA demande : l'autre membre de la Direction générale (le Super Admin) le fait", async () => {
     const o = await ordre({ label: "Billet du DG", amount: 60_000, requestedById: u.dg });
+    // L'ANNONCE suit la même règle (recette 06/12/2026, R9) : pas au DG, qui ne peut pas l'autoriser ; au Super Admin, oui.
+    expect(await annonces(u.dg, "Billet du DG")).toBe(0);
+    expect(await annonces(u.sa, "Billet du DG")).toBe(1);
     await comme("dg");
     expect(await decidePayment(fd({ id: o, decision: "APPROVE" }))).toEqual({ ok: false, error: REFUS_AUTORISER_SA_DEMANDE });
     expect(REFUS_AUTORISER_SA_DEMANDE).toMatch(/autre membre de la Direction générale/);
@@ -143,6 +153,10 @@ suite("garde-fous de l'argent : centre de la Direction générale, séparation d
     })).id;
     const o = await ordre({ label: "Achat validé par le DG", amount: 90_000, sourceType: "ADMIN_REQUEST", sourceId: source });
     expect(await approbateursEnAmont({ id: o, sourceType: "ADMIN_REQUEST", sourceId: source })).toEqual([u.dg]);
+    // RECETTE 06/12/2026, R9 — le DG, approbateur en amont, recevait « Autorisation de paiement demandée » pour un ordre que
+    // le centre lui refuse ensuite. L'annonce va au siège qui peut autoriser.
+    expect(await annonces(u.dg, "Achat validé par le DG")).toBe(0);
+    expect(await annonces(u.sa, "Achat validé par le DG")).toBe(1);
     await comme("dg");
     expect(await decidePayment(fd({ id: o, decision: "APPROVE" }))).toEqual({ ok: false, error: REFUS_AUTORISER_SON_APPROBATION });
     // Refuser reste permis : refuser n'engage rien. (On ne le fait pas ici — le Super Admin autorise.)
@@ -150,6 +164,18 @@ suite("garde-fous de l'argent : centre de la Direction générale, séparation d
     expect((await decidePayment(fd({ id: o, decision: "APPROVE" }))).ok).toBe(true);
     const p = await settleExpenseOrder(fd({ id: o }));
     expect(p.ok, p.error).toBe(true);
+  });
+
+  it("4 bis. un écart qui ne laisserait PERSONNE au centre n'écarte personne : un paiement annoncé à personne dormirait", async () => {
+    const tous = await personnesAyantLeModule("PAYMENT_CENTRE");
+    expect(tous).toEqual(expect.arrayContaining([u.dg, u.sa]));
+    const titre = `${TAG} annonce sans destinataire`;
+    await notifyModule("PAYMENT_CENTRE", { type: "VALIDATION_REQUIRED", title: titre, body: RUN }, { sauf: tous });
+    expect(await prisma.notification.count({ where: { title: titre, userId: { in: [u.dg, u.sa] } } })).toBe(2);
+    const titre2 = `${TAG} annonce sans le DG`;
+    await notifyModule("PAYMENT_CENTRE", { type: "VALIDATION_REQUIRED", title: titre2, body: RUN }, { sauf: [u.dg] });
+    expect(await prisma.notification.count({ where: { title: titre2, userId: u.dg } })).toBe(0);
+    expect(await prisma.notification.count({ where: { title: titre2, userId: u.sa } })).toBe(1);
   });
 
   it("5. FRACTIONNEMENT : trois demandes de 400 000 au même bénéficiaire en un mois — signalées, journalisées, sans re-routage", async () => {

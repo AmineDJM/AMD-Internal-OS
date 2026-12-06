@@ -379,7 +379,10 @@ export async function createExpenseOrder(input: CreateExpenseOrderInput) {
   } else if (centralStatus === "AWAITING") {
     // On alerte LE CENTRE, pas les Finances : elles ne doivent rien voir tant que l'autorisation
     // n'est pas donnée. Les montants importants le DISENT dans le corps du message.
-    await annoncerAuCentre({ reference: order.reference, label: input.label, amount: input.amount, companyId });
+    await annoncerAuCentre({
+      id: order.id, sourceType: input.sourceType ?? null, sourceId: input.sourceId ?? null, requestedById: input.requestedById ?? null,
+      reference: order.reference, label: input.label, amount: input.amount, companyId,
+    });
   } else {
     // Chemin HISTORIQUE : plus aucun ordre ne naît hors du centre. Il reste pour que la fonction
     // ne dépende pas d'une invariante qu'un futur changement de règle pourrait rompre en silence.

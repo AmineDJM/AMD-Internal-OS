@@ -149,8 +149,10 @@ suite("Notifications — seuls ceux qui ont le module ; le centre de paiement à
     fd.set("id", ordreOd); fd.set("decision", "REFUSE"); fd.set("body", `${TAG} non prioritaire`);
     const r = await decidePayment(fd);
     expect(r.ok, r.error).toBe(true);
-    const n = await prisma.notification.findFirst({ where: { userId: u.od, title: { startsWith: "Centre de paiement" }, body: { contains: TAG } }, select: { link: true } });
+    const n = await prisma.notification.findFirst({ where: { userId: u.od, title: { startsWith: "Centre de paiement" }, body: { contains: TAG } }, select: { link: true, title: true } });
     expect(n?.link).toBe(`/validations/paiements/${dossierOd}`);
+    // Le FAIT, pas le libellé du bouton (« Centre de paiement — Refuser ») — recette du 06/12/2026, R9.
+    expect(n?.title).toBe("Centre de paiement — paiement refusé");
   });
 
   it("l'exception du demandeur, nommée : une fiche adressée À LUI passe sans le module ; la même par rôle, non", async () => {

@@ -68,3 +68,14 @@ export function refusSeparationDesTaches(geste: GesteDArgent, ordre: OrdreAuxMai
   if (ordre.centralDecidedById === acteurId) return REFUS_REGLER_SON_AUTORISATION;
   return null;
 }
+
+/**
+ * QUI NE PEUT PAS AUTORISER CET ORDRE — ceux que `refusSeparationDesTaches("AUTORISER", …)` refuserait, par la MÊME règle
+ * (recette du 06/12/2026, R9) : le demandeur et qui l'a approuvé en amont ; jamais un Super Admin (il n'y est pas soumis) ;
+ * personne quand la règle est suspendue. L'annonce « Autorisation de paiement demandée » ne leur est pas envoyée : le
+ * Directeur Général, approbateur à la porte, la recevait pour des ordres que le centre lui refusait ensuite.
+ */
+export function ecartesDeLAutorisation(ordre: OrdreAuxMains, active: boolean, superAdmins: readonly string[] = []): string[] {
+  const candidats = new Set([ordre.requestedById, ...(ordre.approbateursEnAmont ?? [])].filter((x): x is string => Boolean(x)));
+  return [...candidats].filter((id) => refusSeparationDesTaches("AUTORISER", ordre, id, active, superAdmins.includes(id)) !== null);
+}

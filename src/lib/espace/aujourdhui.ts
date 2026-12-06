@@ -100,7 +100,8 @@ export const NATURES: Record<NatureLot, DefNature> = {
   },
   "declaration-finale": {
     chapeau: "Information médicale", titre: (n) => `${n} ${pl(n, "déclaration")} à valider (validation finale)`,
-    sousTitre: "Validées par le pharmacien · votre validation crée l'ordre de dépense", verbe: "Valider",
+    // Pas « crée l'ordre de dépense » : quand les postes portent la dépense, aucun ordre ne naît (recette du 06/12/2026, R9).
+    sousTitre: "Validées par le pharmacien · votre validation finale clôt la déclaration", verbe: "Valider",
     liste: "/information-medicale", decision: true,
   },
   validation: {

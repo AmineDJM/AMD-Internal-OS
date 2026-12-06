@@ -8,7 +8,7 @@ import { notifyUser, notifyRoles, notifyModule } from "@/lib/notify";
 import { lienRemiseCaisse } from "@/lib/chemins/moyens-generaux";
 import {
   sitsOnPaymentCentre, applyDecision, applyResubmission, canResubmitAuCentre as canResubmit, memeBeneficiaire,
-  CENTRAL_DECISION_LABEL, CENTRAL_STATUS_LABEL, type CentralDecision, type CentralStatus,
+  CENTRAL_DECISION_ISSUE, CENTRAL_DECISION_LABEL, CENTRAL_STATUS_LABEL, type CentralDecision, type CentralStatus,
   PAYMENT_CENTRE_REFUSAL, refusOrdreFerme, dossierHrefByOrder, ENTITE_SANS,
   refusSeparationDesTaches, approbateursEnAmont, signauxDeFractionnement, phraseFractionnement,
 } from "@/modules/finances/api";
@@ -18,6 +18,7 @@ import { ouvrirPourEcrire } from "@/lib/queries/porte-ecriture";
 import { getAppSettings } from "@/lib/settings";
 import { sansBloquer } from "@/lib/journal";
 import { annulable } from "@/lib/effets/ecran";
+import { ecartesDuCentre } from "./infra/relance-destinataires";
 
 /**
  * LE CENTRE DE PAIEMENT — la Direction générale (le Directeur Général et le Super Admin) autorise, la comptabilité exécute.
@@ -250,7 +251,8 @@ export async function decidePayment(formData: FormData): Promise<ActionResult> {
     await notifyUser({
       userId: order.requestedById,
       type: next === "APPROVED" ? "GENERIC" : "VALIDATION_REQUIRED",
-      title: `Centre de paiement — ${CENTRAL_DECISION_LABEL[decision]}`,
+      // Le FAIT (« paiement autorisé »), pas le libellé du bouton (« Autoriser le paiement ») — recette du 06/12/2026, R9.
+      title: `Centre de paiement — ${CENTRAL_DECISION_ISSUE[decision]}`,
       body: `${order.reference} — ${order.label} (${money})${body.trim() ? ` : ${body.trim().slice(0, 200)}` : ""}`,
       link: dossier ?? CHEMIN_MES_DEMANDES_DE_PAIEMENT,
     });
@@ -289,7 +291,7 @@ export async function respondToPaymentCentre(formData: FormData): Promise<Action
 
   const order = await prisma.expenseOrder.findUnique({
     where: { id },
-    select: { id: true, reference: true, label: true, amount: true, centralStatus: true, requestedById: true, companyId: true, sourceType: true, status: true },
+    select: { id: true, reference: true, label: true, amount: true, centralStatus: true, requestedById: true, companyId: true, sourceType: true, sourceId: true, status: true },
   });
   if (!order) return { ok: false, error: "Ordre de dépense introuvable." };
   // Répondre au centre sur un ordre annulé le renverrait « en attente » d'une autorisation que plus personne ne demande.
@@ -337,7 +339,7 @@ export async function respondToPaymentCentre(formData: FormData): Promise<Action
     title: "Réponse reçue — autorisation à reprendre",
     body: `${order.reference} — ${order.label} (${Number(order.amount).toLocaleString("fr-FR")} DZD)`,
     link: lienCentreDePaiement(order.companyId ?? ENTITE_SANS),
-  });
+  }, { sauf: await ecartesDuCentre(order) }); // pas à qui ne pourra pas l'autoriser (R9)
 
   revalidatePath(PATH);
   return { ok: true, message: "Réponse envoyée — le dossier retourne au centre de paiement." };

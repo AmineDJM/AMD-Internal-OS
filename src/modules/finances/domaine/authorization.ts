@@ -74,6 +74,18 @@ export const CENTRAL_DECISION_LABEL: Record<CentralDecision, string> = {
 };
 
 /**
+ * CE QUE LA DÉCISION A FAIT, dit au demandeur (recette du 06/12/2026, R9) : « Centre de paiement — Autoriser le paiement »
+ * se lisait comme un geste à faire, pas comme la nouvelle de son paiement. `CENTRAL_DECISION_LABEL` reste le libellé du
+ * BOUTON ; ceci, celui du FAIT.
+ */
+export const CENTRAL_DECISION_ISSUE: Record<CentralDecision, string> = {
+  APPROVE: "paiement autorisé",
+  REFUSE: "paiement refusé",
+  REQUEST_CHANGES: "révision du montant demandée",
+  REQUEST_INFO: "argumentation demandée",
+};
+
+/**
  * Ce paiement doit-il être autorisé par le centre ? OUI — toujours.
  *
  * La signature garde ses paramètres : les appelants les passent déjà, et le jour où une voie

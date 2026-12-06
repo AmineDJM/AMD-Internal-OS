@@ -34,6 +34,7 @@ import {
 } from "./panels";
 import { Frise } from "./frise";
 import { CIRCUIT_LABEL, DECLARATION_KIND_LABEL, isDeclarationKind, ordreGlobalALaValidation } from "@/lib/medical-info/circuits";
+import { laDepenseEstPorteeParLesPostes } from "@/lib/actions/internes/medical-info/circuit";
 import { canRequestDecision, declareMessage } from "@/lib/medical-info/declare-decision";
 import { canEditSlips, canRequestSlipsValidation, slipStage, slipsMessage, slipSansPaiementVivant } from "@/lib/medical-info/slips";
 import { circuitStateOf, authoritiesOpen } from "@/lib/medical-info/circuit-state";
@@ -114,6 +115,10 @@ export default async function DeclarationDetailPage(props: { params: Promise<{ i
     else if (decl.sourceType === "AD_PRO_OTHER") canOpenSource = await canAccessEntity(user, "AD_PRO_OTHER", decl.sourceId, "VIEW");
   }
   const amount = decl.amount != null ? toNumber(decl.amount) : null;
+  // CE QUE FERA LA VALIDATION FINALE, par la règle même de l'action (recette du 06/12/2026, R9) : un ordre seulement si rien
+  // d'autre ne porte la dépense — l'écran annonçait « déclenche l'ordre de dépense » quand les postes la portaient déjà.
+  const ordreALaValidation = decl.status === "AWAITING_DIRECTION" && ordreGlobalALaValidation(decl) && (amount ?? 0) > 0
+    && !(await laDepenseEstPorteeParLesPostes(decl.sourceType, decl.sourceId).catch(() => false));
   const pendingCount = decl.requests.filter((r) => r.status === "PENDING").length;
 
   const [documents, users, comments, sourceDocuments, requesterUser, relances, produits, nosProduits, decideurs, refusFinal] = await Promise.all([
@@ -322,7 +327,7 @@ export default async function DeclarationDetailPage(props: { params: Promise<{ i
       case "VALIDER_PHARMACIEN":
         return <ValidateButton id={decl.id} hasPending={pendingCount > 0} />;
       case "VALIDER_DIRECTION":
-        return <DirectionValidateButton id={decl.id} amount={ordreGlobalALaValidation(decl) ? amount : null} />;
+        return <DirectionValidateButton id={decl.id} amount={ordreALaValidation ? amount : null} />;
     }
   };
   // « BONS » et « REMETTRE_QUITTANCE » montrent le même tableau : une seule fois.

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import type { CurrentUser } from "@/lib/session";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -394,6 +395,16 @@ suite("Sponsoring — pré-validation de la tenue, postes, validation finale et 
     expect(r.ok, r.ok === false ? r.error : "").toBe(true);
     expect(await prisma.expenseOrder.count({ where: { sourceType: "SPONSORING", sourceId: spoId } }), "un ordre global en plus paierait la dépense deux fois").toBe(avant);
     expect((await prisma.medicalInfoDeclaration.findUniqueOrThrow({ where: { id: decl.id } })).expenseOrderId).toBeNull();
+    // LES MOTS DISENT CE QUI S'EST PASSÉ (recette 06/12/2026, R9) : le demandeur d'un SPONSORING lit « sponsoring validé »
+    // (et non « événement validé » — la correspondance est éprouvée dans `circuits.test.ts`) ; l'écran du Directeur des
+    // Opérations n'annonce un ordre que si la validation en émet un. Le demandeur de CE banc (assistante de direction) n'a
+    // pas le module : sa notification n'est pas admise — c'est le point d'appel qu'on lit.
+    const actions = readFileSync("src/lib/actions/medical-info-actions.ts", "utf8");
+    expect(actions).toContain("title: `Information médicale — ${objetValide(decl.sourceType)} (${qualite})`");
+    expect(actions).not.toContain("Information médicale — événement validé");
+    const page = readFileSync("src/app/(app)/information-medicale/[id]/page.tsx", "utf8");
+    expect(page).toMatch(/ordreGlobalALaValidation\(decl\) && \(amount \?\? 0\) > 0\s*&& !\(await laDepenseEstPorteeParLesPostes\(decl\.sourceType, decl\.sourceId\)/);
+    expect(page).toContain("<DirectionValidateButton id={decl.id} amount={ordreALaValidation ? amount : null} />");
   });
 
   it("ROUVRIR : motif obligatoire ; rouverte, la demande retrouve ses postes et perd son montant clôturé", async () => {

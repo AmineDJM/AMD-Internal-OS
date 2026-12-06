@@ -6,6 +6,7 @@ import { statutApresRevision, memeBeneficiaire, type CentralStatus } from "../do
 import { ENTITE_SANS } from "../domaine/entite-centre";
 import { lienCentreDePaiement } from "@/lib/chemins/finances";
 import { sansBloquer } from "@/lib/journal";
+import { ecartesDuCentre } from "./relance-destinataires";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -177,11 +178,11 @@ export async function apresRevisionOrdre(
   const cause = releve && autreBeneficiaire ? "montant relevé et bénéficiaire changé"
     : releve ? "montant relevé" : "bénéficiaire changé";
   // Le centre ouvert sur l'entité où l'ordre attend de nouveau.
-  const o = await prisma.expenseOrder.findUnique({ where: { id: r.orderId }, select: { companyId: true } }).catch(sansBloquer("revision-ordre.apresRevisionOrdre.expenseOrder", null));
+  const o = await prisma.expenseOrder.findUnique({ where: { id: r.orderId }, select: { id: true, companyId: true, sourceType: true, sourceId: true, requestedById: true } }).catch(sansBloquer("revision-ordre.apresRevisionOrdre.expenseOrder", null));
   await notifyModule("PAYMENT_CENTRE", {
     type: "VALIDATION_REQUIRED",
     title: `Paiement à ré-autoriser — ${cause}`,
     body: `${r.reference} — ${opts.objet} : ${r.montantAvant.toLocaleString("fr-FR")} → ${r.montantApres.toLocaleString("fr-FR")} DZD${autreBeneficiaire ? `, à « ${r.beneficiaireApres ?? "—"} »` : ""}`,
     link: o ? lienCentreDePaiement(o.companyId ?? ENTITE_SANS) : lienCentreDePaiement(),
-  });
+  }, { sauf: o ? await ecartesDuCentre(o) : [] }); // pas à qui ne pourra pas l'autoriser (R9)
 }

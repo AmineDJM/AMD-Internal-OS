@@ -44,12 +44,15 @@ type Cible = (typeof CIBLES)[number];
 
 interface Lu {
   reference: string;
-  ordre: { id: string; reference: string; status: string; centralStatus: string; requestedById: string | null; companyId: string | null } | null;
+  ordre: {
+    id: string; reference: string; status: string; centralStatus: string; requestedById: string | null; companyId: string | null;
+    sourceType: string | null; sourceId: string | null;
+  } | null;
   dossier: { id: string; reference: string; status: string; requesterId: string; recipientId: string | null } | null;
 }
 
 async function lireCible(type: Cible, id: string): Promise<Lu | null> {
-  const ORDRE = { id: true, reference: true, status: true, centralStatus: true, requestedById: true, companyId: true } as const;
+  const ORDRE = { id: true, reference: true, status: true, centralStatus: true, requestedById: true, companyId: true, sourceType: true, sourceId: true } as const;
   const DOSSIER = { id: true, reference: true, status: true, requesterId: true, recipientId: true, expenseOrderId: true } as const;
   if (type === "PAYMENT_REQUEST") {
     const d = await prisma.paymentRequest.findUnique({ where: { id }, select: DOSSIER });
@@ -114,6 +117,7 @@ export async function relancerPaiement(formData: FormData): Promise<ActionResult
       const title = factureDejaConnue ? "Relance : une facture déjà en paiement a été redéposée" : "Relance sur un paiement";
       const prevenus = await prevenirQuiALaMain({
         etat, title, body: message, dossierId: lu.dossier?.id ?? null, recipientId: lu.dossier?.recipientId ?? null, demandeurId, acteurId: user.id,
+        ordre: lu.ordre,
       });
       // LE DEMANDEUR SAIT QU'ON ATTEND SON PAIEMENT : relancé par un tiers, il en est informé.
       if (!parLeDemandeur && demandeurId && etat !== "DEMANDEUR") {

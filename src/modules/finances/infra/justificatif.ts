@@ -277,7 +277,7 @@ export async function libererLesOrdresJustifies(acteurId?: string | null): Promi
   try {
     const attente = await prisma.expenseOrder.findMany({
       where: { centralStatus: "AWAITING_PROOF", status: "PENDING" },
-      select: { id: true, reference: true, label: true, amount: true, companyId: true, sourceType: true, sourceId: true, centralStatus: true },
+      select: { id: true, reference: true, label: true, amount: true, companyId: true, sourceType: true, sourceId: true, centralStatus: true, requestedById: true },
       take: 500,
     });
     if (attente.length === 0) return 0;
@@ -295,7 +295,10 @@ export async function libererLesOrdresJustifies(acteurId?: string | null): Promi
         field: "centralStatus", oldValue: "AWAITING_PROOF", newValue: suivant,
         summary: `${o.reference} — justificatif joint (${j.libelle}) : l'ordre entre au centre de paiement`,
       });
-      await annoncerAuCentre({ reference: o.reference, label: o.label, amount: Number(o.amount), companyId: o.companyId });
+      await annoncerAuCentre({
+        id: o.id, sourceType: o.sourceType, sourceId: o.sourceId, requestedById: o.requestedById,
+        reference: o.reference, label: o.label, amount: Number(o.amount), companyId: o.companyId,
+      });
     }
     return entres;
   } catch (e) {

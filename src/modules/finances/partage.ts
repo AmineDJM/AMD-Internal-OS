@@ -22,7 +22,7 @@ export {
 export {
   applyDecision, applyResubmission, awaitsCentre, awaitsRequester, blockedReason, canDisburse,
   canResubmit as canResubmitAuCentre,
-  CENTRAL_AUTH_THRESHOLD_DZD, CENTRAL_DECISION_LABEL, CENTRAL_STATUS_LABEL, type CentralDecision,
+  CENTRAL_AUTH_THRESHOLD_DZD, CENTRAL_DECISION_ISSUE, CENTRAL_DECISION_LABEL, CENTRAL_STATUS_LABEL, type CentralDecision,
   type CentralStatus, memeBeneficiaire, MOTIFS_REFUS_RAPIDES, ORDRE_NON_ANNULE, PAYMENT_CENTRE_REFUSAL,
   refusOrdreFerme, ROLES_CENTRE_DE_PAIEMENT, sitsOnPaymentCentre, visibleToFinance,
   attendJustificatif, HORS_DU_CENTRE, statutApresJustificatif,

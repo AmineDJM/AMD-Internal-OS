@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  CENTRAL_DECISION_ISSUE, CENTRAL_DECISION_LABEL,
   CENTRAL_AUTH_THRESHOLD_DZD, needsCentralAuthorization, initialCentralStatus, canDisburse,
   visibleToFinance, awaitsCentre, awaitsRequester, sitsOnPaymentCentre, applyDecision,
   canResubmit, applyResubmission, blockedReason, type CentralStatus,
@@ -197,5 +198,18 @@ describe("statutApresRevision — le centre autorise une somme, À QUELQU'UN (§
   it("en attente la balle est déjà au centre ; refusé reste refusé, quel que soit le bénéficiaire", () => {
     expect(r("AWAITING", 1, 2, "A", "B")).toBe("AWAITING");
     expect(r("REFUSED", 1, 2, "A", "B")).toBe("REFUSED");
+  });
+});
+
+describe("la décision du centre, dite au demandeur — un FAIT, pas le libellé du bouton (recette 06/12/2026, R9)", () => {
+  it("chaque décision a sa phrase de nouvelle, jamais à l'infinitif du bouton (« Autoriser le paiement » se lisait comme un geste à faire)", () => {
+    expect(CENTRAL_DECISION_ISSUE).toEqual({
+      APPROVE: "paiement autorisé", REFUSE: "paiement refusé",
+      REQUEST_CHANGES: "révision du montant demandée", REQUEST_INFO: "argumentation demandée",
+    });
+    for (const d of Object.keys(CENTRAL_DECISION_LABEL) as (keyof typeof CENTRAL_DECISION_LABEL)[]) {
+      expect(CENTRAL_DECISION_ISSUE[d].toLowerCase()).not.toBe(CENTRAL_DECISION_LABEL[d].toLowerCase());
+      expect(CENTRAL_DECISION_ISSUE[d], d).not.toMatch(/^(autoriser|refuser|demander)\b/i);
+    }
   });
 });

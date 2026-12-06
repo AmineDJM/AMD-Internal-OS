@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  refusSeparationDesTaches, REFUS_AUTORISER_SA_DEMANDE, REFUS_AUTORISER_SON_APPROBATION, REFUS_REGLER_SA_DEMANDE,
+  ecartesDeLAutorisation, refusSeparationDesTaches, REFUS_AUTORISER_SA_DEMANDE, REFUS_AUTORISER_SON_APPROBATION, REFUS_REGLER_SA_DEMANDE,
   REFUS_REGLER_SON_AUTORISATION,
 } from "./separation";
 
@@ -50,5 +50,18 @@ describe("séparation des tâches au centre de paiement (ARGENT-06)", () => {
   it("suspendue par le Super Admin, la règle ne refuse rien", () => {
     expect(refusSeparationDesTaches("AUTORISER", ordre, "demandeur", false)).toBeNull();
     expect(refusSeparationDesTaches("REGLER", ordre, "siege", false)).toBeNull();
+  });
+});
+
+describe("qui l'annonce « Autorisation de paiement demandée » n'atteint pas (recette 06/12/2026, R9)", () => {
+  it("le demandeur et qui a approuvé en amont — ceux mêmes que le centre refuserait ; ni le siège restant, ni le Super Admin", () => {
+    const ordre = { requestedById: "demandeur", centralDecidedById: null, approbateursEnAmont: ["dg", "demandeur", "chef"] };
+    expect(ecartesDeLAutorisation(ordre, true).sort()).toEqual(["chef", "demandeur", "dg"]);
+    for (const id of ecartesDeLAutorisation(ordre, true)) expect(refusSeparationDesTaches("AUTORISER", ordre, id, true)).not.toBeNull();
+    // Le Super Admin n'est pas soumis à la règle : il reçoit l'annonce, même s'il a approuvé en amont.
+    expect(ecartesDeLAutorisation({ ...ordre, approbateursEnAmont: ["dg", "sa"] }, true, ["sa"]).sort()).toEqual(["demandeur", "dg"]);
+    // Règle suspendue par le Super Admin : personne n'est écarté.
+    expect(ecartesDeLAutorisation(ordre, false)).toEqual([]);
+    expect(ecartesDeLAutorisation({ requestedById: null, centralDecidedById: null }, true)).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@ import {
   circuitOf, circuitOfKind, circuitOfDeclaration, usesPaymentSlips, usesDeclareDecision,
   splitByCircuit, isDeclarationKind, EVENT_SOURCES, PROMO_SOURCES,
   CIRCUIT_LABEL, DECLARATION_KIND_LABEL, DECLARATION_KINDS,
-  OPENABLE_DECLARATION_KINDS, isOpenableDeclarationKind, seDeclareALInformationMedicale,
+  OPENABLE_DECLARATION_KINDS, isOpenableDeclarationKind, seDeclareALInformationMedicale, objetValide,
 } from "./circuits";
 
 describe("ce qui se déclare à l'information médicale — les événements, et eux seuls (Direction, 19/11/2026)", () => {
@@ -121,5 +121,15 @@ describe("ce que le PRIM peut OUVRIR — deux natures, plus trois", () => {
     const apres = { sourceType: "MEDICAL_INFO_DECLARATION", declarationKind: "AD_VISA" };
     expect(splitByCircuit([avant]).PROMO).toHaveLength(1);
     expect(splitByCircuit([apres]).PROMO).toHaveLength(1);
+  });
+});
+
+describe("ce que la validation finale a validé, dit au demandeur (recette 06/12/2026, R9)", () => {
+  it("la nature du dossier, accordée — un sponsoring n'est pas un « événement »", () => {
+    expect(objetValide("SPONSORING")).toBe("sponsoring validé");
+    expect(objetValide("CONGRESS_NATIONAL")).toBe("prise en charge validée");
+    expect(objetValide("CONGRESS_INTERNATIONAL")).toBe("prise en charge validée");
+    expect(objetValide("EVENT")).toBe("événement validé");
+    expect(objetValide("PROMO_MATERIAL")).toBe("déclaration validée");
   });
 });

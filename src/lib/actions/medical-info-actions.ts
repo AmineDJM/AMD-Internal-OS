@@ -20,7 +20,7 @@ import { archiveProcessedRequest } from "@/lib/archive";
 import { fdStr, type ActionResult } from "@/lib/actions/types";
 import { refusAnnulationPieceInfoMed } from "@/lib/annulations/regles";
 import {
-  circuitOfDeclaration, isOpenableDeclarationKind, DECLARATION_KIND_LABEL, ordreGlobalALaValidation,
+  circuitOfDeclaration, isOpenableDeclarationKind, DECLARATION_KIND_LABEL, objetValide, ordreGlobalALaValidation,
 } from "@/lib/medical-info/circuits";
 import {
   canRequestDecision, canValidateEvent, declareStage, declareStageLabel, isDeclareIntent, DECLARE_INTENT_LABEL,
@@ -832,7 +832,7 @@ export async function validateDeclarationByDirection(formData: FormData): Promis
     // Reporte l'ordre de dépense sur l'événement source (tout reste interconnecté).
     if (order) await reporterOrdreSurLaSource(decl, order.id);
     const qualite = qualiteDuDecideur(user);
-    if (decl.requesterId) await notifyUser({ userId: decl.requesterId, type: "GENERIC", title: `Information médicale — événement validé (${qualite})`, body: `${decl.reference} — ${decl.label}`, link: `${PATH}/${id}` });
+    if (decl.requesterId) await notifyUser({ userId: decl.requesterId, type: "GENERIC", title: `Information médicale — ${objetValide(decl.sourceType)} (${qualite})`, body: `${decl.reference} — ${decl.label}`, link: `${PATH}/${id}` });
     if (decl.pharmacistId && decl.pharmacistId !== user.id) await notifyUser({ userId: decl.pharmacistId, type: "GENERIC", title: `Information médicale — validé par le ${qualite}`, body: `${decl.reference} — ${decl.label}`, link: `${PATH}/${id}` });
     await recordAudit({ actorId: user.id, action: "VALIDATE", module: "Information médicale", entityType: "MEDICAL_INFO_DECLARATION", entityId: id, summary: `Validation finale (${qualite}) — ${decl.reference}${order ? ` (ordre ${order.reference})` : parLesPostes ? " (dépense portée par les postes — aucun ordre global)" : ""}` });
     // LE VISA D'UN PAIEMENT DE MATÉRIEL EST OBTENU : c'est peut-être la dernière pièce de son dossier,

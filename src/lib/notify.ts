@@ -151,9 +151,15 @@ export async function notifyRoles(
  * rôle, « autre rôle », console, puis la règle propre du module — un siège), et le lien passe la même admission que
  * partout. Rend le nombre de personnes prévenues. Best-effort, comme les autres écrivains.
  */
-export async function notifyModule(module: Module, input: Omit<NotifyInput, "userId">): Promise<number> {
+export async function notifyModule(module: Module, input: Omit<NotifyInput, "userId">, opts: { sauf?: readonly string[] } = {}): Promise<number> {
   try {
-    const ayants = await personnesAyantLeModule(module);
+    // `sauf` : les personnes à qui le geste annoncé est REFUSÉ (la séparation des tâches au centre de paiement, recette du
+    // 06/12/2026) ne le reçoivent pas. Un écart qui ne laisserait personne n'écarte personne : un geste annoncé à personne
+    // ne serait jamais fait.
+    const tous = await personnesAyantLeModule(module);
+    const sauf = new Set(opts.sauf ?? []);
+    const restants = tous.filter((id) => !sauf.has(id));
+    const ayants = restants.length > 0 ? restants : tous;
     const ids = await admettreDestinataires(ayants, input.link, "collectif", `notifyModule:${module}`);
     if (ids.length === 0) return 0;
     const { push, ...row } = input;

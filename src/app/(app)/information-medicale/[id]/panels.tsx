@@ -627,12 +627,13 @@ export function DirectionValidateButton({ id, amount }: { id: string; amount: nu
         </div>
       ) : !confirm ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => setConfirm(true)} disabled={saving} className="w-full sm:w-auto"><BadgeCheck className="h-4 w-4" /> Valider pour le comptable</Button>
+          <Button onClick={() => setConfirm(true)} disabled={saving} className="w-full sm:w-auto"><BadgeCheck className="h-4 w-4" /> {amount && amount > 0 ? "Valider pour le comptable" : "Valider la déclaration"}</Button>
           <Button variant="outline" onClick={() => setRefus(true)} disabled={saving} className="w-full sm:w-auto"><XCircle className="h-4 w-4" /> Refuser</Button>
           <InfoBulle label="Ce que déclenche la validation" align="left">
+            {/* Dit par la règle même de l'action (le montant n'arrive que si un ordre naîtra) — recette du 06/12/2026, R9. */}
             {amount && amount > 0
-              ? `Votre validation déclenche l'ordre de dépense (${amount.toLocaleString("fr-FR")} DZD) vers le comptable — sauf si les postes de l'opération portent déjà la dépense.`
-              : "Aucun ordre de dépense n'est émis ici (la dépense est portée ailleurs, ou il n'y en a pas) : la validation clôt la déclaration."}
+              ? `Votre validation émet l'ordre de dépense (${amount.toLocaleString("fr-FR")} DZD) : il passe au centre de paiement, puis au comptable.`
+              : "Aucun ordre de dépense n'est émis ici (la dépense est portée ailleurs — les postes de l'opération —, ou il n'y en a pas) : la validation clôt la déclaration."}
           </InfoBulle>
         </div>
       ) : (
