@@ -6,8 +6,11 @@ import { Button } from "@/components/ui/button";
 import { useRetours } from "@/components/ui/retour";
 import { annulerGesteAgirComme, annulerToutAgirComme } from "@/lib/actions/impersonation-actions";
 import type { GesteAgirComme } from "@/lib/effets/agir-comme-liste";
+import { FUSEAU_SOCIETE } from "@/lib/utils";
 
-const quand = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+// À l'heure d'Alger au serveur comme au navigateur : sans fuseau, le rendu serveur (UTC) et l'hydratation (Alger)
+// différaient d'une heure — erreur React n° 418 sur cette page (recette 06/12/2026).
+const quand = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: FUSEAU_SOCIETE });
 
 /** Les gestes, groupés par personne ; chaque ligne s'annule, et « Annuler tout » défait tout ce qui a été fait pour elle. */
 export function ListeAgirComme({ gestes }: { gestes: GesteAgirComme[] }) {
