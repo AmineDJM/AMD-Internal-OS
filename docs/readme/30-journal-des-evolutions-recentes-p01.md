@@ -1,5 +1,40 @@
 ## 🧾 Journal des évolutions récentes
 
+### RECETTE AD & PRO DU 06/12 : FICHE ALLÉGÉE, POSTES VALIDÉS PAR LA DIRECTION MARKETING, DISCUSSION EN BULLE, RÉOUVERTURE, SIGNATURE AU MOT DE PASSE (2026-12-06)
+
+Retours de la recette Ad & Pro du 06/12/2026 (Direction), livrés le jour même.
+- **Création** : « Sponsoring demandé par le médecin », « suggéré par le délégué », « Importance stratégique » et « Demande(s)
+  du médecin (scan PDF ou Word) » deviennent facultatifs, sur toutes les natures Ad & Pro (`domaine/create-fields.ts` ;
+  migration `20270249500000_sponsoring_importance_facultative`). Les médecins cochés à la création sont reliés à la demande
+  (`infra/medecins-coches.ts`, `relierMedecinsCoches`) : « Médecins concernés » ne reste plus à zéro.
+- **Pays** : tout champ pays est une liste déroulante (`src/lib/pays.ts`, `optionsPays` : une valeur stockée hors liste reste
+  proposée en tête).
+- **Fiche** : « Traçabilité et historique » au Super Admin seul ; « Montants et budget » remplacé, dans « La demande », par le
+  seul « Budget de la demande » = la somme des postes accordés (`domaine/budget-demande.ts`, `budgetDesPostesAccordes`) ; le
+  « Circuit de validation détaillé » se range dans la barre d'étapes (« Détails du circuit ») ; « Ouvrir le poste » quitte
+  la carte « À vous ».
+- **Postes** : la création d'un poste est validée par la Direction Marketing avant toute soumission et tout envoi à
+  l'assistante (`creationValideeLe` / `creationValideeParId`, migration `20270249600000_poste_creation_validee`, postes
+  existants repris comme validés ; geste `validerCreationPoste` ; la Direction Marketing qui crée sur sa propre demande est
+  validée d'office ; la file « Aujourd'hui » de la Direction Marketing porte les créations à valider).
+- **Discussion** : bulle flottante en bas à droite, sur toutes les natures, avec un point rouge des messages non lus
+  (`ecrans/bulle-discussion.tsx`, `DiscussionLecture`, migration `20270249700000_discussion_lecture`, `marquerDiscussionLue`).
+- **Réouverture** : la Direction Marketing (le Super Admin toujours, jamais l'auteur) rouvre une demande validée et clôturée,
+  motif obligatoire (`domaine/reouverture.ts`, `RouvrirLaDemande`, monté après « À vous ») — sponsoring (geste existant, enfin
+  visible), « autre » (`rouvrirAutreDemande`, terminée → acceptée), prises en charge (`rouvrirPriseEnCharge`, réalisée →
+  validée), consulting (`rouvrirContratConsulting`, arrivé à terme → actif). Événements et matériel promotionnel n'ont pas de
+  clôture par un geste : pas de réouverture.
+- **Signature en ligne** : le mot de passe seul, redemandé au moment de signer, verrou après cinq échecs ; plus de code
+  d'application (`controleRenforce`, décision prise en connaissance de cause : qui connaît le mot de passe d'un signataire
+  peut signer à son nom). « Mon code de signature » quitte « Ma signature ».
+- **Réunions** : une réunion créée sans lien est en présentiel, partout (`lib/meetings/presentiel.ts`) ; « Accepter » depuis
+  l'agenda répond à la réunion elle-même (`repondre-invitation.ts` → `respondToMeetingInvite`).
+- **Agir comme** : « Défaire toute la recette » défait d'un passage les gestes de recette des Super Admins (plusieurs auteurs,
+  reprise par curseur) ; les heures de la liste à l'heure d'Alger (plus d'erreur d'hydratation n° 418).
+- Bancs : `infra/discussion-bulle-flow.test.ts`, `domaine/creation-poste.test.ts`, `domaine/reouverture.test.ts`,
+  `infra/reouverture-flow.test.ts`, `lib/meetings/presentiel.test.ts`, `lib/actions/reunion-presentiel-invitation-flow.test.ts`,
+  `lib/pays.test.ts`.
+
 ### LE POUVOIR DES DIRECTEURS : RÉALLOCATION LIBRE DANS SON BUDGET, FORMATIONS AU DIRECTEUR DES OPÉRATIONS, BRAIN ET ADAM AU SUPER ADMIN (2026-11-24)
 
 Décisions du Super Admin du 24/11/2026 (section « Pouvoir des directeurs & données IA »).
