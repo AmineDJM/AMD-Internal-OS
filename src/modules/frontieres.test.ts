@@ -443,6 +443,8 @@ const DETTE_HERITEE: Record<string, string[]> = {
     // Prévenir et numéroter : `notify` (notifications) et `refs` (séries PAY-, OD-, FIN-) sont des services
     // transverses que tout métier appelle ; cible = le socle, quand ils y seront rangés.
     "src/modules/finances/actions-centre.ts → src/lib/notify",
+    "src/modules/finances/actions-centre.ts → src/lib/general-means/remettre", // la rallonge reconnue à son ordre (caisse d'avance, 06/12/2026)
+    "src/modules/finances/infra/verser-remise.ts → src/lib/general-means/remettre", // la rallonge payée ne repasse pas « à confirmer » (06/12/2026)
     "src/modules/finances/actions-demandes.ts → src/lib/notify",
     "src/modules/finances/actions-demandes.ts → src/lib/refs",
     "src/modules/finances/actions-depenses.ts → src/lib/notify",

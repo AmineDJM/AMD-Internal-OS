@@ -41,7 +41,8 @@ describe("la section discussion d'une demande Ad & Pro", () => {
       .toEqual(AD_PRO_KINDS.map((k) => k.kind).sort());
     for (const [kind, ecran] of Object.entries(ECRANS)) {
       const src = lire(ecran);
-      expect(src, `${kind} : l'écran doit monter <AdProDiscussionCard>`).toContain("<AdProDiscussionCard");
+      // EN BULLE (Direction, 06/12/2026) : l'écran monte `<DiscussionEnBulle>`, qui porte la MÊME carte (`AdProDiscussionCard`).
+      expect(src, `${kind} : l'écran doit monter la discussion en bulle`).toContain("<DiscussionEnBulle");
       // …avec l'entité CANONIQUE de sa nature, pas une chaîne écrite à la main qui divergerait.
       expect(src, `${kind} : la carte doit viser l'entité ${AD_PRO_ENTITY_TYPE[kind as keyof typeof AD_PRO_ENTITY_TYPE]}`)
         .toContain(`entityType="${AD_PRO_ENTITY_TYPE[kind as keyof typeof AD_PRO_ENTITY_TYPE]}"`);
@@ -84,7 +85,8 @@ describe("la section discussion d'une demande Ad & Pro", () => {
      * n'est pas de corriger les noms de champs, c'est de ne pas écrire la seconde vérité.
      */
     const src = lire("src/modules/ad-pro/actions-discussion.ts");
-    expect(src.match(/export async function/g) ?? [], "un seul export : l'écrivain").toHaveLength(1);
+    // L'écrivain, et la marque « lu » de la bulle (06/12/2026) — une marque d'affichage, pas une modération.
+    expect([...src.matchAll(/export async function (\w+)/g)].map((m) => m[1]), "l'écrivain et la marque « lu », rien d'autre").toEqual(["addAdProComment", "marquerDiscussionLue"]);
     const carte = lire("src/modules/ad-pro/ecrans/discussion-card.tsx");
     expect(carte, "la carte emploie les modérations canoniques").toContain('from "@/lib/actions/comment-actions"');
     /*
