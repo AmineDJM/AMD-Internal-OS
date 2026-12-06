@@ -52,6 +52,10 @@ import { deciderVisaCentreAdPro } from "../actions-centre";
 import { lignesBureauPecAchat, lignesBureauPecChiffrage, pageChiffrage, vueAchatsPec } from "./requetes/achats-pec";
 import { refusAchatHorsBcPec } from "./prise-en-charge/achats";
 import { totalDeLaDemande, totauxEnAttenteDuDg } from "./porte-dg";
+import { getActionCenter } from "@/lib/queries/action-center";
+import { natureDe } from "@/lib/espace/aujourdhui";
+import { approbateursEnAmontDesOrdres } from "@/modules/finances/api";
+import { refusSeparationDesTaches } from "@/modules/finances/partage";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -68,7 +72,8 @@ try { await prisma.$queryRaw`SELECT 1`; dbOk = true; } catch { dbOk = false; }
 const suite = dbOk ? describe : describe.skip;
 
 const RUN = `__pecachat${Date.now().toString(36)}`;
-const ROLES = { kam: "MEDICAL_DELEGATE", dm: "PRODUCT_MANAGER", da: "DIRECTION_ASSISTANT", dg: "GENERAL_MANAGER", fin: "FINANCE_BUDGET_MANAGER" } as const;
+// `dg2` : un second siège du centre de paiement, qui n'a rien approuvé en amont (« Mon espace », recette 06/12/2026, R3).
+const ROLES = { kam: "MEDICAL_DELEGATE", dm: "PRODUCT_MANAGER", da: "DIRECTION_ASSISTANT", dg: "GENERAL_MANAGER", fin: "FINANCE_BUDGET_MANAGER", dg2: "GENERAL_MANAGER" } as const;
 type Qui = keyof typeof ROLES;
 
 const fd = (o: Record<string, string>, multi: Record<string, string[]> = {}) => {
@@ -159,6 +164,15 @@ suite("Prise en charge — circuit d'achat par BC numérotés (base réelle)", (
   }, 120_000);
 
   const ligneDe = async (bcId: string, cellId: string) => prisma.carePecBcLigne.findUniqueOrThrow({ where: { bcId_cellId: { bcId, cellId } } });
+  /**
+   * « MON ESPACE » DE CETTE PERSONNE (recette 06/12/2026, R3) — ce que la fiche ou la page lui dit « À vous », la file
+   * d'« Aujourd'hui » le dit aussi. L'acteur des actions du banc est rendu tel quel.
+   */
+  const monEspace = async (qui: Qui) => {
+    const avant = ACTOR;
+    try { return (await getActionCenter(await comme(qui))).items; } finally { ACTOR = avant; }
+  };
+  const aLaLigne = async (qui: Qui, key: string) => (await monEspace(qui)).find((i) => i.key === key) ?? null;
 
   it("1. ajout : sans billet ni hôtel d'office, « Demander son devis » ouvre UNE demande de chiffrage (bureau du secrétariat)", async () => {
     await comme("kam");
@@ -183,6 +197,14 @@ suite("Prise en charge — circuit d'achat par BC numérotés (base réelle)", (
     expect(bureau.find((l) => l.href.includes(pecId))).toMatchObject({ type: "Chiffrage", etat: "A_PRENDRE", famille: "pec-chiffrage" });
   });
 
+  it("1 bis. « Mon espace » de l'assistante : le chiffrage « À prendre » ; rien chez le délégué qui a demandé (recette 06/12/2026, R3)", async () => {
+    const ch = await prisma.careChiffrage.findFirstOrThrow({ where: { congressNationalId: pecId } });
+    const ligne = await aLaLigne("da", `pec-chiffrage-${ch.id}`);
+    expect(ligne, "le chiffrage arrive dans la file de l'assistante").toMatchObject({ statusLabel: "À prendre", href: `/congress-national/${pecId}/chiffrer` });
+    expect(natureDe(ligne!)).toBe("chiffrage");
+    expect((await monEspace("kam")).some((i) => i.key.startsWith("pec-")), "le délégué suit sans geste d'achat").toBe(false);
+  });
+
   it("2. l'assistante chiffre, pièce facultative, et « Envoyer les montants » — historisé, compté dans la porte du DG", async () => {
     await comme("da");
     const grille = await pageChiffrage("NATIONAL", pecId);
@@ -203,6 +225,16 @@ suite("Prise en charge — circuit d'achat par BC numérotés (base réelle)", (
     expect(vue.professionnels.find((p) => p.id === P.a)?.etat.libelle).toBe("Chiffré — à valider");
   });
 
+  it("2 a. « Mon espace » de la DM : les montants chiffrés à valider — la carte de la fiche (recette 06/12/2026, R3)", async () => {
+    const ligne = await aLaLigne("dm", `pec-achat-valider-${pecId}`);
+    expect(ligne).toMatchObject({ statusLabel: "Montants à valider", montant: 186_000, href: `/congress-national/${pecId}` });
+    expect(ligne!.subtitle).toMatch(/2 professionnels chiffrés à valider/);
+    expect(natureDe(ligne!)).toBe("achat-pec");
+    expect(await aLaLigne("dm", `pec-achat-lancer-${pecId}`), "valider passe devant lancer, comme sur la fiche").toBeNull();
+    const ch = await prisma.careChiffrage.findFirstOrThrow({ where: { congressNationalId: pecId } });
+    expect(await aLaLigne("da", `pec-chiffrage-${ch.id}`), "chiffrage terminé : plus chez l'assistante").toBeNull();
+  });
+
   it("2 bis. au-dessus du seuil, « Valider et lancer les achats » valide, refuse le BC… et PRÉVIENT le DG (recette 06/12/2026)", async () => {
     // Le défaut vu en production : la prise en charge restait bloquée EN SILENCE — ni alerte au DG, ni ligne au centre
     // Ad & Pro, ni carte dans son Mon espace (`totauxEnAttenteDuDg` ne lit que les totaux SIGNALÉS).
@@ -219,6 +251,19 @@ suite("Prise en charge — circuit d'achat par BC numérotés (base réelle)", (
     } finally {
       reglages.seuilDg = 900_000_000;
     }
+  });
+
+  it("2 c. « Mon espace » de la DM : « Lancer les achats » — seulement quand le lancement passerait (porte du DG) (recette 06/12/2026, R3)", async () => {
+    expect(await aLaLigne("dm", `pec-achat-valider-${pecId}`), "montants validés").toBeNull();
+    reglages.seuilDg = 100_000;
+    try {
+      expect(await aLaLigne("dm", `pec-achat-lancer-${pecId}`), "porte du DG fermée : on ne propose pas un geste refusé").toBeNull();
+    } finally {
+      reglages.seuilDg = 900_000_000;
+    }
+    const ligne = await aLaLigne("dm", `pec-achat-lancer-${pecId}`);
+    expect(ligne).toMatchObject({ statusLabel: "Lancer les achats", montant: 186_000 });
+    expect(ligne!.subtitle).toMatch(/3 postes validés à mettre dans un BC/);
   });
 
   it("3. la DM « Valider et lancer les achats » : BC n°1 (vrai bon de commande), retenu jusqu'à sa signature", async () => {
@@ -244,12 +289,26 @@ suite("Prise en charge — circuit d'achat par BC numérotés (base réelle)", (
     expect(refusBillet.error).toMatch(/pas encore signé par les Finances/);
   });
 
+  it("3 bis. « Mon espace » : le BC n°1 à signer chez la DM ; rien aux Finances tant qu'elle ne l'a pas signé (recette 06/12/2026, R3)", async () => {
+    const ligne = await aLaLigne("dm", `pec-achat-signer-${bc1.id}`);
+    expect(ligne).toMatchObject({ statusLabel: "Signer et cacheter le BC", objet: `CARE_PEC_BC:${bc1.id}` });
+    expect(natureDe(ligne!)).toBe("achat-pec");
+    expect(await aLaLigne("dm", `pec-achat-lancer-${pecId}`), "tout est dans le BC n°1").toBeNull();
+    expect(await aLaLigne("fin", `bc-signer-${bc1.legal}`), "retenu jusqu'à la Direction Marketing").toBeNull();
+  });
+
   it("4. signature DM → centre Ad & Pro (visa du DG) → signature des Finances ; l'assistante est prévenue ; le BC signé est immuable", async () => {
     await comme("dm");
     const s = await signerBcPec(fd({ bcId: bc1.id, lu: "oui", motDePasse: "x", code: "000000" }));
     expect(s.ok, msg(s)).toBe(true);
     expect((await prisma.legalDocument.findUniqueOrThrow({ where: { id: bc1.legal } })).bcPrevalidationAt).toBeNull();
     expect((await prisma.adProGateVisa.findUniqueOrThrow({ where: { entityType_entityId: { entityType: "LEGAL_DOCUMENT", entityId: bc1.legal } } })).status).toBe("PENDING");
+    // « Mon espace » (recette 06/12/2026, R3) : le BC passe de la file de la DM à celle du DG, au centre Ad & Pro.
+    expect(await aLaLigne("dm", `pec-achat-signer-${bc1.id}`), "signé : plus chez la DM").toBeNull();
+    const aViser = await aLaLigne("dg", `bc-viser-${bc1.legal}`);
+    expect(aViser, "le DG voit le BC à viser").toMatchObject({ statusLabel: "Viser le BC", objet: `LEGAL_DOCUMENT:${bc1.legal}`, href: `/centre-ad-pro?ligne=${bc1.legal}` });
+    expect(natureDe(aViser!)).toBe("bc-a-viser");
+    expect(await aLaLigne("fin", `bc-signer-${bc1.legal}`), "pas avant le visa").toBeNull();
     expect(await refusRevisionBcPecDuDocument(bc1.legal), "signé par la DM : immuable").toBe(REFUS_BC_PEC_IMMUABLE);
     expect(refusRevisionBcPec({ bcPec: true, signeDm: false, signeFinances: false }), "pas encore signé : révisable").toBeNull();
     expect(refusRevisionBcPec({ bcPec: false, signeDm: true, signeFinances: true }), "un autre BC suit ses règles").toBeNull();
@@ -260,9 +319,15 @@ suite("Prise en charge — circuit d'achat par BC numérotés (base réelle)", (
     const v = await deciderVisaCentreAdPro(fd({ entityType: "LEGAL_DOCUMENT", entityId: bc1.legal, decision: "VALIDER" }));
     expect(v.ok, msg(v)).toBe(true);
     expect((await etatDuBC(bc1.legal))?.etape).toBe("A_SIGNER");
+    expect(await aLaLigne("dg", `bc-viser-${bc1.legal}`), "visé : plus chez le DG").toBeNull();
+    const aSigner = await aLaLigne("fin", `bc-signer-${bc1.legal}`);
+    expect(aSigner, "les Finances voient le BC à signer").toMatchObject({ statusLabel: "À signer et cacheter", href: `/bons-de-commande?bc=${bc1.legal}` });
+    expect(natureDe(aSigner!)).toBe("bc-a-signer");
+    expect(await aLaLigne("dg", `bc-signer-${bc1.legal}`), "le DG peut signer, mais la file est le métier des Finances").toBeNull();
     await comme("fin");
     const f = await signerBonDeCommandeEnLigne(fd({ id: bc1.legal, lu: "oui", motDePasse: "x", code: "000000" }));
     expect(f.ok, msg(f)).toBe(true);
+    expect(await aLaLigne("fin", `bc-signer-${bc1.legal}`), "signé : plus aux Finances").toBeNull();
     expect(await prisma.notification.count({ where: { userId: u.da, title: { contains: "BC n°1 signé" } } }), "l'assistante est prévenue d'acheter").toBeGreaterThan(0);
     const bureau = await lignesBureauPecAchat(await comme("da"));
     expect(bureau.find((l) => l.cle === `pec-achat:${bc1.id}`)).toMatchObject({ type: "Achat — BC n°1", etat: "A_PRENDRE" });
@@ -379,6 +444,20 @@ suite("Prise en charge — circuit d'achat par BC numérotés (base réelle)", (
     expect((await prisma.carePecBc.findUniqueOrThrow({ where: { id: bc1.id } })).expenseOrderId).toBe(ordres[0]!.id);
     const bureau = await lignesBureauPecAchat(await comme("da"));
     expect(bureau.find((l) => l.cle === `pec-achat:${bc1.id}`)?.etat).toBe("EN_PAIEMENT");
+  });
+
+  it("10 bis. « Mon espace » du centre de paiement : l'ordre à autoriser, sauf pour qui l'a approuvé en amont (recette 06/12/2026, R3)", async () => {
+    const ordre = await prisma.expenseOrder.findFirstOrThrow({ where: { sourceType: "CONGRESS_NATIONAL", sourceId: pecId } });
+    expect(ordre.centralStatus, "PRÉMISSE : l'ordre attend le centre de paiement").toBe("AWAITING");
+    const ligne = await aLaLigne("dg2", `autoriser-${ordre.id}`);
+    expect(ligne, "un siège qui n'a rien approuvé voit l'ordre").toMatchObject({ statusLabel: "À autoriser", objet: `EXPENSE_ORDER:${ordre.id}` });
+    expect(ligne!.href).toMatch(new RegExp(`^/centre-de-paiement\\?entite=.+&ordre=${ordre.id}$`));
+    expect(natureDe(ligne!), "un ordre à autoriser n'est pas un paiement à régler").toBe("paiement-a-autoriser");
+    // Le DG qui a visé le BC : la ligne suit EXACTEMENT la séparation des tâches de l'action (pas de bouton grisé dans la file).
+    const amont = await approbateursEnAmontDesOrdres([ordre]);
+    const refus = refusSeparationDesTaches("AUTORISER", { requestedById: ordre.requestedById, centralDecidedById: ordre.centralDecidedById, approbateursEnAmont: amont.get(ordre.id) ?? [] }, u.dg, true, false);
+    expect(Boolean(await aLaLigne("dg", `autoriser-${ordre.id}`)), refus ?? "aucun refus").toBe(refus === null);
+    for (const qui of ["dm", "da", "kam"] as const) expect(await aLaLigne(qui, `autoriser-${ordre.id}`), qui).toBeNull();
   });
 
   it("11. le BC n°2 n'est pas signé par les Finances : rien ne s'y achète", async () => {

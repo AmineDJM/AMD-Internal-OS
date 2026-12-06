@@ -144,6 +144,30 @@ describe("la nature d'une ligne et les coupes qui se disent", () => {
     expect(natureDe(base({ key: "plan-reste", objet: "reste:plans", title: "t", module: "Promotion médicale" }))).toBe("plan");
   });
 
+  it("les circuits que « Mon espace » ne disait pas ont chacun leur lot — lus sur la clé, avant l'objet (recette 06/12/2026, R3)", () => {
+    // Un ordre à AUTORISER n'est pas un paiement à RÉGLER ; un BC de poste à viser n'est ni un arbitrage ni un geste d'agence.
+    expect(natureDe(base({ key: "autoriser-o", objet: "EXPENSE_ORDER:o", title: "t", kind: "validation", module: "Centre de paiement" }))).toBe("paiement-a-autoriser");
+    expect(natureDe(base({ key: "pay-o", objet: "EXPENSE_ORDER:o", title: "t", kind: "payment" }))).toBe("paiement");
+    expect(natureDe(base({ key: "bc-viser-p", objet: "AD_PRO_ITEM:p", title: "t", kind: "validation", module: "Ad & Pro" }))).toBe("bc-a-viser");
+    expect(natureDe(base({ key: "bc-viser-l", objet: "LEGAL_DOCUMENT:l", title: "t", kind: "validation", module: "Ad & Pro" }))).toBe("bc-a-viser");
+    expect(natureDe(base({ key: "bc-signer-l", objet: "LEGAL_DOCUMENT:l", title: "t", kind: "validation", module: "Bons de commande" }))).toBe("bc-a-signer");
+    expect(natureDe(base({ key: "pec-achat-valider-x", objet: "PEC_ACHATS:NATIONAL:x", title: "t", module: "Ad & Pro" }))).toBe("achat-pec");
+    expect(natureDe(base({ key: "pec-achat-signer-b", objet: "CARE_PEC_BC:b", title: "t", module: "Ad & Pro" }))).toBe("achat-pec");
+    expect(natureDe(base({ key: "pec-chiffrage-c", objet: "CARE_CHIFFRAGE:c", title: "t", module: "Ad & Pro" }))).toBe("chiffrage");
+    expect(natureDe(base({ key: "poste-direct-p", objet: "AD_PRO_ITEM:p", title: "t", module: "Ad & Pro" }))).toBe("poste-direct");
+    // L'aperçu de BC d'un matériel promotionnel reste dans le lot du dossier.
+    expect(natureDe(base({ key: "promo-bc-m", objet: "PROMO_MATERIAL:m", title: "t", module: "Matériel promotionnel" }))).toBe("promo");
+    // Les lots se disent : « 2 bons de commande à signer », « 1 paiement à autoriser ».
+    const lots = regrouperFile([
+      base({ key: "bc-signer-1", objet: "LEGAL_DOCUMENT:1", title: "BC 1", kind: "validation", module: "Bons de commande", montant: 702_100 }),
+      base({ key: "bc-signer-2", objet: "LEGAL_DOCUMENT:2", title: "BC 2", kind: "validation", module: "Bons de commande", montant: 440_300 }),
+      base({ key: "autoriser-3", objet: "EXPENSE_ORDER:3", title: "OD 3", kind: "validation", module: "Centre de paiement", montant: 600_000 }),
+    ], NOW);
+    const titres = lots.map((l) => l.titre);
+    expect(titres.some((t) => t.startsWith("2 bons de commande à signer"))).toBe(true);
+    expect(titres.some((t) => /1 paiement à autoriser|OD 3/.test(t))).toBe(true);
+  });
+
   it("une ligne « et d'autres… » n'est pas comptée : elle devient la suite de son lot", () => {
     const lots = regrouperFile([
       base({ key: "a", objet: "LEAVE_REQUEST:1", title: "Congé — A", kind: "validation", href: "/mon-espace#conges-a-signer", depuis: ilYA(3) }),

@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { userCan } from "@/lib/rbac";
+import { userCan, type SessionUser } from "@/lib/rbac";
 import type { CurrentUser } from "@/lib/session";
 import { companyScopedWhere } from "@/lib/company";
 import { legalReaderWhere } from "@/lib/lecteurs/legal";
@@ -54,7 +54,7 @@ export const REFUS_SIGNATURE_BC =
  * LES BC QUE CETTE PERSONNE A LE DROIT DE LIRE — `null` : aucun. Le module, puis la même clause que
  * la liste Legal réduite aux bons de commande ; l'action de signature la rejoue sur la pièce visée.
  */
-export async function bcVisiblesWhere(user: CurrentUser): Promise<Prisma.LegalDocumentWhereInput | null> {
+export async function bcVisiblesWhere(user: SessionUser): Promise<Prisma.LegalDocumentWhereInput | null> {
   if (!userCan(user, "PURCHASE_ORDERS", "VIEW")) return null;
   const readerScope = legalReaderWhere({ viewerId: user.id, isSuperAdmin: user.role === "SUPER_ADMIN" });
   return companyScopedWhere(user.id, {
@@ -108,7 +108,7 @@ export interface FileBCFinances {
 /** Au-delà, la file se dirait exhaustive sans l'être : on borne, et on le DIT (§118.60). */
 const PLAFOND_FILE = 200;
 
-export async function fileBonsDeCommande(user: CurrentUser, opts: { signesRecents?: number } = {}): Promise<FileBCFinances | null> {
+export async function fileBonsDeCommande(user: SessionUser, opts: { signesRecents?: number } = {}): Promise<FileBCFinances | null> {
   const visibles = await bcVisiblesWhere(user);
   if (!visibles) return null;
   const select = {

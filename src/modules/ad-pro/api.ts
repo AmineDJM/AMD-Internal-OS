@@ -53,8 +53,8 @@ export { peutSaisirLesDevis } from "./infra/prise-en-charge/devis-acces";
 export { apresSignatureFinancesPec, marquerAcheteeParDepot, refusAchatHorsBcPec } from "./infra/prise-en-charge/achats";
 export * from "./api-bc-pec";
 export {
-  lignesBureauPecAchat, lignesBureauPecChiffrage, pageAchat, pageChiffrage, pilotePriseEnCharge, tientLesMontantsDe, vueAchatsPec,
-  type PageAchatVue, type PageChiffrageVue, type VueAchatsPec,
+  lignesBureauPecAchat, lignesBureauPecChiffrage, pageAchat, pageChiffrage, pilotePriseEnCharge, tachesAchatsPec, tientLesMontantsDe, vueAchatsPec,
+  type PageAchatVue, type PageChiffrageVue, type TachePec, type VueAchatsPec,
 } from "./infra/requetes/achats-pec";
 export { demandePrevalidee, prendreLesCasesDuDevis, REFUS_NON_PREVALIDEE, refusEngagementPriseEnCharge, rendreLaReserveDuDevis } from "./infra/prise-en-charge/engagement";
 export { deposerFichiersSurLaPiece, retirerFichierDeLaPiece } from "./infra/prise-en-charge/pieces-db";
@@ -71,7 +71,7 @@ export { adProEditValues } from "./infra/requetes/edition";
 export { type EventDetail, getEventDetail, getEvents, getPublicEvent } from "./infra/requetes/evenements";
 export { chargerLiensAdPro, medecinsParDemande } from "./infra/requetes/medecins";
 export { adProBudgetOptions, contexteMaterielStock, contextePostes, loadAdProItems, postesPourCloture } from "./infra/requetes/postes";
-export { etapeDeLaFile, type EtapeFile, fileAgences, LIBELLE_ETAPE_FILE, type LigneFileAgence, posteDeLAssistante, tachesAgence, type TacheAgence } from "./infra/requetes/file-agences";
+export { etapeDeLaFile, type EtapeFile, fileAgences, LIBELLE_ETAPE_FILE, type LigneFileAgence, posteDeLAssistante, tachesAgence, tachesPostesDirects, type TacheAgence } from "./infra/requetes/file-agences";
 export { fileConformite, type FileConformite, type LigneBat } from "./infra/requetes/conformite";
 export { postesDeclares, type PosteDeclare } from "./infra/requetes/postes-declares";
 export { getCareDossier } from "./infra/requetes/prise-en-charge";

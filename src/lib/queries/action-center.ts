@@ -15,6 +15,7 @@ import { lignesPharmacovigilance } from "@/lib/queries/action-center-pharmacovig
 import { ORDRES_AUTORISES_NON_REGLES } from "@/modules/finances/api";
 import { lignesJustificatifsAJoindre } from "@/lib/queries/action-center-justificatifs";
 import { lignesChargesFixesAPayer } from "@/lib/queries/action-center-charges-fixes";
+import { lignesDesCircuits } from "@/lib/queries/action-center-circuits";
 import { getPendingValidations } from "@/lib/queries/validations";
 import { dossiersPromoAMonTour } from "@/lib/queries/promo-circuit";
 import { clauseDemandesSecretariatVisibles } from "@/lib/queries/visibilite-listes";
@@ -967,6 +968,9 @@ export async function getActionCenter(user: SessionUser) {
       });
     }
   }
+
+  // 6 quater. LES CIRCUITS QU'IL NE DISAIT PAS (recette 06/12/2026, R3) : BC, paiements, achats — `action-center-circuits.ts`.
+  items.push(...(await lignesDesCircuits(user).catch(sansBloquer("action-center.lignesDesCircuits", []))));
 
   // 7. Notifications non lues
   let notifications: ActionNotification[] = [];

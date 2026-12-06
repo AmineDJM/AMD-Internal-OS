@@ -46,6 +46,8 @@ import { construireXlsxCommercial } from "@/lib/artifact/factory/xlsx";
 import { calculerTotaux, type SpecDocumentCommercial } from "@/lib/artifact/factory/commercial";
 import { fichiersEmis } from "@/lib/legal/fichiers-emis";
 import { etatDuBC } from "@/lib/bons-de-commande/etat";
+import { getActionCenter } from "@/lib/queries/action-center";
+import { natureDe } from "@/lib/espace/aujourdhui";
 
 let dbOk = false;
 try { await prisma.$queryRaw`SELECT 1`; dbOk = true; } catch { dbOk = false; }
@@ -565,6 +567,11 @@ suite("Matériel promotionnel — circuit 2 de bout en bout", () => {
     const apercus = await prisma.promoQuote.findMany({ where: { promoMaterialId: pmId, lines: { some: { selected: true } } }, select: { id: true, bcBrouillon: true } });
     expect(apercus.length).toBe(2);
     expect(apercus.every((q) => q.bcBrouillon !== null), "un aperçu par devis retenu").toBe(true);
+    // « MON ESPACE » DU DEMANDEUR (recette 06/12/2026, R3) : la fiche disait « BC à vérifier — chez … », la file le dit aussi.
+    const aVerifier = (await getActionCenter(await actorFor(u.cp))).items.find((i) => i.key === `promo-bc-${pmId}`);
+    expect(aVerifier, "les aperçus arrivent dans la file du demandeur").toMatchObject({ objet: `PROMO_MATERIAL:${pmId}`, href: `/promo-material/${pmId}` });
+    expect(natureDe(aVerifier!)).toBe("promo");
+    expect((await getActionCenter(await actorFor(u.asst))).items.some((i) => i.key === `promo-bc-${pmId}`), "l'assistante prépare, elle ne valide pas").toBe(false);
     // L'assistante prépare, mais ne valide pas à la place du demandeur.
     const parAssistante = await validerEtEnvoyerBcPromo(form({ promoMaterialId: pmId, quoteId: apercus[0]!.id }));
     expect(parAssistante.ok).toBe(false);
@@ -575,6 +582,7 @@ suite("Matériel promotionnel — circuit 2 de bout en bout", () => {
     }
     const restants = (await prisma.promoQuote.findMany({ where: { promoMaterialId: pmId }, select: { bcBrouillon: true } })).filter((q) => q.bcBrouillon !== null);
     expect(restants, "l'aperçu validé est consommé").toHaveLength(0);
+    expect((await getActionCenter(await actorFor(u.cp))).items.some((i) => i.key === `promo-bc-${pmId}`), "validés : plus rien à vérifier").toBe(false);
     ACTOR = await actorFor(u.asst);
     const bcs = await prisma.legalDocument.findMany({ where: { sourceType: "PROMO_MATERIAL", sourceId: pmId, kind: "PURCHASE_ORDER" } });
     expect(bcs).toHaveLength(2);

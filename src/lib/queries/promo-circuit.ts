@@ -14,6 +14,8 @@ import {
 import { totauxDeLaSelection, type DevisLu } from "@/lib/promo-material/devis";
 import { tourDe, type ContexteCircuit, type PromoState, type TourPromo, type VersionCircuit } from "@/lib/promo-material/circuit";
 import { sansBloquer } from "@/lib/journal";
+import { lireBrouillonPromo } from "@/lib/promo-material/bc-brouillon-promo";
+import { etatsDesBC } from "@/lib/bons-de-commande/etat";
 
 /**
  * LE CHARGEUR DU CIRCUIT DU MATÉRIEL PROMOTIONNEL (§118.152) — ce que la règle pure ne peut pas lire.
@@ -321,4 +323,40 @@ export async function peutOuvrirLeDossierPromo(user: SessionUser, pm: {
   // Les cheffes de la Direction Marketing qui valident le devis d'un demandeur hors marketing ont
   // le module par leur rôle (MANAGE) : elles passent par la première porte.
   return false;
+}
+
+/** Un dossier dont les aperçus de BC attendent leur demandeur. */
+export interface BcsPromoAVerifier { id: string; reference: string | null; title: string; fournisseurs: string[]; depuis: Date }
+
+/**
+ * LES APERÇUS DE BC QUI ATTENDENT LEUR DEMANDEUR (recette 06/12/2026, R3) — circuit 2 : les validations obtenues, chaque devis
+ * retenu reçoit l'aperçu de son bon de commande, et le DEMANDEUR le vérifie puis l'envoie aux Finances (« Valider et envoyer
+ * aux Finances »). La fiche le disait (« BC à vérifier — chez … », `ouEnEst`), la notification aussi, mais « Mon espace »
+ * restait muet : l'exécution n'est pas une décision qui attend (`tourDe` la laisse, à dessein, hors de
+ * `dossiersPromoAMonTour`). C'est un GESTE, lu ici à part — une ligne par dossier, la règle de la pastille : un devis retenu
+ * qui porte un aperçu lisible et aucun BC vivant (un BC annulé laisse son identifiant sur le devis ; un nouvel aperçu s'y pose).
+ */
+export async function bcsPromoAVerifier(user: Pick<SessionUser, "id">): Promise<BcsPromoAVerifier[]> {
+  const devis = await prisma.promoQuote.findMany({
+    where: {
+      lines: { some: { selected: true } },
+      promoMaterial: { requesterId: user.id, circuitVersion: 2, circuitState: "IN_EXECUTION", status: { not: "CANCELLED" } },
+    },
+    select: { supplierName: true, purchaseOrderId: true, bcBrouillon: true, updatedAt: true, promoMaterial: { select: { id: true, reference: true, title: true } } },
+    take: 200,
+  });
+  const avecApercu = devis.filter((d) => lireBrouillonPromo(d.bcBrouillon) !== null);
+  if (avecApercu.length === 0) return [];
+  const etats = await etatsDesBC(avecApercu.map((d) => d.purchaseOrderId).filter((x): x is string => Boolean(x)));
+  const parDossier = new Map<string, BcsPromoAVerifier>();
+  for (const d of avecApercu) {
+    const bc = d.purchaseOrderId ? etats.get(d.purchaseOrderId) : undefined;
+    if (bc && !bc.annule) continue;
+    const pm = d.promoMaterial;
+    const l = parDossier.get(pm.id) ?? { id: pm.id, reference: pm.reference, title: pm.title, fournisseurs: [], depuis: d.updatedAt };
+    if (d.supplierName && !l.fournisseurs.includes(d.supplierName)) l.fournisseurs.push(d.supplierName);
+    if (d.updatedAt < l.depuis) l.depuis = d.updatedAt;
+    parDossier.set(pm.id, l);
+  }
+  return [...parDossier.values()];
 }

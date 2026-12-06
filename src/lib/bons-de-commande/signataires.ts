@@ -60,6 +60,18 @@ export async function signatairesAPrevenir(): Promise<string[]> {
 }
 
 /**
+ * LA FILE DES SIGNATURES EST-ELLE LA SIENNE ? — la règle de `signatairesAPrevenir`, pour UNE personne (recette 06/12/2026,
+ * R3 : « Mon espace » des Finances ne disait aucun des BC qui attendaient leur signature). Le pouvoir de signer ne suffit pas
+ * (le Directeur Général l'a, la file n'est pas son métier) : il faut que ce soit le MÉTIER de la personne, ou que la console
+ * l'ait désignée nommément — ceux-là mêmes que la notification « Bon de commande à signer » prévient.
+ */
+export async function tientLaFileDesSignatures(user: SessionUser): Promise<boolean> {
+  if (!userCan(user, "PURCHASE_ORDERS", "UPDATE")) return false;
+  if (ROLES_SIGNATAIRES_DE_METIER.some((r) => user.role === r || user.secondaryRole === r)) return true;
+  return (await prisma.userAccess.count({ where: { userId: user.id, module: "PURCHASE_ORDERS", canView: true, canUpdate: true } })) > 0;
+}
+
+/**
  * PRÉVENIR LES SIGNATAIRES — la seule porte d'envoi des notifications « à signer ». Rend le nombre
  * de personnes prévenues ; ne lève jamais (une notification manquée ne défait pas l'aiguillage).
  */

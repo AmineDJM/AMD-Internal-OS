@@ -25,6 +25,8 @@ import { droitsDesPostes } from "../ecrans/fiche-gestes";
 import { ouEnEstLePoste, posteQuiVousAttend } from "../ecrans/postes/resume-poste";
 import { canAllocate, canEditItems, droitsSurLesPostes, porteurDeCles } from "./postes/commun";
 import { contextePostes, loadAdProItems } from "./requetes/postes";
+import { getActionCenter } from "@/lib/queries/action-center";
+import { natureDe } from "@/lib/espace/aujourdhui";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -159,6 +161,17 @@ suite("L'assistante de direction avec ses clés Ad & Pro : ses gestes, pas ceux 
     const dm = su(await acteur(u.dm, "PRODUCT_MANAGER"));
     const dDm = droitsDesPostes(dm, { surLesPostes: droitsSurLesPostes(dm, { parent: "EVENT", requesterId: u.kam }), decided: true, contexte: await contextePostes(dm, "EVENT", ev) });
     expect(ouEnEstLePoste(ligneAbonnement, dDm)).toMatchObject({ phrase: "Joindre la proforma et demander le paiement — chez vous", aVous: true });
+  });
+
+  it("« MON ESPACE » (recette 06/12/2026, R3) : le paiement direct arrive dans la file de la Direction Marketing — ni chez le délégué, ni chez l'assistante", async () => {
+    // Le demandeur est un délégué : il suit ses postes sans les détails, sa fiche ne lui montre pas la carte. C'est la Direction
+    // Marketing qui tient le paiement direct (« — chez vous » pour elle, ci-dessus) : la file le lui dit aussi.
+    const ligne = (await getActionCenter(su(await acteur(u.dm, "PRODUCT_MANAGER")))).items.find((i) => i.key === `poste-direct-${abonnement}`);
+    expect(ligne).toMatchObject({ objet: `AD_PRO_ITEM:${abonnement}`, statusLabel: "Joindre la proforma et demander le paiement", href: `/events/${ev}#poste-${abonnement}` });
+    expect(natureDe(ligne!)).toBe("poste-direct");
+    for (const [id, role] of [[u.kam, "MEDICAL_DELEGATE"], [u.ast, "DIRECTION_ASSISTANT"]] as const) {
+      expect((await getActionCenter(su(await acteur(id, role)))).items.some((i) => i.key === `poste-direct-${abonnement}`), role).toBe(false);
+    }
   });
 
   it("L'ACTION, LA MÊME RÈGLE : le paiement direct lui est refusé ; la Direction Marketing passe la porte", async () => {

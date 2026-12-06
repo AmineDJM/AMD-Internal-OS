@@ -56,7 +56,8 @@ export type NatureLot =
   | "paiement" | "justificatif" | "declaration" | "declaration-prete" | "declaration-pieces" | "declaration-finale"
   | "validation" | "conge" | "achat" | "demande" | "adpro" | "correction" | "plan" | "mission"
   | "invitation" | "formation" | "regulatory" | "piece" | "directive" | "tache" | "stock" | "promo"
-  | "prise-en-charge" | "support" | "dossier" | "agence" | "bat" | "total-dg" | "question-finances" | "echeance" | "charge-fixe" | "autre";
+  | "prise-en-charge" | "support" | "dossier" | "agence" | "bat" | "total-dg" | "question-finances" | "echeance" | "charge-fixe"
+  | "bc-a-signer" | "bc-a-viser" | "paiement-a-autoriser" | "achat-pec" | "chiffrage" | "poste-direct" | "autre";
 
 interface DefNature {
   /** Le chapeau — le filtre de la file et l'étiquette du lot. */
@@ -212,6 +213,31 @@ export const NATURES: Record<NatureLot, DefNature> = {
     chapeau: "Finances", titre: (n) => `${n} ${pl(n, "charge fixe", "charges fixes")} à payer`,
     sousTitre: "Loyer et charges des locaux — joignez la facture", verbe: "Payer", liste: null, decision: false,
   },
+  // LES CIRCUITS QUE « MON ESPACE » NE DISAIT PAS (recette 06/12/2026, R3) : la page ou la fiche disait « À vous », la file non.
+  "bc-a-signer": {
+    chapeau: "Bons de commande", titre: (n) => `${n} ${pl(n, "bon")} de commande à signer`,
+    sousTitre: "Visés par leur centre, ou sous le seuil — signez et cachetez", verbe: "Signer", liste: "/bons-de-commande", decision: true,
+  },
+  "bc-a-viser": {
+    chapeau: "Ad & Pro", titre: (n) => `${n} ${pl(n, "bon")} de commande à viser`,
+    sousTitre: "Centre de validation Ad & Pro — au-dessus du seuil des BC", verbe: "Viser", liste: "/centre-ad-pro", decision: true,
+  },
+  "paiement-a-autoriser": {
+    chapeau: "Centre de paiement", titre: (n) => `${n} ${pl(n, "paiement")} à autoriser`,
+    sousTitre: "Ordres de dépense en attente du centre", verbe: "Autoriser", liste: "/centre-de-paiement", decision: true,
+  },
+  "achat-pec": {
+    chapeau: "Prises en charge", titre: (n) => `${n} ${pl(n, "geste")} d'achat de prise en charge`,
+    sousTitre: "Montants à valider, achats à lancer, BC à signer — c'est à vous", verbe: "Ouvrir", liste: null, decision: true,
+  },
+  chiffrage: {
+    chapeau: "Prises en charge", titre: (n) => `${n} ${pl(n, "chiffrage")} de prise en charge`,
+    sousTitre: "Les montants des professionnels, à saisir et envoyer", verbe: "Chiffrer", liste: "/demandes", decision: false,
+  },
+  "poste-direct": {
+    chapeau: "Ad & Pro", titre: (n) => `${n} ${pl(n, "paiement")} à demander`,
+    sousTitre: "Postes accordés en direct — joignez la proforma", verbe: "Demander", liste: null, decision: false,
+  },
   autre: {
     chapeau: "Autres", titre: (n) => `${n} ${pl(n, "élément")} à traiter`,
     sousTitre: "", verbe: "Ouvrir", liste: null, decision: false,
@@ -229,6 +255,14 @@ export function natureDe(e: ElementFile): NatureLot {
   if (o.startsWith("QUESTION_FINANCES:")) return "question-finances";
   if (e.key.startsWith("justif-")) return "justificatif";
   if (e.key.startsWith("chargefixe-")) return "charge-fixe";
+  // Les circuits que « Mon espace » ne disait pas (recette 06/12/2026, R3) — lus sur la CLÉ, avant l'objet : un ordre à autoriser
+  // n'est pas un paiement à régler, un BC de poste à viser n'est pas un arbitrage (`action-center-circuits.ts`).
+  if (e.key.startsWith("bc-signer-")) return "bc-a-signer";
+  if (e.key.startsWith("bc-viser-")) return "bc-a-viser";
+  if (e.key.startsWith("autoriser-")) return "paiement-a-autoriser";
+  if (e.key.startsWith("pec-achat-")) return "achat-pec";
+  if (e.key.startsWith("pec-chiffrage-")) return "chiffrage";
+  if (e.key.startsWith("poste-direct-")) return "poste-direct";
   if (e.kind === "payment" || o.startsWith("EXPENSE_ORDER:")) return "paiement";
   if (o.startsWith("MEDICAL_INFO_DECLARATION:")) {
     if (e.statut === "AWAITING_DIRECTION") return "declaration-finale";

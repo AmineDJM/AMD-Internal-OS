@@ -1,7 +1,7 @@
-import type { CareBeneficiaryStatus, CareCurrency, CareServiceKind } from "@prisma/client";
+import type { CareBeneficiaryStatus, CareCurrency, CareServiceKind, CongressRequestStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasRole, type SessionUser } from "@/lib/rbac";
-import { toNumber } from "@/lib/utils";
+import { formatCurrency, toNumber } from "@/lib/utils";
 import { canAccessEntity } from "@/lib/entity-access";
 import { etatsDesBC } from "@/lib/bons-de-commande/etat";
 import { lienFichierEmis } from "@/lib/lecteurs/fichiers-emis";
@@ -16,6 +16,7 @@ import { type Scope, SPEC, CELL_FICHE_SELECT, parentWhere, versCellRow } from ".
 import { lignesDesPostes, type LigneLue } from "../prise-en-charge/achats";
 import { solliciteePourLesDevis } from "../prise-en-charge/devis-acces";
 import { demandePrevalidee } from "../prise-en-charge/engagement";
+import { refusSiPorteDgFermee } from "../porte-dg";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -447,4 +448,163 @@ export async function filDuSujetPec(scope: Scope, requestId: string): Promise<Fi
     dossierId: d.id, reference: d.reference,
     messages: d.messages.map((m) => ({ id: m.id, auteur: m.author?.name ?? null, corps: m.body, quand: m.createdAt.toISOString(), pieces: m.attachments.map((a) => ({ id: a.id, nom: a.name })) })),
   };
+}
+
+// ───────────────────────────── « Aujourd'hui » (Mon espace) ─────────────────────────────
+
+/** Une ligne de « Mon espace » du circuit d'achat — la forme des tâches du parcours agence, plus une échéance et un montant. */
+export interface TachePec {
+  key: string; objet: string; title: string; subtitle: string; href: string; statusLabel: string;
+  depuis: string | null; echeance: string | null; montant: number | null;
+}
+
+/** Une demande qui ne bouge plus n'attend plus personne. */
+const DEMANDES_FINIES: CongressRequestStatus[] = ["REJECTED", "CANCELLED", "COMPLETED"];
+const pluriel = (n: number, s: string) => `${n} ${s}${n > 1 ? "s" : ""}`;
+
+/**
+ * CE QUE LE CIRCUIT D'ACHAT ATTEND DE CETTE PERSONNE, pour « Aujourd'hui » (recette 06/12/2026, R3) — la fiche disait « À vous »
+ * à la Direction Marketing et le bureau disait « À prendre » à l'assistante, mais rien n'arrivait dans « Mon espace » :
+ *   • la Direction Marketing : les cartes de la fiche (`vueAchatsPec`), lues EN LOT avec les mêmes règles pures — montants
+ *     chiffrés à valider (`prixAValider`), postes validés à mettre dans un BC (le lecteur du lancement, `postesAMettreEnBc` :
+ *     ni ordre ni devis du circuit d'avant ; et seulement quand le lancement passerait — demande prévalidée, porte du DG
+ *     ouverte : on ne propose pas un geste que l'action refuserait), BC n°k à signer (`etapeDuCircuitBc`). Sa file : les
+ *     demandes dont elle est la RÉFÉRENTE ; sans référent, celles de toute la Direction Marketing (qui les reçoit toutes,
+ *     `prevenirLaDirectionMarketing`). Le Super Admin débloque ; il n'a pas de file ;
+ *   • l'assistante de direction : les chiffrages « À prendre » (toutes sont prévenues) et ceux qu'elle a pris.
+ */
+export async function tachesAchatsPec(user: SessionUser): Promise<TachePec[]> {
+  const [marketing, chiffrages] = await Promise.all([tachesDirectionMarketingPec(user), chiffragesAFaire(user)]);
+  return [...marketing, ...chiffrages];
+}
+
+type CleParent = { congressNationalId: string | null; congressInternationalId: string | null };
+const cleDuParent = (r: CleParent) => (r.congressNationalId ? `NATIONAL:${r.congressNationalId}` : `INTERNATIONAL:${r.congressInternationalId}`);
+
+async function tachesDirectionMarketingPec(user: SessionUser): Promise<TachePec[]> {
+  if (!estDirectionMarketing(rolesDe(user))) return [];
+  const sienne = hasRole(user, "PRODUCT_MANAGER") ? [{ productManagerId: user.id }, { productManagerId: null }] : [{ productManagerId: user.id }];
+  const where = { circuitAchatAt: { not: null }, requestStatus: { notIn: DEMANDES_FINIES }, OR: sienne };
+  const [nat, inter] = await Promise.all([
+    prisma.congressNational.findMany({ where, select: { id: true, name: true }, take: 100 }),
+    prisma.congressInternational.findMany({ where, select: { id: true, name: true }, take: 100 }),
+  ]);
+  if (nat.length + inter.length === 0) return [];
+  const demandes = new Map<string, { scope: Scope; id: string; nom: string }>();
+  for (const d of nat) demandes.set(`NATIONAL:${d.id}`, { scope: "NATIONAL", id: d.id, nom: d.name });
+  for (const d of inter) demandes.set(`INTERNATIONAL:${d.id}`, { scope: "INTERNATIONAL", id: d.id, nom: d.name });
+  const parents = [
+    ...(nat.length ? [{ congressNationalId: { in: nat.map((d) => d.id) } }] : []),
+    ...(inter.length ? [{ congressInternationalId: { in: inter.map((d) => d.id) } }] : []),
+  ];
+  const [personnes, bcs] = await Promise.all([
+    prisma.careBeneficiary.findMany({
+      where: { OR: parents, status: { in: ["PROPOSED", "APPROVED"] } },
+      select: {
+        status: true, congressNationalId: true, congressInternationalId: true,
+        cells: { where: { kind: "SERVICE", status: { not: "WAIVED" } }, select: { id: true, chiffreLe: true, amountDzd: true, montantValideDzd: true, expenseOrderId: true, quoteId: true } },
+      },
+    }),
+    prisma.carePecBc.findMany({
+      where: { OR: parents, legalDocumentId: { not: null } },
+      select: { id: true, numero: true, legalDocumentId: true, createdAt: true, congressNationalId: true, congressInternationalId: true },
+    }),
+  ]);
+  const lignes = await lignesDesPostes(personnes.flatMap((p) => p.cells.map((c) => c.id)));
+
+  // LA FICHE, EN LOT : par demande, les professionnels aux montants à valider, et ce qui partirait au prochain BC.
+  const parDemande = new Map<string, { pros: number; aValider: number; postes: number; reste: number }>();
+  for (const p of personnes) {
+    const cle = cleDuParent(p);
+    const t = parDemande.get(cle) ?? { pros: 0, aValider: 0, postes: 0, reste: 0 };
+    let aValiderPro = false;
+    for (const c of p.cells) {
+      const prixDzd = num(c.amountDzd);
+      const valideDzd = num(c.montantValideDzd);
+      if (prixAValider({ chiffre: c.chiffreLe != null, prixDzd, valideDzd })) {
+        aValiderPro = true;
+        t.aValider += prixDzd ?? 0;
+      }
+      if (p.status === "APPROVED" && c.expenseOrderId == null && c.quoteId == null && valideDzd != null) {
+        const reste = resteAMettreEnBc(valideDzd, (lignes.get(c.id) ?? []).map(toLigneAchat));
+        if (reste > 0) { t.postes += 1; t.reste += reste; }
+      }
+    }
+    if (aValiderPro) t.pros += 1;
+    parDemande.set(cle, t);
+  }
+
+  // LES BC À SIGNER pour la Direction Marketing : ni annulés, ni encore signés par elle — l'étape de la fiche (`etapeDuCircuitBc`).
+  const legalIds = bcs.map((b) => b.legalDocumentId).filter((x): x is string => Boolean(x));
+  const [etats, sigs] = await Promise.all([
+    etatsDesBC(legalIds),
+    legalIds.length ? prisma.signatureBC.findMany({ where: { legalDocumentId: { in: legalIds }, qualite: "DIRECTION_MARKETING" }, select: { legalDocumentId: true } }) : Promise.resolve([]),
+  ]);
+  const signesDm = new Set(sigs.map((s) => s.legalDocumentId));
+  const aSigner = bcs.filter((b) => {
+    if (!b.legalDocumentId) return false;
+    const e = etats.get(b.legalDocumentId);
+    return etapeDuCircuitBc({
+      annule: Boolean(e?.annule), signeDm: signesDm.has(b.legalDocumentId), etapeBc: e?.etape ?? "HORS_CIRCUIT", lignesActives: 0, paiementDemande: false, paye: false,
+    }) === "SIGNATURE_DM";
+  });
+
+  const out: TachePec[] = [];
+  for (const [cle, d] of demandes) {
+    const t = parDemande.get(cle);
+    const bcsDeLaDemande = aSigner.filter((b) => cleDuParent(b) === cle);
+    if (!t?.pros && !t?.postes && bcsDeLaDemande.length === 0) continue;
+    // La porte de la fiche : la Direction Marketing qui la voit.
+    if (!(await pilotePriseEnCharge(user, d.scope, d.id))) continue;
+    const href = `${SPEC[d.scope].path}/${d.id}`;
+    const objet = `PEC_ACHATS:${d.scope}:${d.id}`;
+    // Les montants à valider passent devant le lancement — la fiche montre l'un OU l'autre, dans cet ordre.
+    if (t && t.pros > 0) {
+      out.push({
+        key: `pec-achat-valider-${d.id}`, objet, title: d.nom, href, statusLabel: "Montants à valider", depuis: null, echeance: null,
+        subtitle: `${pluriel(t.pros, "professionnel")} chiffré${t.pros > 1 ? "s" : ""} à valider — ${formatCurrency(t.aValider)}`, montant: t.aValider,
+      });
+    } else if (t && t.postes > 0 && (await demandePrevalidee(d.scope, d.id)) && !(await refusSiPorteDgFermee(SPEC[d.scope].module, d.id))) {
+      out.push({
+        key: `pec-achat-lancer-${d.id}`, objet, title: d.nom, href, statusLabel: "Lancer les achats", depuis: null, echeance: null,
+        subtitle: `${pluriel(t.postes, "poste")} validé${t.postes > 1 ? "s" : ""} à mettre dans un BC — ${formatCurrency(t.reste)}`, montant: t.reste,
+      });
+    }
+    for (const b of bcsDeLaDemande) {
+      const ref = b.legalDocumentId ? etats.get(b.legalDocumentId)?.reference : null;
+      out.push({
+        key: `pec-achat-signer-${b.id}`, objet: `CARE_PEC_BC:${b.id}`, title: `${d.nom} — BC n°${b.numero}`, href,
+        subtitle: `${ref ?? `BC n°${b.numero}`} · à signer et cacheter pour la Direction Marketing`, statusLabel: "Signer et cacheter le BC",
+        depuis: b.createdAt.toISOString(), echeance: null, montant: null,
+      });
+    }
+  }
+  return out;
+}
+
+/** Les chiffrages qui attendent cette personne : « À prendre » pour l'assistante de direction, « En cours » pour qui l'a pris. */
+async function chiffragesAFaire(user: SessionUser): Promise<TachePec[]> {
+  const assistante = hasRole(user, "DIRECTION_ASSISTANT");
+  const rows = await prisma.careChiffrage.findMany({
+    where: { OR: [{ etat: "EN_COURS", priseParId: user.id }, ...(assistante ? [{ etat: "A_PRENDRE" as const }] : [])] },
+    orderBy: { demandeLe: "asc" }, take: 60,
+    include: {
+      congressNational: { select: { ...DEMANDE_SEL, date: true, requestStatus: true } },
+      congressInternational: { select: { ...DEMANDE_SEL, startDate: true, requestStatus: true } },
+    },
+  });
+  return rows.flatMap((c): TachePec[] => {
+    const nat = c.congressNational;
+    const inter = c.congressInternational;
+    const d = nat ?? inter;
+    if (!d || DEMANDES_FINIES.includes(d.requestStatus)) return [];
+    const scope: Scope = nat ? "NATIONAL" : "INTERNATIONAL";
+    const debut = nat ? nat.date : inter!.startDate;
+    return [{
+      key: `pec-chiffrage-${c.id}`, objet: `CARE_CHIFFRAGE:${c.id}`, title: `Chiffrer — ${d.name}`,
+      subtitle: c.tous ? "Actualiser les prix" : `${pluriel(c.beneficiaryIds.length, "professionnel")} à chiffrer`,
+      href: `${SPEC[scope].path}/${d.id}/chiffrer`, statusLabel: c.etat === "A_PRENDRE" ? "À prendre" : "En cours",
+      depuis: (c.priseLe ?? c.demandeLe).toISOString(), echeance: debut ? debut.toISOString() : null, montant: null,
+    }];
+  });
 }

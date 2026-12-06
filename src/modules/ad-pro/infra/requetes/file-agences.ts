@@ -6,10 +6,13 @@ import { PARENTS, parentOf, loadItem } from "../postes/commun";
 import { LIBELLE_AGENCES, lienBatInfoMed, lienPosteAdPro, lienPosteAssistante } from "@/lib/chemins/ad-pro";
 import { sitsOnPaymentCentre } from "@/modules/finances/partage";
 import { etapeAgence, pasAgence, type AgenceVue, type EtapeAgence, type FaitsPosteAgence } from "../../domaine/parcours-agence";
-import { toutEstFacture } from "../../domaine/poste-etapes";
+// La ligne du poste (domaine) : ce fichier a son propre `faitsDuPoste`, celui du parcours agence.
+import { faitsDuPoste as faitsDeLaLigneDuPoste, prochainPas, toutEstFacture } from "../../domaine/poste-etapes";
+import { suitSansDetails } from "../../domaine/suivi-delegue";
+import { lirePorteDg, type LecturePorteDg } from "../porte-dg";
 import { siegeAuCentreAdPro } from "../../domaine/centre";
 import { droitsValidation } from "../../domaine/validation-poste";
-import { refusAvantPrevalidation, refusDemandeFermee, type ParentInfo } from "../postes/commun";
+import { droitsSurLesPostes, refusAvantPrevalidation, refusDemandeFermee, type ParentInfo } from "../postes/commun";
 import { piecesDesPostes, type PiecesDuPoste } from "../pieces-poste";
 import { devisDesPostes } from "./devis-poste";
 import { agencesDesPostes } from "./agence";
@@ -300,6 +303,76 @@ export async function tachesAgence(user: SessionUser): Promise<TacheAgence[]> {
     } else if (etape === "PAIEMENT" && paiement && faits.expenseOrderCentral === "AWAITING") {
       out.push({ ...base, href: "/centre-de-paiement", statusLabel: "Autoriser le paiement" });
     }
+  }
+  return out;
+}
+
+/**
+ * LES POSTES ACCORDÉS EN DIRECT QUI ATTENDENT LEUR DEMANDE DE PAIEMENT, pour « Aujourd'hui » (recette 06/12/2026, R3) — la ligne
+ * du poste disait « Joindre la proforma et demander le paiement — chez vous », et rien n'arrivait dans « Mon espace ».
+ * La MÊME règle que la ligne (`faitsDuPoste` → `prochainPas`, geste `DEMANDER_PAIEMENT` : poste direct accordé, budget choisi,
+ * porte du DG ouverte, opération accordée). À QUI, parmi tous ceux qui en ont le droit (la ligne dit « chez vous » à chacun) :
+ *   • au DEMANDEUR — « Le demandeur joint la proforma… » ;
+ *   • à la DIRECTION MARKETING quand le demandeur suit ses postes sans les détails (le délégué médical, `suitSansDetails`) :
+ *     sa fiche ne lui montre pas la carte, c'est elle qui tient le paiement direct (le cas de la recette : l'association d'un
+ *     événement déposé par un délégué, « chez vous » pour la Direction Marketing, et rien dans son « Mon espace »).
+ * Une autre Direction Marketing, la Direction ou le Super Admin PEUVENT le faire sur la demande d'une autre : ce n'est pas leur file.
+ */
+export async function tachesPostesDirects(user: SessionUser): Promise<TacheAgence[]> {
+  const marketing = hasRole(user, "PRODUCT_MANAGER");
+  if (suitSansDetails(user) && !marketing) return [];
+  const mien = { requesterId: user.id };
+  const items = await prisma.adProItem.findMany({
+    where: {
+      status: "APPROVED", expenseOrderId: null, orderStage: "NONE", montantPayeHistorique: null, budgetCategoryId: { not: null }, amountGranted: { gt: 0 },
+      AND: [
+        { OR: [{ voie: "DIRECT" }, { voie: null, kind: "ASSOCIATION_SUPPORT" }] },
+        // La Direction Marketing lit tous les postes prêts (le demandeur se juge plus bas) ; les autres, ceux de leurs demandes.
+        ...(marketing ? [] : [{ OR: [{ sponsoring: mien }, { congressNational: mien }, { congressInternational: mien }, { event: mien }, { otherRequest: mien }] }]),
+      ],
+    },
+    orderBy: { updatedAt: "asc" }, take: 100,
+    select: {
+      id: true, label: true, kind: true, voie: true, status: true, amountEstimated: true, amountGranted: true, budgetCategoryId: true,
+      orderStage: true, expenseOrderId: true, updatedAt: true,
+      sponsoringId: true, congressNationalId: true, congressInternationalId: true, eventId: true, otherRequestId: true,
+    },
+  });
+  if (items.length === 0) return [];
+  const [pieces, { infos, demandeurs }] = await Promise.all([piecesDesPostes(items.map((i) => i.id)), parentsEtDemandeurs(items.map((i) => parentOf(i)))]);
+  // La porte du DG : UNE lecture par demande, et seulement pour les demandes retenues (`lirePorteDg` la tient fermée dans le doute).
+  const portes = new Map<string, LecturePorteDg>();
+  const porteDe = async (o: { parent: Parameters<typeof lirePorteDg>[0]; id: string }) => {
+    const cle = `${o.parent}:${o.id}`;
+    if (!portes.has(cle)) portes.set(cle, await lirePorteDg(o.parent, o.id));
+    return portes.get(cle)!;
+  };
+  const out: TacheAgence[] = [];
+  for (const i of items) {
+    const owner = parentOf(i);
+    if (!owner) continue;
+    const cle = `${owner.parent}:${owner.id}`;
+    const info = infos.get(cle);
+    if (!info || info.refusee) continue;
+    const demandeur = demandeurs.get(cle) ?? null;
+    const sienne = info.requesterId === user.id && !suitSansDetails(user);
+    const pourLaDirectionMarketing = marketing && info.requesterId !== user.id && (!demandeur || suitSansDetails(demandeur));
+    if (!sienne && !pourLaDirectionMarketing) continue;
+    const droits = droitsSurLesPostes(user, { parent: owner.parent, requesterId: info.requesterId ?? null });
+    const p = pieces.get(i.id);
+    const porte = await porteDe(owner);
+    const faits = faitsDeLaLigneDuPoste({
+      ...i, amountEstimated: i.amountEstimated == null ? null : Number(i.amountEstimated), amountGranted: i.amountGranted == null ? null : Number(i.amountGranted),
+      expenseOrder: null, lignesStock: [], pieces: p ? { bc: p.bc, factures: p.factures, devis: p.devis } : undefined,
+    });
+    const pas = prochainPas({ ...faits, porteDg: porte?.etat, porteDgPhrase: porte?.phrase ?? null }, {
+      canEdit: droits.canEdit, canAllocate: droits.canAllocate, canViserBC: false, canEmettre: false, fige: Boolean(info.clos), operationDecidee: info.decided,
+    });
+    if (pas.geste?.cle !== "DEMANDER_PAIEMENT") continue;
+    out.push({
+      key: `poste-direct-${i.id}`, objet: `AD_PRO_ITEM:${i.id}`, title: `${i.label} — ${info.ref}`, subtitle: `Versement direct · ${ITEM_KIND_LABELS[i.kind]}`,
+      href: lienPosteAdPro(owner.parent, owner.id, i.id), depuis: i.updatedAt.toISOString(), statusLabel: pas.geste.libelle, module: "Ad & Pro",
+    });
   }
   return out;
 }

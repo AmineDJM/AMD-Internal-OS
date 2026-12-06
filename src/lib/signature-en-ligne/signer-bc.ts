@@ -166,12 +166,16 @@ export async function apposerSignatureEnLigne(i: {
  */
 export async function etatMarketingDesBC(ids: readonly string[], regard?: SignataireBC): Promise<Record<string, { attend: boolean; dm: { nom: string; titre: string; le: string } | null; refus: string | null }>> {
   if (ids.length === 0) return {};
-  const [exiges, dms] = await Promise.all([
+  const [exiges, pec, dms] = await Promise.all([
     prisma.adProItemPiece.findMany({ where: { legalDocumentId: { in: [...ids] }, nature: "BON_DE_COMMANDE", item: { voie: "AGENCE" } }, select: { legalDocumentId: true } }),
+    // LE BC D'UNE PRISE EN CHARGE (recette 06/12/2026) : la Direction Marketing le signe d'abord, lui aussi — la règle de
+    // l'action (`exigeSignatureMarketing`). La file ne lisait que les postes d'agence : elle l'aurait dit « à signer » aux
+    // Finances, et l'action le leur aurait refusé.
+    prisma.carePecBc.findMany({ where: { legalDocumentId: { in: [...ids] } }, select: { legalDocumentId: true } }),
     prisma.signatureBC.findMany({ where: { legalDocumentId: { in: [...ids] }, qualite: "DIRECTION_MARKETING" }, select: { legalDocumentId: true, userId: true, signataireNom: true, signataireTitre: true, signedAt: true } }),
   ]);
   const refusDe = new Map(regard ? dms.map((d) => [d.legalDocumentId, refusSignataireDouble([{ qualite: "DIRECTION_MARKETING", userId: d.userId }], "FINANCES", regard)]) : []);
-  const exige = new Set(exiges.map((e) => e.legalDocumentId));
+  const exige = new Set([...exiges, ...pec].map((e) => e.legalDocumentId).filter((x): x is string => Boolean(x)));
   // Le titre écrit à la signature (« Super Admin, en suppléance de la Direction Marketing »), pas la place seule.
   const dmDe = new Map(dms.map((d) => [d.legalDocumentId, { nom: d.signataireNom, titre: d.signataireTitre ?? LIBELLE_QUALITE.DIRECTION_MARKETING, le: d.signedAt.toISOString() }]));
   return Object.fromEntries(ids.map((id) => [id, { attend: exige.has(id) && !dmDe.has(id), dm: dmDe.get(id) ?? null, refus: refusDe.get(id) ?? null }]));
