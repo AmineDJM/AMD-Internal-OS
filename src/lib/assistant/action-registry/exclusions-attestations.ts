@@ -29,10 +29,10 @@ export function classerExclusionsAttestations(): void {
     "charges-fixes-actions:enregistrerChargeFixe", "charges-fixes-actions:retirerChargeFixe",
     "charges-fixes-actions:demanderPaiementChargeFixe", "charges-fixes-actions:libererReserveImprevus",
   ]);
-  X("PRÉPARER SA SIGNATURE EN LIGNE (Direction, 15/11/2026) — l'image de sa signature, celle de son cachet, le code de son "
-    + "application d'authentification — est un geste PERSONNEL de sécurité, sur son propre compte (« Ma signature ») : personne, "
+  X("PRÉPARER SA SIGNATURE EN LIGNE (Direction, 15/11/2026) — l'image de sa signature et celle de son cachet (plus de code "
+    + "d'application depuis le 06/12/2026) — est un geste PERSONNEL de sécurité, sur son propre compte (« Ma signature ») : personne, "
     + "ni humain ni IA, ne le fait pour un autre.", [
-    "bc-signature-actions:deposerMonVisuel", "bc-signature-actions:commencerMonCode", "bc-signature-actions:confirmerMonCode",
+    "bc-signature-actions:deposerMonVisuel",
   ]);
   X("GESTES D'ÉCRAN DE LA RECETTE DU 23/11/2026 — RANGER LES PIÈCES AD & PRO PAR DEMANDE est un rattrapage d'armoire réservé au Super Admin, lancé une fois depuis Legal en voyant le résultat ; ARRÊTER UN RAPPEL POSÉ PAR L'ASSISTANT se fait depuis « Mes rappels », devant le rappel (le créer, lui, passe déjà par l'assistant). Ni l'un ni l'autre n'a de sens hors de l'écran.", [
     "legal-folder-actions:rangerPiecesAdPro", "reminder-actions:arreterRappelAssistant",

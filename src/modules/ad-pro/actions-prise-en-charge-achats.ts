@@ -84,7 +84,7 @@ export async function signerBcPec(formData: FormData): Promise<ActionResult> {
   if (!doc || doc.status === "CANCELLED") return { ok: false, error: "Ce bon de commande est annulé : il ne se signe pas." };
   const h = await headers();
   const ip = clientIp(h);
-  const refus = await controleRenforce(user.id, String(formData.get("motDePasse") ?? ""), fdStr(formData, "code") ?? "", ip);
+  const refus = await controleRenforce(user.id, String(formData.get("motDePasse") ?? ""), ip);
   if (refus) return { ok: false, error: refus };
   const r = await apposerSignatureEnLigne({
     legalDocumentId: c.bc.legalDocumentId, reference: doc.reference ?? c.bc.legalDocumentId, qualite: "DIRECTION_MARKETING",

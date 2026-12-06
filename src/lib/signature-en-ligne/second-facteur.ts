@@ -8,15 +8,15 @@ import { genererSecret, verifierCode, adresseOtpauth } from "./totp";
 /**
  * LE CONTRÔLE RENFORCÉ D'UNE SIGNATURE EN LIGNE (Direction, 15/11/2026) — serveur seulement.
  *
- * Deux preuves, au moment même de signer : le MOT DE PASSE du compte (ce que la personne sait — une session laissée
- * ouverte ne suffit pas) et un CODE À USAGE UNIQUE de son application d'authentification (ce qu'elle a). Les échecs
- * comptent comme ceux de la connexion : cinq de suite verrouillent la signature un quart d'heure.
+ * Le MOT DE PASSE du compte, redemandé au moment même de signer (une session laissée ouverte ne suffit pas). Les échecs
+ * comptent comme ceux de la connexion : cinq de suite verrouillent la signature un quart d'heure. Le code à usage unique
+ * d'une application d'authentification n'est plus demandé (Direction, 06/12/2026) ; son enrôlement reste ci-dessous, inutilisé.
  *
  * Le secret TOTP est chiffré AES-256-GCM sous une clé DÉRIVÉE de la clé du coffre (HKDF, usage « signature/totp ») :
  * la base seule ne le livre pas.
  */
 
-export const REFUS_VUE_EXACTE = "Vous visualisez le compte d'une autre personne : une signature, un cachet ou un code de signature ne se prépare et ne s'appose que depuis son propre compte. "
+export const REFUS_VUE_EXACTE = "Vous visualisez le compte d'une autre personne : une signature ou un cachet ne se prépare et ne s'appose que depuis son propre compte. "
   + "Le Super Admin peut signer en suppléance depuis le SIEN : quittez « Agir comme » — le BC portera son nom, sa signature et la mention « en suppléance ».";
 
 /** Le coffre fermé (clé absente) : la signature en ligne le DIT, au lieu d'une erreur serveur muette. */
@@ -81,31 +81,28 @@ export async function confirmerEnrolement(userId: string, code: string): Promise
 const cleSignature = (userId: string) => `signature:${userId}`;
 
 /**
- * LE CONTRÔLE AU MOMENT DE SIGNER — rend le refus à dire, ou `null`. Le code accepté est CONSOMMÉ par une écriture
- * conditionnelle (`dernierPas` < pas) : deux clics simultanés avec le même code n'en font passer qu'un.
+ * LE CONTRÔLE AU MOMENT DE SIGNER — rend le refus à dire, ou `null`.
+ *
+ * LE MOT DE PASSE SEUL (Direction, 06/12/2026) : « que la signature se fasse uniquement avec le mot de passe — plus de code
+ * du téléphone ». Décision prise en connaissance de cause : quiconque connaît le mot de passe d'un signataire peut signer un
+ * bon de commande à son nom. Ce qui reste : le mot de passe redemandé au moment même de signer (une session laissée ouverte
+ * ne suffit pas) et le verrou après cinq échecs, comme à la connexion.
  */
-export async function controleRenforce(userId: string, motDePasse: string, code: string, ip: string | null): Promise<string | null> {
-  const r = await sousLeCoffre(() => controle(userId, motDePasse, code, ip));
+export async function controleRenforce(userId: string, motDePasse: string, ip: string | null): Promise<string | null> {
+  const r = await sousLeCoffre(() => controle(userId, motDePasse, ip));
   return r && typeof r === "object" ? r.refusCoffre : r;
 }
 
-async function controle(userId: string, motDePasse: string, code: string, ip: string | null): Promise<string | null> {
+async function controle(userId: string, motDePasse: string, ip: string | null): Promise<string | null> {
   const cle = cleSignature(userId);
   const verrou = await checkLockout(cle);
   if (verrou.locked) return `Trop d'essais : la signature est verrouillée jusqu'à ${verrou.until?.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}.`;
-  const [user, facteur] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true } }),
-    prisma.secondFacteur.findUnique({ where: { userId } }),
-  ]);
-  if (!facteur?.activeLe) return "Activez d'abord votre code de signature (Mon espace › Ma signature) : sans lui, rien ne se signe en ligne.";
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
   const bonMdp = Boolean(user?.passwordHash && motDePasse && (await bcrypt.compare(motDePasse, user.passwordHash)));
-  const pas = bonMdp ? verifierCode(dechiffrerSecret(facteur.secretChiffre), code, Date.now(), facteur.dernierPas) : null;
-  if (!bonMdp || pas === null) {
+  if (!bonMdp) {
     await recordFailure(cle, ip);
-    return bonMdp ? "Code de l'application incorrect ou déjà utilisé : saisissez le code affiché maintenant." : "Mot de passe incorrect.";
+    return "Mot de passe incorrect.";
   }
-  const pris = await prisma.secondFacteur.updateMany({ where: { userId, dernierPas: { lt: pas } }, data: { dernierPas: pas } });
-  if (pris.count === 0) return "Ce code vient d'être utilisé : attendez le suivant (30 secondes).";
   await clearAttempts(cle);
   return null;
 }

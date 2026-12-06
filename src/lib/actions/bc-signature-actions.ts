@@ -21,8 +21,7 @@ import { sansBloquer } from "@/lib/journal";
 import { headers } from "next/headers";
 import { getBlob } from "@/lib/drive-storage";
 import { clientIp } from "@/lib/device";
-import { controleRenforce, REFUS_VUE_EXACTE, commencerEnrolement, confirmerEnrolement, sousLeCoffre } from "@/lib/signature-en-ligne/second-facteur";
-import { qrPng } from "@/lib/qr";
+import { controleRenforce, REFUS_VUE_EXACTE } from "@/lib/signature-en-ligne/second-facteur";
 import { deposerVisuel, type NatureVisuel } from "@/lib/signature-en-ligne/visuels";
 import { CHEMIN_MA_SIGNATURE } from "@/lib/signature-en-ligne/partage";
 import { lienPosteAssistante } from "@/lib/chemins/ad-pro";
@@ -163,8 +162,8 @@ async function marketingManquante(id: string): Promise<boolean> {
 
 /**
  * SIGNER ET CACHETER UN BC EN LIGNE — LES FINANCES (Direction, 15/11/2026). Mêmes gardes que la copie signée (droit,
- * lecture, étape, signature de la Direction Marketing d'abord), puis le CONTRÔLE RENFORCÉ : mot de passe du compte et code
- * de l'application d'authentification. La signature et le cachet de la personne sont incrustés dans le PDF, scellé
+ * lecture, étape, signature de la Direction Marketing d'abord), puis le CONTRÔLE : le mot de passe du compte (Direction,
+ * 06/12/2026 : plus de code d'application d'authentification). La signature et le cachet de la personne sont incrustés dans le PDF, scellé
  * (empreinte, QR de vérification) ; ce PDF devient la copie signée du BC, que tout l'aval lit déjà.
  */
 export async function signerBonDeCommandeEnLigne(formData: FormData): Promise<ActionResult> {
@@ -182,13 +181,13 @@ export async function signerBonDeCommandeEnLigne(formData: FormData): Promise<Ac
   const motif = motifNonSignable(etat.etape, etat.porte);
   if (motif) return { ok: false, error: motif };
   if (await marketingManquante(id)) return { ok: false, error: REFUS_SIGNATURE_MARKETING_ABSENTE };
-  // DEUX SIGNATURES, DEUX PERSONNES (24/11/2026) : refusé avant le code à usage unique ; l'apposition le revérifie sous verrou.
+  // DEUX SIGNATURES, DEUX PERSONNES (24/11/2026) : refusé avant le mot de passe ; l'apposition le revérifie sous verrou.
   const refusDouble = await refusSecondeSignature(id, "FINANCES", { id: user.id, role: user.role, secondaryRole: user.secondaryRole });
   if (refusDouble) return { ok: false, error: refusDouble };
   if (fdStr(formData, "lu") !== "oui") return { ok: false, error: "Cochez « J'ai lu ce bon de commande » : on ne signe que ce qu'on a relu." };
   const h = await headers();
   const ip = clientIp(h);
-  const refus = await controleRenforce(user.id, String(formData.get("motDePasse") ?? ""), fdStr(formData, "code") ?? "", ip);
+  const refus = await controleRenforce(user.id, String(formData.get("motDePasse") ?? ""), ip);
   if (refus) return { ok: false, error: refus };
 
   const signataire = (user.name ?? "Finances").slice(0, 120);
@@ -302,8 +301,8 @@ export async function renvoyerBonDeCommande(formData: FormData): Promise<ActionR
 
 // ─────────────── MA SIGNATURE (Direction, 15/11/2026) ───────────────
 //
-// Ce que chaque signataire prépare UNE fois, pour lui seul : l'image de sa signature, celle de son cachet, et son code de
-// signature (application d'authentification). Personne ne prépare la signature d'un autre : chaque geste porte sur le compte
+// Ce que chaque signataire prépare UNE fois, pour lui seul : l'image de sa signature et celle de son cachet (le code
+// d'application n'est plus demandé depuis le 06/12/2026). Personne ne prépare la signature d'un autre : chaque geste porte sur le compte
 // connecté, et jamais en « Vue exacte ».
 
 export async function deposerMonVisuel(formData: FormData): Promise<ActionResult> {
@@ -319,23 +318,3 @@ export async function deposerMonVisuel(formData: FormData): Promise<ActionResult
   return { ok: true, message: nature === "CACHET" ? "Cachet enregistré." : "Signature enregistrée." };
 }
 
-/** Afficher le QR code à scanner : un secret neuf, pas encore actif. */
-export async function commencerMonCode(): Promise<{ ok: true; qr: string; secret: string } | { ok: false; error: string }> {
-  const user = await requireUser();
-  if (user.impersonatedBy) return { ok: false, error: REFUS_VUE_EXACTE };
-  const r = await sousLeCoffre(() => commencerEnrolement(user.id, user.email ?? user.name ?? user.id));
-  if ("refusCoffre" in r) return { ok: false, error: r.refusCoffre };
-  const png = await qrPng(r.adresse);
-  return { ok: true, qr: `data:image/png;base64,${png.toString("base64")}`, secret: r.secret };
-}
-
-export async function confirmerMonCode(formData: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  if (user.impersonatedBy) return { ok: false, error: REFUS_VUE_EXACTE };
-  const lu = await sousLeCoffre(() => confirmerEnrolement(user.id, fdStr(formData, "code") ?? ""));
-  const refus = lu && typeof lu === "object" ? lu.refusCoffre : lu;
-  if (refus) return { ok: false, error: refus };
-  await recordAudit({ actorId: user.id, action: "UPDATE", module: "Sécurité", summary: "Code de signature en ligne activé (application d'authentification)." });
-  revalidatePath(CHEMIN_MA_SIGNATURE);
-  return { ok: true, message: "Code de signature activé." };
-}

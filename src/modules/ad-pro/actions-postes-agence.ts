@@ -370,7 +370,7 @@ export async function validerSignerBcMarketing(formData: FormData): Promise<Acti
   if (!exec?.bcSoumisAt || !exec.agenceDevisId) return { ok: false, error: "Le BC n'est pas encore soumis par l'assistante." };
   if (fdStr(formData, "lu") !== "oui") return { ok: false, error: "Cochez « J'ai relu ce bon de commande » : on ne signe que ce qu'on a relu." };
   const h = await headers();
-  const refus = await controleRenforce(user.id, String(formData.get("motDePasse") ?? ""), fdStr(formData, "code") ?? "", clientIp(h));
+  const refus = await controleRenforce(user.id, String(formData.get("motDePasse") ?? ""), clientIp(h));
   if (refus) return { ok: false, error: refus };
   const fd = new FormData();
   fd.set("id", item.id);
@@ -397,7 +397,7 @@ export async function signerBcMarketing(formData: FormData): Promise<ActionResul
   if (!(await marketing(user, owner))) return { ok: false, error: "Ce bon de commande se signe par la Direction Marketing." };
   if (fdStr(formData, "lu") !== "oui") return { ok: false, error: "Cochez « J'ai relu ce bon de commande » : on ne signe que ce qu'on a relu." };
   const h = await headers();
-  const refus = await controleRenforce(user.id, String(formData.get("motDePasse") ?? ""), fdStr(formData, "code") ?? "", clientIp(h));
+  const refus = await controleRenforce(user.id, String(formData.get("motDePasse") ?? ""), clientIp(h));
   if (refus) return { ok: false, error: refus };
   const r = await signerCommeMarketing(user, item.id, h);
   if (r.ok) {

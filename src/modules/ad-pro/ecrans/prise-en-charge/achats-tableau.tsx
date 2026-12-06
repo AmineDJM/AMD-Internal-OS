@@ -246,11 +246,10 @@ export function AchatsPriseEnCharge({ scope, requestId, vue, peutAjouter, budget
 
 type Geste = (cle: string, fn: () => Promise<ActionResult>) => Promise<boolean>;
 
-/** LA SIGNATURE DE LA DIRECTION MARKETING : relire, mot de passe, code de l'application — puis le BC part au centre. */
+/** LA SIGNATURE DE LA DIRECTION MARKETING : relire, mot de passe (plus de code d'application, 06/12/2026) — puis le BC part au centre. */
 function SignatureBc({ bc, busy, geste }: { bc: VueAchatsPec["bcs"][number]; busy: string | null; geste: Geste }) {
   const [lu, setLu] = React.useState(false);
   const [mdp, setMdp] = React.useState("");
-  const [code, setCode] = React.useState("");
   return (
     <section aria-labelledby="pec-signer" className="rounded-xl border border-border bg-card px-4 py-4">
       <h3 id="pec-signer" className="text-base font-semibold">À vous : signer et cacheter le BC n°{bc.numero} — {formatCurrency(bc.montant)}</h3>
@@ -258,9 +257,8 @@ function SignatureBc({ bc, busy, geste }: { bc: VueAchatsPec["bcs"][number]; bus
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={lu} onChange={(e) => setLu(e.target.checked)} className="h-4 w-4" /> J&apos;ai relu ce bon de commande</label>
         <Input type="password" autoComplete="current-password" aria-label="Mot de passe" placeholder="Mot de passe" value={mdp} onChange={(e) => setMdp(e.target.value)} className="max-w-[12rem]" />
-        <Input inputMode="numeric" autoComplete="one-time-code" aria-label="Code de l'application" placeholder="Code à 6 chiffres" value={code} onChange={(e) => setCode(e.target.value)} className="max-w-[10rem]" />
-        <BoutonDecisif type="button" disabled={busy !== null || !lu || !mdp || !code}
-          onClick={() => geste(`s:${bc.id}`, () => signerBcPec(fd({ bcId: bc.id, lu: "oui", motDePasse: mdp, code })))}>
+        <BoutonDecisif type="button" disabled={busy !== null || !lu || !mdp}
+          onClick={() => geste(`s:${bc.id}`, () => signerBcPec(fd({ bcId: bc.id, lu: "oui", motDePasse: mdp })))}>
           {busy === `s:${bc.id}` && <Loader2 className="h-4 w-4 animate-spin" />} Signer et cacheter le BC n°{bc.numero}
         </BoutonDecisif>
       </div>

@@ -10,8 +10,8 @@ import { avertissementSuppleance, CHEMIN_MA_SIGNATURE, type QualiteSignature, ty
 
 /**
  * SIGNER ET CACHETER EN LIGNE (Direction, 15/11/2026) — le même petit formulaire pour la Direction Marketing et les Finances :
- * « J'ai relu », le mot de passe du compte, le code de l'application d'authentification. Tant que la signature, le cachet ou
- * le code ne sont pas préparés, le formulaire le dit et mène à « Ma signature » : on ne découvre pas le manque au clic.
+ * « J'ai relu » et le mot de passe du compte (Direction, 06/12/2026 : plus de code d'application). Tant que la signature ou
+ * le cachet ne sont pas préparés, le formulaire le dit et mène à « Ma signature » : on ne découvre pas le manque au clic.
  */
 export function FormulaireSignature({ titre, bouton, pret, apercu, busy, onSigner, onCancel, qualite }: {
   titre: string;
@@ -26,12 +26,12 @@ export function FormulaireSignature({ titre, bouton, pret, apercu, busy, onSigne
   onCancel?: () => void;
 }) {
   const [lu, setLu] = React.useState(false);
-  const manque = [!pret.signature && "votre signature", !pret.cachet && "votre cachet", !pret.code && "votre code de signature"].filter(Boolean) as string[];
+  const manque = [!pret.signature && "votre signature", !pret.cachet && "votre cachet"].filter(Boolean) as string[];
   if (manque.length > 0) {
     return (
       <div className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
         <p className="font-medium">Avant de signer en ligne, préparez {manque.join(", ")}.</p>
-        <p className="text-muted-foreground">Une seule fois : vous déposez l&apos;image de votre signature et de votre cachet, et vous activez le code de votre téléphone.</p>
+        <p className="text-muted-foreground">Une seule fois : vous déposez l&apos;image de votre signature et de votre cachet.</p>
         <Link href={CHEMIN_MA_SIGNATURE} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 sm:h-8">
           <ShieldCheck className="h-4 w-4" /> Préparer ma signature
         </Link>
@@ -61,15 +61,9 @@ export function FormulaireSignature({ titre, bouton, pret, apercu, busy, onSigne
         <input id="signature-lu" type="checkbox" checked={lu} onChange={(e) => setLu(e.target.checked)} className="mt-0.5 h-4 w-4" />
         <span>J&apos;ai relu ce bon de commande et j&apos;en approuve le contenu.</span>
       </label>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label htmlFor="signature-mdp">Mot de passe de votre compte</Label>
-          <Input id="signature-mdp" name="motDePasse" type="password" autoComplete="current-password" required />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="signature-code">Code de l&apos;application (6 chiffres)</Label>
-          <Input id="signature-code" name="code" inputMode="numeric" pattern="[0-9 ]{6,7}" maxLength={7} autoComplete="one-time-code" required className="tracking-[0.3em]" />
-        </div>
+      <div className="max-w-sm space-y-1">
+        <Label htmlFor="signature-mdp">Mot de passe de votre compte</Label>
+        <Input id="signature-mdp" name="motDePasse" type="password" autoComplete="current-password" required />
       </div>
       <p className="text-xs text-muted-foreground">Votre signature et votre cachet sont incrustés dans le PDF, scellé et vérifiable par QR code. Le geste est journalisé à votre nom.</p>
       <div className="flex flex-wrap gap-2">

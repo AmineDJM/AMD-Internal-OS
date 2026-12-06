@@ -6,21 +6,20 @@
 export type QualiteSignature = "DIRECTION_MARKETING" | "FINANCES";
 
 /**
- * Ce qui est prêt chez la personne qui regarde : l'image de sa signature, celle de son cachet, son code de signature — et,
+ * Ce qui est prêt chez la personne qui regarde : l'image de sa signature et celle de son cachet — et,
  * pour un Super Admin, les places qu'il ne tiendrait qu'en SUPPLÉANCE (`enSuppleance`, serveur).
  */
 export interface SignaturePrete {
   signature: boolean;
   cachet: boolean;
-  code: boolean;
   suppleance?: Partial<Record<QualiteSignature, boolean>>;
 }
 
-export const SIGNATURE_RIEN_DE_PRET: SignaturePrete = { signature: false, cachet: false, code: false };
+export const SIGNATURE_RIEN_DE_PRET: SignaturePrete = { signature: false, cachet: false };
 
-export const signaturePrete = (p: SignaturePrete): boolean => p.signature && p.cachet && p.code;
+export const signaturePrete = (p: SignaturePrete): boolean => p.signature && p.cachet;
 
-/** La page où chaque signataire prépare sa signature, son cachet et son code. */
+/** La page où chaque signataire prépare sa signature et son cachet. */
 export const CHEMIN_MA_SIGNATURE = "/mon-espace/signature";
 
 export const LIBELLE_QUALITE_SIGNATURE: Record<QualiteSignature, string> = { DIRECTION_MARKETING: "Direction Marketing", FINANCES: "Finances" };
