@@ -4,6 +4,7 @@ import * as React from "react";
 import { Split } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { ancrePoste } from "@/lib/chemins/ad-pro";
+import type { AdProParent } from "../../domaine/postes";
 import { resumeRepartition } from "../../domaine/poste-etapes";
 import type { ItemRow } from "../items-panel";
 import { montantDuPoste, ouEnEstLePoste, titreDuPoste, type DroitsDesPostes } from "./resume-poste";
@@ -20,18 +21,20 @@ import { montantDuPoste, ouEnEstLePoste, titreDuPoste, type DroitsDesPostes } fr
  * elle est ouverte : jamais deux éléments du même identifiant.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
-export function TableauDesPostes({ groupes, droits, deplies, basculer, carte }: {
+export function TableauDesPostes({ groupes, droits, deplies, basculer, carte, parent }: {
   groupes: { cle: string; repartitionId: string | null; items: ItemRow[] }[];
   droits: DroitsDesPostes;
   deplies: ReadonlySet<string>;
   basculer: (id: string) => void;
   /** La carte complète d'un poste (un `<li>`), telle que le panneau la monte. */
   carte: (it: ItemRow) => React.ReactNode;
+  /** La demande : une prise en charge nomme la nature de ses postes à sa façon (« Billetterie », 06/12/2026). */
+  parent?: AdProParent;
 }) {
   const ligne = (it: ItemRow) => {
     const l = ouEnEstLePoste(it, droits);
     const ouvert = deplies.has(it.id);
-    const { titre, nature } = titreDuPoste(it);
+    const { titre, nature } = titreDuPoste(it, parent);
     const montant = montantDuPoste(it);
     return (
       <React.Fragment key={it.id}>

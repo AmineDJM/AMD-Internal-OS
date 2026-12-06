@@ -1,17 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { Plane, BedDouble, Plus, Trash2 } from "lucide-react";
+import { Plane, BedDouble, Plus, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChampsVoyageur } from "./voyageurs-bloc";
 import { ChampsHebergement } from "./hebergements-bloc";
-import { CHAMP_FICHES, FICHES_MAX, prefixeFiche } from "../domaine/fiches-saisie";
+import { CHAMP_FICHES, FICHES_MAX, prefixeFiche, professionnelsAAjouter, type PersonneDeLaListe } from "../domaine/fiches-saisie";
+import { nomComplet } from "../domaine/voyageurs";
 
-/** Une fiche en cours de saisie dans le formulaire d'ajout d'un poste — ses fichiers choisis (les champs vivent dans le DOM). */
-export interface FicheBrouillon { cle: number; identite: File[]; documents: File[] }
+/**
+ * Une fiche en cours de saisie dans le formulaire d'ajout d'un poste — ses fichiers choisis (les champs vivent dans le DOM),
+ * et la personne de la prise en charge qui l'a fait naître (« Tous les professionnels ») : son prénom et son nom, pré-remplis.
+ */
+export interface FicheBrouillon { cle: number; identite: File[]; documents: File[]; personne?: PersonneDeLaListe }
 
 let suivante = 0;
-export const nouvelleFiche = (): FicheBrouillon => ({ cle: suivante++, identite: [], documents: [] });
+export const nouvelleFiche = (personne?: PersonneDeLaListe): FicheBrouillon =>
+  ({ cle: suivante++, identite: [], documents: [], ...(personne ? { personne } : {}) });
 
 /**
  * JOINDRE LES FICHIERS DES FICHES au formulaire d'ajout — sous le préfixe de chaque fiche, avec les noms que
@@ -31,15 +36,23 @@ export function joindreFichiersDesFiches(fd: FormData, fiches: readonly FicheBro
  * « de l'hôtellerie » : ses personnes logées. Les MÊMES champs que « Ajouter un voyageur » / « Ajouter une fiche »
  * (`ChampsVoyageur`, `ChampsHebergement`), un bloc par fiche, « + Ajouter une fiche ». Le poste et ses fiches
  * partent ensemble à l'enregistrement : une fiche refusée, aucun poste créé.
+ *
+ * SUR UNE PRISE EN CHARGE (Direction, 06/12/2026) : « Tous les professionnels » fait une fiche par professionnel de la liste —
+ * ni les refusés par la Direction Marketing, ni les retirés (`professionnelsDeLaPriseEnCharge`) —, nom pré-rempli, sans
+ * doubler une fiche déjà née de la liste ; et chaque fiche propose les noms de la liste, comme la saisie d'une fiche seule.
  */
-export function FichesNouveauPoste({ nature, fiches, onChange }: {
+export function FichesNouveauPoste({ nature, fiches, onChange, professionnels = [] }: {
   nature: "VOYAGEUR" | "HEBERGEMENT";
   fiches: FicheBrouillon[];
   onChange: (fiches: FicheBrouillon[]) => void;
+  /** Les professionnels de la prise en charge — vide hors prise en charge : ni bouton, ni noms proposés. */
+  professionnels?: readonly PersonneDeLaListe[];
 }) {
   const maj = (cle: number, patch: Partial<FicheBrouillon>) => onChange(fiches.map((f) => (f.cle === cle ? { ...f, ...patch } : f)));
   const voyageur = nature === "VOYAGEUR";
   const Icone = voyageur ? Plane : BedDouble;
+  const suggestions = React.useMemo(() => professionnels.map((p) => nomComplet(p)), [professionnels]);
+  const { aAjouter, restants } = professionnelsAAjouter(professionnels, fiches.map((f) => f.personne), fiches.length);
   return (
     <fieldset className="space-y-2 rounded-lg border border-border p-2.5">
       <legend className="flex items-center gap-1.5 px-1 text-xs font-medium text-foreground">
@@ -49,6 +62,7 @@ export function FichesNouveauPoste({ nature, fiches, onChange }: {
       {fiches.length === 0 && (
         <p className="text-xs text-muted-foreground">
           {voyageur ? "Saisissez les voyageurs ici, ou plus tard depuis le poste." : "Saisissez les personnes logées ici, ou plus tard depuis le poste."}
+          {professionnels.length > 0 && " « Tous les professionnels » fait une fiche par professionnel de la prise en charge."}
         </p>
       )}
       {fiches.map((f, i) => (
@@ -66,25 +80,42 @@ export function FichesNouveauPoste({ nature, fiches, onChange }: {
           </div>
           {voyageur ? (
             <ChampsVoyageur
-              prefixe={prefixeFiche(f.cle)} suggestions={[]}
+              prefixe={prefixeFiche(f.cle)} suggestions={suggestions} nomInitial={f.personne}
               passeports={f.identite} setPasseports={(x) => maj(f.cle, { identite: x })}
               documents={f.documents} setDocuments={(x) => maj(f.cle, { documents: x })}
             />
           ) : (
             <ChampsHebergement
-              prefixe={prefixeFiche(f.cle)} suggestions={[]}
+              prefixe={prefixeFiche(f.cle)} suggestions={suggestions} nomInitial={f.personne}
               pieces={f.identite} setPieces={(x) => maj(f.cle, { identite: x })}
               documents={f.documents} setDocuments={(x) => maj(f.cle, { documents: x })}
             />
           )}
         </div>
       ))}
-      <Button
-        type="button" size="sm" variant="outline" className="h-10 w-full sm:h-8 sm:w-auto"
-        disabled={fiches.length >= FICHES_MAX} onClick={() => onChange([...fiches, nouvelleFiche()])}
-      >
-        <Plus className="h-4 w-4" /> Ajouter une fiche
-      </Button>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <Button
+          type="button" size="sm" variant="outline" className="h-10 w-full sm:h-8 sm:w-auto"
+          disabled={fiches.length >= FICHES_MAX} onClick={() => onChange([...fiches, nouvelleFiche()])}
+        >
+          <Plus className="h-4 w-4" /> Ajouter une fiche
+        </Button>
+        {professionnels.length > 0 && (
+          <Button
+            type="button" size="sm" variant="outline" className="h-10 w-full sm:h-8 sm:w-auto"
+            disabled={aAjouter.length === 0}
+            title={aAjouter.length === 0 ? "Chaque professionnel de la prise en charge a déjà sa fiche ici." : undefined}
+            onClick={() => onChange([...fiches, ...aAjouter.map((p) => nouvelleFiche(p))])}
+          >
+            <Users className="h-4 w-4" /> Tous les professionnels ({professionnels.length})
+          </Button>
+        )}
+      </div>
+      {restants > 0 && (
+        <p className="text-[0.6875rem] text-muted-foreground">
+          {restants} professionnel{restants > 1 ? "s" : ""} au-delà de {FICHES_MAX} fiches : ajoutez-les ensuite depuis le poste.
+        </p>
+      )}
     </fieldset>
   );
 }

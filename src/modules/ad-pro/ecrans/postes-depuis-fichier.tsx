@@ -8,6 +8,7 @@ import { actionFailureMessage } from "@/lib/action-outcome";
 import { addAdProItem } from "../actions-postes";
 import { proposerPostesDepuisFichier } from "../actions-postes-fichier";
 import type { AdProParent } from "../domaine/postes";
+import type { PersonneDeLaListe } from "../domaine/fiches-saisie";
 import { initialDuPoste } from "../domaine/postes-fichier";
 import { AddItemForm } from "./postes/formulaires";
 
@@ -42,9 +43,11 @@ interface Proposition {
 
 type Etape = "fichier" | "lecture" | "relecture";
 
-export function PostesDepuisFichier({ parent, parentId, tardif, verrouille, masquerLeBouton = false, onFait, assistantes = [], marketing = false, libelle = "Créer les postes depuis un fichier" }: {
+export function PostesDepuisFichier({ parent, parentId, tardif, verrouille, masquerLeBouton = false, onFait, assistantes = [], marketing = false, libelle = "Créer les postes depuis un fichier", professionnels = [] }: {
   parent: AdProParent;
   parentId: string;
+  /** Les professionnels d'une prise en charge — « Tous les professionnels » dans le formulaire du poste (06/12/2026). */
+  professionnels?: readonly PersonneDeLaListe[];
   /** Les assistantes de direction — la Direction Marketing choisit celle qui prospecte (dans le formulaire du poste). */
   assistantes?: { id: string; name: string }[];
   /** La personne qui regarde tranche pour la Direction Marketing : « Ajouter » lance aussi la prospection. */
@@ -55,8 +58,8 @@ export function PostesDepuisFichier({ parent, parentId, tardif, verrouille, masq
   verrouille: boolean;
   /** Le formulaire « Ajouter un poste » est ouvert : le bouton se retire, la proposition en cours reste. */
   masquerLeBouton?: boolean;
-  /** Un poste a été créé : le panneau le dit et se rafraîchit. */
-  onFait: (r: { ok: boolean; text: string; crees: number }) => void;
+  /** Un poste a été créé : le panneau le dit (et son avertissement, s'il en porte un) et se rafraîchit. */
+  onFait: (r: { ok: boolean; text: string; crees: number; avertissement?: string }) => void;
   /** Le libellé du bouton — « Depuis un cahier des charges » dans l'en-tête du tableau des postes (24/11/2026). */
   libelle?: string;
 }) {
@@ -127,7 +130,7 @@ export function PostesDepuisFichier({ parent, parentId, tardif, verrouille, masq
   async function ajouter(cle: number, fd: FormData) {
     if (enCours !== null) return;
     setEnCours(cle);
-    let r: { ok: boolean; error?: string; message?: string };
+    let r: { ok: boolean; error?: string; message?: string; avertissement?: string };
     try {
       r = await addAdProItem(undefined, fd);
     } catch {
@@ -140,7 +143,7 @@ export function PostesDepuisFichier({ parent, parentId, tardif, verrouille, masq
     }
     const restantes = propositions.filter((p) => p.cle !== cle);
     setPropositions(restantes);
-    onFait({ ok: true, text: r.message ?? "Poste ajouté.", crees: 1 });
+    onFait({ ok: true, text: r.message ?? "Poste ajouté.", crees: 1, avertissement: r.avertissement });
     if (restantes.length === 0) { recommencer(); setOuvert(false); }
   }
 
@@ -235,6 +238,7 @@ export function PostesDepuisFichier({ parent, parentId, tardif, verrouille, masq
                       decided={tardif}
                       assistantes={assistantes}
                       marketing={marketing}
+                      professionnels={professionnels}
                       busy={enCours === p.cle}
                       initial={p.initial ?? undefined}
                       libelleAnnuler="Retirer"

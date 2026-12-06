@@ -124,7 +124,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
   // LA CRÉATION ATTEND LA DIRECTION MARKETING (06/12/2026) : rien ne part à l'assistante avant — ni devis, ni fiches.
   const creationEnAttente = item.status === "DRAFT" && faits.creationValidee === false;
   const etapes = etapesDuPoste(faits);
-  const { titre, nature } = titreDuPoste(item);
+  const { titre, nature } = titreDuPoste(item, parent);
   // LE PARCOURS AGENCE (15/11/2026) : sa frise et SON geste remplacent ceux d'avant ; l'assistante chargée du poste y travaille.
   const agence = item.voie === "AGENCE" && item.agence ? item.agence : null;
   const assistanteAgence = Boolean(agence?.assistanteId && agence.assistanteId === regard.moiId);
@@ -448,7 +448,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
       {/* Les petits formulaires qu'un geste ouvre — un seul à la fois. */}
       {panneau === "MODIFIER" && editer && (
         <EditItemForm
-          item={item}
+          item={item} parent={parent}
           busy={busy === `edit:${item.id}`}
           onCancel={fermer}
           onSave={(fd) => {

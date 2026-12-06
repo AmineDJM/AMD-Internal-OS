@@ -2,7 +2,7 @@
 
 import { Check, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ITEM_KIND_LABELS } from "../../domaine/postes";
+import { libelleNature, type AdProParent } from "../../domaine/postes";
 import { etapesDuPoste, faitsDuPoste } from "../../domaine/poste-etapes";
 import { etapeAgence, friseAgence, LIBELLE_ETAPE_AGENCE } from "../../domaine/parcours-agence";
 import { faitsAgenceDuPoste } from "./resume-poste";
@@ -14,7 +14,7 @@ import { DiscussionDuPoste } from "./discussion-poste";
  * est chacun, et l'étape en cours. Ni montants, ni devis, ni agences, ni pièces : il suit, il ne décide de rien. Il ÉCRIT,
  * en revanche, dans la discussion de chaque poste (Direction, 23/11/2026) — c'est là qu'il répond aux questions.
  */
-export function SuiviSimple({ items, moiId, chemin }: { items: ItemRow[]; moiId?: string; chemin: string }) {
+export function SuiviSimple({ items, moiId, chemin, parent }: { items: ItemRow[]; moiId?: string; chemin: string; parent?: AdProParent }) {
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Les postes seront publiés par la Direction Marketing.</p>;
   return (
     <ul className="space-y-2">
@@ -26,7 +26,7 @@ export function SuiviSimple({ items, moiId, chemin }: { items: ItemRow[]; moiId?
         const enCours = agence ? LIBELLE_ETAPE_AGENCE[etapeAgence(agence)] : etapes.find((e) => e.etat === "EN_COURS")?.libelle ?? (etapes.every((e) => e.etat === "FAIT") ? "Terminé" : "À venir");
         return (
           <li key={it.id} className="space-y-1.5 rounded-xl border border-border bg-card p-3">
-            <p className="font-medium">{it.label} <span className="text-xs font-normal text-muted-foreground">· {ITEM_KIND_LABELS[it.kind]}</span></p>
+            <p className="font-medium">{it.label} <span className="text-xs font-normal text-muted-foreground">· {libelleNature(it.kind, parent, it.label)}</span></p>
             <ol className="flex flex-wrap gap-1.5" aria-label="Étapes">
               {etapes.map((e) => (
                 <li key={e.cle} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px]",

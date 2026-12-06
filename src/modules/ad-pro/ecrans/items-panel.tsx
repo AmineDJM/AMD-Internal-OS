@@ -13,6 +13,7 @@ import { breakdown, plannedGaps, type AdProParent } from "../domaine/postes";
 import { addAdProItem } from "../actions-postes";
 import type { DroitsValidation } from "../domaine/validation-poste";
 import type { AgenceVue } from "../domaine/parcours-agence";
+import type { PersonneDeLaListe } from "../domaine/fiches-saisie";
 import type { SignaturePrete } from "@/lib/signature-en-ligne/partage";
 import { SuiviSimple } from "./postes/suivi-simple";
 import { kindLabel } from "../domaine/unified";
@@ -218,9 +219,12 @@ export interface ContexteDesPostes {
   ajoutFerme?: string | null;
   /** Modère le fil des postes (modifier, supprimer le message d'un autre) — la porte des actions canoniques. */
   modereLesFils?: boolean;
+  /** Les professionnels d'une prise en charge, sans les écartés (06/12/2026) — « Tous les professionnels » du formulaire d'ajout. */
+  professionnels?: PersonneDeLaListe[];
 }
 
-export type Run = (key: string, fn: () => Promise<{ ok: boolean; error?: string; message?: string }>, okText: string) => Promise<void>;
+/** `avertissement` : un geste ACCEPTÉ qui a quelque chose à signaler (un ancien dossier détaillé encore actif) — dit à part. */
+export type Run = (key: string, fn: () => Promise<{ ok: boolean; error?: string; message?: string; avertissement?: string }>, okText: string) => Promise<void>;
 
 /**
  * DE QUOI EST FAIT LE MONTANT — les postes d'une opération Ad & Pro (§118.175).
@@ -266,7 +270,7 @@ export function AdProItemsPanel({
   const { enCours: rafraichissement, rafraichir } = useRafraichir();
   const [busyAction, setBusy] = React.useState<string | null>(null);
   const busy = busyAction ?? (rafraichissement ? RAFRAICHISSEMENT : null);
-  const [msg, setMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = React.useState<{ ok: boolean; text: string; avertissement?: string } | null>(null);
   const [adding, setAdding] = React.useState(false);
   const lock = React.useRef(false);
 
@@ -315,7 +319,7 @@ export function AdProItemsPanel({
       const r = await fn();
       // La phrase de l'ACTION l'emporte quand elle en rend une : elle seule sait, par exemple,
       // qu'un BC sous le seuil est parti aux Finances sans passer par le centre (§118.149).
-      setMsg({ ok: r.ok, text: r.ok ? (r.message ?? okText) : (r.error ?? "Le geste n'a pas abouti.") });
+      setMsg({ ok: r.ok, text: r.ok ? (r.message ?? okText) : (r.error ?? "Le geste n'a pas abouti."), avertissement: r.ok ? r.avertissement : undefined });
       if (r.ok) rafraichir();
     } catch {
       // Une action qui LÈVE (connexion coupée, redéploiement) se dit ; elle ne remonte plus nue.
@@ -371,6 +375,7 @@ export function AdProItemsPanel({
       decided={tardif}
       assistantes={contexte.assistantes}
       marketing={contexte.validation.marketing}
+      professionnels={contexte.professionnels}
       busy={busy === "add"}
       onCancel={() => setAdding(false)}
       onSubmit={(fd) => void run("add", () => addAdProItem(undefined, fd).then((r) => {
@@ -397,7 +402,8 @@ export function AdProItemsPanel({
         masquerLeBouton={adding}
         assistantes={contexte.assistantes}
         marketing={contexte.validation.marketing}
-        onFait={(r) => { setMsg({ ok: r.ok, text: r.text }); if (r.crees > 0) rafraichir(); }}
+        professionnels={contexte.professionnels}
+        onFait={(r) => { setMsg({ ok: r.ok, text: r.text, avertissement: r.avertissement }); if (r.crees > 0) rafraichir(); }}
         libelle={tableau ? "Depuis un cahier des charges" : undefined}
       />
     </div>
@@ -406,7 +412,7 @@ export function AdProItemsPanel({
 
   // LE DÉLÉGUÉ SUIT SANS LES DÉTAILS (Direction, 15/11/2026) : les étapes de ses postes, pas leurs montants ni leurs pièces.
   if (contexte.suiviSimple) {
-    const suivi = <SuiviSimple items={items} moiId={contexte.userId} chemin={parentLink} />;
+    const suivi = <SuiviSimple items={items} moiId={contexte.userId} chemin={parentLink} parent={parent} />;
     return enTete ? <div className="space-y-3">{enTete}{suivi}</div> : suivi;
   }
 
@@ -516,7 +522,7 @@ export function AdProItemsPanel({
         </p>
       ) : tableau ? (
         <TableauDesPostes
-          groupes={groupes} droits={droits} deplies={deplies} basculer={basculer} carte={carte}
+          groupes={groupes} droits={droits} deplies={deplies} basculer={basculer} carte={carte} parent={parent}
         />
       ) : (
         <ul className="space-y-3">
@@ -545,6 +551,14 @@ export function AdProItemsPanel({
         <p className={`flex items-start gap-2 rounded-xl px-3 py-2 text-sm ${msg.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
           {msg.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0" />}
           {msg.text}
+        </p>
+      )}
+      {/* UN GESTE ACCEPTÉ QUI A QUELQUE CHOSE À SIGNALER (06/12/2026) — l'ancien dossier détaillé d'une prise en charge vit
+          encore : une billetterie ou une hôtellerie ajoutée ici pourrait réserver deux fois. Dit à part, jamais en vert. */}
+      {msg?.avertissement && (
+        <p role="alert" className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{msg.avertissement}</span>
         </p>
       )}
 

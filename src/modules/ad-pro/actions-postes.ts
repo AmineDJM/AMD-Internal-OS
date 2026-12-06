@@ -10,7 +10,7 @@ import { reporterLesPostesDeclares, signalerPostesALaDeclaration, ouvrirDeclarat
 import { toNumber } from "@/lib/utils";
 import { moneyEntityOf } from "@/lib/company";
 import { notifyUser, notifyRoles, notifyModule } from "@/lib/notify";
-import { canSubmitItem, creationAValider, REFUS_CREATION_NON_VALIDEE, canRequestPurchaseOrder, canRemoveItem, budgetKindLocked, ITEM_KINDS, ITEM_KIND_LABELS, PIECE_SECRETARIAT, NATURES_PIECE_SECRETARIAT, peutDemanderPiece, titrePiece, TITRE_BC_A_ETABLIR, type NaturePieceSecretariat, siegeAuCentreAdPro, REFUS_BC_CENTRE_AD_PRO, lireRepartition, ecrireRepartition, sansBonDeCommande, justificatifDirectMinuscule, VERSEMENT_SANS_BC, nomComplet, porteDesVoyageurs, refusChangementNatureFiches, gesteVisaPoste, memePrestataire, opsFranchiALaSoumission, libelleTemps, attenteDuTemps } from "@/modules/ad-pro/partage";
+import { canSubmitItem, creationAValider, REFUS_CREATION_NON_VALIDEE, canRequestPurchaseOrder, canRemoveItem, budgetKindLocked, ITEM_KINDS, ITEM_KIND_LABELS, PIECE_SECRETARIAT, NATURES_PIECE_SECRETARIAT, peutDemanderPiece, titrePiece, TITRE_BC_A_ETABLIR, type NaturePieceSecretariat, siegeAuCentreAdPro, REFUS_BC_CENTRE_AD_PRO, lireRepartition, ecrireRepartition, sansBonDeCommande, justificatifDirectMinuscule, VERSEMENT_SANS_BC, nomComplet, porteDesVoyageurs, refusChangementNatureFiches, gesteVisaPoste, memePrestataire, opsFranchiALaSoumission, libelleTemps, attenteDuTemps, voieDuNouveauPoste } from "@/modules/ad-pro/partage";
 import { createWithRetry, referenceDeSerie } from "@/lib/refs";
 import { fdStr, fdNum, type ActionResult } from "@/lib/actions/types";
 import { refusPorteDgDuPoste, signalerPorteDgSiBesoin, lireLaMarcheDuBC, notificationDuCentreBC, REFUS_MARCHE_PRISE, assistantesDeDirection, demandesBCDesPostes, creerPosteEtFiches, lireFichesDuFormulaire, bcEtablisDuPoste, refusCategoriePourLaDemande } from "@/modules/ad-pro/api";
@@ -28,8 +28,9 @@ import { apercuSuppression } from "@/lib/admin-delete-registry";
 import { sansBloquer } from "@/lib/journal";
 import { PARENTS, isParent, revalidate, canEditItems, canAllocate, commeSurSaDemande, valideursDuPoste, demandeurDe, peutTrancherSur, prevenirLeTemps, audit, refusSiClos, refusDemandeFermee, refusAvantPrevalidation, refusPostesClos, reprojeterMontantDemande, demandeVisible, loadItem, REFUS_HISTORIQUE, compterFichesPersonnes, priseEnChargeIndirecte, etatBcDe, appliquerGesteVisa, cloreDemandesAuBureau, resumeRepartition, postesRepartis, recordDecision, piecesOuvertes, envoyerDemandeBC, pieceComptee, depassementDuPoste, noterPosteRetenu } from "./infra/postes/commun";
 import { actionReversible } from "@/lib/effets/reversible";
-import { conformiteParDefaut, voieAgencePossible } from "./domaine/parcours-agence";
+import { conformiteParDefaut } from "./domaine/parcours-agence";
 import { lancerLePosteAgence } from "./infra/postes/agence-ajout";
+import { alerteDoubleReservation } from "./infra/postes/natures-pec";
 
 /**
  * POSTES D'UNE DEMANDE AD & PRO — le poste et ses demandes : ajouter, modifier, retirer, rattacher un matériel
@@ -74,9 +75,8 @@ export async function addAdProItem(_prev: ActionResult | undefined, formData: Fo
 
   const kind = (fdStr(formData, "kind") ?? "OTHER") as AdProItemKind;
   if (!(kind in ITEM_KIND_LABELS)) return { ok: false, error: "Nature de poste inconnue." };
-  // COMMENT IL SE PAIE (parcours agence, 15/11/2026) — absent du formulaire : la règle d'avant.
-  const voieSaisie = fdStr(formData, "voie");
-  const voie = voieSaisie === "AGENCE" && voieAgencePossible(kind) ? "AGENCE" as const : voieSaisie === "DIRECT" ? "DIRECT" as const : null;
+  // COMMENT IL SE PAIE (parcours agence, 15/11/2026) — absent du formulaire : celle d'un préréglage de prise en charge (l'inscription au congrès : directe, 06/12/2026), sinon la règle d'avant.
+  const voie = voieDuNouveauPoste({ saisie: fdStr(formData, "voie"), kind, parent: parentRaw, label });
   const conformiteRequise = voie === "AGENCE" && (formData.has("conformiteChoisie") ? fdStr(formData, "conformite") === "oui" : conformiteParDefaut(kind));
 
   const amountEstimated = fdNum(formData, "amountEstimated");
@@ -206,7 +206,7 @@ export async function addAdProItem(_prev: ActionResult | undefined, formData: Fo
     }
     revalidate(parentRaw, parentId);
     const message = suite ?? enAttente ?? (detailFiches ? `Poste ajouté${detailFiches}.` : null);
-    return { ok: true, id: created.id, ...(message ? { message } : {}) };
+    return { ok: true, id: created.id, ...(message ? { message } : {}), ...(await alerteDoubleReservation(parentRaw, parentId, kind)) }; // l'ancien dossier détaillé d'une prise en charge vit encore : dit (06/12/2026)
   } catch (err) {
     console.error("[ad-pro-item] création impossible", err);
     return { ok: false, error: "Le poste n'a pas pu être ajouté. Réessayez dans un instant." };

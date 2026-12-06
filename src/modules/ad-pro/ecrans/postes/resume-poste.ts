@@ -1,5 +1,5 @@
 import type { AdProItemKind } from "@prisma/client";
-import { ITEM_KIND_LABELS } from "../../domaine/postes";
+import { libelleNature, type AdProParent } from "../../domaine/postes";
 import { etapesDuPoste, faitsDuPoste, pasBudget, prochainPas, toutEstFacture, type RegardPoste } from "../../domaine/poste-etapes";
 import { etapeAgence, LIBELLE_ETAPE_AGENCE, pasAgence, type FaitsPosteAgence, type RegardAgence } from "../../domaine/parcours-agence";
 import type { ContexteDesPostes, ItemRow } from "../items-panel";
@@ -46,9 +46,12 @@ export function faitsAgenceDuPoste(item: ItemRow): FaitsPosteAgence | null {
   };
 }
 
-/** Le titre d'un poste, dit UNE fois : la nature seule quand le libellé la redit mot pour mot. */
-export function titreDuPoste(item: Pick<ItemRow, "kind" | "label">): { titre: string; nature: string | null } {
-  const nature = ITEM_KIND_LABELS[item.kind];
+/**
+ * Le titre d'un poste, dit UNE fois : la nature seule quand le libellé la redit mot pour mot. Sur une prise en charge, la
+ * nature se dit comme elle (« Billetterie », « Inscription au congrès » — `libelleNature`, 06/12/2026) ; ailleurs, comme avant.
+ */
+export function titreDuPoste(item: Pick<ItemRow, "kind" | "label">, parent?: AdProParent | null): { titre: string; nature: string | null } {
+  const nature = libelleNature(item.kind, parent, item.label);
   const pareil = item.label.trim().toLocaleLowerCase("fr") === nature.toLocaleLowerCase("fr");
   return pareil ? { titre: nature, nature: null } : { titre: item.label, nature };
 }
