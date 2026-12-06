@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  compteDuFlux, compteParDefaut, disponible, jourAlger, soldesTresorerie,
+  compteDuFlux, compteParDefaut, disponible, jourAlger, soldesTresorerie, sortiesDuJour,
   type CompteTresorerie, type FluxTresorerie,
 } from "./tresorerie";
 
@@ -124,5 +124,36 @@ describe("ce qu'aucun compte ne reçoit est COMPTÉ, et ce qui n'est pas à nous
 describe("disponible — la somme des comptes moins ce qui est déjà autorisé", () => {
   it("2 965 903 en banque, 400 000 autorisés par le centre et pas encore réglés : 2 565 903 disponibles", () => {
     expect(disponible(2_965_903, 400_000)).toBe(2_565_903);
+  });
+});
+
+describe("sortiesDuJour — « Payé aujourd'hui, pas encore au relevé » dit tout ce que le solde retire (recette 06/12/2026, R8)", () => {
+  const sga = compte({ id: "sga", societeId: ADVENTUM, principal: true, ancrage: 5_000_000, jourAncrage: "2026-12-04" });
+  const bdl = compte({ id: "bdl", societeId: PHARMAGENE, principal: true, ancrage: 1_000_000, jourAncrage: "2026-12-04" });
+  const ancre = compte({ id: "ancre", societeId: ADVENTUM, ancrage: 0, jourAncrage: "2026-12-06" });
+
+  it("l'ordre réglé ET la facture marquée « Réglée » du jour comptent ; une entrée, la veille, une écriture en attente, non", () => {
+    const f = [
+      flux({ jour: "2026-12-06", montant: 900_000, compteId: "sga" }), // un ordre payé dans Banque & paiements
+      flux({ jour: "2026-12-06", montant: 1_800_000, compteId: "sga" }), // la facture « Réglée » dans Legal
+      flux({ jour: "2026-12-06", montant: 50_000, compteId: "sga", sens: "IN" }),
+      flux({ jour: "2026-12-05", montant: 300_000, compteId: "sga" }),
+      flux({ jour: "2026-12-06", montant: 999, compteId: "sga", statut: "PENDING" }),
+    ];
+    expect(sortiesDuJour([sga], f, "2026-12-06")).toEqual({ nombre: 2, montant: 2_700_000 });
+    // C'est ce que le solde a retiré ce jour-là — la ligne l'explique au dinar près.
+    const avantLeJour = soldesTresorerie([sga], f.filter((x) => x.jour !== "2026-12-06")).total;
+    expect(avantLeJour - soldesTresorerie([sga], f).total).toBe(2_700_000 - 50_000);
+  });
+
+  it("seulement les comptes retenus (l'entité affichée), et jamais une sortie que le relevé du jour contient déjà", () => {
+    const f = [
+      flux({ jour: "2026-12-06", montant: 100, compteId: "sga" }),
+      flux({ jour: "2026-12-06", montant: 200, compteId: "bdl" }),
+      flux({ jour: "2026-12-06", montant: 400, compteId: "ancre" }), // ancré le 06 : déjà dans le relevé
+      flux({ jour: "2026-12-06", montant: 800, compteId: "inconnu" }), // le compte d'une entité qu'on ne voit pas
+    ];
+    expect(sortiesDuJour([sga, bdl, ancre], f, "2026-12-06")).toEqual({ nombre: 2, montant: 300 });
+    expect(sortiesDuJour([sga, bdl, ancre], f, "2026-12-06", new Set(["sga"]))).toEqual({ nombre: 1, montant: 100 });
   });
 });

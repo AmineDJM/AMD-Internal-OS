@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { companyScopedWhere } from "@/lib/company";
 import { toNumber } from "@/lib/utils";
-import { jourAlger, soldesTresorerie, disponible, type FluxTresorerie, type SoldeCompte } from "../../domaine/tresorerie";
+import { jourAlger, soldesTresorerie, sortiesDuJour, disponible, type FluxTresorerie, type SoldeCompte } from "../../domaine/tresorerie";
 import { lireComptes, versCompte } from "../comptes";
 import { CENTRAL_STATUS_LABEL, canDisburse, type CentralStatus } from "../../domaine/authorization";
 
@@ -36,6 +36,8 @@ export interface TresorerieLue {
   autorises: { nombre: number; montant: number };
   /** Somme des comptes − paiements autorisés. N'est plus AFFICHÉ comme « solde » depuis le 05/10 (le solde bancaire est `total`) ; gardé pour les lecteurs qui comparent. */
   disponible: number;
+  /** Les sorties réglées du jour (Alger) sur les comptes affichés, pas encore au relevé — ce que `total` retire déjà (R8). */
+  payeAujourdhui: { nombre: number; montant: number };
 }
 
 /**
@@ -88,6 +90,7 @@ export async function chargerTresorerie(userId: string, entiteId: string | null 
     };
   });
   const total = lus.reduce((t, c) => t + c.solde, 0);
+  const payeAujourdhui = sortiesDuJour(comptes, fluxTous, jourAlger(new Date()), new Set(lus.map((c) => c.id)));
   const montantAutorise = toNumber(autorises._sum.amount ?? 0);
   return {
     comptes: lus,
@@ -95,6 +98,7 @@ export async function chargerTresorerie(userId: string, entiteId: string | null 
     nonRattaches,
     autorises: { nombre: autorises._count._all, montant: montantAutorise },
     disponible: disponible(total, montantAutorise),
+    payeAujourdhui,
   };
 }
 

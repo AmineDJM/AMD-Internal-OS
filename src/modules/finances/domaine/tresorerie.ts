@@ -173,3 +173,29 @@ export function soldesTresorerie(comptes: readonly CompteTresorerie[], flux: rea
 export function disponible(totalComptes: number, paiementsAutorises: number): number {
   return totalComptes - paiementsAutorises;
 }
+
+/**
+ * CE QUI EST SORTI AUJOURD'HUI, PAS ENCORE AU RELEVÉ (recette du 06/12/2026, R8) — sur les MÊMES écritures et par la MÊME
+ * règle que le solde (`soldesTresorerie`) : les sorties réglées du jour, rattachées à un compte retenu, postérieures à son
+ * ancrage. Un ordre réglé dans « Banque & paiements », une facture marquée « Réglée » dans Legal, une écriture saisie : tout
+ * ce que le solde retire déjà se dit ici. Compter les seuls ordres payés laissait un solde qui ne s'expliquait plus à l'écran
+ * (une facture réglée de 1 800 000 DZD retirée du solde, absente de la ligne).
+ */
+export function sortiesDuJour(
+  comptes: readonly CompteTresorerie[], flux: readonly FluxTresorerie[], jour: string, retenus?: ReadonlySet<string>,
+): { nombre: number; montant: number } {
+  const parId = new Map(comptes.map((c) => [c.id, c]));
+  let nombre = 0;
+  let montant = 0;
+  for (const f of flux) {
+    if (f.statut !== "SETTLED" || f.sens !== "OUT" || f.jour !== jour) continue;
+    if (f.compteId && !parId.has(f.compteId)) continue;
+    const id = compteDuFlux(f, comptes);
+    if (id === null || (retenus && !retenus.has(id))) continue;
+    // Le jour d'ancrage est DANS le relevé : une sortie de ce jour-là y figure déjà.
+    if (f.jour <= parId.get(id)!.jourAncrage) continue;
+    nombre += 1;
+    montant += f.montant;
+  }
+  return { nombre, montant };
+}

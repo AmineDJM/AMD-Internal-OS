@@ -94,6 +94,9 @@ const POINTS: Point[] = [
   ["src/app/(app)/legal/[id]/emettre-avoir.tsx", "Émettre l&apos;avoir", 1],
   ["src/app/(app)/legal/[id]/send-to-settlement.tsx", "au règlement", 1],
   ["src/app/(app)/finances/paiements-a-faire/payer.tsx", "Marquer payé", 1],
+  // Legal, ligne d'une facture : « Réglée » / « À régler » écrivent au livre (recette du 06/12/2026, R8).
+  ["src/app/(app)/legal/legal-table.tsx", "Réglée", 1],
+  ["src/app/(app)/legal/legal-table.tsx", "À régler", 1],
   // Informations de la société › Locaux & charges fixes (24/11/2026) : demander le paiement d'une échéance, retirer une
   // charge, libérer la réserve pour imprévus.
   ["src/modules/finances/ecrans/charges-fixes/section.tsx", "envoyer()", 1],

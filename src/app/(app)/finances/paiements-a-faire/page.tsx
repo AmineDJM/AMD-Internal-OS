@@ -189,10 +189,10 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
   const demandeLe = demandeOuverte?.createdAt.toLocaleDateString("fr-FR", { timeZone: "Africa/Algiers" }) ?? null;
   // CE QUI RESTE APRÈS LES PAIEMENTS À FAIRE (maquette validée) : les lignes « À payer » — un reporté n'est pas pour
   // maintenant. Le solde, lui, compte déjà ce qui a été payé depuis le relevé (§118.176) : on dit ce qui est parti
-  // aujourd'hui (pas encore sur le relevé), sans le retirer une seconde fois.
+  // aujourd'hui (pas encore sur le relevé), sans le retirer une seconde fois — lu sur les écritures que le solde retire,
+  // pas sur les seuls ordres payés : une facture réglée dans Legal y figure aussi (recette du 06/12/2026, R8).
   const sommeAPayer = aPayer.reduce((t, o) => t + toNumber(o.amount), 0);
-  const aujourdhui = jourAlger(now);
-  const payeAujourdhui = payes.filter((o) => o.status === "PAID" && o.paidDate && jourAlger(o.paidDate) === aujourdhui).reduce((t, o) => t + toNumber(o.amount), 0);
+  const payeAujourdhui = tresorerie.payeAujourdhui.montant;
   const pied = vue === "a-payer"
     ? `Total à payer : ${formatCurrency(sommeAPayer)} · ${aPayer.length} ordre(s) autorisé(s) par le centre de paiement`
     : vue === "reportes" ? "Un paiement reporté revient dans « À payer » quand on lève le report, ou seul à sa date."

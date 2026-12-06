@@ -9,6 +9,7 @@ import { FilterX, Loader2, RefreshCw, Ban, Paperclip, ExternalLink, Lock, Folder
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BoutonDecisif } from "@/components/ui/bouton-decisif";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { LEGAL_DOC_KIND, LEGAL_DOC_STATUS, LEGAL_EXPIRY_LEVEL, natureLegale } from "@/lib/labels";
 import { renewLegalDocument, cancelLegalDocument, restoreLegalDocument } from "@/lib/actions/legal-actions";
@@ -366,17 +367,19 @@ export function LegalTable({
                             qui faisait tenir les règlements dans un tableur à côté. Une facture
                             partie au circuit n'a pas ce bouton : son paiement la soldera, et le
                             serveur le refuse de toute façon. */}
+                        {/* Les deux ÉCRIVENT AU LIVRE (une sortie de banque, ou son retrait) : un second clic les confirme,
+                            comme « Marquer payé » dans Banque & paiements (recette du 06/12/2026, R8). */}
                         {dateLeReglement && etatReglement === "UNPAID" && (
-                          <Button size="sm" variant="outline" disabled={busy === `p:${r.id}`}
+                          <BoutonDecisif type="button" size="sm" variant="outline" disabled={busy === `p:${r.id}`} confirmation="Marquer la facture réglée"
                             onClick={() => void run(`p:${r.id}`, () => setInvoicePaid({ id: r.id, paidDate: new Date().toISOString() }))}>
                             {busy === `p:${r.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Réglée
-                          </Button>
+                          </BoutonDecisif>
                         )}
                         {dateLeReglement && etatReglement === "PAID" && (
-                          <Button size="sm" variant="ghost" disabled={busy === `p:${r.id}`}
+                          <BoutonDecisif type="button" size="sm" variant="ghost" disabled={busy === `p:${r.id}`} confirmation="Remettre la facture à régler"
                             onClick={() => void run(`p:${r.id}`, () => setInvoicePaid({ id: r.id, paidDate: null }))}>
                             {busy === `p:${r.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5" />} À régler
-                          </Button>
+                          </BoutonDecisif>
                         )}
                         {(r.status === "ACTIVE" || r.status === "EXPIRED" || r.status === "TERMINE") && (
                           <>
