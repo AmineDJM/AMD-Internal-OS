@@ -14,9 +14,16 @@
  * une personne (une demande qui nomme plusieurs professionnels sans dire la part de chacun) compte dans le nombre, pas
  * dans les sommes.
  *
+ * Les POSTES d'une prise en charge (Direction, 06/12/2026 — billetterie, hôtellerie, dîner… un poste par nature, comme le
+ * sponsoring) se répartissent entre les personnes par `attribuerPostePec` : fiches nominatives, sinon liste acceptée, sinon
+ * non-rattachés sur la demande.
+ *
  * Module PUR (aucune base, aucun Node) : lu par la requête serveur comme par le tableau du navigateur.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
+
+import type { AdProItemKind } from "@prisma/client";
+import { nomComplet } from "./voyageurs";
 
 export const NATURES_AVANTAGE = [
   "PEC_BILLET", "PEC_HOTEL", "PEC_INSCRIPTION", "PEC_AUTRE", "SPONSORING", "EVENEMENT", "MATERIEL_PROMO", "AUTRE_AD_PRO",
@@ -40,7 +47,7 @@ export function estNatureAvantage(v: unknown): v is NatureAvantage {
 
 /** Un avantage accordé — une ligne de la chronologie d'un professionnel. Les dates sont en ISO (sérialisables). */
 export interface Avantage {
-  /** Unique et stable : `pec:<case>`, `lien:<lien>`, `spo:<demande>`, `promo:<mouvement>`. */
+  /** Unique et stable : `pec:<case>`, `poste:<poste>:<part>`, `lien:<lien>`, `spo:<demande>`, `promo:<mouvement>`. */
   id: string;
   /** La fiche d'annuaire (après fusion) ; `null` = un nom libre seulement. */
   doctorId: string | null;
@@ -271,6 +278,194 @@ export function resoudreFusions(fusions: readonly { absorbeeId: string; gardeId:
 export function partPayee(attribue: number, accorde: number, paye: number): number {
   if (accorde <= 0 || paye <= 0 || attribue <= 0) return 0;
   return dzd(Math.min(centimes(attribue), Math.round(centimes(attribue) * Math.min(1, paye / accorde))));
+}
+
+// ───────────────────── LES POSTES D'UNE PRISE EN CHARGE (Direction, 06/12/2026) ─────────────────────
+
+/**
+ * LES POSTES QUI NE SONT PAS UN AVANTAGE À UNE PERSONNE : la présence de la société au congrès — stand, symposium, salle,
+ * traiteur (« un traiteur est un fournisseur de l'événement, un dîner est une prise en charge »), imprimerie, matériel
+ * promotionnel ou du stock — et l'appui versé à l'association organisatrice. Tout autre poste d'une prise en charge
+ * (billetterie, hôtellerie, déplacement, dîner, inscription, frais de visa, per diem — saisis « Prestation » ou « Autre » —,
+ * consulting…) est un avantage aux professionnels. Une liste d'EXCLUSIONS : une nature nouvelle compte d'office — un avantage
+ * à requalifier vaut mieux qu'un avantage absent d'un registre réglementaire.
+ */
+export const NATURES_POSTE_HORS_AVANTAGE = [
+  "STAND", "SYMPOSIUM", "VENUE", "CATERING", "PRINTING", "PROMO_MATERIAL", "STOCK_MATERIAL", "ASSOCIATION_SUPPORT",
+] as const satisfies readonly AdProItemKind[];
+
+export function posteEstUnAvantage(kind: string): boolean {
+  return !(NATURES_POSTE_HORS_AVANTAGE as readonly string[]).includes(kind);
+}
+
+/** La nature d'un poste de prise en charge au registre — lue de sa nature de poste, jamais devinée de son libellé. */
+export function natureDuPostePec(kind: string): NatureAvantage {
+  return kind === "TICKETING" ? "PEC_BILLET" : kind === "ACCOMMODATION" ? "PEC_HOTEL" : "PEC_AUTRE";
+}
+
+/** Le nom d'une part qu'aucune personne ne porte : elle va aux « non rattachés », sur sa demande. */
+export const NOM_NON_DESIGNE = "Personne non désignée";
+
+/** Une personne de la LISTE d'une prise en charge (`CareBeneficiary`), telle que le registre la reconnaît. */
+export interface PersonneDeLaListe {
+  /** Le bénéficiaire. */
+  id: string;
+  /** Sa fiche d'annuaire ; `null` = un profil libre. */
+  doctorId: string | null;
+  /** Le nom d'un profil libre, tel qu'il ira aux « non rattachés ». */
+  nom: string;
+  /** Les noms sous lesquels une fiche la désigne : celui saisi sur la liste, ceux de sa fiche d'annuaire. */
+  noms: readonly string[];
+  /** Ses Personnes du référentiel : la sienne, celle de son praticien. */
+  personneIds: readonly string[];
+  /** La décision de la Direction Marketing, personne par personne (`CareBeneficiary.status`). */
+  statut: string;
+}
+
+/** Une fiche NOMINATIVE d'un poste : un voyageur (billetterie) ou une fiche hôtellerie. */
+export interface FicheNominative { id: string; nom: string; prenom: string | null; personneId: string | null }
+
+/** La part d'un poste qui revient à une personne (ou aux non-rattachés). */
+export interface PartDePoste {
+  /** Unique dans le poste : la fiche d'annuaire, `liste:<bénéficiaire>` (profil libre), `fiche:<clé du nom>`, ou `demande`. */
+  cle: string;
+  doctorId: string | null;
+  nomLibre: string | null;
+  engageDzd: number;
+  payeDzd: number;
+  /** FICHE : une fiche nominative la désigne ; LISTE : part égale des acceptés ; DEMANDE : personne n'est désigné. */
+  mode: "FICHE" | "LISTE" | "DEMANDE";
+  note: string | null;
+}
+
+/** `n` parts égales d'un montant EN CENTIMES ; le reste va à la première : leur somme est le montant, au centime. */
+function partsEgalesCentimes(total: number, n: number): number[] {
+  if (n <= 0) return [];
+  const base = Math.floor(total / n);
+  return Array.from({ length: n }, (_, i) => (i === 0 ? total - base * (n - 1) : base));
+}
+
+/** Un montant (DZD) en `n` parts égales au centime, le reste à la première : la somme des parts est le montant exact. */
+export function partsEgales(montantDzd: number, n: number): number[] {
+  return partsEgalesCentimes(Math.max(0, centimes(montantDzd)), n).map(dzd);
+}
+
+/**
+ * Le PAYÉ réparti comme l'engagé (centimes) : parts égales, le reste à la première, jamais au-delà de la part engagée de
+ * chacun — ce qui déborde passe à la suivante. Le payé ne dépassant pas l'engagé, la somme des parts est le payé exact.
+ */
+function repartirLePaye(paye: number, plafonds: readonly number[]): number[] {
+  const out: number[] = [];
+  let report = 0;
+  partsEgalesCentimes(paye, plafonds.length).forEach((v, i) => {
+    const voulu = v + report;
+    const pris = Math.min(voulu, plafonds[i]!);
+    out.push(pris);
+    report = voulu - pris;
+  });
+  for (let i = 0; report > 0 && i < out.length; i++) {
+    const place = Math.min(report, plafonds[i]! - out[i]!);
+    out[i] = out[i]! + place;
+    report -= place;
+  }
+  return out;
+}
+
+const acceptee = (b: PersonneDeLaListe) => b.statut === "APPROVED";
+const ecartee = (b: PersonneDeLaListe) => b.statut === "REJECTED" || b.statut === "WITHDRAWN";
+/** Une personne réelle : sa fiche d'annuaire (deux lignes d'un même praticien n'en font qu'une), sinon sa ligne. */
+const identite = (b: PersonneDeLaListe) => b.doctorId ?? `liste:${b.id}`;
+
+/**
+ * À QUI REVIENT UN POSTE DE PRISE EN CHARGE (Direction, 06/12/2026 — les prises en charge passent aux postes du sponsoring).
+ * Son montant — l'accordé, payé compris, au moins ce qui est réglé ; le payé dans la même proportion — va :
+ *   1. aux personnes que ses FICHES NOMINATIVES désignent (voyageurs, fiches hôtellerie), une part égale par fiche. Une fiche
+ *      désigne une personne de la LISTE de la demande par sa Personne du référentiel (la sienne ou celle de son praticien),
+ *      sinon par son nom — comparé aux seuls noms de la liste, jamais à l'annuaire (deux « Dr Benali » y existent, §118.85) ;
+ *      deux personnes de la liste sous ce nom : aucune des deux. Une personne écartée que la fiche nomme reçoit sa part (la
+ *      fiche le dit, la note aussi) ; une fiche que personne ne porte garde son nom, aux « non rattachés » ;
+ *   2. sinon, à parts égales, aux professionnels de la liste que la Direction Marketing a ACCEPTÉS ;
+ *   3. sinon, aux « non rattachés », sur la demande (`NOM_NON_DESIGNE`) — jamais perdu.
+ * Les parts égales tombent au centime : le reste va à la première (fiche ou personne, dans l'ordre de la demande).
+ * `cleDuNom` : la clé orthographique d'un nom de personne, celle du référentiel — fournie par l'appelant (ce module n'importe
+ * aucun autre module : le navigateur le lit).
+ */
+export function attribuerPostePec(
+  poste: { accordeDzd: number; payeDzd: number; fiches: readonly FicheNominative[] },
+  liste: readonly PersonneDeLaListe[],
+  cleDuNom: (nom: string) => string,
+): PartDePoste[] {
+  const paye = Math.max(0, centimes(poste.payeDzd));
+  const engage = Math.max(paye, centimes(poste.accordeDzd));
+  if (engage <= 0) return [];
+
+  // ── 1. LES FICHES NOMINATIVES ──
+  const n = poste.fiches.length;
+  if (n > 0) {
+    const parPersonne = new Map<string, PersonneDeLaListe[]>();
+    const parNom = new Map<string, PersonneDeLaListe[]>();
+    const ajouter = (m: Map<string, PersonneDeLaListe[]>, k: string, b: PersonneDeLaListe) => { if (k) m.set(k, [...(m.get(k) ?? []), b]); };
+    for (const b of liste) {
+      for (const id of new Set(b.personneIds)) ajouter(parPersonne, id, b);
+      for (const k of new Set(b.noms.map(cleDuNom))) ajouter(parNom, k, b);
+    }
+    /** La personne désignée si elle est UNE ; l'acceptée d'abord quand un même praticien figure deux fois. */
+    const designee = (xs: PersonneDeLaListe[] | undefined): PersonneDeLaListe | "homonymes" | null => {
+      if (!xs?.length) return null;
+      if (new Set(xs.map(identite)).size > 1) return "homonymes";
+      return xs.find(acceptee) ?? xs[0]!;
+    };
+    const e = partsEgalesCentimes(engage, n);
+    const p = repartirLePaye(paye, e);
+    const groupes = new Map<string, { part: Pick<PartDePoste, "cle" | "doctorId" | "nomLibre">; e: number; p: number; fiches: number; notes: string[] }>();
+    poste.fiches.forEach((f, i) => {
+      const nom = nomComplet({ prenom: f.prenom, nom: f.nom.trim() }).trim();
+      const cle = cleDuNom(nom);
+      const parId = f.personneId ? designee(parPersonne.get(f.personneId)) : null;
+      const trouvee = parId && parId !== "homonymes" ? parId : designee(cle ? parNom.get(cle) : undefined);
+      let part: Pick<PartDePoste, "cle" | "doctorId" | "nomLibre">;
+      let note: string | null = null;
+      if (trouvee && trouvee !== "homonymes") {
+        part = { cle: identite(trouvee), doctorId: trouvee.doctorId, nomLibre: trouvee.doctorId ? null : trouvee.nom };
+        if (ecartee(trouvee)) note = "Personne écartée de la liste par la Direction Marketing — la fiche du poste la nomme";
+      } else {
+        part = { cle: `fiche:${cle || f.id}`, doctorId: null, nomLibre: nom || NOM_NON_DESIGNE };
+        note = trouvee === "homonymes" ? "Plusieurs personnes de la liste portent ce nom : la part reste au nom de la fiche"
+          : "Aucune personne de la liste de la demande ne porte ce nom";
+      }
+      const g = groupes.get(part.cle) ?? groupes.set(part.cle, { part, e: 0, p: 0, fiches: 0, notes: [] }).get(part.cle)!;
+      g.e += e[i]!;
+      g.p += p[i]!;
+      g.fiches += 1;
+      if (note && !g.notes.includes(note)) g.notes.push(note);
+    });
+    // Une part nulle (un poste de quelques centimes entre plus de personnes) n'est l'avantage de personne.
+    return [...groupes.values()].filter((g) => g.e > 0).map((g) => {
+      const s = g.fiches > 1 ? "s" : "";
+      const notes = [...(n > 1 ? [`Part égale : ${g.fiches} fiche${s} nominative${s} sur ${n}`] : []), ...g.notes];
+      return { ...g.part, engageDzd: dzd(g.e), payeDzd: dzd(g.p), mode: "FICHE" as const, note: notes.length ? notes.join(" · ") : null };
+    });
+  }
+
+  // ── 2. LA LISTE ACCEPTÉE (un praticien inscrit deux fois n'a qu'une part) ──
+  const acceptes: PersonneDeLaListe[] = [];
+  for (const b of liste) if (acceptee(b) && !acceptes.some((a) => identite(a) === identite(b))) acceptes.push(b);
+  if (acceptes.length > 0) {
+    const e = partsEgalesCentimes(engage, acceptes.length);
+    const p = repartirLePaye(paye, e);
+    const note = acceptes.length > 1
+      ? `Part égale : poste sans fiche nominative, réparti entre les ${acceptes.length} professionnels acceptés`
+      : "Poste sans fiche nominative : au seul professionnel accepté";
+    return acceptes.flatMap((b, i) => (e[i]! > 0 ? [{
+      cle: identite(b), doctorId: b.doctorId, nomLibre: b.doctorId ? null : b.nom, engageDzd: dzd(e[i]!), payeDzd: dzd(p[i]!), mode: "LISTE" as const, note,
+    }] : []));
+  }
+
+  // ── 3. PERSONNE N'EST DÉSIGNÉ : les non-rattachés, sur la demande ──
+  return [{
+    cle: "demande", doctorId: null, nomLibre: NOM_NON_DESIGNE, engageDzd: dzd(engage), payeDzd: dzd(paye), mode: "DEMANDE",
+    note: "Ni fiche nominative ni professionnel accepté sur la liste : à rattacher sur la demande",
+  }];
 }
 
 /** La valeur d'un filtre « toutes les années ». */

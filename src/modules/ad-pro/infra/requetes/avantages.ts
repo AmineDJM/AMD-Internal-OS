@@ -1,6 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { partPayee, type Avantage, type NatureAvantage } from "../../domaine/avantages";
+import { lienPosteAdPro } from "@/lib/chemins/ad-pro";
+import { motsDuNom } from "@/modules/referentiels/partage";
+import {
+  attribuerPostePec, natureDuPostePec, NATURES_POSTE_HORS_AVANTAGE, partPayee, type Avantage, type NatureAvantage, type PersonneDeLaListe,
+} from "../../domaine/avantages";
 import { CHEMIN_DEMANDE, demandeAbandonnee, estRoleMedecin, montantAttribuable, type TypeMedecinsConcernes } from "../../domaine/medecins-concernes";
 import { effectifDeLaLigne, resteAMettreEnBc, type LigneAchat } from "../../domaine/prise-en-charge/achats";
 
@@ -14,6 +18,10 @@ import { effectifDeLaLigne, resteAMettreEnBc, type LigneAchat } from "../../doma
  *        achetées + validé par la Direction Marketing pas encore mis en BC. Une ligne barrée ou retirée n'est pas un avantage ;
  *      – circuit d'avant : la case couverte par un devis accepté (son ordre de dépense) — PAYÉ quand l'ordre est réglé.
  *    Une personne écartée ou retirée n'a rien reçu ; un chiffrage seul n'est pas un avantage.
+ *  • LES POSTES D'UNE PRISE EN CHARGE (Direction, 06/12/2026 — un poste par nature, validé par la Direction Marketing, comme
+ *    le sponsoring) : l'argent d'un poste à la règle des postes du sponsoring (`argentDuPoste`), réparti entre les personnes
+ *    par `attribuerPostePec` — ses fiches nominatives, sinon la liste acceptée à parts égales, sinon les non-rattachés sur la
+ *    demande. Le stand, le symposium, la salle, le traiteur… ne sont l'avantage de personne (`NATURES_POSTE_HORS_AVANTAGE`).
  *  • SPONSORING, ÉVÉNEMENTS, AUTRES DEMANDES, DOSSIERS DE MATÉRIEL : par les médecins concernés (`AdProMedecin`), au montant
  *    attribuable (`montantAttribuable`, la règle de la fiche du praticien) ; payé au prorata de ce que la demande a réglé
  *    (ordres des postes payés, dépenses historiques). Un sponsoring qui ne nomme son médecin qu'en texte libre tombe dans les
@@ -26,13 +34,43 @@ const NATURE_DU_SERVICE: Record<string, NatureAvantage> = { TICKET: "PEC_BILLET"
 const NATURE_DU_LIEN: Partial<Record<TypeMedecinsConcernes, NatureAvantage>> = {
   SPONSORING: "SPONSORING", EVENT: "EVENEMENT", AD_PRO_OTHER: "AUTRE_AD_PRO", PROMO_MATERIAL: "MATERIEL_PROMO",
 };
-/** Le parent d'un poste, par nature de demande. Les congrès passent par leurs prises en charge. */
+/** Le parent d'un poste, par nature de demande. Les postes des congrès ont leur propre lecture (`avantagesPostesPriseEnCharge`). */
 const PARENT_DU_POSTE = { SPONSORING: "sponsoringId", EVENT: "eventId", AD_PRO_OTHER: "otherRequestId", PROMO_MATERIAL: "promoMaterialParentId" } as const;
 type NatureLien = keyof typeof PARENT_DU_POSTE;
 
 const n = (d: Prisma.Decimal | number | null | undefined): number => (d == null ? 0 : Number(d));
 const arrondi = (x: number) => Math.round(x * 100) / 100;
 const iso = (d: Date) => d.toISOString();
+const uniques = (xs: readonly (string | null | undefined)[]): string[] => [...new Set(xs.filter((x): x is string => Boolean(x)))];
+
+/** Les postes qui comptent : accordés par la Direction, ou dépenses historiques (déjà payées, hors de tout circuit). */
+const POSTE_COMPTE: Prisma.AdProItemWhereInput = { OR: [{ status: "APPROVED" }, { historiqueLotId: { not: null } }] };
+
+interface ArgentLu {
+  amountGranted: Prisma.Decimal | null;
+  amountEstimated: Prisma.Decimal | null;
+  expenseOrderId: string | null;
+  historiqueLotId: string | null;
+  montantPayeHistorique: Prisma.Decimal | null;
+}
+
+/**
+ * L'ARGENT D'UN POSTE — la même règle pour le sponsoring et la prise en charge : une dépense historique est réalisée et
+ * payée (son montant payé, des deux côtés) ; sinon l'accordé (à défaut l'estimé) et ce que son ordre de dépense a réglé.
+ */
+function argentDuPoste(p: ArgentLu, regle: ReadonlyMap<string, number>): { accorde: number; paye: number } {
+  if (p.historiqueLotId) return { accorde: n(p.montantPayeHistorique), paye: n(p.montantPayeHistorique) };
+  return { accorde: n(p.amountGranted ?? p.amountEstimated), paye: p.expenseOrderId ? regle.get(p.expenseOrderId) ?? 0 : 0 };
+}
+
+/** Ce que les ordres de dépense RÉGLÉS ont payé, par ordre. */
+async function ordresRegles(ids: readonly string[]): Promise<Map<string, number>> {
+  const ordres = ids.length ? await prisma.expenseOrder.findMany({ where: { id: { in: [...ids] }, status: "PAID" }, select: { id: true, amount: true } }) : [];
+  return new Map(ordres.map((o) => [o.id, n(o.amount)]));
+}
+
+/** La clé orthographique d'un nom de personne — celle du référentiel (`cleNomPersonne`) : mots pliés, sans titres, triés. */
+const cleDuNom = (nom: string): string => [...motsDuNom(nom)].sort().join(" ");
 
 const CONGRES = { id: true, name: true, companyId: true, requesterId: true, circuitAchatAt: true, requestStatus: true, createdAt: true } as const;
 
@@ -112,6 +150,82 @@ async function avantagesPriseEnCharge(): Promise<(Avantage & { demandeurId: stri
   return out;
 }
 
+/**
+ * LES POSTES DES PRISES EN CHARGE — une ligne par personne et par poste (`attribuerPostePec`). Cinq lectures en tout, quel
+ * que soit le nombre de demandes : les postes et leurs fiches, les demandes et leurs listes, les ordres réglés, les praticiens.
+ *
+ * JAMAIS DEUX FOIS LA MÊME DÉPENSE : une prise en charge d'avant garde ses cases (`avantagesPriseEnCharge`), une prise en
+ * charge en postes n'en a pas. Une demande qui porte les deux compte les deux — une case et un poste sont deux dépenses
+ * distinctes (aucun geste ne crée l'un à partir de l'autre, chacun a son propre achat ou son propre ordre).
+ */
+async function avantagesPostesPriseEnCharge(): Promise<(Avantage & { demandeurId: string | null })[]> {
+  const postes = await prisma.adProItem.findMany({
+    where: {
+      AND: [{ OR: [{ congressNationalId: { not: null } }, { congressInternationalId: { not: null } }] }, POSTE_COMPTE],
+      kind: { notIn: [...NATURES_POSTE_HORS_AVANTAGE] },
+    },
+    select: {
+      id: true, kind: true, label: true, congressNationalId: true, congressInternationalId: true, decidedAt: true, createdAt: true,
+      amountGranted: true, amountEstimated: true, expenseOrderId: true, historiqueLotId: true, montantPayeHistorique: true,
+      voyageurs: { select: { id: true, nom: true, prenom: true, personneId: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }] },
+      hebergements: { select: { id: true, nom: true, prenom: true, personneId: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }] },
+    },
+  });
+  if (postes.length === 0) return [];
+
+  // La LISTE de chaque demande, dans son ordre (le reste d'une part égale va à la première personne).
+  const LISTE = { id: true, status: true, doctorId: true, firstName: true, lastName: true, personneId: true } as const;
+  const natIds = uniques(postes.map((p) => p.congressNationalId));
+  const intlIds = uniques(postes.map((p) => p.congressInternationalId));
+  const [nationaux, internationaux, regle] = await Promise.all([
+    natIds.length ? prisma.congressNational.findMany({
+      where: { id: { in: natIds } },
+      select: { ...CONGRES, date: true, careBeneficiaries: { select: LISTE, orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }] } },
+    }) : [],
+    intlIds.length ? prisma.congressInternational.findMany({
+      where: { id: { in: intlIds } },
+      select: { ...CONGRES, startDate: true, careBeneficiaries: { select: LISTE, orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }] } },
+    }) : [],
+    ordresRegles(uniques(postes.map((p) => p.expenseOrderId))),
+  ]);
+  const doctorIds = uniques([...nationaux, ...internationaux].flatMap((c) => c.careBeneficiaries.map((b) => b.doctorId)));
+  const praticiens = doctorIds.length
+    ? await prisma.medicalDoctor.findMany({ where: { id: { in: doctorIds } }, select: { id: true, name: true, firstName: true, lastName: true, personneId: true } })
+    : [];
+  const praticien = new Map(praticiens.map((d) => [d.id, d]));
+
+  type Liste = (typeof nationaux)[number]["careBeneficiaries"];
+  const lireListe = (benefs: Liste): PersonneDeLaListe[] => benefs.map((b) => {
+    const d = b.doctorId ? praticien.get(b.doctorId) : undefined;
+    const saisi = [b.firstName, b.lastName].map((x) => x?.trim()).filter(Boolean).join(" ");
+    const annuaire = [d?.firstName, d?.lastName].map((x) => x?.trim()).filter(Boolean).join(" ");
+    return {
+      id: b.id, doctorId: b.doctorId, statut: b.status, nom: saisi || d?.name || "Sans nom",
+      noms: uniques([saisi, d?.name, annuaire]), personneIds: uniques([b.personneId, d?.personneId]),
+    };
+  });
+  const demandes = new Map<string, { c: (typeof nationaux)[number] | (typeof internationaux)[number]; national: boolean; date: Date | null; liste: PersonneDeLaListe[] }>();
+  for (const c of nationaux) demandes.set(`N:${c.id}`, { c, national: true, date: c.date, liste: lireListe(c.careBeneficiaries) });
+  for (const c of internationaux) demandes.set(`I:${c.id}`, { c, national: false, date: c.startDate, liste: lireListe(c.careBeneficiaries) });
+
+  const out: (Avantage & { demandeurId: string | null })[] = [];
+  for (const p of postes) {
+    const d = demandes.get(p.congressNationalId ? `N:${p.congressNationalId}` : `I:${p.congressInternationalId}`);
+    if (!d || d.c.requestStatus === "REJECTED" || d.c.requestStatus === "CANCELLED") continue;
+    const { accorde, paye } = argentDuPoste(p, regle);
+    const parts = attribuerPostePec({ accordeDzd: accorde, payeDzd: paye, fiches: [...p.voyageurs, ...p.hebergements] }, d.liste, cleDuNom);
+    for (const part of parts) {
+      out.push({
+        id: `poste:${p.id}:${part.cle}`, doctorId: part.doctorId, nomLibre: part.nomLibre, date: iso(d.date ?? p.decidedAt ?? p.createdAt),
+        nature: natureDuPostePec(p.kind), objet: `Congrès ${d.c.name} — ${p.label}`, engageDzd: part.engageDzd, payeDzd: part.payeDzd,
+        societeId: d.c.companyId, demandeur: null, demandeurId: d.c.requesterId, reference: null,
+        href: lienPosteAdPro(d.national ? "CONGRESS_NATIONAL" : "CONGRESS_INTERNATIONAL", d.c.id, p.id), note: part.note,
+      });
+    }
+  }
+  return out;
+}
+
 interface DemandeLue { id: string; objet: string; date: Date; statut: string; societeId: string | null; demandeurId: string | null; reference: string | null; accordeDemande: number | null; medecinLibre: string | null }
 
 /** Les demandes désignées (ou sponsorings à médecin en texte libre), par nature. */
@@ -142,26 +256,19 @@ async function argentDesDemandes(ids: Record<NatureLien, string[]>): Promise<Map
   const out = new Map<string, { accorde: number; paye: number }>();
   if (ou.length === 0) return out;
   const postes = await prisma.adProItem.findMany({
-    where: { AND: [{ OR: ou }, { OR: [{ status: "APPROVED" }, { historiqueLotId: { not: null } }] }] },
+    where: { AND: [{ OR: ou }, POSTE_COMPTE] },
     select: {
       sponsoringId: true, eventId: true, otherRequestId: true, promoMaterialParentId: true,
       amountGranted: true, amountEstimated: true, expenseOrderId: true, historiqueLotId: true, montantPayeHistorique: true,
     },
   });
-  const ordreIds = [...new Set(postes.map((p) => p.expenseOrderId).filter((x): x is string => Boolean(x)))];
-  const ordres = ordreIds.length ? await prisma.expenseOrder.findMany({ where: { id: { in: ordreIds }, status: "PAID" }, select: { id: true, amount: true } }) : [];
-  const regle = new Map(ordres.map((o) => [o.id, n(o.amount)]));
+  const regle = await ordresRegles(uniques(postes.map((p) => p.expenseOrderId)));
   for (const p of postes) {
     const k = p.sponsoringId ? `SPONSORING:${p.sponsoringId}` : p.eventId ? `EVENT:${p.eventId}` : p.otherRequestId ? `AD_PRO_OTHER:${p.otherRequestId}` : `PROMO_MATERIAL:${p.promoMaterialParentId}`;
     const a = out.get(k) ?? out.set(k, { accorde: 0, paye: 0 }).get(k)!;
-    if (p.historiqueLotId) {
-      // Une dépense historique est déjà réalisée et payée, hors de tout circuit.
-      a.accorde += n(p.montantPayeHistorique);
-      a.paye += n(p.montantPayeHistorique);
-    } else {
-      a.accorde += n(p.amountGranted ?? p.amountEstimated);
-      a.paye += p.expenseOrderId ? regle.get(p.expenseOrderId) ?? 0 : 0;
-    }
+    const { accorde, paye } = argentDuPoste(p, regle);
+    a.accorde += accorde;
+    a.paye += paye;
   }
   return out;
 }
@@ -224,12 +331,12 @@ async function avantagesDesDemandes(): Promise<(Avantage & { demandeurId: string
 }
 
 /**
- * TOUS LES AVANTAGES AD & PRO ACCORDÉS — prises en charge et demandes qui désignent des praticiens. Le nom du demandeur est
- * résolu ici ; la fusion des fiches, la société et le rôle du lecteur se traitent chez l'appelant.
+ * TOUS LES AVANTAGES AD & PRO ACCORDÉS — prises en charge (cases et postes) et demandes qui désignent des praticiens. Le nom
+ * du demandeur est résolu ici ; la fusion des fiches, la société et le rôle du lecteur se traitent chez l'appelant.
  */
 export async function avantagesAdPro(): Promise<Avantage[]> {
-  const [pec, demandes] = await Promise.all([avantagesPriseEnCharge(), avantagesDesDemandes()]);
-  const tous = [...pec, ...demandes];
+  const [pec, postesPec, demandes] = await Promise.all([avantagesPriseEnCharge(), avantagesPostesPriseEnCharge(), avantagesDesDemandes()]);
+  const tous = [...pec, ...postesPec, ...demandes];
   const userIds = [...new Set(tous.map((a) => a.demandeurId).filter((x): x is string => Boolean(x)))];
   const users = userIds.length ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } }) : [];
   const nomDe = new Map(users.map((u) => [u.id, u.name]));

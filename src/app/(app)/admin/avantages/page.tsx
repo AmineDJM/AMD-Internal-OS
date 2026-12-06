@@ -64,7 +64,9 @@ export default async function AvantagesPage(props: { searchParams?: Promise<Para
               coût de son lot. <strong>Engagé non payé</strong> : accordé (validé, dans un BC, devis accepté) sans être encore acheté
               ni réglé. Les parts et la concentration se lisent sur le payé. Un professionnel est compté par sa fiche d&apos;annuaire ;
               un nom saisi sans fiche va aux « non rattachés ». Un montant partagé sans part nommée compte dans le nombre, pas dans
-              les sommes.
+              les sommes. Un poste de prise en charge va aux personnes que ses fiches nominatives désignent, sinon à parts égales
+              aux professionnels acceptés de la liste, sinon aux « non rattachés » de sa demande ; un stand, une salle ou un
+              traiteur n&apos;est l&apos;avantage de personne.
             </InfoBulle>
           </h1>
         </div>
