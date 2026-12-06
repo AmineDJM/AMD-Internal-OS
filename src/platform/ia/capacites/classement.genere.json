@@ -2636,26 +2636,6 @@
   "annulation": "compensation",
   "appelable": false
  },
- "bc-signature-actions:commencerMonCode": {
-  "risque": "R1",
-  "familles": [
-   "AD_PRO",
-   "ECRITURES"
-  ],
-  "simulable": "oui",
-  "annulation": "retour",
-  "appelable": false
- },
- "bc-signature-actions:confirmerMonCode": {
-  "risque": "R1",
-  "familles": [
-   "AD_PRO",
-   "ECRITURES"
-  ],
-  "simulable": "oui",
-  "annulation": "retour",
-  "appelable": false
- },
  "bc-signature-actions:deposerMonVisuel": {
   "risque": "R1",
   "familles": [
@@ -6303,7 +6283,7 @@
   "familles": [
    "ECRITURES"
   ],
-  "simulable": "inconnu",
+  "simulable": "oui",
   "annulation": "retour",
   "appelable": false
  },
