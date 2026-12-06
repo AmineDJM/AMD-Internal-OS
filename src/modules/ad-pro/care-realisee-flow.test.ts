@@ -12,14 +12,19 @@ import { getAccess } from "@/lib/rbac";
 import { createCongressRequest } from "./actions-congres";
 import { addCareBeneficiary, decideCareBeneficiary, marquerPriseEnChargeRealisee, sendCareToFinance } from "./actions-prise-en-charge";
 import { ENVOI_FINANCES_CHAMP, envoiAuxFinances } from "./infra/prise-en-charge/realisation";
+import { faitsDuDossierDetaille } from "./infra/prise-en-charge/dossier-detaille";
 import { peutMarquerRealisee } from "./domaine/prise-en-charge/fiches";
+import { dossierDetaille } from "./domaine/prise-en-charge/dossier-detaille";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  * « RÉALISÉ » N'EST PLUS POSÉ PAR L'IMPORT SEUL (Direction, 27/10).
  *
  * `COMPLETED` n'avait aucun geste : seul l'import historique l'écrivait. « Marquer réalisée » le pose — le
- * demandeur ou la Direction Marketing, APRÈS l'envoi aux Finances, avec trace d'audit. Par les VRAIES actions.
+ * demandeur ou la Direction Marketing, avec trace d'audit. Par les VRAIES actions.
+ *
+ * SOLDÉE, SELON SON CIRCUIT (Direction, 06/12/2026) : un dossier détaillé (circuit d'avant) se marque réalisé APRÈS
+ * l'envoi aux Finances, comme avant ; une prise en charge en postes, quand CHAQUE poste est réglé — payé ou refusé.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 let dbOk = false;
@@ -49,7 +54,7 @@ describe("peutMarquerRealisee — la règle pure", () => {
   });
 });
 
-suite("Prise en charge — « Marquer réalisée » après l'envoi aux Finances", () => {
+suite("Prise en charge, dossier détaillé (circuit d'avant) — « Marquer réalisée » après l'envoi aux Finances", () => {
   let pmId = "", saId = "", horsId = "", natId = "";
   let PM: CurrentUser, SA: CurrentUser, HORS: CurrentUser;
 
@@ -71,6 +76,10 @@ suite("Prise en charge — « Marquer réalisée » après l'envoi aux Finances"
     ACTOR = SA;
     const dec = await decideCareBeneficiary(undefined, fdOf({ id: pers.id!, decision: "APPROVED" }));
     expect(dec.ok, dec.ok ? "" : dec.error).toBe(true);
+    // UN DOSSIER DÉTAILLÉ (DÉCOR) : une prestation chiffrée sur la fiche du professionnel — la prise en charge a commencé
+    // dans le circuit d'avant, et c'est lui que « Transmettre aux Finances » solde (Direction, 06/12/2026).
+    await prisma.careCell.create({ data: { beneficiaryId: pers.id!, kind: "SERVICE", serviceKind: "HOTEL", label: `${TAG}Hôtel`, amountDzd: 30_000 } });
+    expect(dossierDetaille(await faitsDuDossierDetaille("NATIONAL", natId)), "PRÉMISSE : le dossier détaillé est actif").toBe(true);
     // Le dossier est COMPLET (tout est réglé) et la Direction a validé l'événement.
     await prisma.careCell.updateMany({ where: { beneficiary: { congressNationalId: natId } }, data: { status: "SETTLED" } });
     await prisma.congressNational.update({ where: { id: natId }, data: { requestStatus: "APPROVED" } });
@@ -138,6 +147,85 @@ suite("Prise en charge — « Marquer réalisée » après l'envoi aux Finances"
     expect(trace).toEqual({ actorId: pmId, oldValue: "APPROVED" });
 
     const encore = await marquerPriseEnChargeRealisee(undefined, fdOf({ scope: "NATIONAL", requestId: natId }));
+    expect(encore.ok === false && encore.error).toMatch(/déjà marquée réalisée/);
+  });
+});
+
+/**
+ * LA PRISE EN CHARGE EN POSTES (Direction, 06/12/2026) — une demande neuve ne naît plus dans le circuit d'achat par BC
+ * numérotés : elle se décrit par ses postes, comme un sponsoring, et « Marquer réalisée » attend que CHAQUE poste soit réglé
+ * (payé ou refusé) — pas l'envoi aux Finances, que sa fiche ne porte plus.
+ */
+suite("Prise en charge en postes — « Marquer réalisée » quand chaque poste est réglé", () => {
+  const T = `__pecpostes__${Date.now()}`;
+  let dmId = "", pecId = "", ordreId = "";
+  let DM: CurrentUser;
+  const lire = () => prisma.congressNational.findUniqueOrThrow({ where: { id: pecId }, select: { requestStatus: true, status: true, circuitAchatAt: true } });
+  const marquer = () => marquerPriseEnChargeRealisee(undefined, fdOf({ scope: "NATIONAL", requestId: pecId }));
+
+  beforeAll(async () => {
+    dmId = (await prisma.user.create({ data: { name: `${T}dm`, email: `${T}dm@t.dz`, role: "PRODUCT_MANAGER", passwordHash: "x" } })).id;
+    DM = await actorFor(dmId, "PRODUCT_MANAGER");
+    ACTOR = DM;
+    const cree = await createCongressRequest(undefined, fdOf({ type: "NATIONAL", name: `${T}Congrès`, date: "2026-12-10", endDate: "2026-12-12" }));
+    expect(cree.ok, cree.ok ? "" : cree.error).toBe(true);
+    pecId = cree.ok ? cree.id! : "";
+    // Un professionnel ACCEPTÉ par la Direction Marketing : ses pièces à fournir n'engagent rien — pas de dossier détaillé.
+    const pro = await addCareBeneficiary(undefined, fdOf({ scope: "NATIONAL", requestId: pecId, lastName: `${T}Orateur` }));
+    expect(pro.ok, pro.ok ? "" : pro.error).toBe(true);
+    const dec = await decideCareBeneficiary(undefined, fdOf({ id: pro.id!, decision: "APPROVED" }));
+    expect(dec.ok, dec.ok ? "" : dec.error).toBe(true);
+    await prisma.congressNational.update({ where: { id: pecId }, data: { requestStatus: "APPROVED" } });
+  }, 60_000);
+
+  afterAll(async () => {
+    await prisma.congressNational.deleteMany({ where: { id: pecId } }).catch(() => {});
+    await prisma.expenseOrder.deleteMany({ where: { reference: { startsWith: T } } }).catch(() => {});
+    await prisma.notification.deleteMany({ where: { OR: [{ user: { email: { startsWith: T } } }, { body: { contains: T } }] } }).catch(() => {});
+    await prisma.auditLog.deleteMany({ where: { OR: [{ actorId: dmId }, { entityId: pecId }] } }).catch(() => {});
+    await retirerComptesEtSemis({ where: { email: { startsWith: T } } }).catch(() => {});
+    ACTOR = null;
+  });
+
+  it("une prise en charge NEUVE ne naît plus dans le circuit d'achat — accepter un professionnel n'ouvre pas de dossier détaillé", async () => {
+    expect((await lire()).circuitAchatAt).toBeNull();
+    expect(dossierDetaille(await faitsDuDossierDetaille("NATIONAL", pecId))).toBe(false);
+  });
+
+  it("aucun poste : refusée — et ce n'est plus l'envoi aux Finances qu'elle attend", async () => {
+    ACTOR = DM;
+    const r = await marquer();
+    expect(r.ok === false && r.error).toMatch(/^Aucun poste sur cette prise en charge/);
+    expect((await lire()).requestStatus).toBe("APPROVED");
+  });
+
+  it("un poste accordé dont l'ordre de dépense n'est pas payé : refusée, en NOMMANT le poste", async () => {
+    ordreId = (await prisma.expenseOrder.create({
+      data: { reference: `${T}OD`, label: `${T} billetterie`, amount: 90_000, category: "EVENEMENT", sourceType: "CONGRESS_NATIONAL", sourceId: pecId },
+    })).id;
+    await prisma.adProItem.createMany({
+      data: [
+        { congressNationalId: pecId, kind: "TICKETING", label: `${T}Billetterie`, status: "APPROVED", amountGranted: 90_000, expenseOrderId: ordreId },
+        { congressNationalId: pecId, kind: "OTHER", label: `${T}Frais de visa`, status: "REJECTED" },
+      ],
+    });
+    ACTOR = DM;
+    const r = await marquer();
+    expect(r.ok === false && r.error).toBe(`Tous les postes ne sont pas réglés — « ${T}Billetterie » : une prise en charge se marque réalisée quand chaque poste est payé ou refusé.`);
+    expect((await lire()).requestStatus).toBe("APPROVED");
+  });
+
+  it("chaque poste réglé (payé ou refusé) : réalisée SANS envoi aux Finances → COMPLETED, trace d'audit ; un second clic est refusé", async () => {
+    await prisma.expenseOrder.update({ where: { id: ordreId }, data: { status: "PAID", paidDate: new Date() } });
+    ACTOR = DM;
+    const r = await marquer();
+    expect(r.ok, r.ok ? "" : r.error).toBe(true);
+    expect(await lire()).toMatchObject({ requestStatus: "COMPLETED", status: "COMPLETED" });
+    expect(await envoiAuxFinances("NATIONAL", pecId), "aucun envoi aux Finances n'a été nécessaire").toBeNull();
+    const trace = await prisma.auditLog.findFirst({ where: { entityId: pecId, field: "requestStatus", newValue: "COMPLETED" }, select: { actorId: true, summary: true } });
+    expect(trace?.actorId).toBe(dmId);
+    expect(trace?.summary).toContain("tous ses postes réglés");
+    const encore = await marquer();
     expect(encore.ok === false && encore.error).toMatch(/déjà marquée réalisée/);
   });
 });

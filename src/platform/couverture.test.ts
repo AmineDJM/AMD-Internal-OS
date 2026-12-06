@@ -49,8 +49,11 @@ import { mesurerCouverture } from "./couverture";
 const PLAFONDS = {
   /** Fichiers de production de `src/lib/` dans aucune couche : jamais mesurés par les autres cliquets. */
   horsCarte: 656,
-  /** Pages et layouts qui importent `@/lib/prisma` : une page lit par la porte d'un module. */
-  pagesPrisma: 126,
+  /**
+   * Pages et layouts qui importent `@/lib/prisma` : une page lit par la porte d'un module. 126 → 124 (06/12/2026) : les deux
+   * fiches de prise en charge lisent par la fiche commune du module (`ad-pro/ecrans/prise-en-charge/fiche-prise-en-charge`).
+   */
+  pagesPrisma: 124,
   /** Routes (`route.ts`) qui importent `@/lib/prisma`. */
   routesPrisma: 52,
   /** Imports `src/components/` (et des `ecrans/` de modules) → `src/app/` : un composant partagé ne dépend pas d'une page. */

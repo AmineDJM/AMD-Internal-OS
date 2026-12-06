@@ -21,6 +21,8 @@ import { relierALaPersonne } from "@/modules/referentiels/api";
 import { sansBloquer } from "@/lib/journal";
 import { type Scope, SPEC, isScope, revalidate, canEdit, audit, loadRequest, tauxDe, CELL_FICHE_SELECT, versCellRow, ecrireAAssistante, parentWhere, scopeOfBeneficiary, nameOf, rolesDe } from "./infra/prise-en-charge/actions-commun";
 import { circuitAchat, lignesBcDesCases, solliciterChiffrage } from "./infra/prise-en-charge/achats";
+import { faitsDuDossierDetaille, postesPourLaRealisation } from "./infra/prise-en-charge/dossier-detaille";
+import { dossierDetaille, refusRealisationPec } from "./domaine/prise-en-charge/dossier-detaille";
 import { addDirectoryDoctor } from "@/lib/actions/medical-directory-actions";
 
 /**
@@ -780,8 +782,13 @@ export async function sendCareToFinance(_prev: ActionResult | undefined, formDat
 
 /**
  * MARQUER LA PRISE EN CHARGE « RÉALISÉE » (Direction, 27/10) — pose `COMPLETED`, jusque-là posé par l'import
- * seulement. Le demandeur ou la Direction Marketing (`peutMarquerRealisee`), sur une demande validée ET déjà
- * transmise aux Finances : avant, l'événement n'est pas soldé et « Réalisé » mentirait. Trace d'audit.
+ * seulement. Le demandeur ou la Direction Marketing (`peutMarquerRealisee`), sur une demande validée ET soldée :
+ * avant, l'événement n'est pas soldé et « Réalisé » mentirait. Trace d'audit.
+ *
+ * SOLDÉE, SELON SON CIRCUIT (Direction, 06/12/2026 — les prises en charge se décrivent par leurs postes, comme un
+ * sponsoring) : une demande qui a commencé dans le circuit d'avant (son « dossier détaillé ») l'est après son envoi aux
+ * Finances, comme avant ; une demande en postes, quand CHAQUE poste est réglé — payé ou refusé — sans passer par
+ * « Transmettre aux Finances », que son écran ne porte plus. Un envoi déjà tracé suffit toujours (`refusRealisationPec`).
  */
 export async function marquerPriseEnChargeRealisee(_prev: ActionResult | undefined, formData: FormData): Promise<ActionResult> {
   const user = await requireUser();
@@ -798,8 +805,11 @@ export async function marquerPriseEnChargeRealisee(_prev: ActionResult | undefin
   if (!sansFiche && !(await canAccessEntity(user, SPEC[scopeRaw].module, requestId, "VIEW"))) return { ok: false, error: "Demande introuvable." };
   if (req.requestStatus === "COMPLETED") return { ok: false, error: "Cette prise en charge est déjà marquée réalisée." };
   if (req.requestStatus !== "APPROVED") return { ok: false, error: "Seule une prise en charge validée se marque réalisée." };
-  if (!(await envoiAuxFinances(scopeRaw, requestId))) {
-    return { ok: false, error: "Transmettez d'abord le dossier aux Finances : une prise en charge se marque réalisée après cet envoi." };
+  const envoyeeAuxFinances = Boolean(await envoiAuxFinances(scopeRaw, requestId));
+  if (!envoyeeAuxFinances) {
+    const [faits, postes] = await Promise.all([faitsDuDossierDetaille(scopeRaw, requestId), postesPourLaRealisation(scopeRaw, requestId)]);
+    const refus = refusRealisationPec({ envoyeeAuxFinances, dossierDetaille: dossierDetaille(faits), postes });
+    if (refus) return { ok: false, error: refus };
   }
 
   const data = { requestStatus: "COMPLETED" as const, status: "COMPLETED" as const, updatedById: user.id };
@@ -812,7 +822,7 @@ export async function marquerPriseEnChargeRealisee(_prev: ActionResult | undefin
   await recordAudit({
     actorId: user.id, module: SPEC[scopeRaw].module, entityType: SPEC[scopeRaw].module, entityId: requestId,
     action: "UPDATE", field: "requestStatus", oldValue: "APPROVED", newValue: "COMPLETED",
-    summary: `Prise en charge « ${req.name} » marquée réalisée.`,
+    summary: `Prise en charge « ${req.name} » marquée réalisée${envoyeeAuxFinances ? "" : " — tous ses postes réglés"}.`,
   });
   revalidate(scopeRaw, requestId);
   revalidatePath("/ad-pro");

@@ -74,7 +74,6 @@
       "@/components/care/billets-emis-panel": ["./src/modules/ad-pro/ecrans/prise-en-charge/billets-emis-panel"],
       "@/components/care/bouton-livret": ["./src/modules/ad-pro/ecrans/prise-en-charge/bouton-livret"],
       "@/components/care/care-panel": ["./src/modules/ad-pro/ecrans/prise-en-charge/care-panel"],
-      "@/components/care/carte-prise-en-charge": ["./src/modules/ad-pro/ecrans/prise-en-charge/carte-prise-en-charge"],
       "@/components/care/devis-sollicites-panel": ["./src/modules/ad-pro/ecrans/prise-en-charge/devis-sollicites-panel"],
       "@/components/care/fiche-voyageur": ["./src/modules/ad-pro/ecrans/prise-en-charge/fiche-voyageur"],
       "@/components/care/filtrer-annuaire": ["./src/modules/ad-pro/ecrans/prise-en-charge/filtrer-annuaire"],

@@ -11,7 +11,6 @@ import { filtrerAnnuaire, PLAFOND_MENU } from "@/modules/ad-pro/ecrans/prise-en-
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Input, Select, Label } from "@/components/ui/input";
-import { InfoBulle } from "@/components/ui/info-bulle";
 import { wilayaOptions } from "@/lib/geo/algeria";
 import { optionsPays } from "@/lib/pays";
 import { NATIONAL_EVENT_TYPE } from "@/lib/labels";
@@ -69,8 +68,8 @@ export function CongressRequestForm({
   const [pickedDoctors, setPickedDoctors] = React.useState<Set<string>>(new Set());
   // QUI EST À L'ORIGINE DE LA DEMANDE (Direction, 07/10) — et, à l'initiative du médecin, lequel (ou lesquels).
   const [initiative, setInitiative] = React.useState<"" | "DEMANDEUR" | "MEDECIN">("");
-  // LE MODE DE PRISE EN CHARGE (Direction, 10/2026) : individuelle (par défaut) ou de groupe.
-  const [careMode, setCareMode] = React.useState<"INDIVIDUAL" | "GROUP">("INDIVIDUAL");
+  // PLUS DE « MODE DE PRISE EN CHARGE » (Direction, 06/12/2026) : individuelle ou de groupe ne servait que la grille par
+  // professionnel d'avant. Une prise en charge se décrit désormais par ses postes par nature, comme un sponsoring.
 
   /*
    * NI SPÉCIALITÉ NI PRODUITS sur une prise en charge (décision de la Direction, 04/10/2026). La
@@ -104,7 +103,6 @@ export function CongressRequestForm({
     // les professionnels pris en charge s'ajoutent DANS la demande, fiche par fiche (Direction, 10/2026).
     if (initiative === "MEDECIN") pickedDoctors.forEach((id) => fd.append("initiativeDoctorIds", id));
     fd.set("initiative", initiative);
-    fd.set("careMode", careMode);
     // Tout ce qui manque, en une fois — le serveur dit la même chose (`createCongressRequest`).
     const manque = [
       String(fd.get("name") ?? "").trim() ? null : "le nom de l'événement",
@@ -211,25 +209,6 @@ export function CongressRequestForm({
           </div>
         </fieldset>
 
-        {/* LE MODE DE PRISE EN CHARGE (Direction, 10/2026) — modifiable ensuite en corrigeant la demande. */}
-        <fieldset className="space-y-2 rounded-lg border border-border p-3">
-          <legend className="flex items-center gap-1 px-1 text-sm font-medium">
-            Mode de prise en charge
-            <InfoBulle label="Individuelle ou de groupe ?">
-              Individuelle : chaque personne a ses postes et ses devis. De groupe : un devis par catégorie (billets, hôtel…) couvre tout le monde, et un poste « par personne » (ex. repas) s&apos;applique à chacun.
-              {!national && " À l'international, tout sauf la billetterie se saisit en dollars."}
-            </InfoBulle>
-          </legend>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {([["INDIVIDUAL", "Individuelle"], ["GROUP", "De groupe"]] as const).map(([v, l]) => (
-              <label key={v} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-input px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 sm:min-h-10">
-                <input type="radio" name="careMode-choix" value={v} checked={careMode === v} onChange={() => setCareMode(v)} className="h-4 w-4 shrink-0" />
-                {l}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
         {/* LES PROFESSIONNELS NE SE SAISISSENT PLUS ICI (Direction, 10/2026) : ils s'ajoutent dans la demande, chacun
             avec sa fiche voyageur. Seule l'INITIATIVE DU MÉDECIN demande ici le ou les médecins à l'origine. */}
         {initiative === "MEDECIN" && <div className="space-y-2 rounded-lg border border-border p-3">
@@ -296,7 +275,7 @@ export function CongressRequestButton(props: CongressFormProps) {
         open={open}
         onClose={() => setOpen(false)}
         title={props.national ? "Nouvelle prise en charge \u2014 nationale" : "Nouvelle prise en charge \u2014 internationale"}
-        description={"L\u2019\u00e9v\u00e9nement d\u2019abord. Les professionnels s\u2019ajoutent dans la demande, une fois cr\u00e9\u00e9e."}
+        description={"L\u2019\u00e9v\u00e9nement d\u2019abord. Ce qu\u2019il couvre (billetterie, h\u00f4tellerie, inscription\u2026) et les professionnels s\u2019ajoutent dans la demande, une fois cr\u00e9\u00e9e."}
         width="lg"
       >
         <CongressRequestForm {...props} onDone={() => setOpen(false)} onCancel={() => setOpen(false)} />
