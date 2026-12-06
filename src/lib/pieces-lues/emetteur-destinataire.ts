@@ -264,7 +264,15 @@ export function emetteurEtDestinataire(args: {
   const retenu = candidats.find((c) => c.nom && c.nom.trim() && !estDuGroupe(c.nom, args.groupe) && !RE_TETE_CLIENT.test(plier(c.nom.trim())));
   // Le nom du fichier CONFIRME : si l'en-tête porte une ligne qui contient le nom du fichier, c'est elle.
   const confirme = fichier ? candidats.find((c) => c.source !== "nom du fichier" && c.nom && ` ${cle(c.nom)} `.includes(` ${fichier} `) && !estDuGroupe(c.nom, args.groupe)) : null;
-  const choisi = confirme ?? retenu ?? null;
+  const trouve = confirme ?? retenu ?? null;
+  // LE NOM COMPLET QUE LE MODÈLE A LU (recette 06/12/2026, R6) : le papier coupe la raison sociale au premier tiret (« SAFC -
+  // Société … » lu « SAFC », « Association Cirteenne – … » lu « Association Cirteenne ») et passe devant la lecture du modèle,
+  // à qui l'on demande la raison sociale entière. Quand le nom du modèle COMMENCE par celui du papier et le prolonge, c'est lui
+  // le nom : le papier l'a confirmé, le modèle l'a lu en entier. Un nom du modèle qui ne prolonge pas le papier ne l'emporte pas.
+  const modele = args.nomModele?.trim() ?? "";
+  const prolonge = Boolean(trouve?.nom && modele && !estDuGroupe(modele, args.groupe)
+    && cle(modele).length > cle(trouve.nom).length && ` ${cle(modele)} `.startsWith(` ${cle(trouve.nom)} `));
+  const choisi = prolonge ? { nom: modele, source: "lecture du devis" } : trouve;
   return {
     emetteur: { nom: choisi?.nom?.trim() ?? null, nif, rc, nis, ai, source: choisi?.source ?? null },
     destinataire,

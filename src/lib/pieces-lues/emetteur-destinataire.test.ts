@@ -51,6 +51,23 @@ describe("émetteur et destinataire", () => {
     expect(r.emetteur.nom).toBeNull();
   });
 
+  it("LE NOM N'EST PLUS COUPÉ AU TIRET (recette 06/12/2026, R6) : le papier dit « SAFC », le modèle a lu la raison sociale entière", () => {
+    const pied = `Formation : session de sensibilisation
+SAFC - Société Algérienne de Formation Continue — RC 25/00-1234567 B 20 — NIF 002516012345678`;
+    const r = emetteurEtDestinataire({ texte: pied, nomFichier: "SP-7-pro-forma.pdf", groupe: GROUPE, nomModele: "SAFC - Société Algérienne de Formation Continue" });
+    expect(r.emetteur).toMatchObject({ nom: "SAFC - Société Algérienne de Formation Continue", rc: "25/00-1234567 B 20", source: "lecture du devis" });
+    const entete = `Association Cirteenne – Section de cardiologie
+Pro forma n° 12`;
+    const a = emetteurEtDestinataire({ texte: entete, nomFichier: "pro-forma.pdf", groupe: GROUPE, nomModele: "Association Cirteenne – Section de cardiologie" });
+    expect(a.emetteur.nom).toBe("Association Cirteenne – Section de cardiologie");
+    // Sans le modèle (pièce confidentielle, IA coupée), la lecture du papier reste celle d'avant.
+    expect(emetteurEtDestinataire({ texte: pied, nomFichier: "SP-7-pro-forma.pdf", groupe: GROUPE }).emetteur.nom).toBe("SAFC");
+    // Un nom du modèle qui ne PROLONGE pas celui du papier ne l'emporte pas : le papier fait foi.
+    expect(emetteurEtDestinataire({ texte: pied, nomFichier: "SP-7-pro-forma.pdf", groupe: GROUPE, nomModele: "Société de Formation SA" }).emetteur.nom).toBe("SAFC");
+    // Jamais une société du groupe, même quand elle « prolonge » le nom lu.
+    expect(emetteurEtDestinataire({ texte: INSIGNE, nomFichier: "Devis matériel promotionnel INSIGNE.pdf", groupe: GROUPE, nomModele: "ADVENTUM PHARMA" }).emetteur.nom).toBe("INSIGNE");
+  });
+
   it("le nom du fichier porte le nom de l'émetteur quand le papier ne le dit pas", () => {
     expect(nomDuFichier("Devis matériel promotionnel INSIGNE.pdf")).toBe("INSIGNE");
     expect(nomDuFichier("Proforma GOODIES DZ 2026-77.pdf")).toBe("GOODIES DZ");
