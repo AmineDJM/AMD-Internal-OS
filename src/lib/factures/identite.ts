@@ -114,6 +114,19 @@ export function cleNumero(v: string | null | undefined): string | null {
 /** Lettres et chiffres seulement, pliés — pour vérifier qu'une valeur est IMPRIMÉE dans le texte. */
 const compact = (s: string | null | undefined): string => plierTexte(s).replace(/[^a-z0-9]/g, "");
 
+/**
+ * LE MÊME NUMÉRO DE FACTURE, TEL QU'ON LE SAISIT (recette 06/12/2026, R4) — la clé du numéro (`cleNumero`), et à défaut ses
+ * seules lettres et chiffres : « FAC-NB-2027-0042 », « fac nb 2027 42 » et « FACNB20270042 » sont la même facture.
+ */
+export function memeNumeroDeFacture(a: string | null | undefined, b: string | null | undefined): boolean {
+  const ka = cleNumero(a);
+  const kb = cleNumero(b);
+  if (!ka || !kb) return false;
+  if (ka === kb) return true;
+  const ca = compact(a);
+  return ca.length >= 2 && /\d/.test(ca) && ca === compact(b);
+}
+
 /** La valeur est-elle imprimée telle quelle dans le texte ? (au moins deux caractères utiles) */
 export function imprimeDansLeTexte(valeur: string | null | undefined, texte: string | null | undefined): boolean {
   const v = compact(valeur);

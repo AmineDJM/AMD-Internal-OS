@@ -22,7 +22,7 @@ import { ingererDevisDuPoste, phraseDeLecture, lireDevisPourFormulaire, type Dev
 import { refusDeLaSaisie } from "@/lib/bons-de-commande/saisie-composeur";
 import { attachFormFiles, persistUploadedDocument } from "@/lib/documents";
 import { controlerFacture, refusDemandePaiementBC, type ControleFacture } from "@/lib/bons-de-commande/copie-signee";
-import { verifierFacturesAvantDepot, marquerDoublonPossible } from "@/lib/factures/connues";
+import { verifierFacturesAvantDepot, marquerDoublonPossible, refusFactureDejaEnregistree } from "@/lib/factures/connues";
 import type { FactureDejaConnue } from "@/lib/factures/blocage-vue";
 import { apercuPourEcran, estRevisionDeNumeroSeul, previsualiserRevision, reviserDocumentDrive, type ApercuPiece } from "@/platform/ia/artifact/factory";
 import { sansBloquer } from "@/lib/journal";
@@ -512,6 +512,9 @@ async function deposerFactureSurPoste(a: {
   if (!garde.ok) return { ok: false, error: garde.error, factureConnue: garde.factureConnue };
   const lu = await lireFactureDuPoste({ userId: a.user.id, octets, nomFichier: a.fichier.name, montantSaisi: a.montantSaisi });
   const docs = await prisma.legalDocument.findMany({ where: { id: { in: choisis.map((b) => b.id) } }, select: { id: true, reference: true, amount: true, counterparty: true } });
+  // LE MÊME N° CHEZ LE MÊME FOURNISSEUR (recette 06/12/2026, R4) : la partie du BC couvert, à défaut le prestataire du poste.
+  const refusNumero = await refusFactureDejaEnregistree({ numero: a.reference, fournisseur: docs[0]?.counterparty ?? item.supplier });
+  if (refusNumero) return { ok: false, error: refusNumero };
   const controle = controlerFacture(lu, choisis.map((b) => {
     const d = docs.find((x) => x.id === b.id);
     return { id: b.id, reference: d?.reference ?? b.reference, montantTtc: d?.amount != null ? toNumber(d.amount) : b.montant, fournisseur: d?.counterparty ?? null };

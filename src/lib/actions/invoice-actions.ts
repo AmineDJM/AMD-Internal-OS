@@ -9,7 +9,7 @@ import { recordAudit } from "@/lib/audit";
 import { companyIdForNew } from "@/lib/company";
 import { fdStr, fdDate, type ActionResult } from "@/lib/actions/types";
 import { attachFormFiles } from "@/lib/documents";
-import { verifierFacturesAvantDepot, marquerDoublonPossible } from "@/lib/factures/connues";
+import { verifierFacturesAvantDepot, marquerDoublonPossible, refusFactureDejaEnregistree, refusReglementDUneJumelle } from "@/lib/factures/connues";
 import { invoiceDirection, canMarkPaidDirectly, dateDeReglementAEcrire } from "@/modules/finances/partage";
 import { legalWriteAllowed } from "@/lib/legal/invoices";
 import { syncInvoiceSettlement } from "@/modules/finances/api";
@@ -101,6 +101,13 @@ export async function createInvoice(
   const refusRangement = await refusPieceARanger(user, pieceExistanteId, source);
   if (refusRangement) return { ok: false, error: refusRangement };
 
+  // LE MÊME N° CHEZ LE MÊME FOURNISSEUR (recette 06/12/2026, R4) — jugé sur la saisie, avec ou sans fichier ; sans partie
+  // saisie, celle du BC dont la facture découle (la facture d'un consultant, saisie deux fois, avait été réglée deux fois).
+  const companyId = await companyIdForNew(user.id);
+  const amont = !f.counterparty && chainFromId ? await prisma.legalDocument.findUnique({ where: { id: chainFromId }, select: { counterparty: true, counterpartyIds: true } }) : null;
+  const refusNumero = await refusFactureDejaEnregistree({ numero: f.reference, fournisseur: f.counterparty ?? amont?.counterparty, fournisseurIds: amont?.counterpartyIds ?? [], direction: f.direction, companyId });
+  if (refusNumero) return { ok: false, error: refusNumero };
+
   // UNE FACTURE REÇUE DÉJÀ CONNUE AILLEURS NE S'ENREGISTRE PAS UNE SECONDE FOIS (Direction, 14/10) — avant d'écrire.
   const fichiersFacture = f.direction !== "IN"
     ? formData.getAll("attachment").filter((v): v is File => v instanceof File && v.size > 0).slice(0, 1)
@@ -114,7 +121,7 @@ export async function createInvoice(
     data: {
       ...f, title,
       kind: "INVOICE",
-      companyId: await companyIdForNew(user.id),
+      companyId,
       chainFromId,
       sourceType: source.type,
       sourceId: source.id,
@@ -159,7 +166,7 @@ async function laFacture(id: string) {
   if (!id) return null;
   const doc = await prisma.legalDocument.findUnique({
     where: { id },
-    select: { id: true, title: true, reference: true, kind: true, expenseOrderId: true, paidDate: true },
+    select: { id: true, title: true, reference: true, kind: true, expenseOrderId: true, paidDate: true, counterparty: true, counterpartyIds: true, direction: true, companyId: true },
   });
   return doc && doc.kind === "INVOICE" ? doc : null;
 }
@@ -178,6 +185,13 @@ export async function updateInvoice(formData: FormData): Promise<ActionResult> {
   });
   if (!datation.ok) return { ok: false, error: datation.error };
   f.paidDate = datation.paidDate;
+  // LE NUMÉRO OU LE FOURNISSEUR CHANGE (recette 06/12/2026, R4) : la règle de l'enregistrement, la fiche elle-même exclue.
+  if (f.reference && (f.reference !== doc.reference || (f.counterparty ?? null) !== doc.counterparty)) {
+    const refusNumero = await refusFactureDejaEnregistree({
+      numero: f.reference, fournisseur: f.counterparty ?? doc.counterparty, fournisseurIds: doc.counterpartyIds, direction: f.direction, companyId: doc.companyId, exclureId: doc.id,
+    });
+    if (refusNumero) return { ok: false, error: refusNumero };
+  }
   // LE CIRCUIT POSSÈDE LA DATE DE RÈGLEMENT des factures qu'il porte (§118.148). La ligne du
   // tableau (`setInvoicePaid`) et la fiche Legal (`updateLegalDocument`) le refusaient déjà ; ce
   // formulaire-ci l'acceptait, et une date posée ici sur une facture partie au centre de paiement
@@ -259,6 +273,9 @@ export async function setInvoicePaid(input: { id: string; paidDate: string | nul
   // copie oubliée ailleurs qui a laissé le formulaire d'édition la contourner (§118.5).
   const reglement = canMarkPaidDirectly({ paidDate: paid, expenseOrderId: doc.expenseOrderId });
   if (!reglement.ok) return { ok: false, error: reglement.error };
+  // UNE JUMELLE DÉJÀ RÉGLÉE (recette 06/12/2026, R4) : la même facture (même n°, même fournisseur) ne sort pas deux fois de la banque.
+  const jumelle = paid ? await refusReglementDUneJumelle(doc.id) : null;
+  if (jumelle) return { ok: false, error: jumelle };
 
   await prisma.legalDocument.update({ where: { id: doc.id }, data: { paidDate: paid, updatedById: user.id } });
   // L'ARGENT PASSE PAR LES FINANCES : marquer réglée y inscrit le mouvement, dé-marquer le retire.

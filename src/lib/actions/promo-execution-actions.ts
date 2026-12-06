@@ -55,6 +55,7 @@ import {
 } from "@/lib/actions/internes/promo-execution/dossier";
 import { detailDeLaFacture, ordreDejaLie, phraseDuPaiement } from "@/lib/actions/internes/promo-execution/paiement";
 import { actionReversible } from "@/lib/effets/reversible";
+import { refusFactureDejaEnregistree } from "@/lib/factures/connues";
 // Découpé par responsabilité (lot V4) : aides, lectures et corps internes dans `actions/internes/promo-execution/{dossier,paiement}` — les actions restent ici (leur clé de contrat).
 
 /**
@@ -461,6 +462,9 @@ export async function deposerFacturePromo(formData: FormData): Promise<ActionRes
     ...(!(fichier instanceof File && fichier.size > 0) ? ["le fichier de la facture (obligatoire)"] : []),
   ];
   if (manques.length) return { ok: false, error: `Il manque ${manques.join(", ")}.` };
+  // LE MÊME N° CHEZ LE MÊME FOURNISSEUR (recette 06/12/2026, R4) : le fournisseur du devis retenu, et sa fiche de l'annuaire.
+  const refusNumero = await refusFactureDejaEnregistree({ numero: reference, fournisseur: lu.devis.supplierName, fournisseurIds: lu.devis.supplierId ? [lu.devis.supplierId] : [] });
+  if (refusNumero) return { ok: false, error: refusNumero };
   const file = fichier as File;
   const invalide = validateDocumentUpload(file.name, file.size, (await getAppSettings()).maxUploadMb);
   if (invalide) return { ok: false, error: `Fichier « ${file.name} » : ${invalide}` };

@@ -18,7 +18,7 @@ import { canAccessEntity } from "@/lib/entity-access";
 import { lecteursDeLaSuite, normalizeReaderIds, canManageLegalReaders } from "@/lib/lecteurs/legal";
 import { fdStr, fdDate, type ActionResult } from "@/lib/actions/types";
 import { attachFormFiles } from "@/lib/documents";
-import { verifierFacturesAvantDepot, marquerDoublonPossible } from "@/lib/factures/connues";
+import { verifierFacturesAvantDepot, marquerDoublonPossible, refusFactureDejaEnregistree } from "@/lib/factures/connues";
 import { createExpenseOrder, syncInvoiceSettlement, annulerOrdreNonRegle, lireTvaDeLaPiece, appliquerTvaDuFormulaire } from "@/modules/finances/api";
 import { resolveDriveAccess, canViewDrive } from "@/lib/drive";
 import { PHRASE_PREVALIDATION } from "@/lib/bons-de-commande/prevalidation";
@@ -194,9 +194,9 @@ export async function createLegalDocument(
     if (!garde.ok) return { ok: false, error: garde.error, factureConnue: garde.factureConnue };
 
     const companyId = await companyIdForNew(user.id);
-    // LE NUMÉRO D'UN BC DÉPOSÉ, ÉCRIT À LA MAIN (Direction, 14/10/2026) : unique parmi les BC de la société (et au registre).
-    if (f.kind === "PURCHASE_ORDER") {
-      const refusNumero = await refusNumeroBcDepose({ companyId, reference: f.reference, exclure: null });
+    // LE NUMÉRO D'UN BC DÉPOSÉ (Direction, 14/10/2026) : unique parmi les BC de la société ; d'une FACTURE (recette 06/12, R4) : chez son fournisseur.
+    if (f.kind === "PURCHASE_ORDER" || f.kind === "INVOICE") {
+      const refusNumero = f.kind === "INVOICE" ? await refusFactureDejaEnregistree({ numero: f.reference, fournisseur: parties.text, fournisseurIds: parties.ids, direction: f.direction, companyId }) : await refusNumeroBcDepose({ companyId, reference: f.reference, exclure: null });
       if (refusNumero) return { ok: false, error: refusNumero };
     }
     const created = await prisma.legalDocument.create({

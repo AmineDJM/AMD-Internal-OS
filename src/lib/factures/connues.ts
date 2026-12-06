@@ -11,7 +11,7 @@ import { empreinteDe, texteDeLaLecture } from "@/lib/pieces-lues/lecture-fichier
 import type { EntetesReperes } from "@/lib/pieces-lues/entetes";
 import type { PieceLue } from "@/lib/pieces-lues/structure";
 import {
-  IDENTITE_FACTURE_VIDE, comparerFactures, completerIdentite, identiteDepuisLecture, identiteDepuisSaisie,
+  IDENTITE_FACTURE_VIDE, cleNumero, comparerFactures, completerIdentite, identiteDepuisLecture, identiteDepuisSaisie, memeNumeroDeFacture,
   type FacturePourRecensement, type IdentiteFacture, type Rapprochement,
 } from "@/lib/factures/identite";
 import {
@@ -21,6 +21,7 @@ import {
 import { etatDuPaiement, relancable, type EtatPaiement } from "@/modules/finances/partage";
 import { signerJetonRelance } from "@/lib/factures/jeton-relance";
 import { sansBloquer } from "@/lib/journal";
+import { memeEmetteur, type EmetteurFacture } from "@/lib/quality/model";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -706,5 +707,100 @@ export async function gardeDuDepotLibre(
   } catch (err) {
     console.error("[factures] garde du dépôt libre indisponible (le dépôt continue)", err);
     return rien;
+  }
+}
+
+// ─────────────────── Le même numéro chez le même fournisseur (recette 06/12/2026, R4) ───────────────────
+
+/** Ce que le formulaire dit d'une facture : son numéro, qui l'a émise (nom, contacts de l'annuaire), son sens. */
+export interface SaisieDeFacture {
+  numero: string | null | undefined;
+  fournisseur: string | null | undefined;
+  fournisseurIds?: readonly string[];
+  /** « IN » : émise par la société (sa série) ; sinon reçue d'un fournisseur. */
+  direction?: string | null;
+  companyId?: string | null;
+  /** La fiche elle-même, quand on la modifie ou qu'on la règle. */
+  exclureId?: string | null;
+}
+
+interface FactureAuRegistre {
+  id: string; reference: string | null; counterparty: string | null; counterpartyIds: string[]; direction: string | null; companyId: string | null;
+  startDate: Date | null; createdAt: Date; paidDate: Date | null; expenseOrderId: string | null;
+}
+
+const jourFr = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Africa/Algiers" });
+
+/**
+ * LES FACTURES DU REGISTRE AU MÊME NUMÉRO, CHEZ LE MÊME ÉMETTEUR — la règle des doublons du contrôle qualité
+ * (`memeEmetteur` : la partie de l'annuaire, puis le nom plié ; émise, la série de la société). Un émetteur qu'on ne
+ * connaît pas d'un côté ne fait pas une jumelle : deux fournisseurs numérotent souvent pareil.
+ */
+async function jumellesAuRegistre(s: SaisieDeFacture): Promise<FactureAuRegistre[]> {
+  const cle = cleNumero(s.numero);
+  // Le plus long groupe de chiffres du numéro : ce que la base cherche, la règle pure tranchant ensuite.
+  const chiffres = (cle?.match(/\d+/g) ?? []).sort((x, y) => y.length - x.length)[0];
+  if (!cle || !chiffres) return [];
+  const moi: EmetteurFacture = {
+    reference: s.numero ?? null, direction: s.direction ?? null, companyId: s.companyId ?? null,
+    counterpartyIds: [...(s.fournisseurIds ?? [])], counterparty: s.fournisseur?.trim() || null,
+  };
+  const lues = await prisma.legalDocument.findMany({
+    where: { kind: "INVOICE", status: { not: "CANCELLED" }, reference: { contains: chiffres, mode: "insensitive" }, ...(s.exclureId ? { id: { not: s.exclureId } } : {}) },
+    select: { id: true, reference: true, counterparty: true, counterpartyIds: true, direction: true, companyId: true, startDate: true, createdAt: true, paidDate: true, expenseOrderId: true },
+    orderBy: { createdAt: "asc" }, take: 200,
+  });
+  const emise = s.direction === "IN";
+  return lues.filter((d) => memeNumeroDeFacture(d.reference, s.numero)
+    && (d.direction === "IN") === emise && (!emise || d.companyId === (s.companyId ?? null))
+    && memeEmetteur(moi, d) === "OUI");
+}
+
+/**
+ * UNE FACTURE NE S'ENREGISTRE QU'UNE FOIS (recette 06/12/2026, R4) — le même numéro, chez le même fournisseur, déjà au
+ * registre (non annulé) : refusé AVANT d'écrire, avec ou sans fichier. La garde des fichiers (`verifierFacturesAvantDepot`)
+ * ne jugeait que la pièce jointe — un numéro tapé n'y vaut jamais « certain » — : la même facture d'un consultant, saisie
+ * deux fois, avait été enregistrée puis réglée deux fois. Comme le numéro d'un BC déposé (`refusNumeroBcDepose`), la
+ * phrase dit où est l'autre et comment s'en sortir. Une panne de la garde ne bloque pas l'enregistrement.
+ */
+export async function refusFactureDejaEnregistree(s: SaisieDeFacture): Promise<string | null> {
+  try {
+    const [j] = await jumellesAuRegistre(s);
+    if (!j) return null;
+    const qui = s.fournisseur?.trim() || j.counterparty || "ce fournisseur";
+    const quand = j.startDate ? `du ${jourFr(j.startDate)}` : `enregistrée le ${jourFr(j.createdAt)}`;
+    const etat = j.paidDate ? `réglée le ${jourFr(j.paidDate)}` : j.expenseOrderId ? "partie au règlement" : "à régler";
+    return `La facture n° ${(s.numero ?? "").trim()} de ${qui} est déjà au registre (${quand}, ${etat}). Une facture ne s'enregistre `
+      + "qu'une fois : l'enregistrer de nouveau la ferait payer deux fois. Si c'en est une autre, vérifiez son numéro sur le papier ; "
+      + "si la fiche existante est erronée, annulez-la d'abord dans Legal.";
+  } catch (err) {
+    console.error("[factures] garde du numéro indisponible (l'enregistrement continue)", err);
+    return null;
+  }
+}
+
+/**
+ * NE PAS RÉGLER DEUX FOIS LA MÊME FACTURE (recette 06/12/2026, R4) — une fiche dont la jumelle (même numéro, même
+ * fournisseur) est déjà réglée, ou partie au règlement, ne se marque pas « Réglée » : c'est la seconde sortie d'argent
+ * qu'on arrête, y compris pour les doublons déjà enregistrés avant la garde.
+ */
+export async function refusReglementDUneJumelle(legalDocumentId: string): Promise<string | null> {
+  try {
+    const d = await prisma.legalDocument.findUnique({
+      where: { id: legalDocumentId },
+      select: { reference: true, counterparty: true, counterpartyIds: true, direction: true, companyId: true },
+    });
+    if (!d?.reference) return null;
+    const jumelles = await jumellesAuRegistre({
+      numero: d.reference, fournisseur: d.counterparty, fournisseurIds: d.counterpartyIds, direction: d.direction, companyId: d.companyId, exclureId: legalDocumentId,
+    });
+    const payee = jumelles.find((j) => j.paidDate || j.expenseOrderId);
+    if (!payee) return null;
+    const ou = payee.paidDate ? `réglée le ${jourFr(payee.paidDate)}` : "partie au règlement";
+    return `La facture n° ${d.reference} de ${d.counterparty ?? "ce fournisseur"} est déjà ${ou} sur une autre fiche du registre : `
+      + "celle-ci ne se règle pas une seconde fois. Annulez le doublon dans Legal.";
+  } catch (err) {
+    console.error("[factures] garde du règlement indisponible (le règlement continue)", err);
+    return null;
   }
 }
