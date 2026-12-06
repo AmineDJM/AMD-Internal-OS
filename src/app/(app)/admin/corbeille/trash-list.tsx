@@ -20,6 +20,8 @@ export interface TrashItem {
   documents: number;
   /** Ce qui est parti AVEC l'élément et revient avec lui (lot, §118.162) — vide sinon. */
   emportes: string[];
+  /** Ce que le geste a dit de lui-même (« Purge de recette (Agir comme) — passé outre : … ») — absent : suppression ordinaire. */
+  motif?: string | null;
 }
 
 export function TrashList({ items, peutDetruire = true }: {
@@ -56,6 +58,7 @@ export function TrashList({ items, peutDetruire = true }: {
               {it.emportes.length > 0 && (
                 <p className="text-xs text-muted-foreground">Parti avec lui, revient avec lui : {it.emportes.join(", ")}</p>
               )}
+              {it.motif && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{it.motif}</p>}
             </div>
             {it.restoredAt ? (
               <Badge tone="success" dot={false}>Restauré le {formatDateTime(it.restoredAt)}</Badge>

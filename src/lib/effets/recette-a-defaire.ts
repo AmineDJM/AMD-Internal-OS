@@ -138,3 +138,58 @@ export function aTenterApres(liste: readonly GesteLu[], curseur: string | null):
   if (!id || Number.isNaN(t)) return [...liste];
   return liste.filter((g) => g.creeLe.getTime() < t || (g.creeLe.getTime() === t && g.id < id));
 }
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ * LA PURGE DE RECETTE (Direction, 06/12/2026) — ce que « Défaire la recette » laisse : des demandes Ad & Pro NÉES des
+ * tests, que leur suppression ordinaire refuse parce qu'une branche porte un fait qui a quitté l'ERP (un BC « signé par
+ * les Finances » pendant la recette, en « Agir comme »). Le Super Admin RÉEL les met à la corbeille avec TOUTES leurs
+ * branches (`purgerDemandeDeRecette`) — et rien d'autre : une demande née normalement ne se purge jamais d'ici.
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ */
+
+/** Une création d'une fiche, telle que le journal la porte : le geste qui l'a écrite. */
+export interface CreationLue {
+  gesteId: string;
+  creeLe: Date;
+  /** La personne dans la peau de qui le geste a été fait (« en tant que … »). */
+  principalId: string;
+  /** Le Super Admin qui agissait comme elle — `null` : un geste ordinaire. */
+  parVueExacteId: string | null;
+}
+
+/** La naissance d'une fiche de la recette : le geste « Agir comme » qui l'a créée. */
+export type NaissanceDeRecette = CreationLue & { parVueExacteId: string };
+
+/**
+ * NÉE DE LA RECETTE ? — la PREMIÈRE création de la fiche au journal (les annulations écartées par qui lit le journal) est
+ * un geste fait en « Agir comme » : rend ce geste. `null` sinon : une fiche créée normalement, même porteuse des mêmes
+ * faits ; une fiche dont le journal ne dit rien ; une fiche née d'un geste ordinaire puis RE-créée sous « Agir comme »
+ * (restaurée de la corbeille pendant la recette) — ce n'est pas la recette qui l'a fait naître.
+ */
+export function naissanceDeRecette(creations: readonly CreationLue[]): NaissanceDeRecette | null {
+  let premiere: CreationLue | null = null;
+  for (const c of creations) {
+    const t = c.creeLe.getTime();
+    const p = premiere?.creeLe.getTime();
+    if (p === undefined || t < p || (t === p && c.gesteId < premiere!.gesteId)) premiere = c;
+  }
+  return premiere?.parVueExacteId ? { ...premiere, parVueExacteId: premiere.parVueExacteId } : null;
+}
+
+export const REFUS_PURGE_RESERVEE = "La purge de recette est réservée au Super Admin.";
+export const REFUS_PURGE_SOUS_VUE =
+  "Quittez d'abord la vue (bouton « Quitter » en haut à droite) : une purge de recette se fait en votre nom, jamais dans la peau d'une autre personne.";
+export const REFUS_PURGE_NON_NEE =
+  "Cette demande n'est pas née de la recette : sa création n'est pas un geste fait en « Agir comme ». Elle se supprime par « Supprimer la demande », "
+  + "où ce qui a quitté l'ERP (un BC signé, un ordre réglé) la retient.";
+
+/**
+ * QUI PURGE — le Super Admin RÉEL, hors de toute vue : ni la personne qu'il incarne (`impersonatedBy`), ni lui pendant
+ * qu'une vue est ouverte (`visualise`). Rend le refus à dire, ou `null`.
+ */
+export function refusPurgeDeRecette(u: { role: string; visualise?: unknown; impersonatedBy?: unknown } | null): string | null {
+  if (u?.visualise || u?.impersonatedBy) return REFUS_PURGE_SOUS_VUE;
+  if (u?.role !== "SUPER_ADMIN") return REFUS_PURGE_RESERVEE;
+  return null;
+}

@@ -1155,6 +1155,15 @@
   "annulation": "compensation",
   "appelable": false
  },
+ "admin-delete-actions:purgerDemandeDeRecette": {
+  "risque": "R4",
+  "familles": [
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "compensation",
+  "appelable": false
+ },
  "admin-delete-actions:restoreDeletedRecord": {
   "risque": "R4",
   "familles": [

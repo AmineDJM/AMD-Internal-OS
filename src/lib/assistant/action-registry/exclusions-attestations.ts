@@ -182,6 +182,9 @@ export function classerExclusionsAttestations(): void {
   X("ROUVRIR UNE DEMANDE VALIDÉE ET CLÔTURÉE (Direction, 06/12/2026) — la Direction Marketing (le Super Admin toujours, jamais l'auteur) rouvre une demande « autre » terminée, une prise en charge réalisée ou un contrat de consulting arrivé à terme, motif obligatoire — est un geste d'écran neuf, et Adam est en pause de développement : aucun geste neuf ne lui est ouvert. Il se décide sur la fiche de la demande, devant ce qui a été clôturé et pourquoi.", [
     "ad-pro-other-actions:rouvrirAutreDemande", "care-actions:rouvrirPriseEnCharge", "consulting-actions:rouvrirContratConsulting",
   ]);
+  X("PURGER UNE DEMANDE NÉE DE LA RECETTE (Direction, 06/12/2026) — le Super Admin RÉEL, hors de toute vue, met à la corbeille une demande Ad & Pro née d'un geste « Agir comme » pendant les tests, avec toutes ses branches, y compris un fait qui a quitté l'ERP (un BC signé par les Finances pendant la recette), nommé dans la trace — est un geste de console neuf, et Adam est en pause de développement : aucun geste neuf ne lui est ouvert. Il se décide sur la page « Agir comme — vos gestes », devant la liste des demandes nées de la recette et qui les a créées.", [
+    "admin-delete-actions:purgerDemandeDeRecette",
+  ]);
   X("sélecteur de la carte « Médecins concernés » d'une demande Ad & Pro (recherche dans l'annuaire : nom, spécialité, établissement) — une lecture de liste de choix, pas un geste métier (précédent : careDirectoryOptions) ; côté Chief, la résolution d'un praticien se fait par NOM dans les opérations d'annuaire", [
     "ad-pro-medecins-actions:chercherMedecinsAnnuaire",
   ]);

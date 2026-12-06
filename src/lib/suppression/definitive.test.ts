@@ -18,7 +18,9 @@ import {
  *     classement dit ce que le schéma fait. Un modèle lié ajouté demain sans classement fait tomber la suite.
  *  2. Les tables de la suppression définitive ne citent que des champs qui existent.
  *  3. SEULE CETTE PORTE détruit un ordre de dépense PAYÉ : la corbeille le refuse toujours, et le réglage qui passe
- *     outre (`faitsBloquent: false`) n'est écrit que dans la destruction, qu'une seule action importe.
+ *     outre (`faitsBloquent: false`) n'est écrit que dans la destruction, qu'une seule action importe — et, une fois,
+ *     dans la PURGE DE RECETTE (06/12/2026), qui ne détruit rien : une demande NÉE d'un geste « Agir comme » part à la
+ *     corbeille avec ses faits, nommés, et en revient avec eux. Une demande née normalement n'y passe jamais.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 
@@ -103,9 +105,26 @@ describe("Suppression définitive — seule cette porte détruit un ordre PAYÉ"
     expect(faitIrreversible("ExpenseOrder", { reference: "OD-1", status: "PENDING", transactionId: "fin" })).toMatch(/réglé/);
   });
 
-  it("le réglage qui passe outre (`faitsBloquent: false`) n'est écrit que dans la destruction", () => {
-    const ecrivent = tous.filter((f) => /faitsBloquent:\s*false/.test(lire(f))).map(rel);
-    expect(ecrivent).toEqual(["src/lib/suppression/destruction.ts"]);
+  it("le réglage qui passe outre (`faitsBloquent: false`) n'est écrit que dans la destruction — et dans la purge de recette", () => {
+    const ecrivent = tous.filter((f) => /faitsBloquent:\s*false/.test(lire(f))).map(rel).sort();
+    expect(ecrivent).toEqual(["src/lib/actions/admin-delete-actions.ts", "src/lib/suppression/destruction.ts"]);
+  });
+
+  it("la purge de recette passe outre UNE fois, après avoir vérifié le Super Admin réel ET relu la naissance de la demande", () => {
+    // La corbeille, pas la destruction : mais une demande dont un BC est signé y passe — à deux conditions, lues AVANT.
+    const actions = lire(path.join(RACINE, "src/lib/actions/admin-delete-actions.ts"));
+    expect(actions.match(/faitsBloquent:\s*false/g)?.length, "une seule écriture du réglage dans le fichier").toBe(1);
+    const debut = actions.indexOf("export async function purgerDemandeDeRecette(");
+    expect(debut, "la purge de recette existe").toBeGreaterThan(-1);
+    const fin = actions.indexOf("\nexport ", debut + 1);
+    const corps = actions.slice(debut, fin > 0 ? fin : undefined);
+    const ici = corps.search(/faitsBloquent:\s*false/);
+    expect(ici, "le réglage est écrit dans la purge de recette, et nulle part ailleurs du fichier").toBeGreaterThan(-1);
+    for (const garde of ["refusPurgeDeRecette(", "naissanceDeLaDemande(", "estDemandeAdProSupprimable("]) {
+      const i = corps.indexOf(garde);
+      expect(i, `${garde} — la purge le lit`).toBeGreaterThan(-1);
+      expect(i, `${garde} — lu AVANT de passer outre`).toBeLessThan(ici);
+    }
   });
 
   it("la destruction n'a qu'une porte : l'action du Super Admin (par la porte serveur), qui revérifie le Super Admin réel", () => {

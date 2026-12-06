@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  aTenterApres, auteursDeLaDemande, curseurDe, derivesAPurger, gesteDeRecette, gestesADefaire, type CompteLu, type GesteLu,
+  aTenterApres, auteursDeLaDemande, curseurDe, derivesAPurger, gesteDeRecette, gestesADefaire, naissanceDeRecette, REFUS_PURGE_RESERVEE,
+  REFUS_PURGE_SOUS_VUE, refusPurgeDeRecette, type CompteLu, type CreationLue, type GesteLu,
 } from "./recette-a-defaire";
 
 /** Défaire une recette (Direction, 06/12/2026) — ce qui se défait, de qui, dans quel ordre, et ce qui ne se défait jamais. */
@@ -123,5 +124,37 @@ describe("défaire la recette — les tranches de 45 s avancent dans le passage,
   it("un curseur illisible ne saute rien : le passage reprend du début", () => {
     expect(aTenterApres(liste, "n'importe quoi")).toHaveLength(4);
     expect(aTenterApres(liste, "|g1")).toHaveLength(4);
+  });
+});
+
+describe("purge de recette — née de la recette, et elle seule ; le Super Admin réel, hors de toute vue", () => {
+  const creation = (gesteId: string, minutes: number, parVueExacteId: string | null): CreationLue => ({
+    gesteId, creeLe: new Date(Date.UTC(2026, 11, 1, 9, minutes)), principalId: "u-leila", parVueExacteId,
+  });
+
+  it("créée par un geste « Agir comme » : née de la recette, avec ce geste ; jamais créée au journal : non", () => {
+    expect(naissanceDeRecette([creation("g1", 0, "sa-moi")])).toMatchObject({ gesteId: "g1", parVueExacteId: "sa-moi", principalId: "u-leila" });
+    expect(naissanceDeRecette([])).toBeNull();
+  });
+
+  it("créée par un geste ordinaire : jamais, même si elle porte les mêmes faits", () => {
+    expect(naissanceDeRecette([creation("g1", 0, null)])).toBeNull();
+  });
+
+  it("née normalement puis RE-créée sous « Agir comme » (restaurée pendant la recette) : ce n'est pas la recette qui l'a fait naître", () => {
+    expect(naissanceDeRecette([creation("g2", 30, "sa-moi"), creation("g1", 0, null)])).toBeNull();
+    // L'inverse : née de la recette, recréée ensuite par un geste ordinaire — elle reste née de la recette.
+    expect(naissanceDeRecette([creation("g2", 30, null), creation("g1", 0, "sa-amine")])?.parVueExacteId).toBe("sa-amine");
+    // Même instant : l'identifiant du geste départage, toujours de la même façon.
+    expect(naissanceDeRecette([creation("gb", 0, null), creation("ga", 0, "sa-moi")])?.gesteId).toBe("ga");
+  });
+
+  it("refusée à qui n'est pas Super Admin, et au Super Admin dans une vue ou dans la peau d'une personne", () => {
+    expect(refusPurgeDeRecette({ role: "SUPER_ADMIN" })).toBeNull();
+    expect(refusPurgeDeRecette(null)).toBe(REFUS_PURGE_RESERVEE);
+    expect(refusPurgeDeRecette({ role: "DIRECTION" })).toBe(REFUS_PURGE_RESERVEE);
+    expect(refusPurgeDeRecette({ role: "SUPER_ADMIN", visualise: { id: "u-leila", name: "Leila" } })).toBe(REFUS_PURGE_SOUS_VUE);
+    // En « Agir comme », la personne de la requête est celle qu'on incarne — Super Admin ou non, le refus dit la vue.
+    expect(refusPurgeDeRecette({ role: "MEDICAL_DELEGATE", impersonatedBy: { id: "sa-moi", name: "Djalil" } })).toBe(REFUS_PURGE_SOUS_VUE);
   });
 });

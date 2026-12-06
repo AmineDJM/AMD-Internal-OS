@@ -31,13 +31,27 @@ export interface DeleteResult {
   ok: boolean;
   error?: string;
   redirect?: string;
+  /** Les faits qui ont quitté l'ERP et qui sont partis AVEC le lot (`faitsBloquent` à faux) — absent : aucun. */
+  faitsPassesOutre?: string[];
+}
+
+/** Les réglages d'UNE suppression — absents, la règle de tous : un fait qui a quitté l'ERP refuse le lot. */
+export interface OptionsSuppression {
+  /**
+   * `false` : un fait qui a quitté l'ERP (`faitIrreversible` — un BC signé par les Finances, un ordre réglé…) ne retient
+   * plus le lot : il part à la corbeille AVEC la demande et revient avec elle, et la trace comme l'entrée de la corbeille
+   * le NOMMENT. Une seule porte le demande : la purge de recette (`purgerDemandeDeRecette`, cliquet `definitive.test.ts`).
+   */
+  faitsBloquent?: boolean;
+  /** Ce que l'entrée de la corbeille dit du geste (« Purge de recette (Agir comme) »), suivi des faits passés outre. */
+  motif?: string;
 }
 
 /**
  * SUPPRIME, de façon réversible. L'appelant a vérifié le DROIT ; ce cœur vérifie le RESTE — ce que
  * le type refuse, ce qui a quitté l'ERP, ce qui dépend encore de l'élément.
  */
-export async function supprimerReversible(kind: DeletableKind, id: string, actorId: string, summary: string): Promise<DeleteResult> {
+export async function supprimerReversible(kind: DeletableKind, id: string, actorId: string, summary: string, opts: OptionsSuppression = {}): Promise<DeleteResult> {
   const spec = DELETE_REGISTRY[kind];
 
   // 0) CE QUE CE TYPE REFUSE, avant tout instantané : le refus porte sa raison et le geste qui
@@ -51,7 +65,7 @@ export async function supprimerReversible(kind: DeletableKind, id: string, actor
   const name = await spec.describe(id);
   if (name === null) return { ok: false, error: "Élément introuvable (déjà supprimé ?)." };
 
-  if (spec.lot) return supprimerAvecBranches(kind, id, actorId, summary, name);
+  if (spec.lot) return supprimerAvecBranches(kind, id, actorId, summary, name, opts);
 
   // 1) Instantané de la ligne principale (tous les champs scalaires/Json).
   const payload = await deleteDelegateOf(spec).findUnique({ where: { id } });
@@ -105,11 +119,15 @@ export async function supprimerReversible(kind: DeletableKind, id: string, actor
  * Ce qui part est RE-LU au moment de supprimer : l'aperçu montré à la personne peut dater de
  * quelques minutes, la base, elle, a pu recevoir une déclaration ou un paiement depuis.
  */
-async function supprimerAvecBranches(kind: DeletableKind, id: string, actorId: string, summary: string, name: string): Promise<DeleteResult> {
+async function supprimerAvecBranches(kind: DeletableKind, id: string, actorId: string, summary: string, name: string, opts: OptionsSuppression): Promise<DeleteResult> {
   const spec = DELETE_REGISTRY[kind];
-  const inv = await inventorier(modeleDuRegistre(spec), id);
+  const inv = await inventorier(modeleDuRegistre(spec), id, { faitsBloquent: opts.faitsBloquent });
   if (!inv) return { ok: false, error: "Élément introuvable (déjà supprimé ?)." };
   if (inv.bloquants.length) return { ok: false, error: refusDuLot(inv.bloquants) };
+  // Les faits PASSÉS OUTRE (`faitsBloquent` à faux) : partis avec le lot, et NOMMÉS — dans la trace comme dans la corbeille.
+  const outre = opts.faitsBloquent === false ? inv.faits : [];
+  const passeOutre = outre.length ? `passé outre : ${outre.join(" ; ")}` : null;
+  const motif = [opts.motif, passeOutre].filter(Boolean).join(" — ");
 
   const json = (x: unknown) => JSON.parse(JSON.stringify(x)) as Prisma.InputJsonValue;
   try {
@@ -120,7 +138,7 @@ async function supprimerAvecBranches(kind: DeletableKind, id: string, actorId: s
           payload: instantaneTete(tete) as Prisma.InputJsonValue,
           documents: inv.documents.length ? json(inv.documents) : undefined,
           comments: inv.commentaires.length ? json(inv.commentaires) : undefined,
-          lot: lot as unknown as Prisma.InputJsonValue,
+          lot: (motif ? { ...lot, motif } : lot) as unknown as Prisma.InputJsonValue,
           deletedById: actorId,
         },
       });
@@ -133,10 +151,10 @@ async function supprimerAvecBranches(kind: DeletableKind, id: string, actorId: s
 
   await recordAudit({
     actorId, action: "DELETE", module: spec.module, entityType: spec.entityType, entityId: id,
-    summary: inv.resume.length ? `${summary} — avec ${inv.resume.join(", ")}` : summary,
+    summary: [summary, passeOutre, inv.resume.length ? `avec ${inv.resume.join(", ")}` : null].filter((x) => x !== null).join(" — "),
   });
   revalidatePath(spec.redirect);
-  return { ok: true, redirect: spec.redirect };
+  return { ok: true, redirect: spec.redirect, ...(outre.length ? { faitsPassesOutre: outre } : {}) };
 }
 
 /**
