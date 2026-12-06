@@ -4,7 +4,7 @@ import { lireStructureModele, type PieceLue } from "./structure";
 import { candidatsFournisseur, identiteLue, type ContactAnnuaire } from "./fournisseur";
 import { controlerPiece } from "./controle";
 import {
-  designationDevis, lectureDevisPromo, lignesPreremplies, lignesProposeesDevisPromo, preremplirDevisPromo,
+  designationDevis, fournisseurPropose, lectureDevisPromo, lignesPreremplies, lignesProposeesDevisPromo, preremplirDevisPromo,
 } from "./prerempli-devis-promo";
 
 /**
@@ -158,5 +158,43 @@ describe("Les lignes — l'écran et la garde de confirmation lisent la MÊME tr
     expect(l.prerempli.lignes[0]!.notes.join(" ")).toContain("Ligne 1 :");
     expect(l.controle?.desaccords.join(" ") ?? "").not.toContain("Ligne 1 :");
     expect(l.controle?.conforme).toBe(false);
+  });
+});
+
+describe("Le fournisseur que le sélecteur PROPOSE — jamais un choix (recette 06/12/2026, R7)", () => {
+  // L'annuaire de la recette : les fiches des imprimeurs créées sans NIF ni RC — le nom seul les désigne.
+  const ANNUAIRE_R7: ContactAnnuaire[] = [
+    { id: "tassili", nom: "Imprimerie Tassili Graphic SARL", nif: null, rc: null },
+    { id: "atlas", nom: "Atlas Print Services EURL", nif: null, rc: null },
+    { id: "atlas-2", nom: "ATLAS PRINT SERVICES", nif: null, rc: null },
+  ];
+  const emetteur = { nom: "Imprimerie Tassili Graphic SARL", nif: "000916019876543", rc: "09/00-0123456 B 16", adresse: "Zone d'activité Ben Boulaïd, lot 14 — Blida" };
+  const lu = (nom: string) => ({ nom, nifs: ["000916019876543"], rcs: ["09/00-0123456 B 16"] });
+
+  it("reconnu par son nom seul : la fiche est proposée en un clic, rien n'est prérempli", () => {
+    const f = candidatsFournisseur(lu("Imprimerie Tassili Graphic SARL"), ANNUAIRE_R7);
+    expect(f.statut).toBe("PROBABLE");
+    const p = fournisseurPropose({ fournisseur: f, emetteur }, ["tassili", "atlas"]);
+    expect(p).toMatchObject({ statut: "PROBABLE", candidats: [{ id: "tassili", nom: "Imprimerie Tassili Graphic SARL" }], aCreer: null });
+    expect(preremplirDevisPromo({ entetes: repererEntetes(""), piece: null, fournisseur: f, controle: null }, ["tassili"]).fournisseurId).toBeNull();
+  });
+
+  it("homonymes : chacun proposé (ceux que l'écran offre), aucun choisi ; une fiche hors de l'écran ne se propose pas", () => {
+    const f = candidatsFournisseur(lu("Atlas Print Services"), ANNUAIRE_R7);
+    expect(f.statut).toBe("AMBIGU");
+    expect(fournisseurPropose({ fournisseur: f, emetteur }, ["atlas", "atlas-2"]).candidats.map((c) => c.id)).toEqual(["atlas", "atlas-2"]);
+    expect(fournisseurPropose({ fournisseur: f, emetteur }, ["atlas"]).candidats.map((c) => c.id)).toEqual(["atlas"]);
+  });
+
+  it("absent de l'annuaire : « Créer « … » » reçoit le nom, le NIF et le RC TELS QU'IMPRIMÉS, et l'adresse", () => {
+    const f = candidatsFournisseur(lu("Imprimerie Tassili Graphic SARL"), []);
+    expect(f.statut).toBe("AUCUN");
+    expect(fournisseurPropose({ fournisseur: f, emetteur }, []).aCreer).toEqual({
+      nom: "Imprimerie Tassili Graphic SARL", nif: "000916019876543", rc: "09/00-0123456 B 16", adresse: "Zone d'activité Ben Boulaïd, lot 14 — Blida",
+    });
+    // Sans émetteur lu, les identifiants viennent sous leur forme comparée — jamais inventés.
+    expect(fournisseurPropose({ fournisseur: f }, []).aCreer).toEqual({ nom: "Imprimerie Tassili Graphic SARL", nif: "000916019876543", rc: "09000123456B16", adresse: null });
+    // Un émetteur dont le RC n'est pas celui que la lecture retient (le groupe, un autre) ne le remplace pas.
+    expect(fournisseurPropose({ fournisseur: f, emetteur: { ...emetteur, rc: "16/00-1234567 B 16" } }, []).aCreer?.rc).toBe("09000123456B16");
   });
 });

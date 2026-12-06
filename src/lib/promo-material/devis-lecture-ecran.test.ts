@@ -33,3 +33,22 @@ describe("« Lire le scan » : un état clair et sobre, le détail derrière un 
     expect(lire(CARTE)).toMatch(/proposerLigne\(\{ designation: l\.reference/);
   });
 });
+
+describe("Recette du 06/12/2026, R7 — un refus ne vide rien, le fournisseur lu se propose", () => {
+  it("l'éditeur s'envoie à la main (sans réinitialisation du formulaire) : un « Enregistrer » refusé garde scan, note, actions et articles", () => {
+    const src = lire(CARTE);
+    // Une fonction passée à `action` fait réinitialiser le formulaire par React, refus compris : c'est le défaut.
+    expect(src).not.toMatch(/action=\{\(f: FormData\) => \{[^}]*enregistrerDevisPromo/);
+    expect(src).toMatch(/onSubmit=\{\(e\) => \{\s*e\.preventDefault\(\);\s*const f = new FormData\(e\.currentTarget\);[\s\S]{0,160}void run\(\(\) => enregistrerDevisPromo\(f\), onDone\)/);
+    // Le renvoi à l'assistante, de même : le motif tapé reste.
+    expect(src).not.toMatch(/action=\{\(f: FormData\) => \{[^}]*demanderCorrectionDevisPromo/);
+    // Le même scan relu ne remplace pas les lignes que la personne a corrigées.
+    expect(src).toContain("if (appliquee && lecture?.lectureId === nouvelle.lectureId) return;");
+  });
+
+  it("le sélecteur du fournisseur reçoit la proposition de la lecture — fiche au nom proche en un clic, ou « Créer « … » »", () => {
+    const src = lire(CARTE);
+    expect(src).toMatch(/name="supplierId"[^>]*propose=\{proposeDe\(lecture\)\}/);
+    expect(src).toContain("contact: l.fournisseur.aCreer");
+  });
+});

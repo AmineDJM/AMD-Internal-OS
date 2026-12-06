@@ -13,7 +13,7 @@ import { ACTIONS, ACTION_LABEL } from "@/lib/promo-material/actions-fournisseur"
 import { libelleArticleDemande, type ArticleDemandeLu } from "@/lib/promo-material/achats";
 import { comparaisonDesDevis } from "@/lib/promo-material/fiche";
 import type { PartyOption } from "@/lib/contacts/parties";
-import { PartyPicker } from "@/components/directory/party-picker";
+import { PartyPicker, type PartiesProposees } from "@/components/directory/party-picker";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
@@ -132,6 +132,14 @@ const depuisLecture = (l: LignePreremplie, articles: ArticleDemandeLu[]): LigneS
   };
 };
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+/**
+ * CE QUE LE SÉLECTEUR DU FOURNISSEUR PROPOSE D'UNE LECTURE (recette du 06/12/2026, R7) : la fiche au nom proche en un clic
+ * (« C'est « … » »), ou « Créer « … » » prérempli de ce qui a été lu — rien n'est choisi d'office (§118.34).
+ */
+const proposeDe = (l: LectureDevisPromo | null): PartiesProposees | undefined =>
+  l && (l.fournisseur.candidats.length > 0 || l.fournisseur.aCreer)
+    ? { candidats: l.fournisseur.candidats, phrase: l.fournisseur.phrase, contact: l.fournisseur.aCreer }
+    : undefined;
 
 /** Ce que la lecture laisse à vérifier — derrière le ⓘ, jamais en paragraphes à l'écran. */
 function pointsAVerifier(l: LectureDevisPromo): string[] {
@@ -227,6 +235,9 @@ function EditeurDevis({ id, devis, articles, parties, canCreateContact, onDone }
     if (!r.ok || !r.lecture) { setLecture(null); setAppliquee(false); setErreurLecture(r.error ?? "Lecture impossible."); return; }
     const nouvelle = r.lecture;
     setLecture(nouvelle);
+    // LE MÊME SCAN RELU (choisi de nouveau, ou « Lire le scan » une seconde fois) : ses lignes sont déjà dans l'éditeur,
+    // peut-être corrigées par la personne — la même lecture ne les remplace pas (recette du 06/12/2026, R7).
+    if (appliquee && lecture?.lectureId === nouvelle.lectureId) return;
     if (lignes.every(ligneVide) || appliquee || nouvelle.prerempli.lignes.length === 0) {
       // Rien de saisi, des lignes venues d'une lecture précédente, ou une lecture sans lignes (l'en-tête
       // seul se reporte) : la nouvelle lecture s'applique.
@@ -239,13 +250,19 @@ function EditeurDevis({ id, devis, articles, parties, canCreateContact, onDone }
   };
   const nLues = lecture?.prerempli.lignes.length ?? 0;
 
+  // UN ENREGISTREMENT REFUSÉ NE VIDE RIEN (recette du 06/12/2026, R7). Une fonction passée à `action` fait réinitialiser
+  // le formulaire par React à la fin du geste, réussi OU refusé : le scan joint, la note et les listes « Action / Article
+  // demandé » revenaient à vide à l'écran (l'état gardait les anciennes valeurs) — il fallait tout reprendre. L'envoi se
+  // monte donc à la main, sans réinitialisation ; l'éditeur ne se ferme que sur un succès (`onDone`).
   return (
     <form
       className="space-y-3 rounded-lg border border-border p-3"
-      action={(f: FormData) => {
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
         f.set("promoMaterialId", id);
         if (devis) f.set("quoteId", devis.id);
-        run(() => enregistrerDevisPromo(f), onDone);
+        void run(() => enregistrerDevisPromo(f), onDone);
       }}
     >
       <p className="text-sm font-medium">{devis ? `Corriger le devis de ${devis.supplierName}` : "Retranscrire un devis"}</p>
@@ -283,7 +300,6 @@ function EditeurDevis({ id, devis, articles, parties, canCreateContact, onDone }
                 {points.map((p) => <span key={p} className="block [overflow-wrap:anywhere]">• {p}</span>)}
               </InfoBulle>
             )}
-            {lecture.fournisseur.statut === "AUCUN" && <span className="text-xs text-amber-700 dark:text-amber-400">Fournisseur absent de l&apos;annuaire.</span>}
             {!appliquee && nLues > 0 && (
               <Button type="button" size="sm" variant="outline" className={aLaLigne} onClick={() => appliquer(lecture)}>
                 <ScanText className="h-4 w-4" /> Remplacer par les lignes lues
@@ -294,7 +310,7 @@ function EditeurDevis({ id, devis, articles, parties, canCreateContact, onDone }
         {appliquee && lecture && <input type="hidden" name="lectureId" value={lecture.lectureId} />}
         <div className="sm:col-span-2">
           <Label>Fournisseur (annuaire) *</Label>
-          <div className="mt-1"><PartyPicker key={`fournisseur-${fournisseur.cle}`} name="supplierId" arity={1} options={parties} canCreate={canCreateContact} identiteFiscale defaultValue={fournisseur.ids} placeholder="Choisir l'agence ou le partenaire" /></div>
+          <div className="mt-1"><PartyPicker key={`fournisseur-${fournisseur.cle}`} name="supplierId" arity={1} options={parties} canCreate={canCreateContact} identiteFiscale defaultValue={fournisseur.ids} propose={proposeDe(lecture)} placeholder="Choisir l'agence ou le partenaire" /></div>
         </div>
         <div><Label htmlFor={`dv-ref-${devis?.id ?? "n"}`}>N° du devis</Label><Input id={`dv-ref-${devis?.id ?? "n"}`} name="reference" value={entete.reference} onChange={(e) => majEntete("reference", e.target.value)} placeholder="26/0576" /></div>
         <div><Label htmlFor={`dv-date-${devis?.id ?? "n"}`}>Date du devis</Label><Input id={`dv-date-${devis?.id ?? "n"}`} name="quoteDate" type="date" value={entete.quoteDate} onChange={(e) => majEntete("quoteDate", e.target.value)} /></div>
@@ -659,7 +675,8 @@ export function PromoQuotesCard({
             </form>
           )}
           {correction && (
-            <form action={(f: FormData) => { f.set("promoMaterialId", id); run(() => demanderCorrectionDevisPromo(f), () => setCorrection(false)); }} className="space-y-2">
+            // Monté à la main comme l'éditeur (R7) : un renvoi refusé ne vide pas le motif tapé.
+            <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); f.set("promoMaterialId", id); void run(() => demanderCorrectionDevisPromo(f), () => setCorrection(false)); }} className="space-y-2">
               <Label htmlFor="promo-correction">Ce qui est à corriger dans la retranscription</Label>
               <Textarea id="promo-correction" name="motif" required className="min-h-[50px] bg-background" placeholder="Ex. le prix unitaire des présentoirs est 2 500 DZD, pas 25 000." />
               <div className="flex flex-col gap-2 sm:flex-row">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emetteurEtDestinataire, estDuGroupe, nomDuFichier, zoneDuClient } from "./emetteur-destinataire";
+import { emetteurEtDestinataire, estDuGroupe, formeJuridiqueSeule, nomDuFichier, zoneDuClient } from "./emetteur-destinataire";
 import { identiteEmetteurDuTexte } from "./emetteur";
 
 /**
@@ -66,6 +66,40 @@ Pro forma n° 12`;
     expect(emetteurEtDestinataire({ texte: pied, nomFichier: "SP-7-pro-forma.pdf", groupe: GROUPE, nomModele: "Société de Formation SA" }).emetteur.nom).toBe("SAFC");
     // Jamais une société du groupe, même quand elle « prolonge » le nom lu.
     expect(emetteurEtDestinataire({ texte: INSIGNE, nomFichier: "Devis matériel promotionnel INSIGNE.pdf", groupe: GROUPE, nomModele: "ADVENTUM PHARMA" }).emetteur.nom).toBe("INSIGNE");
+  });
+
+  it("LA FORME JURIDIQUE SEULE SUR SA LIGNE complète le nom d'au-dessus, et n'est jamais un nom (recette 06/12/2026, R7)", () => {
+    // L'en-tête du devis MP-4 tel que le PDF le rend : la raison sociale sur deux lignes — la lecture retenait « SARL ».
+    const tassili = `Imprimerie Tassili Graphic
+SARL
+
+Zone d'activité Ben Boulaïd, lot 14 — Blida
+Tél. 025 40 12 34 · devis@tassili-graphic.test
+NIF 000916019876543 · RC 09/00-0123456 B 16
+
+DEVIS
+
+N° DV-2027-0112
+
+CLIENT
+ADVENTUM PHARMA
+Direction Marketing`;
+    const r = emetteurEtDestinataire({ texte: tassili, nomFichier: "MP-4-devis-Tassili-Graphic.pdf", groupe: GROUPE });
+    expect(r.emetteur).toMatchObject({ nom: "Imprimerie Tassili Graphic SARL", nif: "000916019876543", rc: "09/00-0123456 B 16", source: "en-tête" });
+    // Le modèle qui lit la raison sociale entière ne change rien : le papier la donne déjà.
+    expect(emetteurEtDestinataire({ texte: tassili, nomFichier: "x.pdf", groupe: GROUPE, nomModele: "Imprimerie Tassili Graphic SARL" }).emetteur.nom)
+      .toBe("Imprimerie Tassili Graphic SARL");
+    for (const f of ["SARL", "S.A.R.L.", "spa", "S.P.A", "EURL", "Ets", "SNC"]) expect(formeJuridiqueSeule(f), f).toBe(true);
+    for (const f of ["SARL Imprimerie du Sahel", "Sahel", "SAHEL SPA"]) expect(formeJuridiqueSeule(f), f).toBe(false);
+    // Une forme seule, sans nom au-dessus (ou sous le bloc client), ne nomme rien : le nom vient d'ailleurs, jamais « SARL ».
+    const seule = emetteurEtDestinataire({ texte: `SARL
+IMPRIMERIE DU SAHEL
+Devis n° 7`, nomFichier: "devis.pdf", groupe: GROUPE });
+    expect(seule.emetteur.nom).toBe("IMPRIMERIE DU SAHEL");
+    const rien = emetteurEtDestinataire({ texte: `SARL
+Devis n° 7
+Total HT 120 000`, nomFichier: "devis_imp-0457.pdf", groupe: GROUPE });
+    expect(rien.emetteur.nom, "un nom fait de formes juridiques seulement ne désigne personne").toBeNull();
   });
 
   it("le nom du fichier porte le nom de l'émetteur quand le papier ne le dit pas", () => {

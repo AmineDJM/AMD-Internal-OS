@@ -151,6 +151,14 @@ function nomDEnTete(ligne: string): string | null {
   return capitales >= 0.8 || /\b(sarl|spa|eurl|snc|ets|etablissements?)\b/.test(p) ? t : null;
 }
 
+/**
+ * UNE LIGNE QUI N'IMPRIME QUE LA FORME JURIDIQUE (« SARL », « S.P.A. ») n'est jamais un nom à elle seule (recette du
+ * 06/12/2026, R7) : « Imprimerie Tassili Graphic » puis « SARL » sur la ligne suivante faisait du fournisseur « SARL » —
+ * reconnu par personne, et qu'un dépôt Ad & Pro aurait créé dans l'annuaire sous ce nom.
+ */
+const RE_FORME_SEULE = /^(s\.?\s?a\.?\s?r\.?\s?l|s\.?\s?p\.?\s?a|e\.?\s?u\.?\s?r\.?\s?l|s\.?\s?n\.?\s?c|s\.?\s?a\.?\s?s\.?\s?u?|s\.?\s?a|e\.?\s?t\.?\s?s|epe|epic)\.?$/;
+export const formeJuridiqueSeule = (ligne: string): boolean => RE_FORME_SEULE.test(plier(ligne.trim()));
+
 /** Ce qu'une ligne d'en-tête imprime et qui n'est jamais un nom : le titre de la pièce, une rubrique, un identifiant. */
 const RE_PAS_UN_NOM = /^(devis|facture|pro\s*-?\s*forma|bon de commande|date|page|tel|fax|email|e-mail|adresse|objet|client|n[°o]|ref|www\.|http|rc\b|nif\b|nis\b|ai\b|capital|validite|designation|libelle|quantite|qte\b|total)/;
 /** Les petits mots qu'un nom de société laisse en minuscules (« Association Oranaise de Cardiologie »). */
@@ -252,16 +260,26 @@ export function emetteurEtDestinataire(args: {
   const nis = brutIdent(/\bn\.?\s?i\.?\s?s\.?\b\s*:?/);
   const ai = brutIdent(/\b(?:a\.?\s?i\.?|art(?:icle)?\.?\s*(?:d'?\s*)?imp(?:osition)?\.?)\b\s*:?/);
 
+  // La forme juridique imprimée seule sur sa ligne complète le nom de la ligne d'au-dessus (hors bloc client) :
+  // « Imprimerie Tassili Graphic » + « SARL » = « Imprimerie Tassili Graphic SARL ». Sans nom au-dessus, elle ne nomme rien.
+  const enTete = (i: number): string | null => {
+    const l = horsZone[i];
+    if (!formeJuridiqueSeule(l)) return nomDEnTete(l);
+    let j = i - 1;
+    while (j >= 0 && !lignes[j].trim()) j--;
+    return j >= 0 && !zone.has(j) ? nomDEnTete(`${lignes[j].trim()} ${l.trim()}`) : null;
+  };
   const candidats: { nom: string | null; source: string }[] = [
     { nom: args.nomEtiquete ?? null, source: "raison sociale imprimée" },
     ...horsZone.map((l) => ({ nom: nomDuPied(l), source: "pied de page" })),
-    ...horsZone.slice(0, 15).map((l) => ({ nom: nomDEnTete(l), source: "en-tête" })),
+    ...horsZone.slice(0, 15).map((_, i) => ({ nom: enTete(i), source: "en-tête" })),
     { nom: nomDePremiereLigne(lignes, zone), source: "en-tête" },
     { nom: args.nomModele ?? null, source: "lecture du devis" },
     { nom: nomDuFichier(args.nomFichier), source: "nom du fichier" },
   ];
   const fichier = cle(nomDuFichier(args.nomFichier));
-  const retenu = candidats.find((c) => c.nom && c.nom.trim() && !estDuGroupe(c.nom, args.groupe) && !RE_TETE_CLIENT.test(plier(c.nom.trim())));
+  // Un nom dont il ne reste rien sans ses formes juridiques (« SARL », « Pharma Group ») ne désigne personne : écarté.
+  const retenu = candidats.find((c) => c.nom && c.nom.trim() && cle(c.nom) && !estDuGroupe(c.nom, args.groupe) && !RE_TETE_CLIENT.test(plier(c.nom.trim())));
   // Le nom du fichier CONFIRME : si l'en-tête porte une ligne qui contient le nom du fichier, c'est elle.
   const confirme = fichier ? candidats.find((c) => c.source !== "nom du fichier" && c.nom && ` ${cle(c.nom)} `.includes(` ${fichier} `) && !estDuGroupe(c.nom, args.groupe)) : null;
   const trouve = confirme ?? retenu ?? null;

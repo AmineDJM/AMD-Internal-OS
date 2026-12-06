@@ -31,7 +31,8 @@ import { formaterTaux } from "@/lib/artifact/factory/commercial";
 import type { LigneProposee } from "@/lib/pieces-lues/confirmation";
 import type { ResultatControle } from "@/lib/pieces-lues/controle";
 import type { EntetesReperes } from "@/lib/pieces-lues/entetes";
-import type { ResultatFournisseur, StatutFournisseur } from "@/lib/pieces-lues/fournisseur";
+import type { IdentiteEmetteur } from "@/lib/pieces-lues/emetteur";
+import { normaliserNif, normaliserRc, type ResultatFournisseur, type StatutFournisseur } from "@/lib/pieces-lues/fournisseur";
 import type { RaisonSansLignes } from "@/lib/pieces-lues/phrases";
 import type { LigneLue, PieceLue } from "@/lib/pieces-lues/structure";
 
@@ -88,9 +89,23 @@ export interface LectureDevisPromo {
   /** La coupe du texte montré à l'IA, dite à la personne. */
   coupe: string | null;
   controle: { conforme: boolean; ecarts: string[]; manques: string[]; desaccords: string[] } | null;
-  fournisseur: { statut: StatutFournisseur; phrase: string };
+  fournisseur: FournisseurPropose;
   suspectes: { rang: number; designation: string; motifs: string[] }[];
   prerempli: PrerempliDevisPromo;
+}
+
+/**
+ * LE FOURNISSEUR TEL QUE LA LECTURE LE RECONNAÎT — et ce que le sélecteur de l'éditeur en PROPOSE (recette du 06/12/2026,
+ * R7) : « Fournisseur reconnu par son nom seulement » ne se lisait que derrière le ⓘ, et l'assistante cherchait la fiche à la
+ * main. Les fiches de l'écran que la lecture désigne (`candidats`) deviennent chacune un bouton « C'est « … » » — un clic
+ * les retient, aucune n'est choisie d'office (§118.34) ; absente de l'annuaire, ce qui a été lu (`aCreer`) préremplit
+ * « Créer « … » », jamais créé par la lecture.
+ */
+export interface FournisseurPropose {
+  statut: StatutFournisseur;
+  phrase: string;
+  candidats: { id: string; nom: string }[];
+  aCreer: { nom: string | null; nif: string | null; rc: string | null; adresse: string | null } | null;
 }
 
 /** Ce que l'écran a besoin de lire d'une proposition de lecture (`PropositionDeLecture` du service). */
@@ -107,6 +122,8 @@ export interface PropositionPourEcran {
   controle: ResultatControle | null;
   fournisseur: ResultatFournisseur;
   suspectes: { rang: number; designation: string; motifs: string[] }[];
+  /** L'émetteur lu, identifiants TELS QU'IMPRIMÉS — pour « Créer « … » » (facultatif : une lecture sans émetteur n'en propose pas). */
+  emetteur?: Pick<IdentiteEmetteur, "nom" | "nif" | "rc" | "adresse"> | null;
 }
 
 const pct = (fraction: number): number => Math.round(fraction * 10_000) / 100;
@@ -308,6 +325,28 @@ export function phraseTvaNonImprimee(tauxPct: number): string {
   return `TVA de ${tauxPct.toLocaleString("fr-FR")} % proposée par la lecture, mais aucune TVA n'est imprimée sur le papier (ni taux, ni montant, ni total TTC qui la contienne) : elle n'est PAS reprise — pas de TVA imprimée, pas de TVA. Si le devis en porte une, saisissez-la dans « Corriger les lignes ».`;
 }
 
+/**
+ * CE QUE LE SÉLECTEUR DU FOURNISSEUR PROPOSE — jamais un choix. Les candidats sont ceux que l'écran offre (une fiche qu'il ne
+ * propose pas ne se retient pas ici). Les identifiants à créer sont ceux de la lecture hors groupe ; repris tels qu'imprimés
+ * (« 09/00-0123456 B 16 ») quand l'émetteur lu porte bien l'un d'eux, sinon sous leur forme comparée.
+ */
+export function fournisseurPropose(p: Pick<PropositionPourEcran, "fournisseur" | "emetteur">, optionsEcran: readonly string[]): FournisseurPropose {
+  const f = p.fournisseur;
+  const e = p.emetteur ?? null;
+  const candidats = f.candidats.filter((c) => optionsEcran.includes(c.id)).map((c) => ({ id: c.id, nom: c.nom }));
+  const lus = f.aCreer;
+  const imprime = (v: string | null | undefined, valeurs: readonly string[], norm: (x: string | null) => string | null): string | null => {
+    const n = norm(v ?? null);
+    return v && n && valeurs.includes(n) ? v.trim() : valeurs[0] ?? null;
+  };
+  const nif = lus ? imprime(e?.nif, lus.nifs, normaliserNif) : null;
+  const rc = lus ? imprime(e?.rc, lus.rcs, normaliserRc) : null;
+  const aCreer = f.statut === "AUCUN" && lus && (lus.nom || nif || rc)
+    ? { nom: lus.nom, nif, rc, adresse: e?.adresse?.trim() || null }
+    : null;
+  return { statut: f.statut, phrase: f.phrase, candidats, aCreer };
+}
+
 /** CE QUE L'ÉCRAN REÇOIT d'une lecture : la note, les absences, le contrôle en phrases, le préremplissage. */
 export function lectureDevisPromo(p: PropositionPourEcran, optionsEcran: readonly string[]): LectureDevisPromo {
   const c = p.controle;
@@ -328,7 +367,7 @@ export function lectureDevisPromo(p: PropositionPourEcran, optionsEcran: readonl
           desaccords: c.desaccords.filter((d) => d.quoi !== "LIGNE").map((d) => d.phrase),
         }
       : null,
-    fournisseur: { statut: p.fournisseur.statut, phrase: p.fournisseur.phrase },
+    fournisseur: fournisseurPropose(p, optionsEcran),
     suspectes: p.suspectes,
     prerempli: preremplirDevisPromo(p, optionsEcran),
   };
