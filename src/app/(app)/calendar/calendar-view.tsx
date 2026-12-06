@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Plus, Loader2, Trash2, Pencil, MapPin, Video, Users, Clock, ExternalLink } from "lucide-react";
 import type { CalendarEventDTO } from "@/lib/calendar";
 import type { GridDay } from "@/lib/calendar-tz";
-import { createCalendarEvent, updateCalendarEvent, deleteCalendarEvent, respondToInvite } from "@/lib/actions/calendar-actions";
+import { createCalendarEvent, updateCalendarEvent, deleteCalendarEvent } from "@/lib/actions/calendar-actions";
+import { repondreDepuisLAgenda, type ReponseInvitation } from "./repondre-invitation";
 import { utcToAlgiersInput, formatPlageAlgiers, joursCouverts } from "@/lib/calendar-tz";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -242,12 +243,15 @@ function EventDetail({ event: e, currentUserId, onEdit, onDone }: { event: Calen
   const [err, setErr] = React.useState<string | null>(null);
   const isOrganizer = e.isOrganizer;
   const amInvited = !isOrganizer && e.myStatus != null;
+  // UNE RÉUNION (module Réunions) projetée ici n'est pas un rendez-vous de l'agenda : elle se gère sur sa fiche.
+  const reunion = e.reunion;
 
-  async function respond(status: string) {
+  async function respond(status: ReponseInvitation) {
     setBusy(true); setErr(null);
-    const fd = new FormData(); fd.set("eventId", e.id); fd.set("status", status);
     try {
-      const r = await respondToInvite(fd);
+      // Une réunion répond par la réponse de la RÉUNION, un rendez-vous par celle de l'agenda (`repondre-invitation.ts`) :
+      // la réponse d'agenda refusait une réunion — « Invitation introuvable. » (recette 06/12).
+      const r = await repondreDepuisLAgenda(e, status);
       if (!r.ok) { setErr(r.error ?? "Votre réponse n'a pas été enregistrée."); return; }
       onDone();
     } catch {
@@ -324,7 +328,13 @@ function EventDetail({ event: e, currentUserId, onEdit, onDone }: { event: Calen
         </div>
       )}
 
-      {isOrganizer && (
+      {/* Une réunion se modifie et se supprime sur SA fiche : « Modifier / Supprimer » de l'agenda visent un rendez-vous
+          (`meeting:<id>` n'en est pas un) et répondaient « Événement introuvable. ». */}
+      {reunion ? (
+        <div className="flex justify-end border-t border-border pt-3">
+          <Link href={reunion.href} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-secondary"><ExternalLink className="h-4 w-4" /> Ouvrir la réunion</Link>
+        </div>
+      ) : isOrganizer && (
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
           <Button size="sm" variant="outline" onClick={onEdit}><Pencil className="h-4 w-4" /> Modifier</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={remove} className="text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /> Supprimer</Button>

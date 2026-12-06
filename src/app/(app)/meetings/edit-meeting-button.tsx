@@ -9,6 +9,7 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { useRafraichir } from "@/components/shared/use-rafraichir";
 import { actionFailureMessage } from "@/lib/action-outcome";
 import { ChampLienMeet } from "@/components/google/champ-lien-meet";
+import { SANS_LIEN_EN_PRESENTIEL } from "@/lib/meetings/presentiel";
 
 interface Props {
   id: string;
@@ -18,6 +19,7 @@ interface Props {
   /** Horaire au format `datetime-local` (déjà converti en heure d'Alger), ou "" si non planifiée. */
   scheduledAtInput: string;
   withVideo: boolean;
+  /** Le format LU par la règle commune (`estEnPresentiel`) — une réunion sans lien s'ouvre sur « Présentiel ». */
   inPerson: boolean;
   location: string;
 }
@@ -90,7 +92,7 @@ export function EditMeetingButton({ id, title, description, meetLink, scheduledA
             <div className="space-y-1.5">
               <Label htmlFor="edit-meetLink">Lien de la réunion (Google Meet, Teams, Zoom…)</Label>
               <ChampLienMeet id="edit-meetLink" name="meetLink" type="url" defaultValue={meetLink} placeholder="https://meet.google.com/xxx-xxxx-xxx" champs={{ titre: "title", debut: "scheduledAt" }} />
-              <p className="text-xs text-muted-foreground">Laissez vide pour retirer le lien externe.</p>
+              <p className="text-xs text-muted-foreground">{SANS_LIEN_EN_PRESENTIEL}</p>
             </div>
           )}
 

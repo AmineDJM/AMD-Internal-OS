@@ -26,6 +26,7 @@ import { reglesEnVigueurPour } from "@/platform/ia/teach/store";
 import { intelligenceComplete } from "@/platform/in-process/intelligence";
 import { resoudreEntitesDe } from "@/lib/fabric";
 import { auMoins, CONTENU_PAR_NIVEAU, LIBELLE_NIVEAU, niveauDepuisRegles, niveauParDefaut, NIVEAUX, type NiveauReunion } from "@/lib/meetings/niveau";
+import { estEnPresentiel } from "@/lib/meetings/presentiel";
 import type { Signal } from "@/lib/utils/signaux";
 import { sansBloquer } from "@/lib/journal";
 import { plier } from "@/lib/utils";
@@ -134,7 +135,8 @@ export async function composerBriefReunion(user: CurrentUser, opts: OptionsBrief
     contenu: CONTENU_PAR_NIVEAU[niveau],
     reunion: {
       titre: m.title, quand: frDate(m.scheduledAt), statut: m.status, organisateur: m.organizer.name,
-      ...(m.inPerson ? { lieu: m.location ?? "présentiel" } : {}),
+      // Le format par la règle commune (`meetings/presentiel.ts`) : une réunion sans lien se tient en présentiel.
+      ...(estEnPresentiel(m) ? { lieu: m.location ?? "présentiel" } : {}),
       ...(m.description ? { ordreDuJour: m.description.slice(0, 600) } : {}),
     },
     participants,

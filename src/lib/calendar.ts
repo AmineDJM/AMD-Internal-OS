@@ -4,6 +4,7 @@ import { getAdProEventsAsCalendar } from "@/modules/ad-pro/api";
 import { notifyUser } from "@/lib/notify";
 import { algiersYmd, algiersTime, formatAlgiers } from "@/lib/calendar-tz";
 import { lienCalendrier } from "@/lib/chemins/espace";
+import { estEnPresentiel } from "@/lib/meetings/presentiel";
 import type { CalendarEventKind, CalendarInviteStatus, UserRole } from "@prisma/client";
 import { sansBloquer } from "@/lib/journal";
 
@@ -45,6 +46,12 @@ export interface CalendarEventDTO {
    * et se modifie là-bas. `label` = la nature affichée, `href` = la fiche de la demande.
    */
   source?: { kind: "AD_PRO"; label: string; href: string };
+  /**
+   * L'événement est une RÉUNION du module Réunions, projetée dans l'agenda (`getScheduledMeetingsAsEvents`) — pas un
+   * rendez-vous de l'agenda. Elle se gère sur sa fiche (`href`), et l'invité y répond par la réponse de la RÉUNION
+   * (`respondToMeetingInvite`, avec `id`) : la réponse d'agenda ne connaît que les invitations d'agenda.
+   */
+  reunion?: { id: string; href: string };
 }
 
 type EventRow = {
@@ -76,8 +83,17 @@ const includeRel = { organizer: { select: { name: true } }, invitees: { include:
 
 /**
  * Réunions / appels PLANIFIÉS (module Meetings) projetés dans le calendrier : chacun
- * apparaît comme un événement « MEETING » pour l'organisateur et les participants,
- * avec le lien « Rejoindre » vers la page de la réunion.
+ * apparaît comme un événement « MEETING » pour l'organisateur et les participants.
+ *
+ * L'INVITATION VOYAGE AVEC LA RÉUNION (recette 06/12). La projection la laissait en route —
+ * `myStatus: null`, aucun invité : l'invité voyait la réunion dans son agenda sans pouvoir y
+ * répondre, et la réponse d'agenda, qui cherche un `CalendarInvite`, rendait « Invitation
+ * introuvable. » pour `meeting:<id>`. La réponse et les participants viennent donc de la
+ * RÉUNION, et `reunion` dit à l'écran d'y répondre par la réponse de la réunion.
+ *
+ * LE FORMAT SE LIT PAR LA RÈGLE COMMUNE (`meetings/presentiel.ts`) : en présentiel, le LIEU et
+ * aucun lien — avant, toute réunion sans lien recevait la fiche comme « lien visio », et
+ * l'agenda affichait « Rejoindre la visio » sur une réunion en salle.
  */
 async function getScheduledMeetingsAsEvents(user: SessionLike, from: Date, to: Date): Promise<CalendarEventDTO[]> {
   const meetingScope = hasGlobalView(user.role)
@@ -85,30 +101,38 @@ async function getScheduledMeetingsAsEvents(user: SessionLike, from: Date, to: D
     : { OR: [{ organizerId: user.id }, { participants: { some: { userId: user.id } } }] };
   const rows = await prisma.meeting.findMany({
     where: { AND: [meetingScope, { status: "SCHEDULED" as const }, { scheduledAt: { gte: from, lt: to } }] },
-    include: { organizer: { select: { name: true } } },
+    include: {
+      organizer: { select: { name: true } },
+      participants: { select: { userId: true, response: true, user: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
+    },
     orderBy: { scheduledAt: "asc" },
   });
   return rows
     .filter((m) => m.scheduledAt)
-    .map((m) => ({
-      id: `meeting:${m.id}`,
-      title: m.title,
-      description: m.description,
-      location: null,
-      kind: "MEETING" as CalendarEventKind,
-      startAt: m.scheduledAt!.toISOString(),
-      endAt: null,
-      allDay: false,
-      color: null,
-      meetLink: m.meetLink ?? `/meetings/${m.id}`,
-      organizerId: m.organizerId,
-      organizerName: m.organizer.name,
-      isOrganizer: m.organizerId === user.id,
-      myStatus: null,
-      ymd: algiersYmd(m.scheduledAt!),
-      timeLabel: algiersTime(m.scheduledAt!),
-      invitees: [],
-    }));
+    .map((m) => {
+      const enPresentiel = estEnPresentiel(m);
+      return {
+        id: `meeting:${m.id}`,
+        title: m.title,
+        description: m.description,
+        location: enPresentiel ? (m.location?.trim() || "Présentiel — lieu à préciser") : null,
+        kind: "MEETING" as CalendarEventKind,
+        startAt: m.scheduledAt!.toISOString(),
+        endAt: null,
+        allDay: false,
+        color: null,
+        meetLink: enPresentiel ? null : m.meetLink,
+        organizerId: m.organizerId,
+        organizerName: m.organizer.name,
+        isOrganizer: m.organizerId === user.id,
+        // Sa réponse de PARTICIPANT (null pour l'organisateur, ou pour une vue globale qui n'est pas invitée).
+        myStatus: m.participants.find((p) => p.userId === user.id)?.response ?? null,
+        ymd: algiersYmd(m.scheduledAt!),
+        timeLabel: algiersTime(m.scheduledAt!),
+        invitees: m.participants.map((p) => ({ userId: p.userId, name: p.user.name, status: p.response })),
+        reunion: { id: m.id, href: `/meetings/${m.id}` },
+      };
+    });
 }
 
 /** Événements visibles dans une fenêtre [from, to) (la grille affichée du mois) — rendez-vous,

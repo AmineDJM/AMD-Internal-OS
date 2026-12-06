@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { actionFailureMessage } from "@/lib/action-outcome";
 import { ChampLienMeet } from "@/components/google/champ-lien-meet";
+import { SANS_LIEN_EN_PRESENTIEL } from "@/lib/meetings/presentiel";
 
 interface UserOption { id: string; name: string; title?: string | null }
 
@@ -18,7 +19,9 @@ export function NewMeetingButton({ users }: { users: UserOption[] }) {
   const [saving, setSaving] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   const [video, setVideo] = React.useState(true);
-  const [inPerson, setInPerson] = React.useState(false);
+  // « Présentiel » par défaut : le lien part vide, et une réunion sans lien SE TIENT en présentiel (recette 06/12 —
+  // le serveur en juge de même, `meetings/presentiel.ts`). Partir sur « En ligne » annonçait une visio qui n'avait pas de salle.
+  const [inPerson, setInPerson] = React.useState(true);
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const [q, setQ] = React.useState("");
 
@@ -90,7 +93,7 @@ export function NewMeetingButton({ users }: { users: UserOption[] }) {
             <div className="space-y-1.5">
               <Label htmlFor="meetLink">Lien de la réunion (Google Meet, Teams, Zoom…)</Label>
               <ChampLienMeet id="meetLink" name="meetLink" type="url" placeholder="https://meet.google.com/xxx-xxxx-xxx" champs={{ titre: "title", debut: "scheduledAt" }} />
-              <p className="text-xs text-muted-foreground">Collez le lien de la réunion, ou générez un lien Google Meet en un clic. Les participants cliqueront simplement dessus pour rejoindre.</p>
+              <p className="text-xs text-muted-foreground">Collez le lien de la réunion, ou générez un lien Google Meet en un clic. Les participants cliqueront simplement dessus pour rejoindre. {SANS_LIEN_EN_PRESENTIEL}</p>
             </div>
           )}
 

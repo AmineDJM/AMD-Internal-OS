@@ -4,6 +4,7 @@ import { ArrowLeft, Users, Sparkles, ListChecks, CircleUser, MapPin, MessageSqua
 import { requireModule } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { publicMeetUrl, appBaseUrlForMeet, canViewMeeting, canManageMeeting } from "@/lib/meetings";
+import { estEnPresentiel } from "@/lib/meetings/presentiel";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -57,6 +58,9 @@ export default async function MeetingDetailPage(props: { params: Promise<{ id: s
   if (!meeting) notFound();
   if (!canViewMeeting(user, meeting)) notFound();
   const canManage = canManageMeeting(user, meeting);
+  // LE FORMAT SE LIT PAR LA RÈGLE COMMUNE (`meetings/presentiel.ts`) : sans lien, la réunion se tient en présentiel —
+  // y compris une ligne enregistrée avant le correctif du 06/12 (« en ligne » sans lien), lue ici sans migration.
+  const enPresentiel = estEnPresentiel(meeting);
   // Le participant courant (invité), pour lui proposer d'accepter / refuser (façon agenda).
   const myParticipant = meeting.participants.find((p) => p.userId === user.id);
   // Personnes que l'organisateur peut inviter (tous les comptes actifs sauf l'organisateur).
@@ -102,7 +106,7 @@ export default async function MeetingDetailPage(props: { params: Promise<{ id: s
             meetLink={meeting.meetLink ?? ""}
             scheduledAtInput={meeting.scheduledAt ? utcToAlgiersInput(meeting.scheduledAt) : ""}
             withVideo={meeting.withVideo}
-            inPerson={meeting.inPerson}
+            inPerson={enPresentiel}
             location={meeting.location ?? ""}
           />
         )}
@@ -115,11 +119,15 @@ export default async function MeetingDetailPage(props: { params: Promise<{ id: s
           {myParticipant && meeting.status !== "ENDED" && (
             <InviteResponse meetingId={meeting.id} current={myParticipant.response} />
           )}
-          {meeting.inPerson ? (
+          {enPresentiel ? (
             <Card>
               <CardHeader><CardTitle className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" /> Réunion en présentiel</CardTitle></CardHeader>
-              <CardContent>
+              <CardContent className="space-y-1.5">
                 <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{meeting.location || "Lieu à préciser par l'organisateur."}</p>
+                {/* Sans lien, la réunion se tient ici : l'organisateur sait comment la passer en ligne. */}
+                {canManage && meeting.status !== "ENDED" && (
+                  <p className="text-xs text-muted-foreground">Pour la tenir en ligne, ajoutez son lien depuis « Modifier ».</p>
+                )}
               </CardContent>
             </Card>
           ) : (
@@ -169,7 +177,7 @@ export default async function MeetingDetailPage(props: { params: Promise<{ id: s
 
         {/* Latéral */}
         <div className="space-y-5">
-          {!meeting.inPerson && (
+          {!enPresentiel && (
             <Card>
               <CardHeader><CardTitle>Lien externe partageable</CardTitle></CardHeader>
               <CardContent className="space-y-2">
@@ -209,8 +217,8 @@ export default async function MeetingDetailPage(props: { params: Promise<{ id: s
           <Card>
             <CardHeader><CardTitle>Informations</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <Row label="Format" value={meeting.inPerson ? "Présentiel" : meeting.withVideo ? "En ligne (vidéo)" : "En ligne (audio)"} />
-              {meeting.inPerson && meeting.location && <Row label="Lieu" value={meeting.location} />}
+              <Row label="Format" value={enPresentiel ? "Présentiel" : meeting.withVideo ? "En ligne (vidéo)" : "En ligne (audio)"} />
+              {enPresentiel && meeting.location && <Row label="Lieu" value={meeting.location} />}
               {meeting.scheduledAt && <Row label="Planifiée" value={formatDateTime(meeting.scheduledAt)} />}
               {meeting.startedAt && <Row label="Démarrée" value={formatDateTime(meeting.startedAt)} />}
               {meeting.endedAt && <Row label="Terminée" value={formatDateTime(meeting.endedAt)} />}

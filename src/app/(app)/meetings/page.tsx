@@ -10,6 +10,7 @@ import { AGENDA_TABS } from "@/lib/labels";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { formatAlgiers } from "@/lib/calendar-tz";
+import { estEnPresentiel } from "@/lib/meetings/presentiel";
 import { NewMeetingButton } from "./new-meeting-button";
 import { MeetingsTabs } from "./meetings-tabs";
 
@@ -89,7 +90,7 @@ export default async function MeetingsPage() {
 
 type Row = {
   id: string; title: string; status: string; kind: string; withVideo: boolean; inPerson: boolean; location: string | null;
-  scheduledAt: Date | null; createdAt: Date; organizer: { name: string } | null; _count: { participants: number };
+  meetLink: string | null; scheduledAt: Date | null; createdAt: Date; organizer: { name: string } | null; _count: { participants: number };
 };
 
 function Section({ title, items, empty, icon, muted }: { title: string; items: Row[]; empty: string; icon?: React.ReactNode; muted?: boolean }) {
@@ -103,7 +104,8 @@ function Section({ title, items, empty, icon, muted }: { title: string; items: R
             className={`group surface flex flex-col gap-2 rounded-xl border border-border p-3 transition sm:p-4 hover:border-primary/40 hover:shadow-sm ${muted ? "opacity-80" : ""}`}>
             <div className="flex items-start justify-between gap-2">
               <span className="flex min-w-0 flex-1 items-center gap-2 font-medium">
-                {m.inPerson ? <MapPin className="h-4 w-4 shrink-0 text-primary" /> : m.withVideo ? <Video className="h-4 w-4 shrink-0 text-primary" /> : <Mic className="h-4 w-4 shrink-0 text-primary" />}
+                {/* Le format par la règle commune : une réunion sans lien est en présentiel (`meetings/presentiel.ts`). */}
+                {estEnPresentiel(m) ? <MapPin className="h-4 w-4 shrink-0 text-primary" /> : m.withVideo ? <Video className="h-4 w-4 shrink-0 text-primary" /> : <Mic className="h-4 w-4 shrink-0 text-primary" />}
                 <span className="truncate" title={m.title}>{m.title}</span>
               </span>
               <span className="shrink-0"><Badge tone={STATUS[m.status]?.tone ?? "neutral"} dot={false}>{STATUS[m.status]?.label ?? m.status}</Badge></span>

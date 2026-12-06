@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/session";
 import { userCan } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { genSlug, genPublicToken, canManageMeeting, canViewMeeting, appBaseUrlForMeet, roomUrl } from "@/lib/meetings";
+import { formatAEnregistrer } from "@/lib/meetings/presentiel";
 import { summarizeMeetingTranscript, cleModeleRequise } from "@/lib/ai";
 import { phraseIaNonConfiguree } from "@/lib/ia/cle-manquante";
 import { notifyUser } from "@/lib/notify";
@@ -35,7 +36,8 @@ export async function setMeetingLink(formData: FormData): Promise<ActionResult> 
   const res = await loadManaged(fdStr(formData, "id") ?? "");
   if ("error" in res) return { ok: false, error: res.error };
   const meetLink = normalizeLink(fdStr(formData, "meetLink"));
-  await prisma.meeting.update({ where: { id: res.meeting.id }, data: { meetLink } });
+  // Le lien décide du format (`meetings/presentiel.ts`) : le poser met la réunion en ligne, l'effacer la remet en présentiel.
+  await prisma.meeting.update({ where: { id: res.meeting.id }, data: formatAEnregistrer({ presentiel: false, lien: meetLink, kind: res.meeting.kind }) });
   revalidatePath(`/meetings/${res.meeting.id}`);
   return { ok: true };
 }
@@ -64,10 +66,11 @@ export async function createMeeting(_prev: ActionResult | undefined, formData: F
   const scheduledAtRaw = fdStr(formData, "scheduledAt");
   const scheduledAt = scheduledAtRaw ? algiersInputToUtc(scheduledAtRaw) ?? fdDate(formData, "scheduledAt") : null;
   const withVideo = formData.get("withVideo") === null ? true : fdBool(formData, "withVideo");
-  // Présentiel : réunion physique → pas de lien en ligne, un lieu à la place.
-  const inPerson = fdBool(formData, "inPerson");
+  // LE LIEN DÉCIDE DU FORMAT (recette 06/12, `meetings/presentiel.ts`). « Présentiel » écarte le lien ; une réunion
+  // SANS lien utilisable se tient en présentiel — avant, « En ligne » sans lien l'enregistrait en visio sans salle.
+  // Jugé ICI, pas à l'écran : un formulaire se forge, et Adam crée des réunions lui aussi.
+  const { inPerson, meetLink } = formatAEnregistrer({ presentiel: fdBool(formData, "inPerson"), lien: normalizeLink(fdStr(formData, "meetLink")), kind: "MEETING" });
   const location = fdStr(formData, "location");
-  const meetLink = inPerson ? null : normalizeLink(fdStr(formData, "meetLink"));
   const participantIds = [...new Set(formData.getAll("participantIds").map(String).filter(Boolean))].filter((id) => id !== user.id);
 
   const valid = participantIds.length
@@ -103,9 +106,14 @@ export async function updateMeeting(formData: FormData): Promise<ActionResult> {
   const scheduledAtRaw = fdStr(formData, "scheduledAt");
   const scheduledAt = scheduledAtRaw ? algiersInputToUtc(scheduledAtRaw) ?? fdDate(formData, "scheduledAt") : null;
   const withVideo = formData.get("withVideo") === null ? res.meeting.withVideo : fdBool(formData, "withVideo");
-  const inPerson = formData.get("inPerson") === null ? res.meeting.inPerson : fdBool(formData, "inPerson");
+  // Le lien décide du format, comme à la création (`meetings/presentiel.ts`) : « Présentiel » (déclaré, ou préservé quand
+  // l'appelant n'en dit rien) écarte le lien, et sans lien utilisable la réunion repasse en présentiel.
+  const { inPerson, meetLink } = formatAEnregistrer({
+    presentiel: formData.get("inPerson") === null ? res.meeting.inPerson : fdBool(formData, "inPerson"),
+    lien: normalizeLink(fdStr(formData, "meetLink")),
+    kind: res.meeting.kind,
+  });
   const location = formData.get("location") === null ? res.meeting.location : fdStr(formData, "location");
-  const meetLink = inPerson ? null : normalizeLink(fdStr(formData, "meetLink"));
   // Si l'horaire change, on ré-arme le rappel « 30 min avant » (sinon il ne repartirait pas).
   const changedSchedule = (scheduledAt?.getTime() ?? null) !== (res.meeting.scheduledAt?.getTime() ?? null);
 
@@ -122,6 +130,11 @@ export async function updateMeeting(formData: FormData): Promise<ActionResult> {
 /**
  * Réponse d'un INVITÉ à une réunion — accepter / refuser / peut-être (façon agenda).
  * Chacun ne répond que pour lui-même ; l'organisateur est notifié de la réponse.
+ *
+ * LA SEULE PORTE DE CETTE RÉPONSE, d'où qu'elle vienne : la fiche de la réunion (« Oui / Peut-être / Non »),
+ * l'AGENDA où la réunion est projetée (« Accepter / Peut-être / Refuser », `calendar-view.tsx`) et Adam. L'agenda
+ * passait par sa propre réponse (`respondToInvite`), qui ne connaît que les invitations d'agenda : une réunion y
+ * était « Invitation introuvable. » (recette 06/12).
  */
 export async function respondToMeetingInvite(formData: FormData): Promise<ActionResult> {
   const user = await requireUser();
@@ -132,9 +145,12 @@ export async function respondToMeetingInvite(formData: FormData): Promise<Action
   }
   const part = await prisma.meetingParticipant.findUnique({
     where: { meetingId_userId: { meetingId, userId: user.id } },
-    select: { id: true, meeting: { select: { title: true, organizerId: true } } },
+    select: { id: true, response: true, meeting: { select: { title: true, organizerId: true } } },
   });
   if (!part) return { ok: false, error: "Vous n'êtes pas invité à cette réunion." };
+  // La MÊME réponse redonnée (sur la fiche puis dans l'agenda, ou un double appui) ne réécrit rien et ne re-notifie
+  // pas : l'organisateur apprend chaque réponse une fois.
+  if (part.response === response) return { ok: true };
   await prisma.meetingParticipant.update({ where: { id: part.id }, data: { response: response as CalendarInviteStatus } });
   const verb = response === "ACCEPTED" ? "a accepté" : response === "DECLINED" ? "a décliné" : "est peut-être disponible pour";
   await notifyUser({

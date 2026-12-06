@@ -71,24 +71,32 @@ export const MEETING_OPS_IMPL: Record<string, OpImpl> = {
       const scheduled = scheduledInput(opStr(input, "date"), opStr(input, "time"));
       const rawPeople = opStr(input, "people");
       const { people, problems } = rawPeople ? await resolvePeopleList(rawPeople, user.id) : { people: [], problems: [] };
-      const inPerson = /pr[ée]sentiel|physique|salle|bureau/i.test(opStr(input, "mode"));
+      const mode = opStr(input, "mode");
+      const link = opStr(input, "link");
+      // LE LIEN DÉCIDE DU FORMAT (recette 06/12, `meetings/presentiel.ts`) — l'action en juge ainsi : sans lien, la
+      // réunion se tient en PRÉSENTIEL. La carte le dit avant, au lieu d'annoncer une « visio (salle intégrée) » qui
+      // n'existe plus : la fiche ne se rejoint que par un lien.
+      const enLigne = !!link && !/pr[ée]sentiel|physique|salle|bureau/i.test(mode);
       const location = opStr(input, "location");
       return {
         title: `Planifier la réunion « ${title} »`,
         fields: [
           { label: "Réunion", value: title },
           { label: "Quand", value: scheduled ? `${scheduled.replace("T", " à ")} (heure d'Alger)` : "sans créneau (à caler)" },
-          { label: "Mode", value: inPerson ? `Présentiel${location ? ` — ${location}` : ""}` : "Visio (salle intégrée)" },
+          { label: "Mode", value: enLigne ? `En ligne — ${link}` : `Présentiel${location ? ` — ${location}` : " (lieu à préciser)"}` },
           { label: "Invités", value: people.length ? people.map((p) => p.name).join(", ") : "aucun (vous seul)" },
         ],
         warnings: [
+          ...(!enLigne && /visio|en ligne|distance|vid[ée]o|meet|teams|zoom/i.test(mode)
+            ? ["Aucun lien de réunion donné : elle est planifiée EN PRÉSENTIEL. Pour une visio, donnez son lien (champ « link »)."]
+            : []),
           ...(people.length ? ["Chaque invité est notifié et répond (accepter / décliner / peut-être)."] : []),
           ...problems.map((p) => `Non invité : ${p}.`),
         ],
         args: {
           title, description: opStr(input, "description"),
           scheduledAt: scheduled,
-          inPerson: inPerson ? "1" : "", location,
+          inPerson: enLigne ? "" : "1", location, meetLink: enLigne ? link : "",
           userIds: people.map((p) => p.id).join(","),
           names: people.map((p) => p.name).join(", "),
         },
@@ -104,6 +112,8 @@ export const MEETING_OPS_IMPL: Record<string, OpImpl> = {
       if (args.inPerson) {
         fd.set("inPerson", "on");
         if (args.location) fd.set("location", args.location);
+      } else if (args.meetLink) {
+        fd.set("meetLink", args.meetLink);
       }
       for (const id of (args.userIds ?? "").split(",").filter(Boolean)) fd.append("participantIds", id);
       const r = await createMeeting(undefined, fd);

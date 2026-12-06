@@ -55,8 +55,12 @@ export const MEETING7_OPS_IMPL: Record<string, OpImpl> = {
       const link = opStr(input, "link") || opStr(input, "comment");
       return {
         title: `Lien de la réunion « ${m.title} »`,
-        fields: [{ label: "Réunion", value: m.title }, { label: "Lien", value: link || "— (retiré)" }],
-        warnings: ["Geste de l'ORGANISATEUR — le lien est normalisé (https:// ajouté au besoin), un lien invalide est effacé."],
+        fields: [{ label: "Réunion", value: m.title }, { label: "Lien", value: link || "— (retiré : la réunion passe en présentiel)" }],
+        warnings: [
+          "Geste de l'ORGANISATEUR — le lien est normalisé (https:// ajouté au besoin), un lien invalide est effacé.",
+          // Le lien décide du format (`meetings/presentiel.ts`) — l'action en juge ainsi.
+          "Avec un lien, la réunion est EN LIGNE ; sans lien (retiré ou invalide), elle se tient EN PRÉSENTIEL.",
+        ],
         args: { id: m.id, meetLink: link || null },
         successMessage: `Lien de « ${m.title} » mis à jour.`,
         revalidate: ["/meetings"],

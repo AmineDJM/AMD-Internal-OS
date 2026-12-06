@@ -184,7 +184,8 @@ export const EXECUTIVE_READ_TOOLS: PowerTool[] = [
           titre: e.title, jour: e.ymd, heure: e.timeLabel || "journée entière",
           duree_min: duree, lieu: e.location, organisateur: e.organizerName,
           invites: e.invitees.map((i) => `${i.name} (${i.status})`),
-          visio: e.meetLink, lien: e.source?.href ?? "/calendar",
+          // Une réunion projetée mène à SA fiche ; en présentiel, elle n'a pas de `visio` (`meetings/presentiel.ts`).
+          visio: e.meetLink, lien: e.source?.href ?? e.reunion?.href ?? "/calendar",
           ...(e.source ? { nature: e.source.label, dernier_jour: e.endYmd ?? e.ymd } : {}),
         };
       });
