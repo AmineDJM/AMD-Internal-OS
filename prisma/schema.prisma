@@ -4571,6 +4571,8 @@ enum CareServiceKind {
   /// la case POINTE vers un `PromoMaterial` qui suit son propre circuit.
   PROMO_MATERIAL
   OTHER
+  /// Une activité (atelier, visite, soirée) — colonne « Activités » du tableau de la prise en charge (07/12/2026).
+  ACTIVITY
 }
 
 enum CareCellStatus {
@@ -4633,6 +4635,8 @@ model CareBeneficiary {
   decisionNote String?
 
   position    Int      @default(0)
+  /// La ligne « Pour le groupe » du tableau (07/12/2026) : dépenses non nominatives, hors avantages.
+  estGroupe   Boolean  @default(false)
   createdById String?
   updatedById String?
   createdAt   DateTime @default(now())
@@ -4717,6 +4721,14 @@ model CareCell {
   valideParId      String?
   montantValideDzd Decimal?  @db.Decimal(14, 2)
 
+  /// Tableau de la prise en charge (07/12/2026) : repas compris dans l hôtel (PETIT_DEJEUNER, DEJEUNER, DINER).
+  repasCompris     String[]  @default([])
+  /// Repas pris en charge à part : { PETIT_DEJEUNER: { mode, nombre, dates }, … }.
+  repas            Json?
+  /// « Valider les cases cochées » : la Direction Marketing valide la case (avant toute pièce).
+  caseValideeLe    DateTime?
+  caseValideeParId String?
+
   /// Qui a demandé cette case — le chef de produit peut en ajouter après coup.
   requestedById String?
   position      Int      @default(0)
@@ -4773,6 +4785,10 @@ model CareQuote {
   serviceKind     CareServiceKind?
   /// La proposition RETENUE par le demandeur (comme au sponsoring) — puis le BC demandé à l'assistante de direction.
   retainedAt      DateTime?
+  /// Tableau (07/12/2026) : DEVIS, PRO_FORMA, RECU, FACTURE.
+  typePiece       String           @default("DEVIS")
+  /// Jointe par la Direction Marketing ou le Super Admin : acceptée d office.
+  accepteeDOffice Boolean          @default(false)
   retainedById    String?
   bcRequestedAt   DateTime?
   bcRequestedById String?

@@ -3510,6 +3510,16 @@
   "annulation": "aucune",
   "appelable": true
  },
+ "care-actions:cocherCasePec": {
+  "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
  "care-actions:createCareQuote": {
   "risque": "R1",
   "familles": [
@@ -3550,6 +3560,16 @@
   "annulation": "compensation",
   "appelable": true
  },
+ "care-actions:deciderPiecePec": {
+  "risque": "R4",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
  "care-actions:demanderBCPriseEnCharge": {
   "risque": "R2",
   "familles": [
@@ -3570,7 +3590,27 @@
   "annulation": "compensation",
   "appelable": true
  },
+ "care-actions:demanderDevisPec": {
+  "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "compensation",
+  "appelable": true
+ },
  "care-actions:demanderPaiementBcPec": {
+  "risque": "R4",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "compensation",
+  "appelable": true
+ },
+ "care-actions:demanderPaiementPiecePec": {
   "risque": "R4",
   "familles": [
    "AD_PRO",
@@ -3640,6 +3680,16 @@
   "annulation": "retour",
   "appelable": true
  },
+ "care-actions:joindrePiecePec": {
+  "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": false
+ },
  "care-actions:lancerAchatsPec": {
   "risque": "R1",
   "familles": [
@@ -3661,6 +3711,16 @@
   "appelable": true
  },
  "care-actions:marquerPriseEnChargeRealisee": {
+  "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
+ "care-actions:modifierCasePec": {
   "risque": "R1",
   "familles": [
    "AD_PRO",
@@ -3697,6 +3757,16 @@
    "ECRITURES"
   ],
   "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
+ "care-actions:preparerBcPec": {
+  "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "inconnu",
   "annulation": "retour",
   "appelable": true
  },
@@ -3741,6 +3811,16 @@
   "appelable": true
  },
  "care-actions:retenirDevisPriseEnCharge": {
+  "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
+ "care-actions:retirerCasePec": {
   "risque": "R1",
   "familles": [
    "AD_PRO",
@@ -3828,6 +3908,16 @@
   ],
   "simulable": "oui",
   "annulation": "compensation",
+  "appelable": true
+ },
+ "care-actions:validerCasesPec": {
+  "risque": "R4",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
   "appelable": true
  },
  "care-actions:validerProfessionnelsPec": {

@@ -77,7 +77,8 @@ const CONGRES = { id: true, name: true, companyId: true, requesterId: true, circ
 /** Les avantages des prises en charge — une ligne par case de service accordée. */
 async function avantagesPriseEnCharge(): Promise<(Avantage & { demandeurId: string | null })[]> {
   const benefs = await prisma.careBeneficiary.findMany({
-    where: { status: { notIn: ["REJECTED", "WITHDRAWN"] } },
+    // LA LIGNE « POUR LE GROUPE » du tableau (07/12/2026) : navette, dîner de groupe, salle — l'avantage de personne.
+    where: { status: { notIn: ["REJECTED", "WITHDRAWN"] }, estGroupe: false },
     select: {
       id: true, doctorId: true, firstName: true, lastName: true,
       congressNational: { select: { ...CONGRES, date: true } },

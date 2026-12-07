@@ -38,6 +38,7 @@ export const SERVICE_KIND_LABELS: Record<CareServiceKind, string> = {
   VISA_FEE: "Frais de visa",
   PROMO_MATERIAL: "Matériel promotionnel",
   OTHER: "Autre",
+  ACTIVITY: "Activité",
 };
 
 export const CELL_STATUS_LABELS: Record<CareCellStatus, string> = {

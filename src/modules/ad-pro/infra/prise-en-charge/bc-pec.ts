@@ -68,6 +68,12 @@ export async function postesAMettreEnBc(scope: Scope, requestId: string): Promis
   return out;
 }
 
+/** La société qui paie : celle de la demande, sinon l'entité du demandeur. */
+export async function societeDeLaDemande(req: { companyId: string | null; requesterId: string | null }): Promise<string | null> {
+  return req.companyId ?? (req.requesterId ? await moneyEntityOf(req.requesterId) : null);
+}
+export const REFUS_SANS_SOCIETE = "La demande n'est rattachée à aucune société : corrigez-la (l'entité qui paie) avant de lancer les achats.";
+
 export type ResultatLancement =
   | { ok: true; bcId: string; numero: number; reference: string; total: number; lignes: number; reserve: string | null }
   | { ok: false; error: string };
@@ -91,56 +97,111 @@ export async function lancerLesAchats(
       await signalerPorteDgSiBesoin(SPEC[scope].module, requestId);
       return { ok: false, error: refusDg };
     }
-    const societe = req.companyId ?? (req.requesterId ? await moneyEntityOf(req.requesterId) : null);
-    if (!societe) return { ok: false, error: "La demande n'est rattachée à aucune société : corrigez-la (l'entité qui paie) avant de lancer les achats." };
+    const societe = await societeDeLaDemande(req);
+    if (!societe) return { ok: false, error: REFUS_SANS_SOCIETE };
     if (opts.budgetCategoryId && (await prisma.budgetCategoryLine.count({ where: { id: opts.budgetCategoryId } })) === 0) {
       return { ok: false, error: "La catégorie budgétaire choisie est introuvable." };
     }
 
-    const dernier = await prisma.carePecBc.findFirst({ where: parentWhere(scope, requestId), orderBy: { numero: "desc" }, select: { numero: true } });
-    const numero = (dernier?.numero ?? 0) + 1;
     const fournisseur = opts.fournisseur?.trim() || `Prestataires de la prise en charge « ${req.name} »`;
-    const lignes: LigneCommerciale[] = postes.map((p) => ({ designation: p.libelle, quantite: 1, unite: "forfait", prixUnitaire: p.montant, tva: 0 }));
-    const emis = await emettreDocumentDrive(user, {
-      type: "BON_DE_COMMANDE",
-      societe,
-      tiers: { nom: fournisseur },
-      lignes,
-      // MONTANTS TTC SAISIS PAR L'ASSISTANTE : la TVA n'est jamais devinée — elle est dans le prix chiffré.
-      tvaDefaut: 0,
-      objet: `Prise en charge « ${req.name} » — BC n°${numero}`,
-      dossier: `Ad & Pro/${req.name}`,
-      // RETENU jusqu'à la signature de la Direction Marketing : c'est elle qui l'adresse au centre Ad & Pro.
-      prevalidation: true,
-    }, { source: { type: SPEC[scope].module, id: requestId }, delegation: `Prise en charge « ${req.name} » — BC n°${numero} lancé par la Direction Marketing d'après les montants validés` });
-    if (!emis.ok) return { ok: false, error: `Le BC n°${numero} n'a pas pu être composé : ${emis.motif}` };
-
-    // LES LIGNES, SOUS LE VERROU DE LA DEMANDE, APRÈS RELECTURE : ce qui a été composé est ce qui reste à mettre en BC.
-    const ecrit = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('pec-achats'), hashtext(${requestId}))`;
-      const relus = await postesAMettreEnBc(scope, requestId);
-      const pareil = relus.length === postes.length && relus.every((r, k) => r.cellId === postes[k]!.cellId && r.montant === postes[k]!.montant);
-      if (!pareil) return null;
-      const bc = await tx.carePecBc.create({
-        data: { ...parentWhere(scope, requestId), numero, legalDocumentId: emis.legalDocumentId, fournisseur, budgetCategoryId: opts.budgetCategoryId ?? null, creeParId: user.id },
-        select: { id: true },
-      });
-      await tx.carePecBcLigne.createMany({ data: postes.map((p) => ({ bcId: bc.id, cellId: p.cellId, libelle: p.libelle, montantDzd: p.montant })) });
-      return bc;
-    }).catch((e) => { console.error("[pec-achats] écriture des lignes du BC impossible", e); return null; });
-    if (!ecrit) {
-      // La pièce numérotée ne s'efface pas : elle passe ANNULÉE, son numéro reste consommé.
-      await prisma.legalDocument.update({ where: { id: emis.legalDocumentId }, data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: "Lancement des achats concurrent : les postes avaient changé." } })
-        .catch(sansBloquer("pec-achats.lancerLesAchats.annulation"));
-      return { ok: false, error: "Les montants ou les postes à mettre en BC viennent de changer : rien n'a été lancé — rechargez la page et relancez." };
-    }
-    const total = Math.round(postes.reduce((s, p) => s + p.montant * 100, 0)) / 100;
-    await recordAudit({
-      actorId: user.id, action: "CREATE", module: SPEC[scope].module, entityType: SPEC[scope].module, entityId: requestId,
-      summary: `BC n°${numero} (${emis.reference}) lancé — ${postes.length} poste(s), ${montantLisible(total)} : ${postes.map((p) => `${p.libelle} = ${montantLisible(p.montant)}`).join(" ; ")}.`,
-    }).catch(sansBloquer("pec-achats.lancerLesAchats.recordAudit"));
-    return { ok: true, bcId: ecrit.id, numero, reference: emis.reference, total, lignes: postes.length, reserve: null };
+    return emettreBcPec(user, scope, requestId, {
+      req, societe, fournisseur, budgetCategoryId: opts.budgetCategoryId ?? null, postes,
+      relire: () => postesAMettreEnBc(scope, requestId),
+      delegation: (numero) => `Prise en charge « ${req.name} » — BC n°${numero} lancé par la Direction Marketing d'après les montants validés`,
+    });
   });
+}
+
+/**
+ * COMPOSER ET ÉCRIRE LE BC n°k D'UNE LISTE DE POSTES — le seul écrivain des BC de prise en charge (« Lancer les achats », et
+ * le tableau du 07/12/2026 : un BC par agence) : la fabrique des pièces commerciales compose la pièce (numéro, Word, PDF),
+ * RETENUE jusqu'à la signature de la Direction Marketing ; puis les lignes s'écrivent sous le verrou de la demande, APRÈS
+ * relecture (`relire` rend exactement les mêmes postes, aux mêmes montants) — sinon la pièce passe ANNULÉE et rien n'est
+ * lancé. L'appelant a vérifié le droit, l'engagement, la porte du DG et la société, et tient la file de la demande
+ * (`enSerie("pec-achats:<id>")`).
+ */
+export async function emettreBcPec(
+  user: CurrentUser, scope: Scope, requestId: string,
+  i: {
+    req: { name: string }; societe: string; fournisseur: string; budgetCategoryId: string | null; postes: PosteAMettreEnBc[];
+    relire: () => Promise<PosteAMettreEnBc[]>; delegation: (numero: number) => string;
+  },
+): Promise<ResultatLancement> {
+  const { req, postes } = i;
+  const dernier = await prisma.carePecBc.findFirst({ where: parentWhere(scope, requestId), orderBy: { numero: "desc" }, select: { numero: true } });
+  const numero = (dernier?.numero ?? 0) + 1;
+  const lignes: LigneCommerciale[] = postes.map((p) => ({ designation: p.libelle, quantite: 1, unite: "forfait", prixUnitaire: p.montant, tva: 0 }));
+  const emis = await emettreDocumentDrive(user, {
+    type: "BON_DE_COMMANDE",
+    societe: i.societe,
+    tiers: { nom: i.fournisseur },
+    lignes,
+    // MONTANTS TTC SAISIS PAR L'ASSISTANTE : la TVA n'est jamais devinée — elle est dans le prix chiffré.
+    tvaDefaut: 0,
+    objet: `Prise en charge « ${req.name} » — BC n°${numero}`,
+    dossier: `Ad & Pro/${req.name}`,
+    // RETENU jusqu'à la signature de la Direction Marketing : c'est elle qui l'adresse au centre Ad & Pro.
+    prevalidation: true,
+  }, { source: { type: SPEC[scope].module, id: requestId }, delegation: i.delegation(numero) });
+  if (!emis.ok) return { ok: false, error: `Le BC n°${numero} n'a pas pu être composé : ${emis.motif}` };
+
+  // LES LIGNES, SOUS LE VERROU DE LA DEMANDE, APRÈS RELECTURE : ce qui a été composé est ce qui reste à mettre en BC.
+  const ecrit = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('pec-achats'), hashtext(${requestId}))`;
+    const relus = await i.relire();
+    const pareil = relus.length === postes.length && relus.every((r, k) => r.cellId === postes[k]!.cellId && r.montant === postes[k]!.montant);
+    if (!pareil) return null;
+    const bc = await tx.carePecBc.create({
+      data: { ...parentWhere(scope, requestId), numero, legalDocumentId: emis.legalDocumentId, fournisseur: i.fournisseur, budgetCategoryId: i.budgetCategoryId, creeParId: user.id },
+      select: { id: true },
+    });
+    await tx.carePecBcLigne.createMany({ data: postes.map((p) => ({ bcId: bc.id, cellId: p.cellId, libelle: p.libelle, montantDzd: p.montant })) });
+    return bc;
+  }).catch((e) => { console.error("[pec-achats] écriture des lignes du BC impossible", e); return null; });
+  if (!ecrit) {
+    // La pièce numérotée ne s'efface pas : elle passe ANNULÉE, son numéro reste consommé.
+    await prisma.legalDocument.update({ where: { id: emis.legalDocumentId }, data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: "Lancement des achats concurrent : les postes avaient changé." } })
+      .catch(sansBloquer("pec-achats.lancerLesAchats.annulation"));
+    return { ok: false, error: "Les montants ou les postes à mettre en BC viennent de changer : rien n'a été lancé — rechargez la page et relancez." };
+  }
+  const total = Math.round(postes.reduce((s, p) => s + p.montant * 100, 0)) / 100;
+  await recordAudit({
+    actorId: user.id, action: "CREATE", module: SPEC[scope].module, entityType: SPEC[scope].module, entityId: requestId,
+    summary: `BC n°${numero} (${emis.reference}) lancé — ${postes.length} poste(s), ${montantLisible(total)} : ${postes.map((p) => `${p.libelle} = ${montantLisible(p.montant)}`).join(" ; ")}.`,
+  }).catch(sansBloquer("pec-achats.lancerLesAchats.recordAudit"));
+  return { ok: true, bcId: ecrit.id, numero, reference: emis.reference, total, lignes: postes.length, reserve: null };
+}
+
+/**
+ * LES POSTES DU TABLEAU QUI PARTENT EN BC (07/12/2026) — parmi `cellIds` : billets et hôtel (colonnes BC), la pièce qui les
+ * couvre ACCEPTÉE (montant validé, `quoteId`), sur une ligne accordée (ou celle du groupe), sans ordre de dépense, et pas
+ * encore entièrement dans un BC. Dans l'ordre de `cellIds` ; la relecture du verrou relit la même chose.
+ */
+export async function postesDuTableauPourBc(scope: Scope, requestId: string, cellIds: readonly string[]): Promise<PosteAMettreEnBc[]> {
+  if (cellIds.length === 0) return [];
+  const cells = await prisma.careCell.findMany({
+    where: {
+      id: { in: [...cellIds] }, kind: "SERVICE", serviceKind: { in: ["TICKET", "HOTEL"] }, status: { not: "WAIVED" }, expenseOrderId: null,
+      quoteId: { not: null }, montantValideDzd: { not: null }, beneficiary: { ...parentWhere(scope, requestId), status: "APPROVED" },
+    },
+    select: { ...CELL_FICHE_SELECT, montantValideDzd: true, beneficiary: { select: { doctorId: true, firstName: true, lastName: true, estGroupe: true } } },
+  });
+  const docIds = cells.map((c) => c.beneficiary.doctorId).filter((x): x is string => Boolean(x));
+  const docs = docIds.length ? await prisma.medicalDoctor.findMany({ where: { id: { in: docIds } }, select: { id: true, name: true } }) : [];
+  const nomDe = new Map(docs.map((d) => [d.id, d.name]));
+  const lignes = await lignesDesPostes(cells.map((c) => c.id));
+  const parId = new Map(cells.map((c) => [c.id, c]));
+  const out: PosteAMettreEnBc[] = [];
+  for (const id of cellIds) {
+    const c = parId.get(id);
+    if (!c) continue;
+    const reste = resteAMettreEnBc(c.montantValideDzd != null ? toNumber(c.montantValideDzd) : null, lignes.get(c.id) ?? []);
+    if (reste <= 0) continue;
+    const b = c.beneficiary;
+    const nom = b.estGroupe ? "Pour le groupe" : beneficiaryName({ ...b, doctorName: b.doctorId ? nomDe.get(b.doctorId) ?? null : null });
+    out.push({ cellId: c.id, nom, libelle: `${nom} — ${nomCourtDuPoste(c.serviceKind)} : ${detailDuPoste(versCellRow(c))}`, montant: reste });
+  }
+  return out;
 }
 
 /**

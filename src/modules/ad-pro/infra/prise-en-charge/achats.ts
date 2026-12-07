@@ -179,6 +179,15 @@ export async function solliciterChiffrage(
   return { ok: true, id: r.id, nouveau: r.nouveau, reference: sujet.reference };
 }
 
+/** Prévenir la Direction Marketing : le référent de la demande, sinon le rôle. */
+export async function prevenirLaDirectionMarketing(req: { productManagerId?: string | null }, avis: { title: string; body: string; link: string }, auteurId: string) {
+  if (req.productManagerId && req.productManagerId !== auteurId) {
+    await notifyUser({ userId: req.productManagerId, type: "VALIDATION_REQUIRED", ...avis }).catch(sansBloquer("pec-chiffrage.notifyUser"));
+    return;
+  }
+  await notifyRoles(["PRODUCT_MANAGER"], { type: "VALIDATION_REQUIRED", ...avis }).catch(sansBloquer("pec-chiffrage.notifyRoles"));
+}
+
 // ───────────────────────────── Les gardes que d'autres domaines relisent ─────────────────────────────
 
 /**
