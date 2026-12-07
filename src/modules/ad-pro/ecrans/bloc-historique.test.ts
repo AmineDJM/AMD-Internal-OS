@@ -168,9 +168,15 @@ describe("« Détails de la demande » remonte dans « La demande »", () => {
       expect(src.split(`label: "${f}"`).length - 1, `« ${f} » une seule fois`).toBe(1);
     }
     for (const n of notes) expect(c, `${n} dans « La demande »`).toContain(n);
-    // « PLUS D'INFORMATIONS » N'EST PAS VIDE : il garde au moins les médecins concernés et les pièces.
+    // « PLUS D'INFORMATIONS » N'EST PAS VIDE : il garde au moins les pièces — et les médecins concernés, SAUF sur une prise
+    // en charge, où « Professionnels · N » les dit déjà (Direction, 07/12/2026).
     const plus = src.slice(src.indexOf("<PlusDInformations"), src.indexOf("</PlusDInformations>"));
-    expect(plus).toContain("<MedecinsConcernesSection");
+    if (fichier.includes("prise-en-charge")) {
+      expect(src, "une prise en charge n'a plus « Médecins concernés »").not.toContain("<MedecinsConcernesSection");
+      expect(src, "« Professionnels » les dit").toContain("<Professionnels");
+    } else {
+      expect(plus).toContain("<MedecinsConcernesSection");
+    }
     expect(plus).toContain("<SectionPieces");
   });
 

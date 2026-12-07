@@ -40,7 +40,6 @@ import { SupprimerDefinitivementDemandeAdPro } from "../supprimer-definitivement
 import { ThirdPartyInvolveButton } from "../third-party-involve";
 import { AdProTransferButton } from "../transfer-button";
 import { AdProEditButton } from "../edit-request-button";
-import { MedecinsConcernesSection } from "../medecins-concernes";
 import { AdProItemsPanel } from "../items-panel";
 import { BoutonVersAncre } from "../lien-vers-poste";
 import { BarreEtapes, CarteAVous, CarteLaDemande, CartePostes, PlusDInformations, SectionDeclaration, SectionPieces, ligneDeLaDemande, type GesteAVous } from "../fiche";
@@ -408,11 +407,10 @@ export async function FichePriseEnCharge(p: {
       {/* LA DÉCLARATION (information scientifique) — seulement à SON étape ; avant, la barre la montre grisée. */}
       <SectionDeclaration etape={declaration}>{panneauDeclaration}</SectionDeclaration>
 
-      {/* PLUS D'INFORMATIONS, REPLIÉ : médecins concernés, pièces, accompagnants ; la traçabilité au Super Admin seul. Les
-          détails de la demande sont remontés dans « La demande » (recette 07/12/2026). */}
+      {/* PLUS D'INFORMATIONS, REPLIÉ : pièces, accompagnants ; la traçabilité au Super Admin seul. Les détails de la demande
+          sont remontés dans « La demande » (recette 07/12/2026). PAS DE « MÉDECINS CONCERNÉS » ICI (Direction, 07/12/2026) :
+          « Professionnels · N » dit déjà qui est pris en charge — deux listes des mêmes personnes, c'était une de trop. */}
       <PlusDInformations>
-        {/* LES MÉDECINS CONCERNÉS (Direction, 08/10) — choisis dans l'annuaire : le lien que lisent le cockpit marketing et la fiche du praticien. */}
-        <MedecinsConcernesSection user={user} entityType={nature} entityId={detail.id} />
         <SectionPieces
           pieces={{
             entityType: p.piecesJointes.entityType, entityId: detail.id, documents: fiche.documents,
