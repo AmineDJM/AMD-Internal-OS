@@ -24,7 +24,10 @@ import { papeterieDeLaSociete } from "@/lib/queries/letterheads";
 import { saisieEffective } from "@/lib/references/registre";
 import { apercuPourEcran, type ApercuPiece } from "@/platform/ia/artifact/factory";
 import { sansBloquer } from "@/lib/journal";
-import { PARENTS, revalidate, canEditItems, canAllocate, audit, refusDemandeFermee, loadItem, REFUS_HISTORIQUE, lireModificationsDuBc, filePoste, devisDuPoste, peutTrancherSur, estAssistanteDuPoste, ouvrirDeclarationSiPostesValides, posteCompteDansLaDeclaration, reporterLesPostesDeclares, signalerPostesALaDeclaration, type DemandeDesPostes } from "./infra/postes/commun";
+import { PARENTS, revalidate, canEditItems, canAllocate, audit, refusDemandeFermee, refusPostesClos, loadItem, REFUS_HISTORIQUE, lireModificationsDuBc, filePoste, devisDuPoste, peutTrancherSur, estAssistanteDuPoste, ouvrirDeclarationSiPostesValides, posteCompteDansLaDeclaration, reporterLesPostesDeclares, signalerPostesALaDeclaration, type DemandeDesPostes } from "./infra/postes/commun";
+import { direLaCorrection, parcoursDeLaCorrection, refusSousLeBc, suivreLeMontantDuPoste, type MontantSuivi } from "./infra/postes/correction-agence";
+import { brouillonSurLesLignesCorrigees, inscrireVersionBrouillon } from "./infra/bc-devis";
+import { ceQuiAChange, contenuChange, phraseMontantSuivi, REFUS_ATTESTATION_RETENUES, REFUS_CHOIX_DES_LIGNES, REFUS_TOUTES_RETIREES, refusLigneDAilleurs, refusLigneRetenueIncomplete } from "./domaine/correction-lignes";
 import type { AdProItemKind } from "@prisma/client";
 import { notifyUser } from "@/lib/notify";
 import { lienPosteAdPro, lienPosteAssistante } from "@/lib/chemins/ad-pro";
@@ -81,14 +84,24 @@ export async function validerLignesDuDevis(formData: FormData): Promise<ActionRe
   const { id, pieceId, item, owner, info } = cadre;
   const demandees = new Set(formData.getAll("ligneId").map((x) => String(x).trim()).filter(Boolean));
   const compare = fdCase(formData, "compare") === true;
+  // LE PARCOURS AGENCE (07/12/2026) : les devis transmis, l'assistante du poste ou la Direction Marketing y touchent ; l'agence
+  // choisie, cocher ou décocher une ligne de la commande est le choix de la Direction Marketing — qui ne la vide pas d'ici.
+  const lu = await parcoursDeLaCorrection(user, item, owner);
+  if (!lu.ok) return { ok: false, error: lu.error };
+  const parcours = lu.parcours;
+  const commande = Boolean(parcours?.retenue && parcours.agenceDevisId === pieceId);
+  if (parcours?.retenue && !parcours.marketing) return { ok: false, error: REFUS_CHOIX_DES_LIGNES };
+  if (commande && demandees.size === 0) return { ok: false, error: REFUS_TOUTES_RETIREES };
   // DÉCLARÉ AVANT LE GESTE ? (recette 24/11/2026) — un poste qui ne l'était pas et le devient rejoint la déclaration ouverte.
   const declareAvant = await posteCompteDansLaDeclaration(id).catch(sansBloquer("ad-pro.validerLignesDuDevis.declareAvant", true));
+  const commandees: { ajoutees: string[]; retirees: string[]; brouillonRefait: boolean; devis: string } = { ajoutees: [], retirees: [], brouillonRefait: false, devis: "" };
   const r = await chez(id, pieceId, async (): Promise<ActionResult> => {
     const devis = await devisDuPoste(id, pieceId);
     if (!devis) return { ok: false, error: "Ce devis n'est plus rattaché à ce poste : rechargez la fiche." };
     if (!devis.structure) return { ok: false, error: "Ce devis n'a pas encore de lignes : faites-le lire, ou saisissez ses lignes, avant d'en valider." };
-    // L'ÉTAT D'ABORD (§118.18) : un BC signé ou facturé fige les lignes validées de ce devis.
-    const gel = refusChangementDeValidation(devis.bc);
+    // L'ÉTAT D'ABORD (§118.18) : un BC signé ou facturé fige les lignes validées de ce devis — et, sur un poste « agence », un
+    // BC émis (validé et signé par la Direction Marketing) les tient : le refus nomme le remède (07/12/2026).
+    const gel = refusChangementDeValidation(devis.bc) ?? (parcours && devis.bc ? await refusSousLeBc(devis.bc) : null);
     if (gel) return { ok: false, error: gel };
     const parId = new Map(devis.lignes.map((l) => [l.id, l]));
     if ([...demandees].some((l) => !parId.has(l))) return { ok: false, error: "Une des lignes n'appartient pas à ce devis : rechargez la fiche." };
@@ -123,6 +136,13 @@ export async function validerLignesDuDevis(formData: FormData): Promise<ActionRe
       if (e instanceof RefusLignes) return { ok: false, error: e.message };
       throw e;
     }
+    if (commande) {
+      commandees.ajoutees = aValider.map((l) => parId.get(l)!.reference);
+      commandees.retirees = aRetirer.map((l) => parId.get(l)!.reference);
+      commandees.devis = devis.reference ?? devis.titre;
+      // Un aperçu du BC aux lignes corrigées dans le composeur reposait sur l'ancienne commande : il reprend la nouvelle.
+      commandees.brouillonRefait = await brouillonSurLesLignesCorrigees(user, id, pieceId);
+    }
     const apres = await devisDuPoste(id, pieceId);
     await audit(user, owner.parent, owner.id, "UPDATE",
       `Devis « ${devis.reference ?? devis.titre} » du poste « ${item.label} » : ${aValider.length} ligne${aValider.length > 1 ? "s" : ""} validée${aValider.length > 1 ? "s" : ""}, ${aRetirer.length} retirée${aRetirer.length > 1 ? "s" : ""}.`);
@@ -134,6 +154,15 @@ export async function validerLignesDuDevis(formData: FormData): Promise<ActionRe
     };
   });
   if (!r.ok) return r;
+  // L'AGENCE CHOISIE, LE MONTANT SUIT LA COMMANDE (07/12/2026) : une ligne cochée de plus (ou décochée) change ce que le poste
+  // engage — le BC se refusait pour un « dépassement » de l'accordé, que personne ne pouvait relever d'ici.
+  let montant: MontantSuivi | null = null;
+  if (commande && parcours) {
+    montant = await suivreLeMontantDuPoste(user, item, owner, pieceId).catch(sansBloquer("ad-pro.validerLignesDuDevis.montant", null));
+    const faits = [...commandees.ajoutees.map((x) => `« ${x.slice(0, 60)} » ajoutée à la commande`), ...commandees.retirees.map((x) => `« ${x.slice(0, 60)} » retirée de la commande`)];
+    await direLaCorrection({ user, item, owner, ref: info.ref, parcours, devis: commandees.devis, geste: "COMMANDE", details: faits, resume: faits, montant, brouillonRefait: commandees.brouillonRefait });
+    if (montant) r.message = `${r.message ?? ""} ${phraseMontantSuivi(montant.avant, montant.apres, montant.ttc)}`.trim();
+  }
   // LE DEVIS VALIDÉ PAR LA DIRECTION MARKETING OUVRE LA DÉCLARATION (recette 24/11/2026) : l'information médicale attend
   // que chaque poste soit accordé ET son devis validé — c'est d'ordinaire ce geste-ci, sur le dernier poste, qui l'ouvre.
   // Déjà ouverte, un poste tardif qui devient prêt la rejoint : son montant, et le pharmacien prévenu. Rien de bloquant.
@@ -166,12 +195,25 @@ function nombreSaisi(brut: string): number | null {
  * a proposé. Une ligne qui garde son identifiant est modifiée en place ; une ligne dont le CONTENU change perd sa
  * validation (l'attestation portait sur l'ancien prix) ; une ligne absente est retirée. Refusé tant qu'un BC actif
  * porte une ligne de ce devis (§118.206 : régénérer, ou annuler le BC d'abord).
+ *
+ * APRÈS LA TRANSMISSION DES DEVIS D'AGENCE (Super Admin, 07/12/2026 — `domaine/correction-lignes.ts`) : l'assistante du poste
+ * ou la Direction Marketing corrige, depuis le choix des lignes ou l'étape du BC, sans recréer le poste. L'agence choisie, une
+ * ligne retenue corrigée RESTE retenue (complète, sur l'attestation quand elle vient de la lecture) ; le montant du poste, le
+ * brouillon du BC, la discussion du poste et les personnes concernées suivent.
  */
 export async function enregistrerLignesDuDevis(formData: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const cadre = await cadreDesLignes(user, formData);
   if ("error" in cadre) return { ok: false, error: cadre.error };
   const { id, pieceId, item, owner } = cadre;
+  const lu = await parcoursDeLaCorrection(user, item, owner);
+  if (!lu.ok) return { ok: false, error: lu.error };
+  const parcours = lu.parcours;
+  // L'agence choisie, ses lignes retenues corrigées restent commandées — et le montant du poste suit : une demande clôturée l'a arrêté.
+  const garderRetenues = Boolean(parcours?.retenue);
+  const clos = garderRetenues ? refusPostesClos(cadre.info) : null;
+  if (clos) return { ok: false, error: clos };
+  const compare = fdCase(formData, "compare") === true;
 
   const ids = formData.getAll("ligneId").map((x) => String(x ?? "").trim());
   const refs = formData.getAll("ligneReference").map((x) => String(x ?? "").trim());
@@ -210,9 +252,13 @@ export async function enregistrerLignesDuDevis(formData: FormData): Promise<Acti
     fournisseur = parties.text;
   }
 
+  // Ce que la correction a changé — dit, après la file, au journal, dans la discussion du poste et aux personnes concernées.
+  const dit = { details: [] as string[], resume: [] as string[], devis: "", brouillonRefait: false };
   const r = await chez(id, pieceId, async (): Promise<ActionResult> => {
     const devis = await devisDuPoste(id, pieceId);
     if (!devis) return { ok: false, error: "Ce devis n'est plus rattaché à ce poste : rechargez la fiche." };
+    // Sur un poste « agence », le BC ÉMIS (validé et signé par la Direction Marketing) tient les lignes : son état, et le remède.
+    if (parcours && devis.bc) return { ok: false, error: await refusSousLeBc(devis.bc) };
     // Les BC ACTIFS qui portent une ligne : lus en base, jamais sur la parole de la vue (le `bcId` d'un BC annulé ne gèle rien).
     const portees = await prisma.adProDevisLigne.findMany({
       where: { devis: { legalDocumentId: pieceId }, bcId: { not: null }, bc: { status: { not: "CANCELLED" }, cancelledAt: null } },
@@ -225,12 +271,29 @@ export async function enregistrerLignesDuDevis(formData: FormData): Promise<Acti
     if (gel) return { ok: false, error: gel };
     const existantes = await prisma.adProDevisLigne.findMany({
       where: { devis: { legalDocumentId: pieceId } },
-      select: { id: true, reference: true, unit: true, quantity: true, unitPrice: true, validatedItemId: true },
+      select: { id: true, reference: true, unit: true, quantity: true, unitPrice: true, validatedItemId: true, lue: true },
     });
     const parId = new Map(existantes.map((l) => [l.id, l]));
     const inconnues = lignes.filter((l) => l.ligneId && !parId.has(l.ligneId));
     if (inconnues.length > 0) return { ok: false, error: "Une ligne n'appartient plus à ce devis : rechargez la fiche avant de l'enregistrer." };
     const gardees = new Set(lignes.map((l) => l.ligneId).filter((x): x is string => Boolean(x)));
+    // CE QUE LA CORRECTION APRÈS TRANSMISSION NE FAIT PAS (07/12/2026) : toucher une ligne retenue pour un AUTRE poste (le choix
+    // scindé — elle se corrige depuis lui), laisser une ligne retenue incomplète, corriger sans attestation une ligne retenue
+    // venue de la lecture, ou vider la commande du poste.
+    const saisie = new Map(lignes.filter((l) => l.ligneId).map((l) => [l.ligneId!, l]));
+    for (const a of parcours ? existantes : []) {
+      const l = saisie.get(a.id);
+      if (a.validatedItemId && a.validatedItemId !== id && (!l || contenuChange(a, l))) {
+        return { ok: false, error: refusLigneDAilleurs(a.reference, devis.lignes.find((x) => x.id === a.id)?.valideeAilleurs ?? "un autre poste") };
+      }
+      if (!garderRetenues || a.validatedItemId !== id || !l || !contenuChange(a, l)) continue;
+      const incomplete = refusLigneRetenueIncomplete(l);
+      if (incomplete) return { ok: false, error: incomplete };
+      // `!== true` et non `!compare` : la dérivation des contrats lirait le champ comme OBLIGATOIRE pour toute l'action.
+      if (a.lue !== null && compare !== true) return { ok: false, error: REFUS_ATTESTATION_RETENUES };
+    }
+    const retenues = garderRetenues ? existantes.filter((a) => a.validatedItemId === id) : [];
+    if (retenues.length > 0 && !retenues.some((a) => saisie.has(a.id))) return { ok: false, error: REFUS_TOUTES_RETIREES };
     const doc = await prisma.legalDocument.findUnique({ where: { id: pieceId }, select: { reference: true } });
     const donnees = {
       // Un champ TVA VIDE efface la TVA (« le devis n'en porte pas ») : on ne remet jamais un 19 de repli.
@@ -246,6 +309,7 @@ export async function enregistrerLignesDuDevis(formData: FormData): Promise<Acti
     const quand = fdStr(formData, "quoteDate");
     const date = quand && !Number.isNaN(Date.parse(quand)) ? new Date(`${quand.slice(0, 10)}T00:00:00.000Z`) : null;
     let perdues = 0;
+    let restees = 0;
     await prisma.$transaction(async (tx) => {
       const entete = await tx.adProDevis.upsert({
         where: { legalDocumentId: pieceId },
@@ -266,14 +330,19 @@ export async function enregistrerLignesDuDevis(formData: FormData): Promise<Acti
           await tx.adProDevisLigne.create({ data: { ...valeurs, devisId: entete.id } });
           continue;
         }
-        const change = avant.reference !== l.reference || (avant.unit ?? null) !== l.unit
-          || (avant.quantity != null ? Number(avant.quantity) : null) !== l.quantity
-          || (avant.unitPrice != null ? Number(avant.unitPrice) : null) !== l.unitPrice;
-        // L'ATTESTATION PORTAIT SUR L'ANCIEN CONTENU : une ligne corrigée n'est plus celle qu'on avait validée.
-        if (change && avant.validatedItemId) perdues += 1;
+        const change = contenuChange(avant, l);
+        // L'ATTESTATION PORTAIT SUR L'ANCIEN CONTENU : une ligne corrigée n'est plus celle qu'on avait validée — sauf la ligne RETENUE
+        // d'un poste « agence » (07/12/2026) : corrigée devant le papier, elle reste commandée, sur l'attestation de qui la corrige.
+        const garder = change && garderRetenues && avant.validatedItemId === id;
+        if (change && avant.validatedItemId && !garder) perdues += 1;
+        if (garder) restees += 1;
         await tx.adProDevisLigne.update({
           where: { id: avant.id },
-          data: { ...valeurs, ...(change ? { validatedItemId: null, validatedAt: null, validatedById: null, aVerifier: null } : {}) },
+          data: {
+            ...valeurs,
+            ...(garder ? { validatedAt: new Date(), validatedById: user.id, aVerifier: null }
+              : change ? { validatedItemId: null, validatedAt: null, validatedById: null, aVerifier: null } : {}),
+          },
         });
       }
       const nouvelleRef = fdStr(formData, "reference");
@@ -284,16 +353,38 @@ export async function enregistrerLignesDuDevis(formData: FormData): Promise<Acti
         });
       }
     });
-    await audit(user, owner.parent, owner.id, "UPDATE", `Devis « ${devis.reference ?? devis.titre} » du poste « ${item.label} » : ${lignes.length} ligne${lignes.length > 1 ? "s" : ""} enregistrée${lignes.length > 1 ? "s" : ""}.`);
+    // CHAQUE CORRECTION SE DIT (07/12/2026) : quelle ligne, avant → après — au journal ; sans les valeurs dans la discussion.
+    if (existantes.length > 0) {
+      Object.assign(dit, ceQuiAChange(
+        existantes.map((a) => ({ id: a.id, reference: a.reference, unit: a.unit, quantity: a.quantity != null ? Number(a.quantity) : null, unitPrice: a.unitPrice != null ? Number(a.unitPrice) : null })),
+        lignes.map((l) => ({ id: l.ligneId, reference: l.reference, unit: l.unit, quantity: l.quantity, unitPrice: l.unitPrice })),
+        devis.entete,
+        { ...(formData.has("tvaRate") ? { tvaRate: tvaSaisie } : {}), ...(formData.has("extraTaxRate") ? { extraTaxRate: taxeSaisie } : {}), ...(formData.has("announcedTotal") ? { announcedTotal: totalSaisi } : {}) },
+      ));
+    }
+    dit.devis = devis.reference ?? devis.titre;
+    // UN APERÇU DU BC AUX LIGNES CORRIGÉES DANS LE COMPOSEUR reposait sur les anciennes : il reprend les lignes corrigées.
+    if (garderRetenues && parcours?.agenceDevisId === pieceId) dit.brouillonRefait = await brouillonSurLesLignesCorrigees(user, id, pieceId);
+    await audit(user, owner.parent, owner.id, "UPDATE", `Devis « ${devis.reference ?? devis.titre} » du poste « ${item.label} » : ${lignes.length} ligne${lignes.length > 1 ? "s" : ""} enregistrée${lignes.length > 1 ? "s" : ""}.${dit.details.length > 0 ? ` Corrections : ${dit.details.join(" ; ")}.` : ""}`.slice(0, 4000));
     revalidate(owner.parent, owner.id);
     return {
       ok: true, id,
       message: `${lignes.length} ligne${lignes.length > 1 ? "s" : ""} enregistrée${lignes.length > 1 ? "s" : ""}.`
-        + (perdues > 0 ? ` ${perdues} ligne${perdues > 1 ? "s" : ""} corrigée${perdues > 1 ? "s" : ""} n'est plus validée : revalidez-la devant le papier.` : ""),
+        + (perdues > 0 ? ` ${perdues} ligne${perdues > 1 ? "s" : ""} corrigée${perdues > 1 ? "s" : ""} n'est plus validée : revalidez-la devant le papier.` : "")
+        + (restees > 0 ? ` ${restees > 1 ? `${restees} lignes retenues corrigées restent commandées` : "La ligne retenue corrigée reste commandée"}.` : ""),
     };
   });
-  // UNE CORRECTION (lignes, TVA, taxe) REFAIT LE BROUILLON EXCEL sous le même numéro — ou le retire s'il n'a plus de ligne validée.
   if (!r.ok) return r;
+  // LA SUITE D'UNE CORRECTION APRÈS TRANSMISSION (07/12/2026) : le montant du poste suit ses lignes retenues, et elle se dit.
+  if (parcours && dit.details.length > 0) {
+    const montant = garderRetenues && parcours.agenceDevisId === pieceId
+      ? await suivreLeMontantDuPoste(user, item, owner, pieceId).catch(sansBloquer("ad-pro.enregistrerLignesDuDevis.montant", null))
+      : null;
+    await direLaCorrection({ user, item, owner, ref: cadre.info.ref, parcours, devis: dit.devis, geste: "CORRECTION", details: dit.details, resume: dit.resume, montant, brouillonRefait: dit.brouillonRefait });
+    const suite = [montant ? phraseMontantSuivi(montant.avant, montant.apres, montant.ttc) : "", dit.brouillonRefait ? "Le BC à finaliser reprend les lignes corrigées (le reste de l'aperçu est gardé)." : ""].filter(Boolean).join(" ");
+    if (suite) r.message = `${r.message ?? ""} ${suite}`.trim();
+  }
+  // UNE CORRECTION (lignes, TVA, taxe) REFAIT LE BROUILLON EXCEL sous le même numéro — ou le retire s'il n'a plus de ligne validée.
   const brouillon = await preparerLesBrouillons(user, { item, owner }, cadre.info).catch(sansBloquer("ad-pro.lignes.preparerLesBrouillons", null));
   if (brouillon) revalidate(owner.parent, owner.id);
   return brouillon ? { ...r, message: `${r.message ?? ""} ${brouillon}`.trim() } : r;
@@ -309,6 +400,9 @@ export async function lireLesLignesDuDevis(formData: FormData): Promise<ActionRe
   const cadre = await cadreDesLignes(user, formData);
   if ("error" in cadre) return { ok: false, error: cadre.error };
   const { id, pieceId, item, owner } = cadre;
+  // Relire REMPLACE les lignes : après la transmission des devis d'agence, comme les corriger (07/12/2026).
+  const lu = await parcoursDeLaCorrection(user, item, owner);
+  if (!lu.ok) return { ok: false, error: lu.error };
   return chez(id, pieceId, async () => {
     const devis = await devisDuPoste(id, pieceId);
     if (!devis) return { ok: false, error: "Ce devis n'est plus rattaché à ce poste : rechargez la fiche." };
@@ -566,23 +660,6 @@ async function deposantDuDevis(itemId: string, pieceId: string): Promise<{ id: s
   const lien = await prisma.adProItemPiece.findUnique({ where: { itemId_legalDocumentId: { itemId, legalDocumentId: pieceId } }, select: { createdById: true } });
   if (!lien?.createdById) return null;
   return prisma.user.findUnique({ where: { id: lien.createdById }, select: { id: true, name: true } });
-}
-
-/** INSCRIRE UNE VERSION du brouillon — on ajoute, on n'efface jamais. Une panne ne fait pas échouer le geste : elle se dit au journal. */
-async function inscrireVersionBrouillon(i: {
-  itemId: string; pieceId: string; geste: GesteBrouillon; auteur: { id: string; name?: string | null }; changements: ChangementBrouillon[]; bcId?: string | null;
-}): Promise<void> {
-  try {
-    const numero = (await prisma.bcBrouillonVersion.count({ where: { itemId: i.itemId, devisLegalDocumentId: i.pieceId } })) + 1;
-    await prisma.bcBrouillonVersion.create({
-      data: {
-        itemId: i.itemId, devisLegalDocumentId: i.pieceId, bcLegalDocumentId: i.bcId ?? null, numero, geste: i.geste,
-        auteurId: i.auteur.id, auteurNom: i.auteur.name ?? null, changements: i.changements as unknown as Prisma.InputJsonValue,
-      },
-    });
-  } catch (e) {
-    console.error("[ad-pro] historique du brouillon du BC", e);
-  }
 }
 
 /**

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Clock, X, Hand, Mail, Copy, Building2, FileSignature, Send, ShieldCheck, PackageCheck, Receipt, Search, ExternalLink, BadgeCheck, Plus } from "lucide-react";
+import { Check, Clock, X, Hand, Mail, Copy, Building2, FileSignature, Send, ShieldCheck, PackageCheck, Receipt, Search, ExternalLink, BadgeCheck, Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { cn, formatDate } from "@/lib/utils";
@@ -14,6 +14,8 @@ import { preparerBrouillonPoste } from "../../actions-postes-lignes";
 import { lienFichierEmis } from "@/lib/lecteurs/fichiers-emis";
 import { emailDeProspection } from "../../domaine/email-prospection";
 import type { ItemRow, Run } from "../items-panel";
+import { PanneauLignesDevis } from "../devis-bc-poste";
+import { nomAgence } from "../../domaine/choix-agences";
 import { ChoixLignesAgences } from "./choix-lignes-agences";
 import { faitsAgenceDuPoste } from "./resume-poste";
 
@@ -126,6 +128,8 @@ export function ParcoursAgence({ item, regard, assistantes, signature, busy, run
   const faits = faitsAgenceDuPoste(item);
   const [ouvert, setOuvert] = React.useState<GesteAgence | null>(null);
   const [emailOuvert, setEmailOuvert] = React.useState(false);
+  /** Les lignes ouvertes pour être corrigées : un devis (sa pièce), ou la liste des devis (« LISTE »). */
+  const [lignes, setLignes] = React.useState<string | null>(null);
   if (!faits || !item.agence) return null;
   const a = item.agence;
   const pas = pasAgence(faits, regard);
@@ -149,6 +153,14 @@ export function ParcoursAgence({ item, regard, assistantes, signature, busy, run
   };
   const devis = item.devisLignes.filter((d) => !d.annule);
   const pdfBc = a.bcId ? lienFichierEmis(a.bcId, "pdf") : null;
+  // CORRIGER LES LIGNES APRÈS LA TRANSMISSION (07/12/2026) — la règle de l'action (`parcoursDeLaCorrection`) : l'assistante du
+  // poste ou la Direction Marketing (ou le Super Admin), tant qu'aucun BC n'est émis — il l'est quand la Direction Marketing le
+  // valide et le signe. La Direction Marketing qui compare les devis corrige depuis le choix des lignes.
+  const peutCorriger = !regard.fige && (regard.marketing || regard.assistante);
+  const choisie = faits.agence.agenceRetenue && faits.status === "APPROVED";
+  const retenu = choisie ? devis.find((d) => d.pieceId === a.agenceDevisId) ?? null : null;
+  const correction = peutCorriger && faits.agence.devisTransmis && !faits.bc && faits.status !== "REJECTED" && !faits.expenseOrderId
+    && (choisie ? retenu !== null : !regard.marketing) ? { retenu } : null;
 
   return (
     <section className="space-y-2.5" aria-label="Parcours agence du poste">
@@ -225,10 +237,40 @@ export function ParcoursAgence({ item, regard, assistantes, signature, busy, run
           un BC par agence ; plusieurs agences retenues, le poste est scindé, un poste par agence. */}
       {ouvert === "CHOISIR_AGENCE" && (
         <ChoixLignesAgences
-          itemId={item.id} devis={devis} enCours={enCours}
+          itemId={item.id} devis={devis} enCours={enCours} peutCorriger={peutCorriger} busy={busy} run={run}
           onAnnuler={fermer}
           onRetenir={(f) => void run(`agc:${item.id}`, () => retenirLignesDesAgences(f), "Lignes retenues.").then(fermer)}
         />
+      )}
+
+      {/* CORRIGER LES LIGNES APRÈS LA TRANSMISSION (Super Admin, 07/12/2026) — sans recréer le poste : l'assistante, pendant que la
+          Direction Marketing compare ; l'une ou l'autre, l'agence choisie, tant que le BC n'est pas validé et signé. */}
+      {correction && (
+        <div className="space-y-2">
+          <Button size="sm" variant="outline" className="h-8 w-full sm:w-auto" onClick={() => setLignes((x) => (x ? null : correction.retenu?.pieceId ?? "LISTE"))} disabled={enCours} aria-expanded={lignes !== null}>
+            <Pencil className="h-3.5 w-3.5" /> {correction.retenu ? "Corriger les lignes du devis retenu" : "Corriger les lignes d'un devis"}
+          </Button>
+          {lignes === "LISTE" && (
+            <ul className="space-y-1 rounded-lg border border-border bg-card p-2.5 text-sm">
+              {devis.map((d) => (
+                <li key={d.pieceId} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0 flex-1 break-words">{nomAgence(d)} <span className="text-xs text-muted-foreground">· {d.reference ?? d.titre} · {d.lignes.length} ligne{d.lignes.length > 1 ? "s" : ""}{d.lignes.some((l) => l.refusValidation && !l.valideeAilleurs) ? " — à compléter" : ""}</span></span>
+                  <button type="button" onClick={() => setLignes(d.pieceId)} className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-primary hover:underline sm:min-h-0"><Pencil className="h-3 w-3" /> Corriger</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {lignes && lignes !== "LISTE" && (() => {
+            const d = devis.find((x) => x.pieceId === lignes);
+            return d ? (
+              <PanneauLignesDevis
+                itemId={item.id} devis={d} peutEditer peutValider={Boolean(correction.retenu) && regard.marketing}
+                comparer={!correction.retenu} enEdition={!correction.retenu} retenuesGardees={Boolean(correction.retenu)} busy={busy} run={run}
+                onClose={() => setLignes(correction.retenu ? null : "LISTE")}
+              />
+            ) : null;
+          })()}
+        </div>
       )}
 
       {/* L'ASSISTANTE SOUMET LE BC FINALISÉ */}

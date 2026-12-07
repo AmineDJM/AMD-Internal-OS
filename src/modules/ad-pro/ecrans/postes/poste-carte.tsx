@@ -293,6 +293,10 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
   const enCours = busy !== null && (busy === RAFRAICHISSEMENT || busy.endsWith(`:${item.id}`));
   // DÉPOSER UN DEVIS : le demandeur ou qui arbitre (`ajouterDevisPoste`), tant que le poste vit et n'est pas payé.
   const peutDeposerDevis = (regard.canEdit || regard.canAllocate || assistanteAgence) && !regard.fige && !stock && item.status !== "REJECTED" && !item.expenseOrderId;
+  // LES DEVIS D'AGENCE TRANSMIS (07/12/2026) : leurs lignes se corrigent par l'assistante ou la Direction Marketing (`parcoursDeLaCorrection`) ;
+  // l'agence choisie, seule la Direction Marketing coche ce que le poste commande.
+  const corrigeLesLignes = agence?.faits.devisTransmis ? (assistanteAgence || droits.marketing) && !regard.fige && item.status !== "REJECTED" && !item.expenseOrderId : peutDeposerDevis;
+  const cocheLesLignes = agence?.faits.agenceRetenue ? droits.marketing && !regard.fige : corrigeLesLignes;
   const paiementOuvert = pas.geste?.cle === "DEMANDER_PAIEMENT" && receptionFaite;
   // LA CASE FACTURE SE DÉBLOQUE À LA SIGNATURE DU BC (Direction, 06/10) — BC par BC : un poste à deux BC dépose la
   // facture du premier signé sans attendre le second ; le paiement, lui, attend que tout soit signé et facturé.
@@ -624,7 +628,10 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
       {typeof panneau === "string" && panneau.startsWith("LIGNES:") && (() => {
         const lu = item.devisLignes.find((v) => v.pieceId === panneau.slice("LIGNES:".length));
         return lu ? (
-          <PanneauLignesDevis itemId={item.id} devis={lu} peutEditer={peutDeposerDevis} busy={busy} run={run} onClose={fermer} comparer={Boolean(agence && !agence.faits.agenceRetenue)} />
+          <PanneauLignesDevis
+            itemId={item.id} devis={lu} peutEditer={corrigeLesLignes} peutValider={cocheLesLignes} busy={busy} run={run} onClose={fermer}
+            comparer={Boolean(agence && !agence.faits.agenceRetenue)} retenuesGardees={Boolean(agence?.faits.agenceRetenue)}
+          />
         ) : null;
       })()}
       {panneau === "SECRETARIAT" && regard.canEdit && (

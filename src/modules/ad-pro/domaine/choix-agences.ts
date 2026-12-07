@@ -128,6 +128,13 @@ export function planDuChoix(
   return { ok: true, retenues, ecartes: devis.filter((d) => !gardes.has(d.pieceId)).map((d) => d.pieceId) };
 }
 
+/**
+ * LE MONTANT ACCORDÉ D'UN POSTE « AGENCE » — ses lignes retenues : TTC quand la TVA est imprimée, HT sinon (jamais devinée),
+ * au centime. Le choix de l'agence l'écrit (`accorderLePoste`), une correction de ses lignes le suit (07/12/2026) : un calcul.
+ */
+export const montantDesLignesRetenues = (d: { entete: { tvaRate: number | null }; totalValideHt: number; totalValideTtc: number }): number =>
+  Math.round((d.entete.tvaRate === null ? d.totalValideHt : d.totalValideTtc) * 100) / 100;
+
 /** Le libellé d'un poste né de la scission : « Stand — Agence Atlas ». */
 export const libellePosteScinde = (libelle: string, agence: string): string => `${libelle.trim()} — ${agence.trim()}`;
 

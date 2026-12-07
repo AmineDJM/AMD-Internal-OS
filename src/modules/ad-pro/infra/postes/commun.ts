@@ -902,6 +902,11 @@ export async function prevenirLeFilDuPoste(a: {
       .catch(sansBloquer("ad-pro.prevenirLeFilDuPoste.notifyUser"))));
 }
 
+/** PRÉVENIR UNE PERSONNE D'UN GESTE SUR UN POSTE (la correction des lignes d'un devis d'agence, 07/12/2026) — best-effort. */
+export async function prevenirDuPoste(n: { userId: string; title: string; body: string; link: string }): Promise<void> {
+  await notifyUser({ ...n, type: "GENERIC" }).catch(sansBloquer("ad-pro.prevenirDuPoste.notifyUser"));
+}
+
 /**
  * UN POSTE AJOUTÉ, EST-CE UN POSTE PROPOSÉ PAR LUNA ? (journal « proposition → décision », module `pilotage`) — le poste
  * rejoint la liste RETENUE de la dernière proposition ouverte : celle du cahier des charges lu sur CETTE demande, sinon

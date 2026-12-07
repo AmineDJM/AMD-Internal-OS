@@ -11,7 +11,7 @@ import {
 import { valeursDeLaSpec, type ValeursComposables } from "@/lib/legal/piece-emise";
 import { calculerTotaux, type LigneCommerciale, type PartieCommerciale } from "@/lib/artifact/factory/commercial";
 import {
-  appliquerCorrections, brouillonPerime, correctionsDuBrouillon, lignesEffectives, type BrouillonBc,
+  appliquerCorrections, brouillonPerime, correctionsDuBrouillon, lignesEffectives, lireBrouillon, type BrouillonBc, type ChangementBrouillon, type GesteBrouillon,
 } from "@/lib/bons-de-commande/brouillon";
 import { devisDesPostes, type DevisDePosteVue } from "./requetes/devis-poste";
 import { rattacherPieceAuPoste } from "./pieces-poste";
@@ -395,6 +395,45 @@ export async function genererLesBCsDuPoste(
     });
   }
   return bilan;
+}
+
+/** INSCRIRE UNE VERSION du brouillon du BC — on ajoute, on n'efface jamais. Une panne ne fait pas échouer le geste : elle se dit au journal. */
+export async function inscrireVersionBrouillon(i: {
+  itemId: string; pieceId: string; geste: GesteBrouillon; auteur: { id: string; name?: string | null }; changements: ChangementBrouillon[]; bcId?: string | null;
+}): Promise<void> {
+  try {
+    const numero = (await prisma.bcBrouillonVersion.count({ where: { itemId: i.itemId, devisLegalDocumentId: i.pieceId } })) + 1;
+    await prisma.bcBrouillonVersion.create({
+      data: {
+        itemId: i.itemId, devisLegalDocumentId: i.pieceId, bcLegalDocumentId: i.bcId ?? null, numero, geste: i.geste,
+        auteurId: i.auteur.id, auteurNom: i.auteur.name ?? null, changements: i.changements as unknown as Prisma.InputJsonValue,
+      },
+    });
+  } catch (e) {
+    console.error("[ad-pro] historique du brouillon du BC", e);
+  }
+}
+
+/**
+ * LE BROUILLON SUIT LES LIGNES CORRIGÉES (Super Admin, 07/12/2026) — un aperçu dont les LIGNES avaient été corrigées dans le
+ * composeur reposait sur les anciennes : « périmé », la soumission et la validation le refusaient, et le remède était de le
+ * retirer. Il reprend les lignes retenues du devis corrigé ; tout le reste de l'aperçu (fournisseur, livraison, conditions,
+ * notes, papier…) est gardé, et l'historique le dit. Un aperçu sans lignes corrigées les suit déjà : rien à faire. Sous la
+ * file du poste et du devis. Vrai quand il a été refait.
+ */
+export async function brouillonSurLesLignesCorrigees(user: { id: string; name?: string | null }, itemId: string, pieceId: string): Promise<boolean> {
+  const d = ((await devisDesPostes([itemId])).get(itemId) ?? []).find((x) => x.pieceId === pieceId && !x.annule);
+  if (!d?.brouillon?.perime) return false;
+  const brut = lireBrouillon((await prisma.adProDevis.findUnique({ where: { legalDocumentId: pieceId }, select: { bcBrouillon: true } }))?.bcBrouillon);
+  if (!brut) return false;
+  const neuf: BrouillonBc = { ...brut, lignes: null, signature: null, modifieLe: new Date().toISOString(), modifiePar: user.id };
+  const r = await prisma.adProDevis.updateMany({ where: { legalDocumentId: pieceId }, data: { bcBrouillon: neuf as unknown as Prisma.InputJsonValue } });
+  if (r.count === 0) return false;
+  await inscrireVersionBrouillon({
+    itemId, pieceId, geste: "MODIFIE", auteur: user,
+    changements: [{ champ: "Lignes", avant: "corrigées dans l'aperçu", apres: "reprises des lignes corrigées du devis" }],
+  });
+  return true;
 }
 
 /** La phrase du bilan — une rédaction pour l'action (et pour Adam le jour où il l'ouvrira). */

@@ -20,7 +20,7 @@ import { PARENTS, revalidate, audit, loadItem, REFUS_HISTORIQUE, peutTrancherSur
 import { ecrireChoixDesAgences, defaireLesLignesRetenues, RefusChoixAgences } from "./infra/postes/scission-agence";
 import { unSeulSignalPorteDg } from "./infra/porte-dg";
 import { devisDesPostes, refusCategoriePourLaDemande } from "@/modules/ad-pro/api";
-import { libellePosteScinde, lireLignesCochees, nomAgence, planDuChoix, suiteBudgetAChoisir } from "./domaine/choix-agences";
+import { libellePosteScinde, lireLignesCochees, montantDesLignesRetenues, nomAgence, planDuChoix, suiteBudgetAChoisir } from "./domaine/choix-agences";
 import { decideAdProItem } from "./actions-postes-decision";
 import { creationAValider, REFUS_CREATION_NON_VALIDEE } from "./domaine/postes";
 import { preparerBrouillonPoste, validerEtEnvoyerBcPoste } from "./actions-postes-lignes";
@@ -160,11 +160,11 @@ async function accorderLePoste(
   poste: PosteDuChoix, r: { pieceId: string; agence: string }, budgetCategoryId: string | null,
 ): Promise<{ ok: true; montant: number; fournisseur: string | null } | { ok: false; error: string }> {
   const apres = await devisDuPoste(poste.id, r.pieceId);
-  const montant = apres ? (apres.entete.tvaRate === null ? apres.totalValideHt : apres.totalValideTtc) : 0;
+  const montant = apres ? montantDesLignesRetenues(apres) : 0;
   const fdDecision = new FormData();
   fdDecision.set("id", poste.id);
   fdDecision.set("decision", "APPROVED");
-  fdDecision.set("amountGranted", String(Math.round(montant * 100) / 100));
+  fdDecision.set("amountGranted", String(montant));
   if (budgetCategoryId) fdDecision.set("budgetCategoryId", budgetCategoryId);
   fdDecision.set("note", `Agence retenue : ${r.agence}`);
   const decision = await decideAdProItem(undefined, fdDecision);

@@ -416,23 +416,36 @@ function cochesInitiales(devis: DevisDePosteVue): Set<string> {
   return new Set(devis.lignes.filter((l) => l.lue !== null && validable(l)).map((l) => l.id));
 }
 
-export function PanneauLignesDevis({ itemId, devis, peutEditer, busy, run, onClose, comparer = false }: {
+export function PanneauLignesDevis({ itemId, devis, peutEditer, peutValider = peutEditer, busy, run, onClose, comparer = false, enEdition = false, retenuesGardees = false }: {
   itemId: string;
   devis: DevisDePosteVue;
+  /** Corriger les lignes (« Corriger les lignes », « Relire le devis »). */
   peutEditer: boolean;
+  /**
+   * Cocher les lignes à commander. Par défaut, qui corrige ; l'agence d'un poste choisie (07/12/2026), la Direction Marketing
+   * seule — l'assistante corrige, elle ne change pas la commande.
+   */
+  peutValider?: boolean;
   /**
    * COMPARER, PAS VALIDER (recette du parcours agence, 18-19/11/2026) — un poste « agence » dont l'agence n'est pas encore
    * choisie : on y compare les lignes au papier, rien de plus. Le choix de l'agence valide les lignes du devis retenu ;
    * des cases « Valider » cochées d'office et un « validé : … » faisaient croire l'inverse à l'assistante.
    */
   comparer?: boolean;
+  /** S'ouvre directement sur la correction (le choix des lignes, 07/12/2026) : enregistrée ou annulée, le panneau se ferme. */
+  enEdition?: boolean;
+  /**
+   * L'AGENCE CHOISIE (07/12/2026) : une ligne retenue corrigée RESTE retenue — complète, et sur l'attestation « J'ai comparé
+   * ces lignes au devis » quand elle vient de la lecture ; le montant du poste et le BC suivent les lignes corrigées.
+   */
+  retenuesGardees?: boolean;
   busy: string | null;
   run: Run;
   onClose: () => void;
 }) {
   const [coches, setCoches] = React.useState<Set<string>>(() => cochesInitiales(devis));
   const [compare, setCompare] = React.useState(false);
-  const [edition, setEdition] = React.useState(false);
+  const [edition, setEdition] = React.useState(enEdition);
   const [rows, setRows] = React.useState<LigneSaisie[]>(() => devis.lignes.map(saisieDe));
   const [tva, setTva] = React.useState(devis.entete.tvaRate !== null ? String(devis.entete.tvaRate) : "");
   const [taxeLibelle, setTaxeLibelle] = React.useState(devis.entete.extraTaxLabel ?? "");
@@ -477,15 +490,23 @@ export function PanneauLignesDevis({ itemId, devis, peutEditer, busy, run, onClo
     setCoches(ids);
     valider(ids);
   };
+  // UNE LIGNE RETENUE, LUE PAR LA PLATEFORME, QU'ON CORRIGE (07/12/2026) : elle reste commandée sur l'attestation de qui corrige.
+  const nombreSaisi = (s: string): number | null => (s.trim() === "" ? null : Number(s.replace(/\s/g, "").replace(",", ".")));
+  const retenueLueModifiee = retenuesGardees && rows.some((r) => {
+    const l = devis.lignes.find((x) => x.id === r.id);
+    return Boolean(l?.validee && l.lue !== null) && (r.reference.trim() !== l!.reference || (r.unit.trim() || null) !== l!.unit
+      || nombreSaisi(r.quantity) !== l!.quantity || nombreSaisi(r.unitPrice) !== l!.unitPrice);
+  });
   const enregistrer = () => {
     const f = fd({ tvaRate: tva, extraTaxLabel: taxeLibelle, extraTaxRate: taxeTaux, announcedTotal: totalImprime });
     for (const r of rows) {
       f.append("ligneId", r.id); f.append("ligneReference", r.reference); f.append("ligneUnite", r.unit);
       f.append("ligneQuantite", r.quantity); f.append("lignePrix", r.unitPrice);
     }
+    if (retenuesGardees && compare) f.set("compare", "1");
     // `run` garde déjà l'appel (levée, délai) : la promesse ne fait que refermer l'édition sur un succès.
     void run(`edit:${devis.pieceId}`, () => enregistrerLignesDuDevis(f).then((r) => {
-      if (r.ok) setEdition(false);
+      if (r.ok) { if (enEdition) onClose(); else setEdition(false); }
       return r;
     }), "Lignes enregistrées.");
   };
@@ -536,7 +557,7 @@ export function PanneauLignesDevis({ itemId, devis, peutEditer, busy, run, onClo
                   <tr key={l.id} className="border-t border-border/50 align-top">
                     {!comparer && <td className="py-1" data-label="Valider">
                       <input
-                        type="checkbox" checked={coches.has(l.id)} disabled={empeche && !coches.has(l.id) ? true : gele}
+                        type="checkbox" checked={coches.has(l.id)} disabled={!peutValider || (empeche && !coches.has(l.id) ? true : gele)}
                         title={l.valideeAilleurs ? `Déjà validée pour « ${l.valideeAilleurs} »` : l.refusValidation ?? undefined}
                         aria-label={`Valider la ligne ${l.reference}`}
                         className="max-sm:h-5 max-sm:w-5"
@@ -571,14 +592,18 @@ export function PanneauLignesDevis({ itemId, devis, peutEditer, busy, run, onClo
             <table className="w-full text-left min-w-[34rem]">
               <thead className="text-[0.6875rem] text-muted-foreground"><tr><th>Référence / désignation</th><th className="w-20">Unité</th><th className="w-20">Qté</th><th className="w-24">PU HT</th></tr></thead>
               <tbody>
-                {rows.map((r, i) => (
-                  <tr key={`${r.id}-${i}`} className="align-top">
-                    <td className="pr-1" data-label="Référence / désignation"><input className={champ} value={r.reference} onChange={(e) => modifier(i, "reference", e.target.value)} aria-label={`Référence de la ligne ${i + 1}`} /></td>
-                    <td className="pr-1" data-label="Unité"><input className={champ} value={r.unit} onChange={(e) => modifier(i, "unit", e.target.value)} aria-label={`Unité de la ligne ${i + 1}`} /></td>
-                    <td className="pr-1" data-label="Qté"><input className={champ} inputMode="decimal" value={r.quantity} onChange={(e) => modifier(i, "quantity", e.target.value)} aria-label={`Quantité de la ligne ${i + 1}`} /></td>
-                    <td className="" data-label="PU HT"><input className={champ} inputMode="decimal" value={r.unitPrice} onChange={(e) => modifier(i, "unitPrice", e.target.value)} aria-label={`Prix unitaire HT de la ligne ${i + 1}`} /></td>
-                  </tr>
-                ))}
+                {rows.map((r, i) => {
+                  // UNE LIGNE RETENUE POUR UN AUTRE POSTE (le choix scindé) se corrige depuis lui : ici, elle se lit (07/12/2026).
+                  const ailleurs = r.id ? devis.lignes.find((x) => x.id === r.id)?.valideeAilleurs ?? null : null;
+                  return (
+                    <tr key={`${r.id}-${i}`} className="align-top" title={ailleurs ? `Retenue pour le poste « ${ailleurs} » : elle se corrige depuis lui.` : undefined}>
+                      <td className="pr-1" data-label="Référence / désignation"><input className={champ} value={r.reference} disabled={Boolean(ailleurs)} onChange={(e) => modifier(i, "reference", e.target.value)} aria-label={`Référence de la ligne ${i + 1}`} /></td>
+                      <td className="pr-1" data-label="Unité"><input className={champ} value={r.unit} disabled={Boolean(ailleurs)} onChange={(e) => modifier(i, "unit", e.target.value)} aria-label={`Unité de la ligne ${i + 1}`} /></td>
+                      <td className="pr-1" data-label="Qté"><input className={champ} inputMode="decimal" value={r.quantity} disabled={Boolean(ailleurs)} onChange={(e) => modifier(i, "quantity", e.target.value)} aria-label={`Quantité de la ligne ${i + 1}`} /></td>
+                      <td className="" data-label="PU HT"><input className={champ} inputMode="decimal" value={r.unitPrice} disabled={Boolean(ailleurs)} onChange={(e) => modifier(i, "unitPrice", e.target.value)} aria-label={`Prix unitaire HT de la ligne ${i + 1}`} /></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -589,7 +614,17 @@ export function PanneauLignesDevis({ itemId, devis, peutEditer, busy, run, onClo
             <label className="space-y-0.5">Taux de la taxe (%)<input className={champ} inputMode="decimal" value={taxeTaux} onChange={(e) => setTaxeTaux(e.target.value)} /></label>
             <label className="space-y-0.5">Total HT imprimé<input className={champ} inputMode="decimal" value={totalImprime} onChange={(e) => setTotalImprime(e.target.value)} /></label>
           </div>
-          <p className="text-muted-foreground">Une quantité ou un prix laissé vide reste à compléter : la ligne ne se valide pas. Une ligne dont le contenu change n&apos;est plus validée.</p>
+          <p className="text-muted-foreground">
+            {retenuesGardees
+              ? "Une quantité ou un prix laissé vide reste à compléter. Une ligne retenue corrigée reste commandée : le montant du poste et le bon de commande suivent les lignes corrigées."
+              : "Une quantité ou un prix laissé vide reste à compléter : la ligne ne se valide pas. Une ligne dont le contenu change n'est plus validée."}
+          </p>
+          {retenuesGardees && devis.lignes.some((l) => l.validee && l.lue !== null) && (
+            <label className="flex items-start gap-1.5 py-1 sm:py-0">
+              <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} className="mt-0.5 shrink-0 max-sm:h-5 max-sm:w-5" />
+              <span>J&apos;ai comparé ces lignes au devis (les lignes retenues viennent de la lecture du fichier : corrigées, elles restent commandées sur mon attestation).</span>
+            </label>
+          )}
         </div>
       )}
 
@@ -629,7 +664,7 @@ export function PanneauLignesDevis({ itemId, devis, peutEditer, busy, run, onClo
             </p>
           )}
           {gele && devis.refus && <p className="text-destructive">{devis.refus}</p>}
-          {(nouvellesLues || toutLues) && !gele && !comparer && (
+          {(nouvellesLues || toutLues) && !gele && !comparer && peutValider && (
             <label className="flex items-start gap-1.5 py-1 sm:py-0">
               <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} className="mt-0.5 shrink-0 max-sm:h-5 max-sm:w-5" />
               <span>J&apos;ai comparé ces lignes au devis (elles viennent de la lecture du fichier).</span>
@@ -638,26 +673,29 @@ export function PanneauLignesDevis({ itemId, devis, peutEditer, busy, run, onClo
         </div>
       )}
 
-      {peutEditer && (
+      {(peutEditer || peutValider) && (
         <div className="flex flex-wrap items-center gap-2">
           {/* UN SEUL BOUTON PRINCIPAL À LA FOIS (Direction, 06/10) : « Valider » n'existe que s'il reste quelque
               chose à valider — un devis bien lu est déjà validé d'office, et la carte ne propose alors que
               « Générer le BC ». */}
-          {!edition && devis.structure && changees && !comparer && (
+          {!edition && devis.structure && changees && !comparer && peutValider && (
             <Button size="sm" onClick={() => valider()} disabled={occupe || !changees || gele || (nouvellesLues && !compare)}>
               {busy === `val:${devis.pieceId}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />} Valider les lignes cochées
             </Button>
           )}
-          {!edition && devis.structure && !gele && !toutDejaValide && toutes.length > 0 && !comparer && (
+          {!edition && devis.structure && !gele && !toutDejaValide && toutes.length > 0 && !comparer && peutValider && (
             <Button size="sm" variant={changees ? "outline" : "primary"} onClick={toutValider} disabled={occupe || (toutLues && !compare)}
               title={toutLues && !compare ? "Cochez d'abord « J'ai comparé ces lignes au devis »." : undefined}>
               <CheckCircle2 className="h-3.5 w-3.5" /> Tout valider ({toutes.length})
             </Button>
           )}
-          {edition ? (
+          {!peutEditer ? null : edition ? (
             <>
-              <Button size="sm" onClick={enregistrer} disabled={occupe}>{busy === `edit:${devis.pieceId}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Pencil className="h-3.5 w-3.5" />} Enregistrer les lignes</Button>
-              <Button size="sm" variant="ghost" onClick={() => { setEdition(false); setRows(devis.lignes.map(saisieDe)); }}>Annuler</Button>
+              <Button size="sm" onClick={enregistrer} disabled={occupe || (retenueLueModifiee && !compare)}
+                title={retenueLueModifiee && !compare ? "Cochez d'abord « J'ai comparé ces lignes au devis » : une ligne retenue, lue par la plateforme, est corrigée." : undefined}>
+                {busy === `edit:${devis.pieceId}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Pencil className="h-3.5 w-3.5" />} Enregistrer les lignes
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => { if (enEdition) { onClose(); return; } setEdition(false); setRows(devis.lignes.map(saisieDe)); }}>Annuler</Button>
             </>
           ) : (
             <>
