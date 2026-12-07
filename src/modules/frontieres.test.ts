@@ -145,6 +145,18 @@ const DETTE_HERITEE: Record<string, string[]> = {
     "src/modules/ad-pro/infra/requetes/achats-pec.ts → src/lib/entity-access",
     "src/modules/ad-pro/infra/requetes/achats-pec.ts → src/lib/lecteurs/fichiers-emis",
     "src/modules/ad-pro/infra/requetes/achats-pec.ts → src/lib/secretariat/ligne-bureau",
+    // LE TABLEAU D'UNE PRISE EN CHARGE (Direction, 07/12/2026) — les mêmes familles que ses voisins du circuit d'achat : les
+    // pièces (dépôt, vérification, retrait), l'avis au secrétariat et à la Direction Marketing, la file d'une demande (`refs`),
+    // l'état et le PDF d'un BC, les droits par enregistrement. Mêmes cibles.
+    "src/modules/ad-pro/actions-prise-en-charge-tableau.ts → src/lib/attach-files",
+    "src/modules/ad-pro/actions-prise-en-charge-tableau.ts → src/lib/documents",
+    "src/modules/ad-pro/actions-prise-en-charge-tableau.ts → src/lib/notify",
+    "src/modules/ad-pro/actions-prise-en-charge-tableau.ts → src/lib/refs",
+    "src/modules/ad-pro/actions-prise-en-charge-tableau.ts → src/lib/secretariat/annulation",
+    "src/modules/ad-pro/actions-prise-en-charge-tableau.ts → src/lib/storage",
+    "src/modules/ad-pro/infra/prise-en-charge/tableau.ts → src/lib/entity-access",
+    "src/modules/ad-pro/infra/requetes/tableau-pec.ts → src/lib/bons-de-commande/etat",
+    "src/modules/ad-pro/infra/requetes/tableau-pec.ts → src/lib/lecteurs/fichiers-emis",
     // Les bons de commande (règle, aiguillage, brouillon, copie signée, saisie du composeur) : cible = `@/modules/bons-de-commande/api`.
     "src/modules/ad-pro/actions-centre.ts → src/lib/bons-de-commande/aiguillage",
     "src/modules/ad-pro/actions-centre.ts → src/lib/bons-de-commande/etat",

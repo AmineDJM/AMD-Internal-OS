@@ -20,6 +20,17 @@ export function classerExclusionsAttestations(): void {
     // Le BC n°k d'une prise en charge (circuit d'achat, 24/11/2026) : la même attestation de la Direction Marketing.
     "care-actions:signerBcPec",
   ]);
+  X("LE TABLEAU D'UNE PRISE EN CHARGE (Direction, 07/12/2026) — cocher, compléter, retirer une case ; valider les cases "
+    + "cochées (la Direction Marketing, d'un clic) ; joindre une pièce (devis, pro forma, reçu, facture : un FICHIER, accepté "
+    + "d'office quand la Direction Marketing le joint) ; accepter ou refuser une pièce (motif) ; demander les devis à "
+    + "l'assistante ; préparer un BC par agence (une vraie pièce numérotée) ; demander le paiement direct d'une pièce (un ordre "
+    + "de dépense). Des gestes qui engagent la société, portent une pièce ou attestent un montant, faits devant le tableau de "
+    + "la fiche — le regard de l'écran (Direction Marketing, assistante, délégué sans montants) en est la porte. Adam est en "
+    + "pause de développement : aucun geste neuf ne lui est ouvert.", [
+    "care-actions:cocherCasePec", "care-actions:modifierCasePec", "care-actions:retirerCasePec", "care-actions:validerCasesPec",
+    "care-actions:joindrePiecePec", "care-actions:deciderPiecePec", "care-actions:demanderDevisPec", "care-actions:preparerBcPec",
+    "care-actions:demanderPaiementPiecePec",
+  ]);
   X("LES CHARGES FIXES DES LOCAUX (Super Admin, 24/11/2026) — DEMANDER LE PAIEMENT D'UNE ÉCHÉANCE est une ATTESTATION "
     + "des Finances : « voici la facture de ce mois, ce montant est dû » ; elle émet un ordre de dépense au centre de paiement, "
     + "pièce jointe. SAISIR OU RETIRER UNE CHARGE réécrit le budget de l'Administration de la société (ses lignes se "

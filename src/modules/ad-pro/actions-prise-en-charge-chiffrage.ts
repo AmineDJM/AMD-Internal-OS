@@ -17,7 +17,7 @@ import { defaultCells } from "./domaine/prise-en-charge/regles";
 import { deviseDuPoste, lireMontant, montantLisible, versDzd } from "./domaine/prise-en-charge/fiches";
 import { prixAValider, totalAPayer } from "./domaine/prise-en-charge/achats";
 import { type Scope, SPEC, isScope, revalidate, canEdit, audit, loadRequest, tauxDe, parentWhere, scopeOfBeneficiary, nameOf } from "./infra/prise-en-charge/actions-commun";
-import { ecrirePrixDuPoste, lignesDesPostes, solliciterChiffrage } from "./infra/prise-en-charge/achats";
+import { ecrirePrixDuPoste, lignesDesPostes, prevenirLaDirectionMarketing, solliciterChiffrage } from "./infra/prise-en-charge/achats";
 import { lancerLesAchats } from "./infra/prise-en-charge/bc-pec";
 import { pilotePriseEnCharge, tientLesMontantsDe } from "./infra/requetes/achats-pec";
 import { demandePrevalidee } from "./infra/prise-en-charge/engagement";
@@ -44,15 +44,6 @@ async function demandeDuFormulaire(formData: FormData) {
   if (!isScope(scope) || !requestId) return null;
   const req = await loadRequest(scope, requestId);
   return req ? { scope: scope as Scope, requestId, req } : null;
-}
-
-/** Prévenir la Direction Marketing : le référent de la demande, sinon le rôle. */
-async function prevenirLaDirectionMarketing(req: { productManagerId?: string | null }, avis: { title: string; body: string; link: string }, auteurId: string) {
-  if (req.productManagerId && req.productManagerId !== auteurId) {
-    await notifyUser({ userId: req.productManagerId, type: "VALIDATION_REQUIRED", ...avis }).catch(sansBloquer("pec-chiffrage.notifyUser"));
-    return;
-  }
-  await notifyRoles(["PRODUCT_MANAGER"], { type: "VALIDATION_REQUIRED", ...avis }).catch(sansBloquer("pec-chiffrage.notifyRoles"));
 }
 
 /**

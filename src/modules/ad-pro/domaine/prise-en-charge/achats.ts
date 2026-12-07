@@ -341,6 +341,7 @@ export function nomCourtDuPoste(serviceKind: string | null): string {
     case "CATERING": return "Repas";
     case "REGISTRATION": return "Accès";
     case "VISA_FEE": return "Visa";
+    case "ACTIVITY": return "Activité";
     default: return "Autre";
   }
 }

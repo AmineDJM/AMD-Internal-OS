@@ -70,7 +70,7 @@ export async function totauxDesDemandes(parent: AdProParent, parentIds: readonly
     colonneDevis
       ? prisma.careQuote.findMany({
         where: { [colonneDevis]: { in: ids }, OR: [{ status: "ACCEPTED" }, { status: "PENDING", retainedAt: { not: null } }] },
-        select: { congressNationalId: true, congressInternationalId: true, amountDzd: true },
+        select: { id: true, congressNationalId: true, congressInternationalId: true, amountDzd: true, cells: { select: { cell: { select: { quoteId: true, chiffreLe: true } } } } },
       })
       : Promise.resolve([]),
     // LES MONTANTS DE L'ASSISTANTE (circuit d'achat, 24/11/2026) : chaque poste chiffré ou porté par un BC compte — ses
@@ -94,7 +94,10 @@ export async function totauxDesDemandes(parent: AdProParent, parentIds: readonly
     if (typeof id === "string" && centimes.has(id)) centimes.set(id, centimes.get(id)! + Math.round(montant * 100));
   };
   for (const l of lignes) ajouter(l[colonne], l.amountGranted != null ? num(l.amountGranted) : num(l.amountEstimated));
-  if (colonneDevis) for (const d of devis) ajouter(d[colonneDevis], num(d.amountDzd));
+  // UNE PIÈCE DU TABLEAU (07/12/2026) acceptée porte ses montants SUR SES CASES (chiffrées, `quoteId` = elle) : ses cases
+  // comptent ci-dessous, ligne de BC comprise — la compter aussi ici la compterait deux fois.
+  const porteeParSesCases = (d: (typeof devis)[number]) => d.cells.length > 0 && d.cells.every((x) => x.cell.quoteId === d.id && x.cell.chiffreLe != null);
+  if (colonneDevis) for (const d of devis) if (!porteeParSesCases(d)) ajouter(d[colonneDevis], num(d.amountDzd));
   if (colonneDevis) {
     for (const c of postesChiffres) {
       const actif = c.beneficiary.status === "PROPOSED" || c.beneficiary.status === "APPROVED";

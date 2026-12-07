@@ -65,7 +65,7 @@ export const ACTIONS_DES_MODULES: Readonly<Record<string, string | readonly stri
   "ad-pro-rattacher-legal": "src/modules/ad-pro/actions-rattacher-legal.ts",
   "ad-pro-suppression-definitive-actions": "src/modules/ad-pro/actions-suppression-definitive.ts",
   "ad-pro-transfer-actions": "src/modules/ad-pro/actions-transfert.ts",
-  "care-actions": ["src/modules/ad-pro/actions-prise-en-charge.ts", "src/modules/ad-pro/actions-prise-en-charge-logistique.ts", "src/modules/ad-pro/actions-prise-en-charge-chiffrage.ts", "src/modules/ad-pro/actions-prise-en-charge-achats.ts"],
+  "care-actions": ["src/modules/ad-pro/actions-prise-en-charge.ts", "src/modules/ad-pro/actions-prise-en-charge-logistique.ts", "src/modules/ad-pro/actions-prise-en-charge-chiffrage.ts", "src/modules/ad-pro/actions-prise-en-charge-achats.ts", "src/modules/ad-pro/actions-prise-en-charge-tableau.ts"],
   "actualisation-soldes-actions": "src/modules/finances/actions-soldes.ts",
   "assistant-ia-actions": "src/modules/assistant-ia/actions.ts",
   "assistant-ia-consommation-actions": "src/modules/assistant-ia/actions-consommation.ts",
