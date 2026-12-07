@@ -1,5 +1,5 @@
 import type { FieldDef } from "@/components/shared/create-record-button";
-import { PRIORITY, SPONSORING_TYPES, SPONSORING_NATURE, CONSULTING_BILLING_OPTIONS } from "@/lib/labels";
+import { PRIORITY, SPONSORING_TYPES, CONSULTING_BILLING_OPTIONS } from "@/lib/labels";
 import { wilayaOptions } from "@/lib/geo/algeria";
 import { availableProductOptions, doctorOptions, specialtyOptions, CHAMPS_MEDECINS, type DoctorRow, type ProductRow, type SpecialtyRow } from "./pickers";
 import type { AdProKind } from "./unified";
@@ -308,14 +308,8 @@ export function sponsoringCreateFields(opts: {
     // « On ne lui demande pas un budget suggéré ou quoi : on lui demande un sponsoring demandé par
     // le médecin et un sponsoring suggéré par le délégué » (Direction, 09/2026). Le budget se
     // décide APRÈS — poste par poste, puis à la validation finale — et c'est ce libellé qui le dit.
-    // La NATURE vient avec : c'est elle qui décide le poste créé automatiquement avec la demande.
-    {
-      type: "select", name: "nature", label: "Nature du sponsoring", required: true, full: true,
-      options: Object.entries(SPONSORING_NATURE).map(([value, label]) => ({ value, label })),
-      placeholder: "— Direct ou indirect —",
-      hint: "Le sponsoring s'ajoute automatiquement comme premier POSTE de la demande, chiffré à ce que suggère le délégué. "
-        + "Les autres postes (stand, prises en charge…) s'ajoutent après la pré-validation de la tenue.",
-    },
+    // LA NATURE (direct ou indirect) NE SE DEMANDE PLUS À LA CRÉATION (Direction, 07/12/2026) : la Direction Marketing la
+    // choisit à la prévalidation, sur la fiche (« À vous »), et c'est elle qui ouvre le premier poste de la demande.
     // LES DEUX MONTANTS ET L'IMPORTANCE SONT FACULTATIFS (Direction, 06/12/2026) : une demande part
     // sans eux, et l'importance laissée vide reste VIDE — jamais « Moyenne » par défaut, une valeur
     // que personne n'aurait choisie.

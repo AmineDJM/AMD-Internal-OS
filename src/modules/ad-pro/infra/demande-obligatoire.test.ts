@@ -111,7 +111,6 @@ suite("Une demande de sponsoring INCOMPLÈTE est refusée par le serveur", () =>
     ["doctorIds", "médecins"],
     ["productIds", "produits"],
     ["type", "le type"],
-    ["nature", "nature du sponsoring"],
   ])("sans « %s », la demande est refusée en nommant « %s »", async (champ, attendu) => {
     const fd = complet();
     fd.delete(champ);
@@ -244,14 +243,18 @@ suite("Une demande de sponsoring INCOMPLÈTE est refusée par le serveur", () =>
     expect(poste.supplier).toBeNull();
   });
 
-  it("une nature INVENTÉE est refusée comme une nature absente — jamais un poste deviné", async () => {
-    const fd = complet();
-    fd.set("institution", `${TAG}Nature forgée`);
-    fd.set("nature", "MIXTE");
-    const r = await createSponsoring(undefined, fd);
-    expect(r.ok).toBe(false);
-    expect(r.ok === false ? r.error : "").toContain("nature du sponsoring");
-    expect(await prisma.sponsoringRequest.count({ where: { institution: `${TAG}Nature forgée` } })).toBe(0);
+  it("LA NATURE N'EST PLUS DEMANDÉE À LA CRÉATION (Direction, 07/12/2026) : sans elle — ou inventée —, la demande passe, nature VIDE, à choisir par la Direction Marketing ; jamais un poste deviné", async () => {
+    for (const [institution, nature] of [[`${TAG}Sans nature`, null], [`${TAG}Nature forgée`, "MIXTE"]] as const) {
+      const fd = complet();
+      fd.set("institution", institution);
+      if (nature) fd.set("nature", nature);
+      else fd.set("nature", "");
+      const r = await createSponsoring(undefined, fd);
+      expect(r.ok, r.ok === false ? r.error : "").toBe(true);
+      const cree = await prisma.sponsoringRequest.findFirstOrThrow({ where: { institution }, include: { items: true } });
+      expect(cree.nature, "la Direction Marketing la choisira à la prévalidation").toBeNull();
+      expect(cree.items).toHaveLength(0);
+    }
   });
 
   it("un demandeur SANS gamme déductible garde la main : sa saisie est retenue", async () => {

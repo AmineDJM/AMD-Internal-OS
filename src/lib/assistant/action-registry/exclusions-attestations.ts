@@ -182,6 +182,9 @@ export function classerExclusionsAttestations(): void {
   X("ROUVRIR UNE DEMANDE VALIDÉE ET CLÔTURÉE (Direction, 06/12/2026) — la Direction Marketing (le Super Admin toujours, jamais l'auteur) rouvre une demande « autre » terminée, une prise en charge réalisée ou un contrat de consulting arrivé à terme, motif obligatoire — est un geste d'écran neuf, et Adam est en pause de développement : aucun geste neuf ne lui est ouvert. Il se décide sur la fiche de la demande, devant ce qui a été clôturé et pourquoi.", [
     "ad-pro-other-actions:rouvrirAutreDemande", "care-actions:rouvrirPriseEnCharge", "consulting-actions:rouvrirContratConsulting",
   ]);
+  X("LA NATURE DU SPONSORING, CHOISIE À LA PRÉVALIDATION (Direction, 07/12/2026) — la Direction Marketing dit si le sponsoring est direct (versé à l'association) ou indirect (prise en charge), et c'est elle qui ouvre son premier poste — est un geste d'écran neuf, et Adam est en pause de développement : aucun geste neuf ne lui est ouvert. Il se décide sur la fiche du sponsoring, carte « À vous », devant la demande et ses montants.", [
+    "sponsoring-actions:choisirNatureSponsoring",
+  ]);
   X("PURGER UNE DEMANDE NÉE DE LA RECETTE (Direction, 06/12/2026) — le Super Admin RÉEL, hors de toute vue, met à la corbeille une demande Ad & Pro née d'un geste « Agir comme » pendant les tests, avec toutes ses branches, y compris un fait qui a quitté l'ERP (un BC signé par les Finances pendant la recette), nommé dans la trace — est un geste de console neuf, et Adam est en pause de développement : aucun geste neuf ne lui est ouvert. Il se décide sur la page « Agir comme — vos gestes », devant la liste des demandes nées de la recette et qui les a créées.", [
     "admin-delete-actions:purgerDemandeDeRecette",
   ]);

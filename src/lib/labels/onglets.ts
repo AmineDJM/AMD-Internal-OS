@@ -13,6 +13,8 @@ export interface NavTab {
   module: Module;
   label: string;
   href: string;
+  /** Le libellé COURT d'une barre compacte (07/12/2026 : « que le tableau domine ») — le libellé entier reste en info-bulle. */
+  court?: string;
   /**
    * L'ANNUAIRE que cet onglet montre (§118.147). Présent = l'onglet s'affiche selon la règle de
    * l'accès par annuaire — le module de son référentiel OU l'annuaire coché dans la console —,
@@ -172,10 +174,10 @@ export const EVENTS_TABS: NavTab[] = [
   // ils portent les champs propres (billets, visas, devis d'agence) et leurs circuits.
   { module: "SPONSORING", label: "Toutes les demandes", href: "/ad-pro" },
   { module: "SPONSORING", label: "Sponsoring", href: "/sponsoring" },
-  { module: "CONGRESS_INTERNATIONAL", label: "Prises en charge Internationales", href: "/congress-international" },
-  { module: "CONGRESS_NATIONAL", label: "Prises en charge Nationales", href: "/congress-national" },
+  { module: "CONGRESS_INTERNATIONAL", label: "Prises en charge Internationales", court: "PEC internationales", href: "/congress-international" },
+  { module: "CONGRESS_NATIONAL", label: "Prises en charge Nationales", court: "PEC nationales", href: "/congress-national" },
   { module: "EVENTS", label: "Événements", href: "/events" },
-  { module: "PROMO_MATERIAL", label: "Matériel promotionnel", href: "/promo-material" },
+  { module: "PROMO_MATERIAL", label: "Matériel promotionnel", court: "Matériel promo", href: "/promo-material" },
   // LE STOCK ET LE CATALOGUE NE SONT PLUS DES ONGLETS D'AD & PRO (§118.173) — décision de la
   // Direction (01/10) : « un sous-module à part de Sales & Marketing, totalement à part ». Ils ont
   // leur propre entrée de menu (`STOCK_PROMO_TABS`), et restent reliés aux achats par leurs liens :

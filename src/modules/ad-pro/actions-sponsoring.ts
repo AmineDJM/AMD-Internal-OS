@@ -7,7 +7,8 @@ import { userCan, hasGlobalView, hasRole, anyRoleFilter, type SessionUser } from
 import { prisma } from "@/lib/prisma";
 import { moneyEntityOf } from "@/lib/company";
 import { readMultiField, lireMedecinsDemande, splitMulti, bilanCloture, peutCloturer, quiCloture, refusCloture, type QuiCloture, POSTE_DE_LA_NATURE } from "@/modules/ad-pro/partage";
-import { businessUnitDuDemandeur, referentAInscrire, postesPourCloture, relierMedecinsCoches } from "@/modules/ad-pro/api";
+import { businessUnitDuDemandeur, referentAInscrire, postesPourCloture, relierMedecinsCoches, naitrePosteDuSponsoring } from "@/modules/ad-pro/api";
+import { peutTrancherSur } from "./infra/postes/commun";
 import { normalizeCity } from "@/lib/geo/algeria";
 import { createWithRetry, referenceDeSerie } from "@/lib/refs";
 import { recordAudit } from "@/lib/audit";
@@ -87,7 +88,8 @@ export async function createSponsoring(
     !fdStr(formData, "type") ? "le type" : null,
     // Les deux montants (demandé, suggéré) et l'importance stratégique sont FACULTATIFS depuis le
     // 06/12/2026 (Direction) : ils ne figurent plus ici. Saisis, ils restent contrôlés plus bas.
-    !nature ? "la nature du sponsoring (direct à l'association, ou indirect — prise en charge)" : null,
+    // LA NATURE N'EST PLUS DEMANDÉE À LA CRÉATION (Direction, 07/12/2026) : la Direction Marketing la choisit à la
+    // prévalidation (`choisirNatureSponsoring`). Envoyée quand même (Adam, un formulaire d'avant), elle est gardée.
   ].filter((x): x is string => x !== null);
   if (manquants.length > 0) {
     return { ok: false, error: `Demande incomplète — il manque : ${manquants.join(", ")}.` };
@@ -236,7 +238,7 @@ export async function createSponsoring(
   // sans ce lien, la carte en comptait zéro alors que la création en avait coché plusieurs.
   await relierMedecinsCoches("SPONSORING", created.id, splitMulti(medecins), user.id);
 
-  await recordAudit({ actorId: user.id, action: "CREATE", module: "Sponsoring", entityType: "SPONSORING", entityId: created.id, summary: `Demande ${created.reference} — ${institution} — sponsoring ${nature === "DIRECT" ? "direct" : "indirect"}, son poste naît à la prévalidation${nbPieces > 0 ? ` (${nbPieces} pièce(s) jointe(s))` : ""}` });
+  await recordAudit({ actorId: user.id, action: "CREATE", module: "Sponsoring", entityType: "SPONSORING", entityId: created.id, summary: `Demande ${created.reference} — ${institution} — ${nature ? `sponsoring ${nature === "DIRECT" ? "direct" : "indirect"}` : "nature à choisir par la Direction Marketing"}, son poste naît à la prévalidation${nbPieces > 0 ? ` (${nbPieces} pièce(s) jointe(s))` : ""}` });
   // LE CIRCUIT NAÎT AVEC LA DEMANDE et prévient chaque acteur de SON parcours (décision #1, 27/10/2026).
   await ouvrirLeCircuit("SPONSORING", created.id);
 
@@ -479,4 +481,51 @@ export async function sponsoringAppeal(formData: FormData): Promise<ActionResult
   await recordAudit({ actorId: user.id, action: "UPDATE", module: "Sponsoring", entityType: "SPONSORING", entityId: id, summary: `Appel du délégué — ${req.reference} (réexamen : ${etape})` });
   revalidate(id);
   return { ok: true, message: `Appel envoyé — « ${etape} » réexamine la demande.` };
+}
+
+/**
+ * LA NATURE DU SPONSORING, CHOISIE PAR LA DIRECTION MARKETING (Direction, 07/12/2026).
+ *
+ * « Le champ Nature du sponsoring vient après la prévalidation de la Direction Marketing : Assia la choisira, clairement et
+ * facilement — direct ou indirect — ; il n'est plus à la création. » Elle se choisit sur la fiche (« À vous »), tant que le
+ * poste du sponsoring n'est pas né : c'est elle qui l'ouvre (`POSTE_DE_LA_NATURE`). L'approbation qui conclut la prévalidation
+ * est refusée tant qu'elle manque (`advanceWorkflowInstance`) ; une demande déjà prévalidée sans nature (prévalidée d'office,
+ * ou d'avant la règle) voit son poste naître ICI, au choix.
+ */
+export async function choisirNatureSponsoring(formData: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const id = fdStr(formData, "id");
+  const lue = fdStr(formData, "nature") as SponsoringNature | null;
+  const nature = lue && NATURES_SPONSORING.includes(lue) ? lue : null;
+  if (!id) return { ok: false, error: "Demande non précisée." };
+  if (!nature) return { ok: false, error: "Choisissez la nature : sponsoring direct (versé à l'association) ou indirect (prise en charge)." };
+  const spo = await prisma.sponsoringRequest.findUnique({
+    where: { id },
+    select: { reference: true, status: true, nature: true, items: { where: { historiqueLotId: null }, select: { id: true } } },
+  });
+  if (!spo) return { ok: false, error: "Demande introuvable." };
+  const droits = await peutTrancherSur(user, { parent: "SPONSORING", id });
+  if (!droits.marketing && !droits.marketingSurSaDemande) return { ok: false, error: "La nature du sponsoring se choisit par la Direction Marketing." };
+  if (spo.status === "REFUSED" || spo.status === "CANCELLED" || spo.status === "CLOSED") {
+    return { ok: false, error: "Cette demande est close : sa nature ne se choisit plus." };
+  }
+  if (spo.items.length > 0) {
+    return { ok: false, error: "Le poste du sponsoring est déjà né : sa nature ne change plus ici — ajoutez ou retirez le poste voulu." };
+  }
+  await prisma.sponsoringRequest.update({ where: { id }, data: { nature } });
+  const libelle = nature === "DIRECT" ? "direct (versé à l'association)" : "indirect (prise en charge)";
+  await recordAudit({
+    actorId: user.id, action: "UPDATE", module: "Sponsoring", entityType: "SPONSORING", entityId: id,
+    summary: `Nature du sponsoring ${spo.reference} choisie par la Direction Marketing : ${libelle}${spo.nature && spo.nature !== nature ? ` (au lieu de ${spo.nature === "DIRECT" ? "direct" : "indirect"})` : ""}.`,
+  }).catch(sansBloquer("sponsoring.choisirNatureSponsoring.recordAudit"));
+  // DÉJÀ PRÉVALIDÉE : le poste naît maintenant, comme il serait né à la prévalidation.
+  const ne = spo.status === "PRE_VALIDATED" ? await naitrePosteDuSponsoring(id, user.id) : null;
+  revalidatePath(`/sponsoring/${id}`);
+  revalidatePath("/sponsoring");
+  return {
+    ok: true,
+    message: ne === "NE"
+      ? `Sponsoring ${libelle} — son poste est né, en attente de votre validation.`
+      : `Sponsoring ${libelle} — pré-validez la demande : son poste naîtra de cette nature.`,
+  };
 }

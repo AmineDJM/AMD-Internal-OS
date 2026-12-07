@@ -12494,6 +12494,16 @@
   "annulation": "retour",
   "appelable": true
  },
+ "sponsoring-actions:choisirNatureSponsoring": {
+  "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
  "sponsoring-actions:cloturerSponsoring": {
   "risque": "R2",
   "familles": [

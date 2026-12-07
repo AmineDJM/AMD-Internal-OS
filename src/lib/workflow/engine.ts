@@ -480,6 +480,10 @@ async function appliquerLeGeste(ctx: ContexteGeste): Promise<AdvanceResult> {
     const okUser = await prisma.user.count({ where: { id: assigneeId, isActive: true } });
     if (okUser === 0) return { ok: false, error: "La personne désignée est introuvable ou inactive." };
   }
+  // LA NATURE DU SPONSORING SE CHOISIT À LA PRÉVALIDATION (Direction, 07/12/2026) : elle ouvre le poste qui naît ici.
+  if (entityType === "SPONSORING" && conclut && !(await prisma.sponsoringRequest.findUnique({ where: { id: entityId }, select: { nature: true } }))?.nature) {
+    return { ok: false, error: "Choisissez d'abord la nature du sponsoring — direct (versé à l'association) ou indirect (prise en charge) — dans « À vous » : c'est elle qui ouvre son poste." };
+  }
 
   // Effets sur l'instance : désignation, montant « accordé » (uniquement à l'étape
   // d'émission — sinon le montant est une PROPOSITION portée par la projection),

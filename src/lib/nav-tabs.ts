@@ -22,6 +22,7 @@ export async function visibleTabs(user: SessionUser, tabs: NavTab[]): Promise<Mo
   return Promise.all(
     tabs.map(async (t) => ({
       label: t.label,
+      court: t.court,
       href: t.href,
       // Un onglet d'ANNUAIRE suit la règle de l'accès par annuaire (§118.147) : le module de son
       // référentiel OU l'annuaire coché dans la console. Lire le seul `module` cacherait

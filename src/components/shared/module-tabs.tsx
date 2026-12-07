@@ -9,6 +9,8 @@ import { ongletActif } from "@/lib/navigation";
 
 export interface ModuleTab {
   label: string;
+  /** Le libellé court d'une barre compacte — le libellé entier en info-bulle (07/12/2026). */
+  court?: string;
   href: string;
   /** Onglet masqué si l'utilisateur n'a pas le droit (false). Par défaut visible. */
   show?: boolean;
@@ -89,6 +91,7 @@ export function ModuleTabs({ tabs, arrows = false, compact = false }: {
           href={t.lien}
           // L'onglet actif se DIT aussi aux lecteurs d'écran : la couleur seule ne se lit pas.
           aria-current={isActive(t.href) ? "page" : undefined}
+          title={compact && t.court ? t.label : undefined}
           className={cn(
             "shrink-0 snap-start whitespace-nowrap border-b-2 font-medium transition-colors",
             compact ? "px-2.5 py-1.5 text-[13px]" : "px-3.5 py-2.5 text-sm sm:py-2",
@@ -97,7 +100,7 @@ export function ModuleTabs({ tabs, arrows = false, compact = false }: {
               : "border-transparent text-muted-foreground hover:text-foreground",
           )}
         >
-          {t.label}
+          {compact && t.court ? t.court : t.label}
           {t.compte ? (
             <span className={cn("ml-1.5 inline-block rounded-full px-1.5 text-[0.6875rem] font-medium tabular-nums", t.tonCompte === "warning" ? "bg-warning/15 font-semibold text-warning" : "bg-muted text-muted-foreground")}>{t.compte}</span>
           ) : null}

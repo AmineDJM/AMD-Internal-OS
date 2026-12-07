@@ -32,6 +32,7 @@ import { AdProItemsPanel } from "@/modules/ad-pro/ecrans/items-panel";
 import { PiecesLegalDeLaDemande } from "@/modules/ad-pro/ecrans/pieces-legal-demande";
 import { Faits, Fait, BandeauArgent, Chiffre, SectionTracabilite } from "@/modules/ad-pro/ecrans/carte-demande";
 import { BarreEtapes, CarteAVous, CarteLaDemande, CartePostes, PlusDInformations, SectionDeclaration, SectionPieces, ligneDeLaDemande, type GesteAVous } from "@/modules/ad-pro/ecrans/fiche";
+import { ChoixNatureSponsoring } from "@/modules/ad-pro/ecrans/nature-sponsoring";
 import { droitsDesPostes, gesteDuCircuit, gesteDeLaDeclaration, gestesDesPostes } from "@/modules/ad-pro/ecrans/fiche-gestes";
 import { SectionRepliable } from "@/components/shared/section-repliable";
 import { AdProTransferButton } from "@/modules/ad-pro/ecrans/transfer-button";
@@ -272,7 +273,15 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
     declaration: declaration ? { etat: declaration.etat, detail: declaration.detail, aVous: declaration.aVous } : null,
   });
   const panneauDeclaration = declaration ? <EtapeDeclarationAdPro etape={declaration} sourceType="SPONSORING" sourceId={req.id} /> : null;
+  // LA NATURE DU SPONSORING, CHOISIE PAR LA DIRECTION MARKETING (Direction, 07/12/2026) — en tête de « À vous », tant que le
+  // poste du sponsoring n'est pas né : elle n'est plus demandée à la création, et la prévalidation ne conclut pas sans elle.
+  const peutChoisirNature = (contexte.validation.marketing || contexte.validation.marketingSurSaDemande)
+    && items.length === 0 && req.status !== "REFUSED" && req.status !== "CANCELLED" && req.status !== "CLOSED";
   const aVous = [
+    peutChoisirNature ? {
+      cle: "nature", titre: req.nature ? "nature du sponsoring (modifiable jusqu'à la naissance du poste)" : "choisir la nature du sponsoring",
+      contenu: <ChoixNatureSponsoring id={req.id} nature={req.nature} />,
+    } : null,
     gesteDuCircuit("SPONSORING", req.id, workflow, { suite, statut: statutDemande }),
     clotureAVous && panneauCloture ? { cle: "cloture", titre: "valider et clôturer la demande", contenu: panneauCloture } : null,
     appelAVous && panneauAppel ? { cle: "appel", titre: "faire appel de la décision", contenu: panneauAppel } : null,
@@ -342,6 +351,7 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
           { label: "Médecin", valeur: medecin },
           { label: "Ville", valeur: req.city },
           { label: "Type", valeur: req.type },
+          { label: "Nature", valeur: req.nature ? SPONSORING_NATURE[req.nature] : "À choisir par la Direction Marketing" },
           { label: "Produit", valeur: req.product },
         ]}
         description={req.description}

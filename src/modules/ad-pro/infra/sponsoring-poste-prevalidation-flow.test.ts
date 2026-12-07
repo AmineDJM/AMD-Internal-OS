@@ -10,7 +10,7 @@ import { retirerComptesEtSemis, retirerDocumentsEtContenu } from "@/lib/actions/
 import { getAccess, type SessionUser } from "@/lib/rbac";
 import { montantDzd } from "@/lib/utils";
 import { advanceWorkflowInstance, ensureInstance } from "@/lib/workflow/engine";
-import { createSponsoring } from "../actions-sponsoring";
+import { createSponsoring, choisirNatureSponsoring } from "../actions-sponsoring";
 import { addAdProItem, submitAdProItem, updateAdProItem } from "../actions-postes";
 import { decideAdProItem, repartirPoste } from "../actions-postes-decision";
 import { naitrePosteDuSponsoring } from "./postes/naissance-sponsoring";
@@ -265,5 +265,38 @@ suite("Sponsoring — le poste naît à la prévalidation, en attente de la Dire
     }
     expect(await naitrePosteDuSponsoring(id, dmId), "réparti, le poste ne renaît pas").toBe("DEJA_LA");
     expect(await prisma.adProItem.count({ where: { sponsoringId: id } })).toBe(2);
+  });
+
+  it("LA NATURE SE CHOISIT À LA PRÉVALIDATION (Direction, 07/12/2026) : pas à la création ; la Direction Marketing la choisit, sinon sa prévalidation est refusée", async () => {
+    ACTOR = await actorFor(kamId, "MEDICAL_DELEGATE");
+    const sansNature = formulaire(`${TAG}Association sans nature`, "DIRECT");
+    sansNature.set("nature", "");
+    const r = await createSponsoring(undefined, sansNature);
+    expect(r.ok, r.ok === false ? r.error : "").toBe(true);
+    const id = r.ok ? r.id! : "";
+    expect((await prisma.sponsoringRequest.findUniqueOrThrow({ where: { id } })).nature, "aucune nature à la création").toBeNull();
+    expect((await prisma.auditLog.findFirst({ where: { entityId: id, action: "CREATE" } }))?.summary).toMatch(/nature à choisir par la Direction Marketing/);
+    // Le délégué ne la choisit pas.
+    expect((await choisirNatureSponsoring(fd({ id, nature: "INDIRECT" }))).ok).toBe(false);
+    // N+1 et Directeur des opérations passent ; la Direction Marketing, qui conclut, est arrêtée tant que la nature manque.
+    for (const v of [{ id: nsId, role: "NATIONAL_SALES" as const, name: `${TAG}ns` }, { id: odId, role: "OPERATIONS_DIRECTOR" as const, name: `${TAG}od` }]) {
+      const av = await advanceWorkflowInstance({ viewer: v, entityType: "SPONSORING", entityId: id, action: "APPROVE", note: "OK" });
+      expect(av.ok, av.ok === false ? av.error : "").toBe(true);
+    }
+    const dm = { id: dmId, role: "PRODUCT_MANAGER" as const, name: `${TAG}dm` };
+    const refus = await advanceWorkflowInstance({ viewer: dm, entityType: "SPONSORING", entityId: id, action: "APPROVE", note: "OK" });
+    expect(refus.ok === false ? refus.error : "", "la prévalidation ne conclut pas sans nature").toMatch(/Choisissez d'abord la nature du sponsoring/);
+    expect(await postesDe(id)).toHaveLength(0);
+    // Elle choisit — indirect — puis pré-valide : le poste naît de CETTE nature.
+    ACTOR = await actorFor(dmId, "PRODUCT_MANAGER");
+    const choix = await choisirNatureSponsoring(fd({ id, nature: "INDIRECT" }));
+    expect(choix.ok, choix.ok === false ? choix.error : "").toBe(true);
+    const av = await advanceWorkflowInstance({ viewer: dm, entityType: "SPONSORING", entityId: id, action: "APPROVE", note: "OK" });
+    expect(av.ok, av.ok === false ? av.error : "").toBe(true);
+    const postes = await postesDe(id);
+    expect(postes.map((p) => [p.kind, p.status, p.principal])).toEqual([["INDIRECT_SUPPORT", "PENDING", true]]);
+    // Le poste né, la nature ne change plus ici.
+    const tard = await choisirNatureSponsoring(fd({ id, nature: "DIRECT" }));
+    expect(tard.ok === false ? tard.error : "").toMatch(/Le poste du sponsoring est déjà né/);
   });
 });
