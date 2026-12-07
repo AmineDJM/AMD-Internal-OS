@@ -24,6 +24,7 @@ import { adProEditValues } from "../../infra/requetes/edition";
 import { envoiAuxFinances } from "../../infra/prise-en-charge/realisation";
 import { faitsDuDossierDetaille } from "../../infra/prise-en-charge/dossier-detaille";
 import { lireLaFichePec, personnesDeLaPriseEnCharge } from "../../infra/requetes/fiche-pec";
+import { chargerTableauPec } from "../../infra/requetes/tableau-pec";
 import { attachHint, canAttachToAdPro } from "../../domaine/attachments";
 import { canEditAdProRequest, isAdProDecided } from "../../domaine/edition";
 import { barreDesEtapes, postesTousRegles, type EntreeBarre } from "../../domaine/barre-etapes";
@@ -49,6 +50,8 @@ import { CarePanel } from "./care-panel";
 import { BoutonLivret } from "./bouton-livret";
 import { BoutonMarquerRealisee } from "./marquer-realisee";
 import { Professionnels, type ProfessionnelVue } from "./professionnels";
+import { TableauPriseEnCharge } from "./tableau/tableau-pec";
+import { OuvrirSurAncre } from "./tableau/ouvrir-sur-ancre";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -64,6 +67,12 @@ import { Professionnels, type ProfessionnelVue } from "./professionnels";
  *   circuit d'achat — son écran d'avant, sans conversion ; 7. « Professionnels » — POUR QUI, ce que les postes couvrent pour
  *   chacun, et l'accord ou le refus de la Direction Marketing, personne par personne ; 8. la déclaration ; 9. « Plus
  *   d'informations » ; la discussion en bulle.
+ *
+ * LE TABLEAU (Direction, 07/12/2026) : quand la lecture du tableau répond (`chargerTableauPec`), la carte « Prise en charge
+ * des professionnels » (`tableau/tableau-pec.tsx` — une ligne par professionnel, une colonne par nature) prend, sous « La
+ * demande », la place des postes, du dossier détaillé et de « Professionnels ». Les postes d'avant le tableau restent
+ * lisibles et opérables dans « Plus d'informations » (« Postes d'avant le tableau »), où mènent leurs liens. Quand elle
+ * ne répond pas (`null`), la fiche est celle d'avant, à l'identique.
  *
  * Une seule fiche pour les deux périmètres : la page lit ce qui n'est pas du métier Ad & Pro (circuit, déclaration,
  * accompagnants, conversations, droit de modifier la fiche) et monte les composants qui portent SA nature (le panneau de la
@@ -137,7 +146,7 @@ export async function FichePriseEnCharge(p: {
   // LES POSTES SE LISENT SUR LA RÈGLE DES ACTIONS (recette 03/12/2026) — décrire, arbitrer : `droitsSurLesPostes`.
   const surLesPostes = droitsSurLesPostes(user, { parent: nature, requesterId: detail.requesterId ?? null });
 
-  const [fiche, items, promoOptions, budgetOptions, contexte, care, directory, envoi, faits] = await Promise.all([
+  const [fiche, items, promoOptions, budgetOptions, contexte, care, directory, envoi, faits, tableau] = await Promise.all([
     lireLaFichePec(scope, detail.id, detail.requesterId),
     loadAdProItems(nature, detail.id),
     promoMaterialOptions(),
@@ -147,6 +156,8 @@ export async function FichePriseEnCharge(p: {
     careDirectoryOptions(),
     envoiAuxFinances(scope, detail.id),
     faitsDuDossierDetaille(scope, detail.id),
+    // LE TABLEAU (07/12/2026) : null tant que la lecture ne répond pas — la fiche reste alors celle d'avant.
+    chargerTableauPec(user, nature, detail.id),
   ]);
   // LE DOSSIER DÉTAILLÉ (circuit d'avant) : une prise en charge déjà commencée dans la grille ou le circuit d'achat le garde.
   const dossierActif = dossierDetaille(faits);
@@ -210,10 +221,22 @@ export async function FichePriseEnCharge(p: {
   const ouverte = !CLOSE.includes(requestStatus);
 
   // ── « À VOUS » : le circuit, les postes, les professionnels à décider, le dossier d'avant, « réalisée », la déclaration ──
-  const gesteDesProfessionnels: GesteAVous | null = canDecide && ouverte && !dossierActif && proposes.length > 0 ? {
-    cle: "professionnels", titre: `accepter ou refuser ${pluriel(proposes.length, "professionnel")} proposé${proposes.length > 1 ? "s" : ""}`,
-    phrase: proposes.map((x) => x.nom).join(", "),
-    contenu: <BoutonVersAncre ancre="professionnels">Voir les professionnels</BoutonVersAncre>,
+  // Avec le tableau, les professionnels à décider sont ses lignes que la personne qui regarde peut accepter.
+  const aDecider = tableau
+    ? tableau.lignes.filter((l) => !l.estGroupe && l.statut === "PROPOSED" && l.peut.accepter).map((l) => l.nom)
+    : canDecide && ouverte && !dossierActif ? proposes.map((x) => x.nom) : [];
+  const gesteDesProfessionnels: GesteAVous | null = aDecider.length > 0 ? {
+    cle: "professionnels", titre: `accepter ou refuser ${pluriel(aDecider.length, "professionnel")} proposé${aDecider.length > 1 ? "s" : ""}`,
+    phrase: aDecider.join(", "),
+    contenu: tableau
+      ? <BoutonVersAncre ancre="tableau-pec">Voir le tableau</BoutonVersAncre>
+      : <BoutonVersAncre ancre="professionnels">Voir les professionnels</BoutonVersAncre>,
+  } : null;
+  // LA DIRECTION VALIDE D'UN CLIC LES CASES COCHÉES (décision 1, 07/12/2026) — le geste vit dans l'en-tête du tableau.
+  const gesteDesCases: GesteAVous | null = tableau && tableau.peut.validerCases && tableau.aValider > 0 ? {
+    cle: "cases-a-valider", titre: `valider les cases cochées (${tableau.aValider})`,
+    phrase: "Le montant se décide ensuite, en acceptant la pièce qui couvre la case.",
+    contenu: <BoutonVersAncre ancre="tableau-pec">Voir les cases à valider</BoutonVersAncre>,
   } : null;
 
   const readiness = financeReadiness(
@@ -221,7 +244,8 @@ export async function FichePriseEnCharge(p: {
     care.quotes.map((q) => ({ id: q.id, status: q.status, amountDzd: q.amountDzd, cellIds: q.cellIds })),
   );
   const devisEnAttente = care.quotes.filter((q) => q.status === "PENDING").length;
-  const aFaireDansLeDossier = !dossierActif || !ouverte ? null
+  // Le dossier détaillé n'est plus monté quand le tableau répond : rien n'y renvoie.
+  const aFaireDansLeDossier = tableau || !dossierActif || !ouverte ? null
     : achats?.circuit && achats.peut.piloter && achats.aValider.ids.length > 0 ? `${pluriel(achats.aValider.ids.length, "professionnel")} chiffré${achats.aValider.ids.length > 1 ? "s" : ""} à valider.`
       : achats?.circuit && achats.peut.piloter && achats.prochainBc.postes > 0 ? `${pluriel(achats.prochainBc.postes, "poste")} validé${achats.prochainBc.postes > 1 ? "s" : ""} à mettre dans un BC — « Lancer les achats ».`
         : canDecide && devisEnAttente > 0 ? `${devisEnAttente} devis attend${devisEnAttente > 1 ? "ent" : ""} votre décision.`
@@ -249,6 +273,7 @@ export async function FichePriseEnCharge(p: {
     gesteDuCircuit(nature, detail.id, workflow),
     ...postes.gestes,
     gesteDesProfessionnels,
+    gesteDesCases,
     gesteDuDossier,
     gesteRealisee,
     gesteDeLaDeclaration(declaration, panneauDeclaration),
@@ -262,6 +287,10 @@ export async function FichePriseEnCharge(p: {
     : null;
   const lieu = scope === "INTERNATIONAL" ? [detail.ville, detail.pays].filter(Boolean).join(", ") : detail.location;
   const acceptes = professionnels.filter((x) => x.statut === "APPROVED").length;
+  // Avec le tableau, ses lignes (sans « Pour le groupe ») disent qui est pris en charge.
+  const lignesPros = tableau ? tableau.lignes.filter((l) => !l.estGroupe) : null;
+  const nbPros = lignesPros ? lignesPros.length : professionnels.length;
+  const nbAcceptes = lignesPros ? lignesPros.filter((l) => l.statut === "APPROVED").length : acceptes;
   const origine = detail.initiative
     ? [INITIATIVE[detail.initiative] ?? detail.initiative, ...(detail.medecinsOrigine.length ? [detail.medecinsOrigine.join(", ")] : [])].join(" — ")
     : null;
@@ -272,6 +301,31 @@ export async function FichePriseEnCharge(p: {
     ["Note de la décision", detail.finalNote],
     ["Motif du refus", detail.rejectionReason],
   ] as const).filter(([, texte]) => Boolean(texte));
+
+  // LE PANNEAU DES POSTES — la carte « Postes » de la fiche d'avant ; avec le tableau, les postes d'avant, repliés dans « Plus
+  // d'informations », où l'on n'en ajoute plus : la prise en charge se coche dans le tableau.
+  const panneauDesPostes = (
+    <AdProItemsPanel
+      parent={nature}
+      parentId={detail.id}
+      items={items}
+      amountGranted={enveloppe}
+      decided={postesDecides}
+      canEdit={droitsPostes.canEdit}
+      canAllocate={droitsPostes.canAllocate}
+      promoOptions={promoOptions}
+      plan={fiche.demande?.plan}
+      budgetOptions={budgetPostes}
+      materiel={materielStock}
+      canIssueOrder={droitsPostes.canIssueOrder}
+      canViserBC={droitsPostes.canViserBC}
+      contexte={tableau
+        ? { ...contexte, ajoutFerme: contexte.ajoutFerme ?? "Ce qui est pris en charge se coche désormais dans le tableau « Prise en charge des professionnels »." }
+        : contexte}
+      resume={false}
+      tableau
+    />
+  );
 
   return (
     <div className="space-y-5">
@@ -315,7 +369,7 @@ export async function FichePriseEnCharge(p: {
           { label: "Type", valeur: detail.eventType ? NATIONAL_EVENT_TYPE[detail.eventType] ?? detail.eventType : null },
           { label: "Lieu", valeur: lieu || null },
           { label: "Dates de l'événement", valeur: dates },
-          { label: "Professionnels", valeur: professionnels.length ? `${professionnels.length} · ${pluriel(acceptes, "accepté")}` : "aucun pour l'instant" },
+          { label: "Professionnels", valeur: nbPros ? `${nbPros} · ${pluriel(nbAcceptes, "accepté")}` : "aucun pour l'instant" },
           ...(origine ? [{ label: "Origine", valeur: origine }] : []),
           // LES DÉTAILS DE LA DEMANDE, REMONTÉS DE « PLUS D'INFORMATIONS » (recette 07/12/2026) — les mêmes faits, aux mêmes conditions.
           { label: "Demandeur", valeur: detail.requester },
@@ -329,7 +383,17 @@ export async function FichePriseEnCharge(p: {
         ))}
         {/* LE BUDGET, SEUL (Direction, 06/12/2026) : la SOMME DES POSTES ACCORDÉS. L'enveloppe d'un accord à montant global
             d'avant les postes ne s'affiche que si elle a été posée. Le délégué médical suit sans les montants (15/11/2026). */}
-        {!suiviSimple && (
+        {/* AVEC LE TABLEAU, le budget est la somme de ses cases acceptées (`totaux`) — aucun chiffre en regard sans montants ;
+            les postes d'avant le tableau gardent le leur, à côté. */}
+        {tableau ? (
+          tableau.totaux && !suiviSimple && (
+            <BandeauArgent>
+              <Chiffre label="Budget de la demande" valeur={formatCurrency(tableau.totaux.total)} note="somme des cases acceptées du tableau" />
+              {items.length > 0 && <Chiffre label="Postes d'avant le tableau" valeur={formatCurrency(budget.total)} note={noteBudgetDesPostes(budget.postes)} />}
+              {enveloppe != null && <Chiffre label="Enveloppe accordée" valeur={formatCurrency(enveloppe)} note="accord d'avant les postes" />}
+            </BandeauArgent>
+          )
+        ) : !suiviSimple && (
           <BandeauArgent>
             <Chiffre label="Budget de la demande" valeur={formatCurrency(budget.total)} note={noteBudgetDesPostes(budget.postes)} />
             {enveloppe != null && <Chiffre label="Enveloppe accordée" valeur={formatCurrency(enveloppe)} note="accord d'avant les postes" />}
@@ -341,68 +405,59 @@ export async function FichePriseEnCharge(p: {
           la barre et le circuit d'abord, comme sur toute fiche (recette 07/12/2026). Rien pour une autre demande. */}
       <BlocHistorique user={user} type={nature} id={detail.id} />
 
-      {/* LES POSTES — CE QUI est pris en charge, un poste par nature, chacun validé par la Direction Marketing. */}
-      <CartePostes>
-        <AdProItemsPanel
-          parent={nature}
-          parentId={detail.id}
-          items={items}
-          amountGranted={enveloppe}
-          decided={postesDecides}
-          canEdit={droitsPostes.canEdit}
-          canAllocate={droitsPostes.canAllocate}
-          promoOptions={promoOptions}
-          plan={fiche.demande?.plan}
-          budgetOptions={budgetPostes}
-          materiel={materielStock}
-          canIssueOrder={droitsPostes.canIssueOrder}
-          canViserBC={droitsPostes.canViserBC}
-          contexte={contexte}
-          resume={false}
-          tableau
-        />
-      </CartePostes>
+      {/* LE TABLEAU (07/12/2026) — « Prise en charge des professionnels » : une ligne par professionnel, une colonne par
+          nature. Il remplace les postes, le dossier détaillé et « Professionnels » ; sans lui, la fiche d'avant, à l'identique. */}
+      {tableau ? (
+        <TableauPriseEnCharge tableau={tableau} directory={directory} />
+      ) : (
+        <>
+          {/* LES POSTES — CE QUI est pris en charge, un poste par nature, chacun validé par la Direction Marketing. */}
+          <CartePostes>
+            {panneauDesPostes}
+          </CartePostes>
 
-      {/* LE DOSSIER DÉTAILLÉ (circuit d'avant) — une prise en charge commencée dans la grille par professionnel ou le circuit
-          d'achat par BC numérotés s'y termine, sur son écran d'avant : fiches voyageur, devis, BC, Finances, « réalisée ». */}
-      {dossierActif && (
-        <section id="dossier-detaille" aria-labelledby="dossier-detaille-titre" className="scroll-mt-20 space-y-3 rounded-[var(--radius)] border border-border bg-card px-4 py-4 shadow-sm sm:px-5">
-          <div>
-            <h2 id="dossier-detaille-titre" className="text-base font-semibold">Dossier détaillé (circuit d&apos;avant)</h2>
-            <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              Cette prise en charge a commencé avant les postes par nature ({resumeDuDossierDetaille(faits)}) : elle se termine ici, sur son écran d&apos;avant.
-              {fiches && fiches.estimations.total > 0 ? ` Estimé des fiches : ${formatCurrency(fiches.estimations.total)}.` : ""}
-            </p>
-          </div>
-          <CarePanel
-            scope={scope}
-            requestId={detail.id}
-            beneficiaries={care.beneficiaries}
-            quotes={care.quotes}
-            groupPostes={care.groupPostes}
-            reglages={care.reglages}
-            envois={care.envois}
-            enveloppe={enveloppe}
-            directory={directory}
-            promoOptions={carePromo}
-            eventApproved={postesDecides}
-            canEdit={canEditCare}
-            canDecide={canDecide}
-            peutTeleverser={peutTeleverser}
-            budgetOptions={budgetOptions}
-            realisation={{ envoyee: Boolean(envoi), envoyeeLe: envoi ? envoi.toISOString() : null, realisee, peutMarquer }}
-            achats={achats?.circuit ? { vue: achats, peutAjouter: canEditCare } : undefined}
-          />
-        </section>
+          {/* LE DOSSIER DÉTAILLÉ (circuit d'avant) — une prise en charge commencée dans la grille par professionnel ou le circuit
+              d'achat par BC numérotés s'y termine, sur son écran d'avant : fiches voyageur, devis, BC, Finances, « réalisée ». */}
+          {dossierActif && (
+            <section id="dossier-detaille" aria-labelledby="dossier-detaille-titre" className="scroll-mt-20 space-y-3 rounded-[var(--radius)] border border-border bg-card px-4 py-4 shadow-sm sm:px-5">
+              <div>
+                <h2 id="dossier-detaille-titre" className="text-base font-semibold">Dossier détaillé (circuit d&apos;avant)</h2>
+                <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                  Cette prise en charge a commencé avant les postes par nature ({resumeDuDossierDetaille(faits)}) : elle se termine ici, sur son écran d&apos;avant.
+                  {fiches && fiches.estimations.total > 0 ? ` Estimé des fiches : ${formatCurrency(fiches.estimations.total)}.` : ""}
+                </p>
+              </div>
+              <CarePanel
+                scope={scope}
+                requestId={detail.id}
+                beneficiaries={care.beneficiaries}
+                quotes={care.quotes}
+                groupPostes={care.groupPostes}
+                reglages={care.reglages}
+                envois={care.envois}
+                enveloppe={enveloppe}
+                directory={directory}
+                promoOptions={carePromo}
+                eventApproved={postesDecides}
+                canEdit={canEditCare}
+                canDecide={canDecide}
+                peutTeleverser={peutTeleverser}
+                budgetOptions={budgetOptions}
+                realisation={{ envoyee: Boolean(envoi), envoyeeLe: envoi ? envoi.toISOString() : null, realisee, peutMarquer }}
+                achats={achats?.circuit ? { vue: achats, peutAjouter: canEditCare } : undefined}
+              />
+            </section>
+          )}
+
+          {/* LES PROFESSIONNELS — POUR QUI : ce que les postes couvrent pour chacun, et l'accord de la Direction Marketing. */}
+          <section id="professionnels" aria-labelledby="pec-professionnels" className="scroll-mt-20 rounded-[var(--radius)] border border-border bg-card px-4 py-4 shadow-sm sm:px-5">
+            <Professionnels
+              scope={scope} requestId={detail.id} professionnels={professionnels} groupe={couverture.groupe} horsListe={couverture.horsListe}
+              directory={directory} peutAjouter={canEditListe && p.peutModifier} peutRetirer={canEditListe} peutDecider={canDecide}
+            />
+          </section>
+        </>
       )}
-
-      {/* LES PROFESSIONNELS — POUR QUI : ce que les postes couvrent pour chacun, et l'accord de la Direction Marketing. */}
-      <section id="professionnels" aria-labelledby="pec-professionnels" className="scroll-mt-20 rounded-[var(--radius)] border border-border bg-card px-4 py-4 shadow-sm sm:px-5">
-        <Professionnels
-          scope={scope} requestId={detail.id} professionnels={professionnels} groupe={couverture.groupe} horsListe={couverture.horsListe}
-          directory={directory} peutAjouter={canEditListe && p.peutModifier} peutRetirer={canEditListe} peutDecider={canDecide}
-        />
-      </section>
 
       {/* LA DÉCLARATION (information scientifique) — seulement à SON étape ; avant, la barre la montre grisée. */}
       <SectionDeclaration etape={declaration}>{panneauDeclaration}</SectionDeclaration>
@@ -411,6 +466,14 @@ export async function FichePriseEnCharge(p: {
           sont remontés dans « La demande » (recette 07/12/2026). PAS DE « MÉDECINS CONCERNÉS » ICI (Direction, 07/12/2026) :
           « Professionnels · N » dit déjà qui est pris en charge — deux listes des mêmes personnes, c'était une de trop. */}
       <PlusDInformations>
+        {/* LES POSTES D'AVANT LE TABLEAU (décision 10, 07/12/2026) : repliés ici, toujours opérables ; la ligne « Pour le
+            groupe » du tableau y renvoie (`#poste-…`), et un lien qui vise un poste ouvre les replis qui le cachent. */}
+        {tableau && (items.length > 0 || tableau.postesHistoriques.length > 0) && (
+          <SectionRepliable id="postes" titre="Postes d'avant le tableau" compte={items.length}>
+            <OuvrirSurAncre />
+            {panneauDesPostes}
+          </SectionRepliable>
+        )}
         <SectionPieces
           pieces={{
             entityType: p.piecesJointes.entityType, entityId: detail.id, documents: fiche.documents,

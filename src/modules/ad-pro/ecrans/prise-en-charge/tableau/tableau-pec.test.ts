@@ -1,0 +1,320 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { formatCurrency } from "@/lib/utils";
+import { colonnesDe, type CaseVue, type LigneVue, type TableauPec } from "../../../domaine/prise-en-charge/tableau";
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ * LE TABLEAU D'UNE PRISE EN CHARGE (Direction, 07/12/2026) — l'écran rendu sur une prise en charge internationale fictive :
+ * deux professionnels acceptés, un refusé, la ligne du groupe ; billets et hôtels dans le BC n°1, l'hôtel de Nadia avec le
+ * petit-déjeuner compris, son dîner de gala pris en charge à part, deux activités pour Karim, l'inscription payée, une pro
+ * forma qui couvre trois cases, un poste d'avant le tableau rangé dans la ligne du groupe.
+ *
+ * La Direction voit montants, totaux, sélection et « Valider les cases cochées » ; le délégué demandeur ne voit AUCUN
+ * montant, fournisseur ni pièce — même si la donnée en portait (l'écran ne s'en remet pas au seul serveur).
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ */
+
+vi.mock("@/components/shared/use-rafraichir", () => ({ useRafraichir: () => ({ enCours: false, rafraichir: () => {} }) }));
+vi.mock("../../../actions-prise-en-charge-tableau", () => ({
+  cocherCasePec: vi.fn(), modifierCasePec: vi.fn(), retirerCasePec: vi.fn(), validerCasesPec: vi.fn(), joindrePiecePec: vi.fn(),
+  deciderPiecePec: vi.fn(), demanderDevisPec: vi.fn(), preparerBcPec: vi.fn(), demanderPaiementPiecePec: vi.fn(),
+}));
+vi.mock("../../../actions-prise-en-charge", () => ({ addCareBeneficiary: vi.fn(), decideCareBeneficiary: vi.fn(), removeCareBeneficiary: vi.fn() }));
+vi.mock("../../../actions-congres-beneficiaires", () => ({ listBeneficiaryRefs: vi.fn() }));
+
+import { TableauPriseEnCharge } from "./tableau-pec";
+import { FenetreCase } from "./fenetre-case";
+import { friseDeLaCase, lignesAffichees, lireMontant } from "./regles";
+
+const TASSILI = "Tassili Évasion Voyages (fictif)";
+const CMCI = "CMCI 2027 — Comité d'organisation (fictif)";
+const enHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;");
+
+const VIDES = { libelle: null, dateDebut: null, dateFin: null, villeDepart: null, villeArrivee: null, transport: null, trajet: null, hotel: null, ville: null, chambre: null, notes: null };
+const PEUT_TOUT = { modifier: true, retirer: false };
+
+function caseVue(id: string, beneficiaireId: string, colonne: CaseVue["colonne"], p: Partial<CaseVue>): CaseVue {
+  return {
+    id, beneficiaireId, colonne, kind: "OTHER", libelle: "", etat: "A_CHIFFRER", validee: true, montantDzd: null, fournisseur: null,
+    voie: colonne === "BILLETTERIE" || colonne === "HOTELLERIE" ? "BC" : "DIRECT", details: [], champs: VIDES, repasCompris: [], repas: null,
+    piecesIds: [], bc: null, billetDepose: false, peut: PEUT_TOUT, ...p,
+  };
+}
+
+function ligne(beneficiaireId: string, nom: string, p: Partial<LigneVue>): LigneVue {
+  return {
+    beneficiaireId, nom, qualite: null, statut: "APPROVED", estGroupe: false, motif: null, totalDzd: null,
+    peut: { accepter: false, refuser: true, retirer: false, cocher: true }, ...p,
+  };
+}
+
+const BC1 = { id: "bc-1", numero: 1 };
+
+function fixture(): TableauPec {
+  return {
+    entite: { type: "CONGRESS_INTERNATIONAL", id: "pec-1" },
+    internationale: true,
+    regard: "DIRECTION",
+    colonnes: colonnesDe(true),
+    lignes: [
+      ligne("nadia", "Dr Nadia BELKACEM-TEST", { qualite: "Cardiologue · participante", totalDzd: 694_000 }),
+      ligne("karim", "Dr Karim MEZIANE-TEST", { qualite: "Cardiologue · orateur", totalDzd: 495_000 }),
+      ligne("refus", "Dr Test REFUS-TEST", { statut: "REJECTED", motif: "Hors cible de la gamme", peut: { accepter: true, refuser: false, retirer: true, cocher: false } }),
+      ligne("groupe", "Pour le groupe", { estGroupe: true, qualite: "Dépenses non nominatives" }),
+    ],
+    cases: [
+      caseVue("n-bil", "nadia", "BILLETTERIE", { kind: "TICKET", libelle: "Billet Alger → Barcelone", etat: "EMISE", montantDzd: 145_000, fournisseur: TASSILI, bc: BC1, billetDepose: true,
+        details: [{ libelle: "Trajet", valeur: "Alger → Barcelone, aller-retour" }, { libelle: "Coût", valeur: "145 000 DZD" }] }),
+      caseVue("n-hot", "nadia", "HOTELLERIE", { kind: "HOTEL", libelle: "Mar Blau Barcelona", etat: "DANS_UN_BC", montantDzd: 312_000, fournisseur: TASSILI, bc: BC1,
+        repasCompris: ["PETIT_DEJEUNER"], champs: { ...VIDES, hotel: "Mar Blau Barcelona", ville: "Barcelone", dateDebut: "2027-08-26", dateFin: "2027-08-31", chambre: "Single" } }),
+      caseVue("n-rep", "nadia", "REPAS", { kind: "CATERING", libelle: "Dîner de gala", etat: "ACCEPTEE", montantDzd: 9_000, fournisseur: CMCI, piecesIds: ["pf-1"],
+        repas: { PETIT_DEJEUNER: { mode: "NON", nombre: null, dates: null }, DEJEUNER: { mode: "NON", nombre: null, dates: null }, DINER: { mode: "PRIS_EN_CHARGE", nombre: 1, dates: "28/08" } } }),
+      caseVue("n-ins", "nadia", "INSCRIPTION", { kind: "REGISTRATION", libelle: "Inscription complète", etat: "PAYEE", montantDzd: 228_000, fournisseur: CMCI, piecesIds: ["pf-1"] }),
+      caseVue("k-bil", "karim", "BILLETTERIE", { kind: "TICKET", etat: "DANS_UN_BC", montantDzd: 145_000, fournisseur: TASSILI, bc: BC1 }),
+      caseVue("k-hot", "karim", "HOTELLERIE", { kind: "HOTEL", etat: "DANS_UN_BC", montantDzd: 312_000, fournisseur: TASSILI, bc: BC1 }),
+      caseVue("k-act-1", "karim", "ACTIVITES", { kind: "ACTIVITY", libelle: "Atelier pratique d'angioplastie", etat: "PAYEE", montantDzd: 38_000, fournisseur: CMCI, piecesIds: ["pf-1"] }),
+      caseVue("k-act-2", "karim", "ACTIVITES", { kind: "ACTIVITY", libelle: "Visite guidée de la Sagrada Família", etat: "A_CHIFFRER" }),
+      caseVue("k-dep", "karim", "DEPLACEMENT", { kind: "TRANSPORT", libelle: "Taxi aéroport → hôtel", etat: "A_VALIDER", validee: false }),
+      caseVue("r-bil", "refus", "BILLETTERIE", { kind: "TICKET", etat: "REFUSEE", peut: { modifier: false, retirer: false } }),
+    ],
+    pieces: [{
+      id: "pf-1", type: "PRO_FORMA", fournisseur: CMCI, reference: "CMCI-PF-2027-0087", montantDzd: 275_000, etat: "PAYEE",
+      casesIds: ["n-ins", "n-rep", "k-act-1"], fichier: null, deposeeParLaDirection: true, peut: { accepter: false, refuser: false, demanderPaiement: false },
+    }],
+    bcs: [{ id: "bc-1", numero: 1, fournisseur: TASSILI, montantDzd: 914_000, etat: "Signé → à acheter", casesIds: ["n-bil", "n-hot", "k-bil", "k-hot"], pdfUrl: null }],
+    postesHistoriques: [{ id: "item-1", libelle: "Navette aéroport (poste d'avant)", colonne: "DEPLACEMENT", montantDzd: 24_000, etat: "Accordé", ancre: "poste-item-1" }],
+    totaux: { parColonne: { BILLETTERIE: 290_000, HOTELLERIE: 624_000, REPAS: 9_000, INSCRIPTION: 228_000, ACTIVITES: 38_000 }, total: 1_189_000 },
+    peut: { ajouterProfessionnel: true, cocher: true, validerCases: true, joindrePiece: true, demanderDevis: true, preparerBc: true, demanderPaiement: true },
+    aValider: 1,
+  };
+}
+
+/** Le même tableau vu par le délégué demandeur — la donnée laissée PLEINE : l'écran ne doit rien en montrer. */
+function vuParLeDelegue(): TableauPec {
+  return {
+    ...fixture(),
+    regard: "DEMANDEUR",
+    peut: { ajouterProfessionnel: true, cocher: true, validerCases: false, joindrePiece: false, demanderDevis: false, preparerBc: false, demanderPaiement: false },
+  };
+}
+
+const rendre = (t: TableauPec) => renderToStaticMarkup(React.createElement(TableauPriseEnCharge, { tableau: t, directory: [] }));
+/** La ligne `<tr>` du tableau qui nomme `qui`. */
+const rangee = (html: string, qui: string) => html.split("<tr").find((r) => r.includes(qui)) ?? "";
+
+describe("le tableau vu par la Direction Marketing", () => {
+  const html = rendre(fixture());
+
+  it("la carte, son ancre et son titre ; « Valider les cases cochées (N) » dans son en-tête", () => {
+    expect(html.startsWith('<section id="tableau-pec"')).toBe(true);
+    expect(html).toContain("Prise en charge des professionnels");
+    expect(html).toContain("Valider les cases cochées (1)");
+    expect(html).toContain("Ajouter un professionnel");
+  });
+
+  it("une colonne par nature (Frais de visa compris, à l'international), chacune avec sa voie de paiement", () => {
+    for (const c of colonnesDe(true)) expect(html, c.court).toContain(`>${c.court}</span>`);
+    expect(html).toContain(">BC</span>");
+    expect(html).toContain(">sans BC</span>");
+    expect(html).toContain(">compris hôtel ou direct</span>");
+  });
+
+  it("les montants, le total de chaque ligne, le pied de tableau ; « hors avantages » pour le groupe", () => {
+    expect(html).toContain(formatCurrency(145_000));
+    expect(html).toContain(formatCurrency(694_000));
+    expect(html).toContain("Total accepté");
+    expect(html).toContain(formatCurrency(624_000));
+    expect(html).toContain(formatCurrency(1_189_000));
+    expect(rangee(html, "Pour le groupe")).toContain("hors avantages");
+    expect(rangee(html, "Pour le groupe")).toContain("sans objet");
+  });
+
+  it("la sélection : une case à cocher par colonne et par ligne acceptée (et le groupe) — jamais sur la ligne refusée", () => {
+    expect(html.split('type="checkbox"').length - 1).toBe(8 + 3);
+    expect(html).toContain('aria-label="Sélectionner la colonne Billetterie"');
+    expect(html).toContain('aria-label="Sélectionner Dr Nadia BELKACEM-TEST"');
+    expect(html).toContain('aria-label="Sélectionner Pour le groupe"');
+    expect(html).not.toContain('aria-label="Sélectionner Dr Test REFUS-TEST"');
+  });
+
+  it("les cases : état, BC n°, « sans BC », deux activités comptées ; la ligne refusée barrée avec son motif", () => {
+    expect(html).toContain("Émise / réservée");
+    expect(html).toContain("BC n°1");
+    expect(html).toContain("sans BC");
+    expect(html).toContain("2 activités");
+    expect(html).toContain("1 à chiffrer · 1 payée");
+    const refus = rangee(html, "Dr Test REFUS-TEST");
+    expect(refus).toContain("line-through");
+    expect(refus).toContain("Motif : Hors cible de la gamme");
+    expect(refus).toContain(">Refusée<");
+  });
+
+  it("la colonne Repas : le petit-déjeuner compris dans l'hôtel, le dîner pris en charge à part", () => {
+    const nadia = rangee(html, "Dr Nadia BELKACEM-TEST");
+    expect(nadia).toContain('title="Petit-déjeuner : compris (hôtel)"');
+    expect(nadia).toContain('title="Dîner : pris en charge, × 1, 28/08"');
+    expect(nadia).toContain('title="Déjeuner : non"');
+    // Karim n'a pas de petit-déjeuner compris : sa colonne Repas reste à cocher.
+    expect(rangee(html, "Dr Karim MEZIANE-TEST")).toContain("Cocher « Repas » pour Dr Karim MEZIANE-TEST");
+  });
+
+  it("le poste d'avant le tableau : dans la ligne du groupe, sous sa colonne, avec le lien vers sa carte", () => {
+    const groupe = rangee(html, "Pour le groupe");
+    expect(groupe).toContain('href="#poste-item-1"');
+    expect(groupe).toContain(enHtml("Navette aéroport (poste d'avant)"));
+    expect(rangee(html, "Dr Nadia BELKACEM-TEST")).not.toContain("#poste-item-1");
+  });
+
+  it("les pièces sous le tableau : la pro forma, son fournisseur, ses trois cases ; et le BC n°1", () => {
+    expect(html).toContain("Pièces de la prise en charge");
+    expect(html).toContain("CMCI-PF-2027-0087");
+    expect(html).toContain(enHtml(CMCI));
+    expect(html).toContain("3 cases");
+    expect(html).toContain("Bon de commande · BC n°1");
+    expect(html).toContain("aria-pressed=\"false\"");
+  });
+
+  it("la légende des états sous le tableau", () => {
+    for (const e of ["À valider", "À chiffrer", "Pièce à accepter", "Acceptée", "Dans un BC", "Émise / réservée", "Paiement demandé", "Payée", "Refusée"]) {
+      expect(html, e).toContain(`>${e}</span>`);
+    }
+    expect(html).toContain(enHtml("compris dans l'hôtel"));
+  });
+});
+
+describe("le tableau vu par le délégué demandeur — ni montant, ni fournisseur, ni pièce", () => {
+  const html = rendre(vuParLeDelegue());
+
+  it("aucun « DZD », aucun fournisseur, aucune liste de pièces, aucune case à cocher, aucun total", () => {
+    expect(html).not.toContain("DZD");
+    expect(html).not.toContain("Tassili");
+    expect(html).not.toContain("CMCI 2027");
+    expect(html).not.toContain("Pièces de la prise en charge");
+    expect(html).not.toContain('type="checkbox"');
+    expect(html).not.toContain("Total accepté");
+    expect(html).not.toContain("Valider les cases cochées");
+  });
+
+  it("elle coche et suit : la consigne, les états, les repas, le lien du poste d'avant", () => {
+    expect(html).toContain("Cochez ce que chaque professionnel reçoit ; la Direction Marketing décide des montants.");
+    expect(html).toContain("Dans un BC");
+    expect(rangee(html, "Dr Nadia BELKACEM-TEST")).toContain('title="Petit-déjeuner : compris (hôtel)"');
+    expect(html).toContain("Cocher « Repas » pour Dr Karim MEZIANE-TEST");
+    expect(rangee(html, "Pour le groupe")).toContain('href="#poste-item-1"');
+  });
+
+  it("la fenêtre d'une case : ses détails sans montant ni fournisseur", () => {
+    const t = vuParLeDelegue();
+    const nadia = t.lignes[0];
+    const col = t.colonnes.find((c) => c.cle === "BILLETTERIE")!;
+    const f = renderToStaticMarkup(React.createElement(FenetreCase, {
+      t, ligne: nadia, colonne: col, cases: t.cases.filter((c) => c.id === "n-bil"), caseInitiale: "n-bil", hotel: null, onFermer: () => {},
+    }));
+    expect(f).toContain("Alger → Barcelone, aller-retour");
+    expect(f).toContain("BC n°1");
+    expect(f).not.toContain("DZD");
+    expect(f).not.toContain("Tassili");
+  });
+});
+
+describe("la fenêtre d'une case", () => {
+  const t = fixture();
+  const nadia = t.lignes[0];
+  const colonne = (cle: string) => t.colonnes.find((c) => c.cle === cle)!;
+
+  it("une case Repas nouvelle reprend le petit-déjeuner compris dans l'hôtel", () => {
+    const f = renderToStaticMarkup(React.createElement(FenetreCase, {
+      t, ligne: t.lignes[1], colonne: colonne("REPAS"), cases: [], caseInitiale: null,
+      hotel: { ...t.cases.find((c) => c.id === "k-hot")!, repasCompris: ["PETIT_DEJEUNER"] }, onFermer: () => {},
+    }));
+    // Le bouton radio coché d'un repas, quel que soit l'ordre des attributs.
+    const coche = (repas: string) => (f.match(/<input[^>]*>/g) ?? [])
+      .find((b) => b.includes(`name="mode-${repas}"`) && b.includes('checked=""'))?.match(/value="([A-Z_]+)"/)?.[1];
+    expect(f).toContain("Nouvelle case");
+    expect(coche("PETIT_DEJEUNER")).toBe("HOTEL");
+    expect(coche("DEJEUNER")).toBe("NON");
+    expect(coche("DINER")).toBe("NON");
+    expect(f).toContain("Cocher la case");
+  });
+
+  it("l'hôtel : sa frise, son BC, son montant ; « Modifier » quand le serveur le permet", () => {
+    const f = renderToStaticMarkup(React.createElement(FenetreCase, {
+      t, ligne: nadia, colonne: colonne("HOTELLERIE"), cases: [t.cases.find((c) => c.id === "n-hot")!], caseInitiale: "n-hot", hotel: null, onFermer: () => {},
+    }));
+    expect(f).toContain('aria-current="step"');
+    expect(f).toContain("BC n°1");
+    expect(f).toContain(formatCurrency(312_000));
+    expect(f).toContain(">Modifier</button>");
+  });
+});
+
+describe("les règles d'affichage", () => {
+  it("la ligne du groupe vient en dernier — représentée quand elle n'existe pas encore et qu'on peut cocher", () => {
+    const t = fixture();
+    const sansGroupe = { ...t, lignes: t.lignes.filter((l) => !l.estGroupe) };
+    expect(lignesAffichees(sansGroupe).at(-1)).toMatchObject({ beneficiaireId: "GROUPE", estGroupe: true });
+    expect(lignesAffichees({ ...sansGroupe, postesHistoriques: [], peut: { ...t.peut, cocher: false } }).some((l) => l.estGroupe)).toBe(false);
+    expect(lignesAffichees({ ...t, lignes: [t.lignes[3], ...t.lignes.slice(0, 3)] }).at(-1)?.beneficiaireId).toBe("groupe");
+  });
+
+  it("un montant tapé au centime, jamais arrondi ; illisible → NaN ; vide → null", () => {
+    expect(lireMontant("145 000,50")).toBe(145_000.5);
+    expect(lireMontant("452300")).toBe(452_300);
+    expect(lireMontant("")).toBeNull();
+    expect(Number.isNaN(lireMontant("12,345"))).toBe(true);
+    expect(Number.isNaN(lireMontant("abc"))).toBe(true);
+  });
+
+  it("la frise d'un paiement direct n'a ni BC ni émission", () => {
+    expect(friseDeLaCase("ACCEPTEE", "DIRECT").map((e) => e.etat)).toEqual(["A_VALIDER", "A_CHIFFRER", "PIECE_A_ACCEPTER", "ACCEPTEE", "PAIEMENT_DEMANDE", "PAYEE"]);
+    expect(friseDeLaCase("DANS_UN_BC", "BC").find((e) => e.ou === "en_cours")?.etat).toBe("DANS_UN_BC");
+    expect(friseDeLaCase("REFUSEE", "BC")).toEqual([{ etat: "REFUSEE", ou: "en_cours" }]);
+  });
+});
+
+// ─────────────────────────────── LA FICHE : LE TABLEAU REMPLACE POSTES, DOSSIER ET PROFESSIONNELS ───────────────────────────────
+
+describe("la fiche d'une prise en charge monte le tableau quand la lecture répond", () => {
+  const src = readFileSync(join(process.cwd(), "src/modules/ad-pro/ecrans/prise-en-charge/fiche-prise-en-charge.tsx"), "utf8");
+  const debut = src.indexOf("<TableauPriseEnCharge ");
+  const ouvre = src.lastIndexOf("{tableau ? (", debut);
+  const sinon = src.indexOf(") : (", debut);
+  const fin = src.indexOf("</>", sinon);
+  const avec = src.slice(ouvre, sinon);
+  const sans = src.slice(sinon, fin);
+  const dehors = src.slice(0, ouvre) + src.slice(fin);
+
+  it("la lecture du tableau est chargée avec la fiche", () => {
+    expect(src).toContain("chargerTableauPec(user, nature, detail.id)");
+    expect(src).toContain('import { TableauPriseEnCharge } from "./tableau/tableau-pec";');
+    expect(debut).toBeGreaterThan(src.indexOf("<BlocHistorique "));
+  });
+
+  it("avec le tableau : ni « Professionnels », ni la carte des postes, ni le dossier détaillé", () => {
+    expect(ouvre).toBeGreaterThan(-1);
+    expect(avec).toContain("<TableauPriseEnCharge tableau={tableau}");
+    for (const x of ["<Professionnels", "<CartePostes", "<CarePanel", "<AdProItemsPanel", "{panneauDesPostes}"]) expect(avec, x).not.toContain(x);
+  });
+
+  it("sans lui (null) : la fiche d'avant, à l'identique — postes, dossier détaillé, professionnels", () => {
+    for (const x of ["<CartePostes>", "{panneauDesPostes}", "<CarePanel", "<Professionnels"]) expect(sans, x).toContain(x);
+    for (const x of ["<Professionnels", "<CartePostes", "<CarePanel"]) expect(dehors, `${x} hors de la branche « sans tableau »`).not.toContain(x);
+  });
+
+  it("les postes d'avant le tableau : repliés dans « Plus d'informations », sous `tableau &&`, ouverts par leur ancre", () => {
+    expect(src.split("<AdProItemsPanel").length - 1, "un seul panneau des postes, monté à deux endroits exclusifs").toBe(1);
+    const plus = src.slice(src.indexOf("<PlusDInformations"), src.indexOf("</PlusDInformations>"));
+    expect(plus).toMatch(/\{tableau && \(items\.length > 0 \|\| tableau\.postesHistoriques\.length > 0\) && \(\s*<SectionRepliable id="postes" titre="Postes d'avant le tableau" compte=\{items\.length\}>\s*<OuvrirSurAncre \/>\s*\{panneauDesPostes\}/);
+  });
+
+  it("« À vous » : la Direction valide les cases cochées — le geste mène au tableau", () => {
+    expect(src).toContain("tableau && tableau.peut.validerCases && tableau.aValider > 0");
+    expect(src).toContain("titre: `valider les cases cochées (${tableau.aValider})`");
+    expect(src).toContain('<BoutonVersAncre ancre="tableau-pec">Voir les cases à valider</BoutonVersAncre>');
+    expect(src).toMatch(/gesteDesProfessionnels,\s*gesteDesCases,/);
+  });
+});
