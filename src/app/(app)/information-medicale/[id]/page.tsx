@@ -362,8 +362,6 @@ export default async function DeclarationDetailPage(props: { params: Promise<{ i
         </div>
       </div>
 
-      <BlocHistorique user={user} type="MEDICAL_INFO_DECLARATION" id={decl.id} />
-
       <Card>
         <CardContent className="space-y-4 py-4">
           <Frise etapes={parcours.etapes} />
@@ -404,6 +402,10 @@ export default async function DeclarationDetailPage(props: { params: Promise<{ i
           </section>
         </CardContent>
       </Card>
+
+      {/* UNE DÉCLARATION « HISTORIQUE 2026 » (intégration des dépenses réelles) : son bloc SOUS la carte du circuit, plus en
+          tête — la frise et ce qu'il reste à faire d'abord, comme sur toute fiche (recette 07/12/2026). Rien pour une autre. */}
+      <BlocHistorique user={user} type="MEDICAL_INFO_DECLARATION" id={decl.id} />
 
       <Card>
         <CardContent className="divide-y divide-border py-1">

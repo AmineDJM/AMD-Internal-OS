@@ -30,7 +30,7 @@ import { peutSupprimerUneDemandeAdPro, loadAdProItems, adProBudgetOptions, conte
 import { promoMaterialOptions } from "@/modules/ad-pro/actions-postes";
 import { AdProItemsPanel } from "@/modules/ad-pro/ecrans/items-panel";
 import { PiecesLegalDeLaDemande } from "@/modules/ad-pro/ecrans/pieces-legal-demande";
-import { Faits, Fait, BandeauArgent, Chiffre, SectionTracabilite } from "@/modules/ad-pro/ecrans/carte-demande";
+import { BandeauArgent, Chiffre, SectionTracabilite } from "@/modules/ad-pro/ecrans/carte-demande";
 import { BarreEtapes, CarteAVous, CarteLaDemande, CartePostes, PlusDInformations, SectionDeclaration, SectionPieces, ligneDeLaDemande, type GesteAVous } from "@/modules/ad-pro/ecrans/fiche";
 import { ChoixNatureSponsoring } from "@/modules/ad-pro/ecrans/nature-sponsoring";
 import { droitsDesPostes, gesteDuCircuit, gesteDeLaDeclaration, gestesDesPostes } from "@/modules/ad-pro/ecrans/fiche-gestes";
@@ -323,8 +323,6 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
         )}
       </PageHeader>
 
-      <BlocHistorique user={user} type="SPONSORING" id={req.id} />
-
       {/* LE CIRCUIT DÉTAILLÉ, DANS LA BARRE (Direction, 06/12/2026) : « Détails du circuit » le déplie sous les étapes — la
           frise complète et la phrase de statut, sans les gestes (ils sont dans « À vous ») ; il n'est plus une section de
           « Plus d'informations ». */}
@@ -353,9 +351,16 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
           { label: "Type", valeur: req.type },
           { label: "Nature", valeur: req.nature ? SPONSORING_NATURE[req.nature] : "À choisir par la Direction Marketing" },
           { label: "Produit", valeur: req.product },
+          // LES DÉTAILS DE LA DEMANDE, REMONTÉS DE « PLUS D'INFORMATIONS » (recette 07/12/2026) — la nature y est déjà.
+          { label: "Importance", valeur: req.strategicImportance ? (PRIORITY[req.strategicImportance]?.label ?? req.strategicImportance) : null },
+          { label: "Référent Direction Marketing", valeur: pmUser?.name },
+          ...(req.validatedBy ? [{ label: "Validé par", valeur: req.validatedBy }] : []),
         ]}
         description={req.description}
       >
+        {req.comments && (
+          <p className="max-w-prose whitespace-pre-line text-sm [overflow-wrap:anywhere]"><span className="font-medium">Appréciation du délégué : </span>{req.comments}</p>
+        )}
         {/* LE BUDGET, SEUL (Direction, 06/12/2026) : la SOMME DES POSTES ACCORDÉS — chaque poste validé s'y ajoute. Les
             autres cases de « Montants et budget » ne s'affichent plus (`budgetDesPostesAccordes`). Le délégué médical, qui suit
             sans les montants des postes (15/11/2026), ne la voit pas. */}
@@ -363,6 +368,10 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
           <Chiffre label="Budget de la demande" valeur={formatCurrency(budgetDemande.total)} note={noteBudgetDesPostes(budgetDemande.postes)} />
         </BandeauArgent>}
       </CarteLaDemande>
+
+      {/* UNE DEMANDE « HISTORIQUE 2026 » (intégration des dépenses réelles) : son bloc SOUS « La demande », plus en tête — la barre
+          et le circuit d'abord, comme sur toute fiche (recette 07/12/2026). Rien pour une autre demande. */}
+      <BlocHistorique user={user} type="SPONSORING" id={req.id} />
 
       {/* LES POSTES DE LA DEMANDE — « dans les postes on voit tous les postes relatifs à cette demande » (§118.151). Le
           premier est le sponsoring lui-même, né à la pré-validation de la tenue, en attente de la Direction Marketing (direct :
@@ -396,19 +405,6 @@ export default async function SponsoringDetailPage(props: { params: Promise<{ id
 
       {/* PLUS D'INFORMATIONS, REPLIÉ : tout le reste de la fiche, chaque partie avec son composant d'avant. */}
       <PlusDInformations>
-        <SectionRepliable titre="Détails de la demande" resume={[req.nature ? SPONSORING_NATURE[req.nature] : null, pmUser?.name].filter(Boolean).join(" · ")}>
-          <div className="space-y-3">
-            <Faits>
-              <Fait label="Nature" valeur={req.nature ? SPONSORING_NATURE[req.nature] : null} />
-              <Fait label="Importance" valeur={req.strategicImportance ? (PRIORITY[req.strategicImportance]?.label ?? req.strategicImportance) : null} />
-              <Fait label="Référent Direction Marketing" valeur={pmUser?.name} />
-              {req.validatedBy && <Fait label="Validé par" valeur={req.validatedBy} />}
-            </Faits>
-            {req.comments && (
-              <p className="max-w-prose whitespace-pre-line text-sm [overflow-wrap:anywhere]"><span className="font-medium">Appréciation du délégué : </span>{req.comments}</p>
-            )}
-          </div>
-        </SectionRepliable>
         {/* LES MÉDECINS CONCERNÉS (Direction, 08/10) — choisis dans l'annuaire : le lien que lisent le cockpit marketing et la fiche du praticien. */}
         <MedecinsConcernesSection user={user} entityType="SPONSORING" entityId={req.id} />
         <SectionPieces

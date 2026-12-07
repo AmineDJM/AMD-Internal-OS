@@ -45,7 +45,7 @@ import { AdProItemsPanel } from "../items-panel";
 import { BoutonVersAncre } from "../lien-vers-poste";
 import { BarreEtapes, CarteAVous, CarteLaDemande, CartePostes, PlusDInformations, SectionDeclaration, SectionPieces, ligneDeLaDemande, type GesteAVous } from "../fiche";
 import { droitsDesPostes, gesteDeLaDeclaration, gesteDuCircuit, gestesDesPostes } from "../fiche-gestes";
-import { BandeauArgent, Chiffre, Fait, Faits, SectionTracabilite } from "../carte-demande";
+import { BandeauArgent, Chiffre, SectionTracabilite } from "../carte-demande";
 import { CarePanel } from "./care-panel";
 import { BoutonLivret } from "./bouton-livret";
 import { BoutonMarquerRealisee } from "./marquer-realisee";
@@ -58,7 +58,8 @@ import { Professionnels, type ProfessionnelVue } from "./professionnels";
  *
  *   1. l'en-tête et « ⋯ » ; 2. la barre (Demande · Validation · Postes · Déclaration), le circuit détaillé dans « Détails » ;
  *   3. « À vous » ; 4. « La demande » — type, lieu, dates, professionnels, origine, et UN chiffre : le budget de la demande,
- *   somme des postes accordés ; 5. « Postes » — CE QUI est pris en charge, poste par nature (billetterie, hôtellerie,
+ *   somme des postes accordés — puis, pour une prise en charge « Historique 2026 », son bloc (`BlocHistorique`, 07/12/2026) ;
+ *   5. « Postes » — CE QUI est pris en charge, poste par nature (billetterie, hôtellerie,
  *   déplacement, repas, inscription au congrès, frais de visa, per diem…), chacun validé par la Direction Marketing ;
  *   6. le « Dossier détaillé (circuit d'avant) » d'une prise en charge déjà commencée dans la grille par professionnel ou le
  *   circuit d'achat — son écran d'avant, sans conversion ; 7. « Professionnels » — POUR QUI, ce que les postes couvrent pour
@@ -295,7 +296,6 @@ export async function FichePriseEnCharge(p: {
           <SupprimerDefinitivementDemandeAdPro kind={nature} id={detail.id} enabled={!refusSuppressionDefinitive(user)} />
         </MenuDossier>
       </PageHeader>
-      <BlocHistorique user={user} type={nature} id={detail.id} />
       {/* LE CIRCUIT DÉTAILLÉ, DANS LA BARRE (Direction, 06/12/2026) : « Détails du circuit » le déplie sous les étapes — la
           frise complète et la phrase de statut, sans les gestes (ils sont dans « À vous »). */}
       <BarreEtapes
@@ -318,8 +318,16 @@ export async function FichePriseEnCharge(p: {
           { label: "Dates de l'événement", valeur: dates },
           { label: "Professionnels", valeur: professionnels.length ? `${professionnels.length} · ${pluriel(acceptes, "accepté")}` : "aucun pour l'instant" },
           ...(origine ? [{ label: "Origine", valeur: origine }] : []),
+          // LES DÉTAILS DE LA DEMANDE, REMONTÉS DE « PLUS D'INFORMATIONS » (recette 07/12/2026) — les mêmes faits, aux mêmes conditions.
+          { label: "Demandeur", valeur: detail.requester },
+          { label: "Référent Direction Marketing", valeur: detail.productManager },
+          ...(detail.finalBy ? [{ label: "Validée par", valeur: [detail.finalBy, detail.finalAt ? `le ${formatDate(detail.finalAt)}` : null].filter(Boolean).join(", ") }] : []),
+          ...(dossierActif ? [{ label: "Mode (dossier détaillé)", valeur: MODE_LIBELLE[care.reglages.mode] }] : []),
         ]}
       >
+        {notes.map(([titre, texte]) => (
+          <p key={titre} className="max-w-prose whitespace-pre-line text-sm [overflow-wrap:anywhere]"><span className="font-medium">{titre} : </span>{texte}</p>
+        ))}
         {/* LE BUDGET, SEUL (Direction, 06/12/2026) : la SOMME DES POSTES ACCORDÉS. L'enveloppe d'un accord à montant global
             d'avant les postes ne s'affiche que si elle a été posée. Le délégué médical suit sans les montants (15/11/2026). */}
         {!suiviSimple && (
@@ -329,6 +337,10 @@ export async function FichePriseEnCharge(p: {
           </BandeauArgent>
         )}
       </CarteLaDemande>
+
+      {/* UNE PRISE EN CHARGE « HISTORIQUE 2026 » (intégration des dépenses réelles) : son bloc SOUS « La demande », plus en tête —
+          la barre et le circuit d'abord, comme sur toute fiche (recette 07/12/2026). Rien pour une autre demande. */}
+      <BlocHistorique user={user} type={nature} id={detail.id} />
 
       {/* LES POSTES — CE QUI est pris en charge, un poste par nature, chacun validé par la Direction Marketing. */}
       <CartePostes>
@@ -396,21 +408,9 @@ export async function FichePriseEnCharge(p: {
       {/* LA DÉCLARATION (information scientifique) — seulement à SON étape ; avant, la barre la montre grisée. */}
       <SectionDeclaration etape={declaration}>{panneauDeclaration}</SectionDeclaration>
 
-      {/* PLUS D'INFORMATIONS, REPLIÉ : détails, médecins concernés, pièces, accompagnants ; la traçabilité au Super Admin seul. */}
+      {/* PLUS D'INFORMATIONS, REPLIÉ : médecins concernés, pièces, accompagnants ; la traçabilité au Super Admin seul. Les
+          détails de la demande sont remontés dans « La demande » (recette 07/12/2026). */}
       <PlusDInformations>
-        <SectionRepliable titre="Détails de la demande" resume={[detail.requester, detail.productManager].filter(Boolean).join(" · ")}>
-          <div className="space-y-3">
-            <Faits>
-              <Fait label="Demandeur" valeur={detail.requester} />
-              <Fait label="Référent Direction Marketing" valeur={detail.productManager} />
-              {detail.finalBy && <Fait label="Validée par" valeur={[detail.finalBy, detail.finalAt ? `le ${formatDate(detail.finalAt)}` : null].filter(Boolean).join(", ")} />}
-              {dossierActif && <Fait label="Mode (dossier détaillé)" valeur={MODE_LIBELLE[care.reglages.mode]} />}
-            </Faits>
-            {notes.map(([titre, texte]) => (
-              <p key={titre} className="max-w-prose whitespace-pre-line text-sm [overflow-wrap:anywhere]"><span className="font-medium">{titre} : </span>{texte}</p>
-            ))}
-          </div>
-        </SectionRepliable>
         {/* LES MÉDECINS CONCERNÉS (Direction, 08/10) — choisis dans l'annuaire : le lien que lisent le cockpit marketing et la fiche du praticien. */}
         <MedecinsConcernesSection user={user} entityType={nature} entityId={detail.id} />
         <SectionPieces

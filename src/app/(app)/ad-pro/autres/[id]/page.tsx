@@ -18,7 +18,6 @@ import type { DocItem } from "@/components/documents/document-list";
 import { AD_PRO_OTHER_STATUS, ROLE_LABELS } from "@/lib/labels";
 import { OtherDecisionPanel } from "./decision-panel";
 import { MedecinsConcernesSection } from "@/modules/ad-pro/ecrans/medecins-concernes";
-import { SectionRepliable } from "@/components/shared/section-repliable";
 import { MenuDossier } from "@/components/shared/menu-dossier";
 import { AdProEditButton } from "@/modules/ad-pro/ecrans/edit-request-button";
 import { WorkflowPanel, HistoriqueDuCircuit } from "@/components/workflow/workflow-panel";
@@ -26,7 +25,7 @@ import { circuitPourLaBarre } from "@/lib/workflow/frise-circuit";
 import { getWorkflowForEntity } from "@/lib/queries/workflow";
 import { AdProItemsPanel } from "@/modules/ad-pro/ecrans/items-panel";
 import { PiecesLegalDeLaDemande } from "@/modules/ad-pro/ecrans/pieces-legal-demande";
-import { Faits, Fait, SectionTracabilite } from "@/modules/ad-pro/ecrans/carte-demande";
+import { SectionTracabilite } from "@/modules/ad-pro/ecrans/carte-demande";
 import { BarreEtapes, CarteAVous, CarteLaDemande, CartePostes, PlusDInformations, SectionPieces, ligneDeLaDemande, type GesteAVous } from "@/modules/ad-pro/ecrans/fiche";
 import { droitsDesPostes, gesteDuCircuit, gestesDesPostes } from "@/modules/ad-pro/ecrans/fiche-gestes";
 import { RouvrirLaDemande } from "@/modules/ad-pro/ecrans/rouvrir-demande";
@@ -194,6 +193,13 @@ export default async function AdProOtherDetailPage(props: { params: Promise<{ id
           { label: "Montant demandé", valeur: montant },
           { label: "Date", valeur: formatDate(req.createdAt) },
           { label: "Produits", valeur: req.product },
+          // LES DÉTAILS DE LA DEMANDE, REMONTÉS DE « PLUS D'INFORMATIONS » (recette 07/12/2026) — les mêmes faits, aux mêmes conditions.
+          { label: "Entité", valeur: req.company?.name },
+          { label: "Demandeur", valeur: req.requesterId ? names.get(req.requesterId) : null },
+          ...(ligne.decidedById ? [{ label: "Décidée par", valeur: names.get(ligne.decidedById) }] : []),
+          ...(ligne.decidedAt ? [{ label: "Décidée le", valeur: formatDate(ligne.decidedAt.toISOString()) }] : []),
+          ...(req.doctor ? [{ label: "Médecins", valeur: req.doctor }] : []),
+          ...(ligne.decisionNote ? [{ label: "Motif de la décision", valeur: ligne.decisionNote, large: true }] : []),
         ]}
         description={req.description}
       />
@@ -232,16 +238,6 @@ export default async function AdProOtherDetailPage(props: { params: Promise<{ id
 
       {/* PLUS D'INFORMATIONS, REPLIÉ : tout le reste de la fiche, chaque partie avec son composant d'avant. */}
       <PlusDInformations resume={montant ? `demandé ${montant}` : null}>
-        <SectionRepliable titre="Détails de la demande" resume={[req.company?.name, ligne.decidedAt ? `décidée le ${formatDate(ligne.decidedAt.toISOString())}` : null].filter(Boolean).join(" · ")}>
-          <Faits>
-            <Fait label="Entité" valeur={req.company?.name} />
-            <Fait label="Demandeur" valeur={req.requesterId ? names.get(req.requesterId) : null} />
-            {ligne.decidedById && <Fait label="Décidée par" valeur={names.get(ligne.decidedById)} />}
-            {ligne.decidedAt && <Fait label="Décidée le" valeur={formatDate(ligne.decidedAt.toISOString())} />}
-            {req.doctor && <Fait label="Médecins" valeur={req.doctor} />}
-            {ligne.decisionNote && <Fait large label="Motif de la décision" valeur={ligne.decisionNote} />}
-          </Faits>
-        </SectionRepliable>
         {/* LES MÉDECINS CONCERNÉS (Direction, 08/10) — choisis dans l'annuaire : le lien que lisent le cockpit marketing et la
             fiche du praticien. */}
         <MedecinsConcernesSection user={user} entityType="AD_PRO_OTHER" entityId={req.id} />

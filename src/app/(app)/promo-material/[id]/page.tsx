@@ -513,8 +513,6 @@ export default async function PromoMaterialDetailPage(props: { params: Promise<{
           </div>
         </header>
 
-        <BlocHistorique user={user} type="PROMO_MATERIAL" id={pm.id} />
-
         {/* LA FRISE, LES CINQ CHIFFRES, ET CE QU'IL RESTE À FAIRE. */}
         <PromoStatutCard
           id={pm.id}
@@ -543,6 +541,10 @@ export default async function PromoMaterialDetailPage(props: { params: Promise<{
             : circuitState === "QUOTE_REQUESTED" ? "L'assistante cherche les devis : elle est prévenue de chaque changement." : null}
           peutProposer={demandeLesDevis(acteur, pm)} tientLeCatalogue={tientLeCatalogue}
         />
+
+        {/* UN DOSSIER « HISTORIQUE 2026 » (intégration des dépenses réelles) : son bloc SOUS la demande (les articles), plus en
+            tête — la frise et ce qu'il reste à faire d'abord, comme sur toute fiche (recette 07/12/2026). Rien pour un autre. */}
+        <BlocHistorique user={user} type="PROMO_MATERIAL" id={pm.id} />
 
         {/* LES DEVIS CÔTE À CÔTE — la lettre de demande de devis et l'ajout d'un devis s'ouvrent depuis son en-tête. */}
         <PromoQuotesCard
@@ -658,7 +660,6 @@ export default async function PromoMaterialDetailPage(props: { params: Promise<{
         {menuDossier}
       </PageHeader>
 
-      <BlocHistorique user={user} type="PROMO_MATERIAL" id={pm.id} />
       {/* « BESOIN POUR LE … » — la date posée par le demandeur, en orange sous 15 jours tant que le matériel n'est pas livré. */}
       <DateBesoin
         id={pm.id}
@@ -692,6 +693,9 @@ export default async function PromoMaterialDetailPage(props: { params: Promise<{
               </CardContent>
             </Card>
           )}
+
+          {/* UN DOSSIER « HISTORIQUE 2026 » : son bloc SOUS les informations de la demande, plus en tête (recette 07/12/2026). */}
+          <BlocHistorique user={user} type="PROMO_MATERIAL" id={pm.id} />
 
           {/* L'ANCIEN CIRCUIT garde son bloc « Pièces liées » tel quel. LE BLOC « DOCUMENTS » GÉNÉRIQUE A DISPARU
               (§118.161) : les pièces du dossier (matériel, BAT, visa, bordereau…) gardent leur place nommée. */}

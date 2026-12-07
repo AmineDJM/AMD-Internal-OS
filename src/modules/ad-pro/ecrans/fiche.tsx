@@ -126,11 +126,13 @@ export function CarteAVous({ gestes }: { gestes: GesteAVous[] }) {
 }
 
 /**
- * « LA DEMANDE » — quatre faits essentiels selon la nature, la description, puis ce que la page y ajoute : les montants et
- * le budget (Direction, 06/12/2026 — ils étaient repliés dans « Plus d'informations »). Le reste est dans « Plus d'informations ».
+ * « LA DEMANDE » — les faits essentiels selon la nature, la description, puis ce que la page y ajoute : les montants et
+ * le budget (Direction, 06/12/2026 — ils étaient repliés dans « Plus d'informations »). Les « Détails de la demande »
+ * (référent, validée par, importance, notes…) y remontent aussi (recette 07/12/2026) : leurs faits rejoignent la grille,
+ * un fait `large` prend toute la ligne (un motif, un lien). Le reste est dans « Plus d'informations ».
  */
 export function CarteLaDemande({ faits, description, children }: {
-  faits: { label: string; valeur: React.ReactNode }[];
+  faits: { label: string; valeur: React.ReactNode; large?: boolean }[];
   description?: string | null;
   children?: React.ReactNode;
 }) {
@@ -139,7 +141,7 @@ export function CarteLaDemande({ faits, description, children }: {
       <h2 id="la-demande" className="text-base font-semibold">La demande</h2>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm lg:grid-cols-4">
         {faits.map((f) => (
-          <div key={f.label} className="min-w-0">
+          <div key={f.label} className={cn("min-w-0", f.large && "col-span-full")}>
             <dt className="text-xs text-muted-foreground">{f.label}</dt>
             <dd className="font-medium [overflow-wrap:anywhere]">{f.valeur || "—"}</dd>
           </div>
@@ -161,8 +163,8 @@ export function CartePostes({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * « PLUS D'INFORMATIONS » — replié par défaut : détails, médecins, pièces, discussion, équipe, circuit détaillé,
- * traçabilité (Super Admin seul). Un `<details>` natif (clavier, lecteurs d'écran), chaque partie une section repliable à son tour.
+ * « PLUS D'INFORMATIONS » — replié par défaut : médecins, pièces, équipe, traçabilité (Super Admin seul) ; les détails
+ * de la demande sont remontés dans « La demande » (07/12/2026). Un `<details>` natif (clavier, lecteurs d'écran), chaque partie une section repliable à son tour.
  */
 export function PlusDInformations({ resume, children }: { resume?: string | null; children: React.ReactNode }) {
   return (
