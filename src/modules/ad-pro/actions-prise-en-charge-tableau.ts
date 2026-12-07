@@ -19,15 +19,20 @@ import { lireTrajet, lireTransport } from "./domaine/voyageurs";
 import { montantLisible } from "./domaine/prise-en-charge/fiches";
 import { quoteConflicts } from "./domaine/prise-en-charge/regles";
 import {
-  COLONNES_PEC, kindDeLaColonne, LIBELLE_ETAT_CASE, LIBELLE_TYPE_PIECE, regrouperSelection, voieDeLaColonne, colonneDuKind,
+  champsManquants, COLONNES_PEC, kindDeLaColonne, LIBELLE_ETAT_CASE, LIBELLE_TYPE_PIECE, phrasePieceJointe, PIECES_PROFESSIONNEL, regrouperSelection, voieDeLaColonne,
+  colonneDuKind,
   type CaseVue, type ColonnePec, type TableauPec, type TypePiece,
 } from "./domaine/prise-en-charge/tableau";
-import { caseEngagee, LIBELLE_PAR_DEFAUT, lireRepasCompris, lireRepasDeLaCase } from "./domaine/prise-en-charge/tableau-etats";
+import {
+  caseEngagee, CLES_CHAMPS_JSON, fondreChampsJson, heureLue, LIBELLE_PAR_DEFAUT, lireChampJson, lireChampsJson, lireRepasCompris, lireRepasDeLaCase,
+  type CleChampJson,
+} from "./domaine/prise-en-charge/tableau-etats";
+import { deposerFichiersSurLaPiece, pieceDuProfessionnel, retirerFichierDeLaPiece } from "./infra/prise-en-charge/pieces-db";
 import { type Scope, SPEC, revalidate, audit, loadRequest, scopeOfBeneficiary, nameOf, ecrireAAssistante } from "./infra/prise-en-charge/actions-commun";
 import { prevenirLaDirectionMarketing } from "./infra/prise-en-charge/achats";
 import { emettreBcPec, postesDuTableauPourBc, REFUS_SANS_SOCIETE, societeDeLaDemande, type ResultatLancement } from "./infra/prise-en-charge/bc-pec";
 import { demandePrevalidee, prendreLesCasesDuDevis, refusEngagementPriseEnCharge, rendreLaReserveDuDevis, REFUS_NON_PREVALIDEE } from "./infra/prise-en-charge/engagement";
-import { JETON_GROUPE, ligneDuGroupe, lireEntite, regardSurLaPec, scopeDe, type EntiteTableau } from "./infra/prise-en-charge/tableau";
+import { JETON_GROUPE, ligneDuGroupe, lireEntite, peutDeposerSurLaPec, regardSurLaPec, scopeDe, type EntiteTableau } from "./infra/prise-en-charge/tableau";
 import { refusSiPorteDgFermee, signalerPorteDgSiBesoin } from "./infra/porte-dg";
 import { chargerTableauPec } from "./infra/requetes/tableau-pec";
 
@@ -119,11 +124,26 @@ const dateLue = (v: string | null): Date | null | "illisible" => {
   return new Date(`${v}T00:00:00.000Z`);
 };
 
+type DetailLu = { ok: true; data: Prisma.CareCellUncheckedUpdateInput; json: Partial<Record<CleChampJson, string | number | null>> } | { ok: false; error: string };
+
 /**
  * LE DÉTAIL D'UNE CASE, lu de la saisie — tous les champs (`toutes`, une case nouvelle) ou seulement ceux que la saisie porte
  * (une modification : un champ absent ne change pas, un champ vide s'efface). Les repas ne se lisent que dans leur colonne.
+ * Les champs exigés de la colonne (`CHAMPS_REQUIS`) se refusent vides ; ce qui n'a pas de colonne à soi part dans `json`
+ * (`CareCell.champs`), que l'appelant fond dans les valeurs d'avant.
  */
-function lireDetailCase(formData: FormData, colonne: ColonnePec, toutes: boolean): { ok: true; data: Prisma.CareCellUncheckedUpdateInput } | { ok: false; error: string } {
+function lireDetailCase(formData: FormData, colonne: ColonnePec, toutes: boolean): DetailLu {
+  // Les champs que `CHAMPS_REQUIS` peut exiger, lus sous leur nom (le contrat des actions les voit ainsi).
+  const exigibles: Record<string, { porte: boolean; valeur: string | null }> = {
+    libelle: { porte: formData.has("libelle"), valeur: fdStr(formData, "libelle") },
+    villeDepart: { porte: formData.has("villeDepart"), valeur: fdStr(formData, "villeDepart") },
+    villeArrivee: { porte: formData.has("villeArrivee"), valeur: fdStr(formData, "villeArrivee") },
+    dateDebut: { porte: formData.has("dateDebut"), valeur: fdStr(formData, "dateDebut") },
+    dateFin: { porte: formData.has("dateFin"), valeur: fdStr(formData, "dateFin") },
+    typeVisa: { porte: formData.has("typeVisa"), valeur: fdStr(formData, "typeVisa") },
+  };
+  const manque = champsManquants(colonne, (nom) => exigibles[nom]?.valeur ?? null, toutes, (nom) => exigibles[nom]?.porte ?? false);
+  if (manque) return { ok: false, error: manque };
   const data: Prisma.CareCellUncheckedUpdateInput = {};
   if (toutes || formData.has("libelle")) data.label = fdStr(formData, "libelle")?.slice(0, 200) ?? LIBELLE_PAR_DEFAUT[colonne];
   if (toutes || formData.has("dateDebut")) {
@@ -137,6 +157,32 @@ function lireDetailCase(formData: FormData, colonne: ColonnePec, toutes: boolean
     data.dateEnd = d;
   }
   if (data.dateStart instanceof Date && data.dateEnd instanceof Date && data.dateEnd < data.dateStart) return { ok: false, error: "La date de fin précède la date de début : corrigez l'une des deux." };
+  if (colonne === "HOTELLERIE" && data.dateStart instanceof Date && data.dateEnd instanceof Date && data.dateEnd <= data.dateStart) return { ok: false, error: "Le départ doit suivre l'arrivée d'au moins une nuit." };
+  if (toutes || formData.has("heureDebut")) {
+    const h = heureLue(fdStr(formData, "heureDebut"));
+    if (h === "illisible") return { ok: false, error: "L'heure est illisible (HH:MM)." };
+    data.timeStart = h;
+  }
+  if (toutes || formData.has("adresse")) data.address = fdStr(formData, "adresse")?.slice(0, 300) ?? null;
+  // Ce qui n'a pas de colonne à soi (`CLES_CHAMPS_JSON`) — chaque champ lu sous son nom.
+  const brutsJson: Record<CleChampJson, { porte: boolean; valeur: string | null }> = {
+    heureFin: { porte: formData.has("heureFin"), valeur: fdStr(formData, "heureFin") },
+    classe: { porte: formData.has("classe"), valeur: fdStr(formData, "classe") },
+    preferences: { porte: formData.has("preferences"), valeur: fdStr(formData, "preferences") },
+    typeInscription: { porte: formData.has("typeInscription"), valeur: fdStr(formData, "typeInscription") },
+    statutParticipant: { porte: formData.has("statutParticipant"), valeur: fdStr(formData, "statutParticipant") },
+    nombreJours: { porte: formData.has("nombreJours"), valeur: fdStr(formData, "nombreJours") },
+    typeVisa: { porte: formData.has("typeVisa"), valeur: fdStr(formData, "typeVisa") },
+    typeDeplacement: { porte: formData.has("typeDeplacement"), valeur: fdStr(formData, "typeDeplacement") },
+    detail: { porte: formData.has("detail"), valeur: fdStr(formData, "detail") },
+  };
+  const json: Partial<Record<CleChampJson, string | number | null>> = {};
+  for (const cle of CLES_CHAMPS_JSON) {
+    if (!toutes && !brutsJson[cle].porte) continue;
+    const r = lireChampJson(cle, brutsJson[cle].valeur);
+    if (!r.ok) return r;
+    json[cle] = r.valeur;
+  }
   if (toutes || formData.has("villeDepart")) data.fromCity = fdStr(formData, "villeDepart")?.slice(0, 120) ?? null;
   if (toutes || formData.has("villeArrivee")) data.toCity = fdStr(formData, "villeArrivee")?.slice(0, 120) ?? null;
   if (toutes || formData.has("transport")) {
@@ -162,8 +208,14 @@ function lireDetailCase(formData: FormData, colonne: ColonnePec, toutes: boolean
     if (brut && !r) return { ok: false, error: "Le détail des repas est illisible : rechargez la page." };
     data.repas = r ? (r as unknown as Prisma.InputJsonValue) : Prisma.DbNull;
   }
-  return { ok: true, data };
+  return { ok: true, data, json };
 }
+
+/** `CareCell.champs` d'une saisie fondue dans celui d'avant — `DbNull` quand plus rien n'y reste. */
+const champsAEcrire = (avant: unknown, json: Partial<Record<CleChampJson, string | number | null>>) => {
+  const f = fondreChampsJson(lireChampsJson(avant), json);
+  return f ? (f as Prisma.InputJsonValue) : Prisma.DbNull;
+};
 
 // ───────────────────────────── Les cases ─────────────────────────────
 
@@ -207,7 +259,8 @@ export async function cocherCasePec(_prev: ActionResult | undefined, formData: F
       const dernier = await tx.careCell.findFirst({ where: { beneficiaryId }, orderBy: { position: "desc" }, select: { position: true } });
       return tx.careCell.create({
         data: {
-          ...(lu.data as Prisma.CareCellUncheckedCreateInput), beneficiaryId, kind: "SERVICE", serviceKind: kind, label: String(lu.data.label ?? LIBELLE_PAR_DEFAUT[def.cle]),
+          ...(lu.data as Prisma.CareCellUncheckedCreateInput), champs: champsAEcrire(null, lu.json),
+          beneficiaryId, kind: "SERVICE", serviceKind: kind, label: String(lu.data.label ?? LIBELLE_PAR_DEFAUT[def.cle]),
           currency: "DZD", requestedById: user.id, position: (dernier?.position ?? 0) + 1,
         },
         select: { id: true, label: true },
@@ -236,11 +289,73 @@ export async function modifierCasePec(_prev: ActionResult | undefined, formData:
     if (!v.c.peut.modifier) return { ok: false, error: `Cette case est ${minuscule(LIBELLE_ETAT_CASE[v.c.etat])} : son détail ne change plus.` };
     const lu = lireDetailCase(formData, v.c.colonne, false);
     if (!lu.ok) return lu;
-    if (Object.keys(lu.data).length === 0) return { ok: false, error: "Rien à enregistrer." };
-    await prisma.careCell.update({ where: { id: x.cell.id }, data: lu.data });
-    await audit(user, x.scope, x.requestId, "UPDATE", `Tableau — case « ${x.cell.label} » complétée (${Object.keys(lu.data).join(", ")}).`);
+    if (Object.keys(lu.data).length === 0 && Object.keys(lu.json).length === 0) return { ok: false, error: "Rien à enregistrer." };
+    const data = { ...lu.data };
+    if (Object.keys(lu.json).length > 0) {
+      const avant = await prisma.careCell.findUnique({ where: { id: x.cell.id }, select: { champs: true } });
+      data.champs = champsAEcrire(avant?.champs ?? null, lu.json);
+    }
+    await prisma.careCell.update({ where: { id: x.cell.id }, data });
+    await audit(user, x.scope, x.requestId, "UPDATE", `Tableau — case « ${x.cell.label} » complétée (${[...Object.keys(lu.data), ...Object.keys(lu.json)].join(", ")}).`);
     revalidate(x.scope, x.requestId);
     return { ok: true, id: x.cell.id, message: "Case enregistrée." };
+  });
+}
+
+/**
+ * JOINDRE LA PIÈCE D'UN PROFESSIONNEL DEPUIS LA FENÊTRE D'UNE CASE (07/12/2026) — le passeport (Billetterie, Frais de visa), la
+ * lettre d'invitation (Frais de visa). La pièce est celle du PROFESSIONNEL : la case PIÈCE (`DOCUMENT`) de sa ligne, la même que
+ * lisent les pièces de la demande et la fiche voyageur — reprise si elle existe (« Copie du passeport » vaut le passeport), créée
+ * sinon ; le fichier la rejoint par le dépôt de toujours (`deposerFichiersSurLaPiece`, même porte « UPLOAD » que
+ * `deposerPiecePriseEnCharge`). « Remplacer » (`remplacer` = "1") retire ensuite les fichiers d'avant. Ceux qui complètent une
+ * case la joignent : le délégué demandeur, la Direction Marketing, l'assistante de direction.
+ */
+export async function joindrePieceProfessionnelPec(_prev: ActionResult | undefined, formData: FormData): Promise<ActionResult> {
+  return actionReversible("care-actions:joindrePieceProfessionnelPec", "Pièce d'un professionnel jointe depuis le tableau", async () => {
+    const user = await requireUser();
+    const beneficiaryId = fdStr(formData, "beneficiaireId");
+    const piece = PIECES_PROFESSIONNEL.find((p) => p.cle === fdStr(formData, "piece"));
+    if (!beneficiaryId || !piece) return { ok: false, error: "Précisez le professionnel et la pièce (passeport, lettre d'invitation)." };
+    const found = await scopeOfBeneficiary(beneficiaryId);
+    if (!found) return { ok: false, error: "Ce professionnel n'est pas sur la prise en charge." };
+    const req = await loadRequest(found.scope, found.requestId);
+    if (!req) return { ok: false, error: REFUS_INTROUVABLE };
+    const regard = await regardSurLaPec(user, found.scope, found.requestId, req.requesterId);
+    if (regard !== "DIRECTION" && regard !== "DEMANDEUR" && regard !== "ASSISTANTE") return { ok: false, error: "Seuls le délégué demandeur, la Direction Marketing et l'assistante de direction joignent les pièces d'un professionnel." };
+    if (CLOSES.includes(req.requestStatus)) return { ok: false, error: REFUS_CLOSE };
+    const module = SPEC[found.scope].module;
+    if (!(await peutDeposerSurLaPec(user, found.scope, found.requestId))) return { ok: false, error: "Vous n'êtes pas autorisé à déposer une pièce sur cette demande." };
+    const ligne = await prisma.careBeneficiary.findUnique({ where: { id: beneficiaryId }, select: { estGroupe: true, status: true } });
+    if (!ligne || ligne.estGroupe) return { ok: false, error: "La ligne du groupe n'a pas de pièces : joignez-les sur la ligne du professionnel." };
+    if (ligne.status === "REJECTED" || ligne.status === "WITHDRAWN") return { ok: false, error: "Ce professionnel est refusé ou retiré : on ne lui joint plus de pièce." };
+    const fichiers = formData.getAll("fichier").filter((f): f is File => f instanceof File && f.size > 0);
+    if (fichiers.length === 0) return { ok: false, error: "Aucun fichier sélectionné." };
+    // Le lot se contrôle AVANT de créer la case PIÈCE : un fichier refusé ne laisse pas de pièce vide derrière lui.
+    const refus = await validateAttachments(fichiers);
+    if (refus) return { ok: false, error: refus };
+
+    const cell = await pieceDuProfessionnel(beneficiaryId, piece, user.id);
+    if (cell.status === "SETTLED") return { ok: false, error: `« ${cell.label} » est déjà validée : rouvrez son état avant d'en déposer une autre.` };
+    if (cell.status === "WAIVED") return { ok: false, error: `« ${cell.label} » est déclarée sans objet : rouvrez son état avant de la déposer.` };
+    const cible = { entityType: module, entityId: found.requestId };
+    const remplacer = fdStr(formData, "remplacer") === "1";
+    const avant = remplacer
+      ? (await prisma.document.findMany({ where: { ...cible, OR: [{ stepKey: cell.id }, ...(cell.documentId ? [{ id: cell.documentId }] : [])] }, select: { id: true } })).map((d) => d.id)
+      : [];
+    const r = await deposerFichiersSurLaPiece(user.id, cell, cible, fichiers);
+    if (!r.ok) return { ok: false, error: r.error };
+    let retires = 0;
+    for (const id of avant) {
+      const maintenant = await prisma.careCell.findUnique({ where: { id: cell.id }, select: { id: true, label: true, status: true, documentId: true } });
+      if (!maintenant) break;
+      const x = await retirerFichierDeLaPiece(maintenant, id, cible);
+      if (x.ok) retires += 1;
+    }
+    await audit(user, found.scope, found.requestId, "UPDATE",
+      `${await nameOf(found.beneficiary)} — « ${cell.label} » : ${r.ids.length} fichier(s) joint(s) depuis le tableau${retires ? `, ${retires} fichier(s) d'avant retiré(s)` : ""}.`);
+    revalidate(found.scope, found.requestId);
+    const manques = r.echecs.length > 0 ? ` Non joint : ${r.echecs.join(" ")}` : "";
+    return { ok: true, id: cell.id, message: `${phrasePieceJointe(piece.cle, remplacer && retires > 0)}${manques}` };
   });
 }
 

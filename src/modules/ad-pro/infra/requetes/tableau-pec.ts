@@ -22,9 +22,10 @@ import {
   type BcVue, type CaseVue, type ChampsCase, type EtatPiece, type LigneVue, type PieceVue, type PosteHistorique, type TableauPec, type TypePiece,
 } from "../../domaine/prise-en-charge/tableau";
 import {
-  attendLaValidation, caseEngagee, colonneDuPosteHistorique, detailsDeLaCase, etatDeLaCase, gestesDeLaCase, libelleDeLaCase,
-  lireRepasCompris, lireRepasDeLaCase, totalDeLaLigne, totauxDesCases, voitLesMontants, type FaitsLigneCase, type FaitsPieceCase,
+  attendLaValidation, caseEngagee, colonneDuPosteHistorique, detailsDeLaCase, etatDeLaCase, gestesDeLaCase, libelleDeLaCase, lireChampsJson,
+  lireRepasCompris, lireRepasDeLaCase, piecesDuProfessionnel, totalDeLaLigne, totauxDesCases, voitLesMontants, type FaitsLigneCase, type FaitsPieceCase,
 } from "../../domaine/prise-en-charge/tableau-etats";
+import { fichiersDeLaCase } from "../../domaine/prise-en-charge/pieces";
 import { type Scope, parentWhere } from "../prise-en-charge/actions-commun";
 import { lignesDesPostes } from "../prise-en-charge/achats";
 import { demandePrevalidee } from "../prise-en-charge/engagement";
@@ -42,6 +43,7 @@ const CASE_SELECT = {
   id: true, beneficiaryId: true, serviceKind: true, label: true, notes: true, status: true, amountDzd: true, montantValideDzd: true, valideLe: true,
   caseValideeLe: true, quoteId: true, expenseOrderId: true, issuedDocumentId: true, dateStart: true, dateEnd: true, trajet: true, transport: true,
   fromCity: true, toCity: true, hotelName: true, city: true, roomType: true, repasCompris: true, repas: true, requestedById: true,
+  timeStart: true, address: true, champs: true,
 } as const;
 
 async function lireDemande(scope: Scope, id: string) {
@@ -86,6 +88,19 @@ export async function chargerTableauPec(user: SessionUser, entityType: EntiteTab
   const cellIds = rows.flatMap((r) => r.cells.map((c) => c.id));
   const docIds = rows.map((r) => r.doctorId).filter((x): x is string => Boolean(x));
   const legalIds = bcs.map((b) => b.legalDocumentId).filter((x): x is string => Boolean(x));
+  // LES PIÈCES DE CHAQUE PROFESSIONNEL (passeport, lettre d'invitation) : ses cases PIÈCE et leurs fichiers.
+  const casesPieces = await prisma.careCell.findMany({
+    where: { beneficiaryId: { in: rows.filter((r) => !r.estGroupe).map((r) => r.id) }, kind: "DOCUMENT" },
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, beneficiaryId: true, label: true, status: true, documentId: true },
+  });
+  const docsPieces = casesPieces.length ? await prisma.document.findMany({
+    where: { entityType, entityId, OR: [{ stepKey: { in: casesPieces.map((c) => c.id) } }, { id: { in: casesPieces.map((c) => c.documentId).filter((x): x is string => Boolean(x)) } }] },
+    orderBy: { createdAt: "asc" }, select: { id: true, name: true, stepKey: true },
+  }) : [];
+  const fichiersDeLaPiece = (caseId: string) => {
+    const c = casesPieces.find((x) => x.id === caseId);
+    return c ? fichiersDeLaCase(c, docsPieces).map((d) => ({ documentId: d.id, nom: d.name, url: `/api/documents/${d.id}` })) : [];
+  };
   const [lignes, docs, fichiers, etats, sigsDm, docsBc] = await Promise.all([
     lignesDesPostes(cellIds),
     docIds.length ? prisma.medicalDoctor.findMany({ where: { id: { in: docIds } }, select: { id: true, name: true } }) : Promise.resolve([]),
@@ -142,6 +157,7 @@ export async function chargerTableauPec(user: SessionUser, entityType: EntiteTab
       const champs: ChampsCase = {
         libelle: c.label, dateDebut: iso(c.dateStart), dateFin: iso(c.dateEnd), villeDepart: c.fromCity, villeArrivee: c.toCity,
         transport: c.transport, trajet: c.trajet, hotel: c.hotelName, ville: c.city, chambre: c.roomType, notes: c.notes,
+        heureDebut: c.timeStart, adresse: c.address, ...lireChampsJson(c.champs),
       };
       const repasCompris = colonne === "HOTELLERIE" ? lireRepasCompris(c.repasCompris) : [];
       const repas = colonne === "REPAS" ? lireRepasDeLaCase(c.repas) : null;
@@ -187,6 +203,13 @@ export async function chargerTableauPec(user: SessionUser, entityType: EntiteTab
         retirer: ouverte && !r.estGroupe && statut === "PROPOSED" && !tenue && (dirige || regard === "DEMANDEUR"),
         cocher: cochent && (r.estGroupe || statut === "PROPOSED" || statut === "APPROVED"),
       },
+      // Ceux qui complètent une case joignent les pièces du professionnel, tant que sa ligne vit et la demande est ouverte.
+      ...(r.estGroupe ? {} : {
+        pieces: piecesDuProfessionnel(
+          casesPieces.filter((c) => c.beneficiaryId === r.id), fichiersDeLaPiece,
+          ouverte && (dirige || regard === "DEMANDEUR" || regard === "ASSISTANTE") && (statut === "PROPOSED" || statut === "APPROVED"),
+        ),
+      }),
     };
   };
   const lignesVues = [...rows.filter((r) => !r.estGroupe), ...rows.filter((r) => r.estGroupe)].map(versLigne);

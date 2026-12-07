@@ -4725,6 +4725,9 @@ model CareCell {
   repasCompris     String[]  @default([])
   /// Repas pris en charge à part : { PETIT_DEJEUNER: { mode, nombre, dates }, … }.
   repas            Json?
+  /// Fenêtres complètes du tableau (07/12/2026) : ce qui n a pas de colonne à soi — classe, heure de retour, préférences,
+  /// type et statut d inscription, nombre de jours, type de visa, type de déplacement, précision (`ChampsCase`).
+  champs           Json?
   /// « Valider les cases cochées » : la Direction Marketing valide la case (avant toute pièce).
   caseValideeLe    DateTime?
   caseValideeParId String?

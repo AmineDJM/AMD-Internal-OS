@@ -11,6 +11,7 @@ import {
   LIBELLE_ETAT_CASE,
   LIBELLE_ETAT_PIECE,
   LIBELLE_TYPE_PIECE,
+  PIECES_DE_LA_COLONNE,
   repasAffiches,
   type CaseVue,
   type DefinitionColonne,
@@ -20,6 +21,7 @@ import {
 import { cocherCasePec, modifierCasePec, retirerCasePec } from "../../../actions-prise-en-charge-tableau";
 import { PastilleEtat, PucesRepas } from "./cellule";
 import { FormulaireCase } from "./formulaire-case";
+import { PiecesDuProfessionnel } from "./pieces-professionnel";
 import { friseDeLaCase, PAIEMENT, sansMontants, STYLE_ETAT } from "./regles";
 
 /**
@@ -27,6 +29,9 @@ import { friseDeLaCase, PAIEMENT, sansMontants, STYLE_ETAT } from "./regles";
  * gestes que le serveur permet : la compléter (`modifierCasePec`), la retirer (`retirerCasePec`, après confirmation) ;
  * vide, la même fenêtre la coche (`cocherCasePec`, la ligne du groupe créée au besoin). Activités et Autres postes
  * listent leurs cases et en ajoutent une. En regard sans montants : ni montant, ni fournisseur, ni pièce.
+ * FENÊTRES COMPLÈTES (07/12/2026) : le formulaire porte TOUT ce que la nature demande (`formulaire-case.tsx`), et la fenêtre
+ * du billet et du visa montre les pièces du professionnel (passeport, lettre d'invitation), jointes tout de suite — en lecture
+ * comme en saisie. Sur un téléphone, les champs vont sur une colonne ; le pied (Annuler, Enregistrer) reste visible.
  */
 
 const fd = (o: Record<string, string>, base = new FormData()) => { for (const [k, v] of Object.entries(o)) base.set(k, v); return base; };
@@ -134,6 +139,7 @@ export function FenetreCase({ t, ligne, colonne, cases, caseInitiale, hotel, onF
   }, [choix, courante, cases, ligne.peut.cocher, onFermer]);
 
   const delegue = sansMontants(t);
+  const piecesDeLaColonne = PIECES_DE_LA_COLONNE[colonne.cle] ?? [];
   const repasAffiche = repasAffiches(courante?.repas ?? null, hotel?.repasCompris ?? []);
   const nom = `${colonne.libelle} — ${ligne.nom}`;
   const ajouter = colonne.cle === "ACTIVITES" ? "Ajouter une activité" : "Ajouter un poste";
@@ -227,6 +233,8 @@ export function FenetreCase({ t, ligne, colonne, cases, caseInitiale, hotel, onF
             />
           </>
         )}
+
+        {piecesDeLaColonne.length > 0 && <PiecesDuProfessionnel ligne={ligne} cles={piecesDeLaColonne} />}
 
         <Retour ton="erreur" onFermer={() => setError(null)}>{error}</Retour>
       </div>

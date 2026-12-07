@@ -32,9 +32,14 @@
  * LES ACTIONS (« use server », `actions-prise-en-charge-tableau.ts`, toutes `(prev, formData) => Promise<ActionResult>`) :
  *   cocherCasePec       entityType, entityId, beneficiaireId (ou "GROUPE" : la ligne du groupe, créée au besoin),
  *                       colonne (ColonnePec), [libelle, dateDebut, dateFin, villeDepart, villeArrivee, transport, trajet,
- *                       hotel, ville, chambre, notes, repasCompris (JSON Repas[]), repas (JSON RepasDeLaCase)]
- *                       → `id` de la case créée.
- *   modifierCasePec     id, mêmes champs facultatifs.
+ *                       hotel, ville, chambre, notes, repasCompris (JSON Repas[]), repas (JSON RepasDeLaCase),
+ *                       — fenêtres complètes (07/12/2026) — heureDebut, heureFin (HH:MM), adresse, classe, preferences,
+ *                       typeInscription, statutParticipant, nombreJours, typeVisa, typeDeplacement, detail]
+ *                       → `id` de la case créée. Les champs exigés par colonne (`CHAMPS_REQUIS`) se refusent vides.
+ *   modifierCasePec     id, mêmes champs facultatifs (un champ absent ne change pas ; un champ exigé ne s'efface pas).
+ *   joindrePieceProfessionnelPec  beneficiaireId, piece (PieceProfessionnel), fichier (File, répétable), [remplacer = "1" :
+ *                       les fichiers d'avant sont retirés] — la pièce du PROFESSIONNEL (passeport, lettre d'invitation), la
+ *                       case PIÈCE de sa ligne : reprise si elle existe, créée sinon → `id` de la case PIÈCE.
  *   retirerCasePec      id.
  *   validerCasesPec     entityType, entityId — valide d'un clic toutes les cases cochées pas encore validées des lignes
  *                       acceptées (et du groupe) ; prévient l'assistante.
@@ -179,7 +184,7 @@ export const LIBELLE_ETAT_PIECE: Record<EtatPiece, string> = {
 
 // ───────────────────────────────────────── La vue ─────────────────────────────────────────
 
-/** Les valeurs brutes d'une case, éditables dans sa fenêtre (dates au format AAAA-MM-JJ). */
+/** Les valeurs brutes d'une case, éditables dans sa fenêtre (dates au format AAAA-MM-JJ, heures HH:MM). */
 export interface ChampsCase {
   libelle: string | null;
   dateDebut: string | null;
@@ -192,6 +197,116 @@ export interface ChampsCase {
   ville: string | null;
   chambre: string | null;
   notes: string | null;
+  // ── Fenêtres complètes (07/12/2026) — facultatifs : une lecture d'avant ne les porte pas. ──
+  /** Billetterie : l'heure souhaitée à l'aller ; Visa : l'heure du rendez-vous ; Déplacement, Activités : l'heure (`timeStart`). */
+  heureDebut?: string | null;
+  /** Billetterie : l'heure souhaitée au retour (`champs`). */
+  heureFin?: string | null;
+  /** Hôtellerie : l'adresse ; Activités : le lieu ; Visa : le consulat ou le centre (`address`). */
+  adresse?: string | null;
+  /** Billetterie : `CLASSES_BILLET` (`champs`). */
+  classe?: string | null;
+  /** Billetterie : siège, bagage, repas à bord… (`champs`). */
+  preferences?: string | null;
+  /** Inscription : `TYPES_INSCRIPTION` (`champs`). */
+  typeInscription?: string | null;
+  /** Inscription : `STATUTS_PARTICIPANT` (`champs`). */
+  statutParticipant?: string | null;
+  /** Inscription : le nombre de jours (`champs`). */
+  nombreJours?: number | null;
+  /** Visa : `TYPES_VISA` (`champs`). */
+  typeVisa?: string | null;
+  /** Déplacement : `TYPES_DEPLACEMENT` (`champs`). */
+  typeDeplacement?: string | null;
+  /** Inscription, Visa : la précision du type (« Atelier d'échographie », « visa d'affaires ») ; Autres postes : le détail (`champs`). */
+  detail?: string | null;
+}
+
+// ───────────────────────────────────────── Les choix des fenêtres ─────────────────────────────────────────
+
+export interface Choix { cle: string; libelle: string }
+
+/** Billetterie : le mode (`AdProTransport`, sans le taxi : il est un déplacement sur place). */
+export const TRANSPORTS_BILLET: readonly Choix[] = [{ cle: "AVION", libelle: "Avion" }, { cle: "TRAIN", libelle: "Train" }, { cle: "BUS", libelle: "Bus" }];
+/** Billetterie : le trajet (`AdProTrajet`). */
+export const TRAJETS_BILLET: readonly Choix[] = [{ cle: "ALLER_SIMPLE", libelle: "Aller simple" }, { cle: "ALLER_RETOUR", libelle: "Aller-retour" }];
+export const CLASSES_BILLET: readonly Choix[] = [{ cle: "ECONOMIQUE", libelle: "Économique" }, { cle: "AFFAIRES", libelle: "Affaires" }];
+/** Hôtellerie : la chambre, écrite telle quelle (`roomType`, texte d'avant compris). */
+export const TYPES_CHAMBRE: readonly Choix[] = [{ cle: "Single", libelle: "Single" }, { cle: "Double", libelle: "Double" }, { cle: "Twin", libelle: "Twin" }];
+export const TYPES_INSCRIPTION: readonly Choix[] = [
+  { cle: "COMPLETE", libelle: "Inscription complète" }, { cle: "JOURNEE", libelle: "À la journée" }, { cle: "ATELIER", libelle: "Atelier" },
+  { cle: "AUTRE", libelle: "Autre (préciser)" },
+];
+export const STATUTS_PARTICIPANT: readonly Choix[] = [{ cle: "PARTICIPANT", libelle: "Participant" }, { cle: "ORATEUR", libelle: "Orateur" }, { cle: "MODERATEUR", libelle: "Modérateur" }];
+export const TYPES_VISA: readonly Choix[] = [{ cle: "SCHENGEN_COURT_SEJOUR", libelle: "Schengen court séjour" }, { cle: "AUTRE", libelle: "Autre (préciser)" }];
+export const TYPES_DEPLACEMENT: readonly Choix[] = [
+  { cle: "TAXI", libelle: "Taxi" }, { cle: "NAVETTE", libelle: "Navette" }, { cle: "TRANSFERT", libelle: "Transfert" },
+  { cle: "LOCATION", libelle: "Location de voiture" }, { cle: "TRAIN", libelle: "Train" },
+];
+
+/** Les nuits entre deux dates AAAA-MM-JJ (`null` si l'une manque ou si elles se suivent mal). */
+export function nuits(debut: string | null | undefined, fin: string | null | undefined): number | null {
+  if (!debut || !fin) return null;
+  const n = Math.round((Date.parse(`${fin.slice(0, 10)}T00:00:00Z`) - Date.parse(`${debut.slice(0, 10)}T00:00:00Z`)) / 86_400_000);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Le libellé d'un choix (`null` si la clé n'en est pas un). */
+export const libelleDuChoix = (choix: readonly Choix[], cle: string | null | undefined): string | null => choix.find((c) => c.cle === cle)?.libelle ?? null;
+
+/** LES CHAMPS QU'UNE CASE EXIGE, par colonne (noms du `FormData`) — l'écran les marque et les vérifie, l'action les refuse. */
+export const CHAMPS_REQUIS: Partial<Record<ColonnePec, readonly { nom: string; libelle: string }[]>> = {
+  BILLETTERIE: [{ nom: "villeDepart", libelle: "la ville de départ" }, { nom: "villeArrivee", libelle: "la ville d'arrivée" }, { nom: "dateDebut", libelle: "la date aller" }],
+  HOTELLERIE: [{ nom: "dateDebut", libelle: "la date d'arrivée" }, { nom: "dateFin", libelle: "la date de départ" }],
+  VISA: [{ nom: "typeVisa", libelle: "le type de visa" }],
+  ACTIVITES: [{ nom: "libelle", libelle: "le libellé de l'activité" }],
+  AUTRES: [{ nom: "libelle", libelle: "le libellé du poste" }],
+};
+
+/**
+ * Ce qui manque à une saisie, en une phrase (`null` : rien). `valeur(nom)` lit un champ ; `present(nom)` dit s'il est dans la
+ * saisie — une case nouvelle (`toutes`) les exige tous, une modification seulement ceux qu'elle porte (vides, ils s'effaceraient).
+ */
+export function champsManquants(
+  colonne: ColonnePec, valeur: (nom: string) => string | null | undefined, toutes: boolean, present: (nom: string) => boolean = () => true,
+): string | null {
+  const manquent = (CHAMPS_REQUIS[colonne] ?? []).filter((c) => (toutes || present(c.nom)) && !valeur(c.nom)?.trim()).map((c) => c.libelle);
+  if (manquent.length === 0) return null;
+  const liste = manquent.length === 1 ? manquent[0] : `${manquent.slice(0, -1).join(", ")} et ${manquent[manquent.length - 1]}`;
+  return `Précisez ${liste}.`;
+}
+
+// ───────────────────────────────────────── Les pièces du professionnel ─────────────────────────────────────────
+
+/** Les pièces d'un PROFESSIONNEL (cases PIÈCE `DOCUMENT` de sa ligne) que les fenêtres reçoivent. `reconnait` : une case
+ *  d'avant (« Copie du passeport ») vaut la pièce — la même règle que les pièces attendues (`piecesAttendues`). */
+export type PieceProfessionnel = "PASSEPORT" | "LETTRE_INVITATION";
+export const PIECES_PROFESSIONNEL: readonly { cle: PieceProfessionnel; libelle: string; feminin: boolean; reconnait: RegExp }[] = [
+  { cle: "PASSEPORT", libelle: "Passeport", feminin: false, reconnait: /passeport/i },
+  { cle: "LETTRE_INVITATION", libelle: "Lettre d'invitation", feminin: true, reconnait: /invitation/i },
+];
+/** « Passeport reçu. », « Lettre d'invitation remplacée. » */
+export function phrasePieceJointe(cle: PieceProfessionnel, remplacee: boolean): string {
+  const p = PIECES_PROFESSIONNEL.find((x) => x.cle === cle) ?? PIECES_PROFESSIONNEL[0];
+  return `${p.libelle} ${remplacee ? "remplacé" : "reçu"}${p.feminin ? "e" : ""}.`;
+}
+/** Les pièces qu'une fenêtre montre et reçoit : le passeport pour le billet ; passeport et lettre d'invitation pour le visa. */
+export const PIECES_DE_LA_COLONNE: Partial<Record<ColonnePec, readonly PieceProfessionnel[]>> = {
+  BILLETTERIE: ["PASSEPORT"],
+  VISA: ["PASSEPORT", "LETTRE_INVITATION"],
+};
+export type EtatPieceProfessionnel = "A_JOINDRE" | "RECUE" | "VALIDEE" | "SANS_OBJET";
+export const LIBELLE_ETAT_PIECE_PROFESSIONNEL: Record<EtatPieceProfessionnel, string> = {
+  A_JOINDRE: "À joindre", RECUE: "Reçue", VALIDEE: "Validée", SANS_OBJET: "Sans objet",
+};
+export interface PieceProfessionnelVue {
+  cle: PieceProfessionnel;
+  /** Le libellé de la case PIÈCE (« Copie du passeport »), sinon celui de la pièce. */
+  libelle: string;
+  etat: EtatPieceProfessionnel;
+  fichiers: { documentId: string; nom: string; url: string }[];
+  /** Joindre ou remplacer : ligne ouverte, regard qui complète (Direction, assistante, demandeur), pièce ni validée ni sans objet. */
+  peut: { joindre: boolean };
 }
 
 export interface CaseVue {
@@ -233,6 +348,8 @@ export interface LigneVue {
   /** Total engagé de la ligne ; null en regard sans montants, et pour le groupe (hors avantages). */
   totalDzd: number | null;
   peut: { accepter: boolean; refuser: boolean; retirer: boolean; cocher: boolean };
+  /** Les pièces du professionnel (`PIECES_PROFESSIONNEL`, toutes, « à joindre » comprises) ; absentes pour le groupe. */
+  pieces?: PieceProfessionnelVue[];
 }
 
 export interface PieceVue {

@@ -44,6 +44,12 @@ export async function regardSurLaPec(user: SessionUser, scope: Scope, requestId:
   return regardDuTableau({ direction, assistante, demandeur, lecteur });
 }
 
+/** DÉPOSER UNE PIÈCE SUR LA DEMANDE — la porte « UPLOAD » de toujours (celle de `deposerPiecePriseEnCharge`), pour les pièces
+ *  d'un professionnel jointes depuis la fenêtre d'une case. */
+export function peutDeposerSurLaPec(user: SessionUser, scope: Scope, requestId: string): Promise<boolean> {
+  return canAccessEntity(user, SPEC[scope].module, requestId, "UPLOAD");
+}
+
 /**
  * LA LIGNE « POUR LE GROUPE » — celle qui existe, sinon créée (accordée : elle n'attend aucune décision), sous le verrou
  * de la demande : deux premières cases du groupe cochées ensemble n'ouvrent pas deux lignes.

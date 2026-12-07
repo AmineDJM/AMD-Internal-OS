@@ -17,7 +17,8 @@ import { retirerComptesEtSemis, retirerDocumentsEtContenu, retirerNoeudsDriveEtC
 import { getAccess } from "@/lib/rbac";
 import { addCareBeneficiary, decideCareBeneficiary } from "../actions-prise-en-charge";
 import {
-  cocherCasePec, deciderPiecePec, demanderDevisPec, demanderPaiementPiecePec, joindrePiecePec, modifierCasePec, preparerBcPec, retirerCasePec, validerCasesPec,
+  cocherCasePec, deciderPiecePec, demanderDevisPec, demanderPaiementPiecePec, joindrePieceProfessionnelPec, joindrePiecePec, modifierCasePec, preparerBcPec,
+  retirerCasePec, validerCasesPec,
 } from "../actions-prise-en-charge-tableau";
 import { chargerTableauPec } from "./requetes/tableau-pec";
 import { totalDeLaDemande } from "./porte-dg";
@@ -54,7 +55,7 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     ACTOR = { id: x.id, name: x.name, email: x.email, role: ROLES[qui] as UserRole, secondaryRole: null, access: await getAccess(x.id, ROLES[qui] as UserRole), mustChangePassword: false } as CurrentUser;
     return ACTOR;
   };
-  let companyId = "", pecId = "", catId = "", envId = "";
+  let companyId = "", pecId = "", catId = "", envId = "", intlId = "";
   const P = { a: "", b: "" };
   const C = { aBillet: "", aHotel: "", aInscr: "", aAct1: "", aAct2: "", bBillet: "", bHotel: "", bInscr: "", navette: "" };
   const PIECE = { devis: "", proForma: "" };
@@ -99,7 +100,12 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     const ids = Object.values(u).filter(Boolean);
     const legaux = (await prisma.carePecBc.findMany({ where: { congressNationalId: pecId }, select: { legalDocumentId: true } }).catch(() => [])).map((b) => b.legalDocumentId).filter((x): x is string => Boolean(x));
     const sujet = (await prisma.congressNational.findUnique({ where: { id: pecId }, select: { careReservationDossierId: true } }).catch(() => null))?.careReservationDossierId;
-    await retirerDocumentsEtContenu({ where: { entityId: { in: [pecId, ...legaux] } } }).catch(() => {});
+    await retirerDocumentsEtContenu({ where: { entityId: { in: [pecId, ...legaux, ...(intlId ? [intlId] : [])] } } }).catch(() => {});
+    if (intlId) {
+      await prisma.careBeneficiary.deleteMany({ where: { congressInternationalId: intlId } }).catch(() => {});
+      await prisma.auditLog.deleteMany({ where: { entityId: intlId } }).catch(() => {});
+      await prisma.congressInternational.deleteMany({ where: { id: intlId } }).catch(() => {});
+    }
     await prisma.adProGateVisa.deleteMany({ where: { entityId: { in: legaux } } }).catch(() => {});
     const ordres = (await prisma.expenseOrder.findMany({ where: { sourceId: pecId }, select: { id: true } }).catch(() => [])).map((o) => o.id);
     await prisma.carePecBc.deleteMany({ where: { congressNationalId: pecId } }).catch(() => {});
@@ -149,11 +155,11 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     C.aInscr = await cocher(P.a, "INSCRIPTION", { notes: "Complète, 4 jours" });
     C.aAct1 = await cocher(P.a, "ACTIVITES", { libelle: "Atelier pratique d'angioplastie", dateDebut: "2027-08-28" });
     C.aAct2 = await cocher(P.a, "ACTIVITES", { libelle: "Visite guidée", dateDebut: "2027-08-29" });
-    C.bBillet = await cocher(P.b, "BILLETTERIE", { villeDepart: "Alger", villeArrivee: "Oran" });
-    C.bHotel = await cocher(P.b, "HOTELLERIE", { hotel: "Le Méridien", repasCompris: JSON.stringify(["PETIT_DEJEUNER"]) });
+    C.bBillet = await cocher(P.b, "BILLETTERIE", { villeDepart: "Alger", villeArrivee: "Oran", dateDebut: "2027-08-26" });
+    C.bHotel = await cocher(P.b, "HOTELLERIE", { hotel: "Le Méridien", dateDebut: "2027-08-26", dateFin: "2027-08-31", repasCompris: JSON.stringify(["PETIT_DEJEUNER"]) });
     C.bInscr = await cocher(P.b, "INSCRIPTION");
 
-    const double = await cocherCasePec(undefined, fd({ ...PEC(), beneficiaireId: P.a, colonne: "BILLETTERIE" }));
+    const double = await cocherCasePec(undefined, fd({ ...PEC(), beneficiaireId: P.a, colonne: "BILLETTERIE", villeDepart: "Alger", villeArrivee: "Oran", dateDebut: "2027-08-26" }));
     expect(double).toMatchObject({ ok: false, error: "La case « Billetterie » est déjà cochée pour cette ligne : ouvrez-la pour la compléter." });
     const visa = await cocherCasePec(undefined, fd({ ...PEC(), beneficiaireId: P.a, colonne: "VISA" }));
     expect(visa).toMatchObject({ ok: false, error: "La colonne « Frais de visa » n'existe qu'à l'international." });
@@ -308,5 +314,121 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     const r = await demanderDevisPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aAct2, C.navette, C.aBillet]), note: "Avant vendredi" }));
     expect(r.ok, msg(r)).toBe(true);
     expect(n(r.message)).toMatch(/^Devis demandés à l'assistante de direction — 2 cases \(sujet .+\)\. Non demandées : Billet Alger → Oran \(dans un BC\)\.$/);
+  });
+
+  // ─────────────── FENÊTRES COMPLÈTES (07/12/2026) : une prise en charge INTERNATIONALE, un billet et un visa complets ───────────────
+
+  it("11. le délégué remplit le billet et le visa en entier ; la lecture les rend dans `champs` et `details` ; les champs exigés se refusent vides", async () => {
+    intlId = (await prisma.congressInternational.create({
+      data: { name: `${RUN} ESC Barcelone`, requesterId: u.kam, productManagerId: u.dm, requestStatus: "APPROVED", companyId, country: "Espagne", city: "Barcelone", startDate: new Date("2027-08-26"), endDate: new Date("2027-08-31") },
+      select: { id: true },
+    })).id;
+    await comme("kam");
+    const pro = await addCareBeneficiary(undefined, fd({ scope: "INTERNATIONAL", requestId: intlId, lastName: `${RUN} Samia`, firstName: "Dr" }));
+    expect(pro.ok, msg(pro)).toBe(true);
+    await comme("dm");
+    expect((await decideCareBeneficiary(undefined, fd({ id: pro.id!, decision: "APPROVED" }))).ok).toBe(true);
+    await comme("kam");
+    const INTL = { entityType: "CONGRESS_INTERNATIONAL", entityId: intlId, beneficiaireId: pro.id! };
+    // Les champs exigés, en français — avant tout.
+    expect(await cocherCasePec(undefined, fd({ ...INTL, colonne: "BILLETTERIE", villeDepart: "Alger" }))).toMatchObject({ ok: false, error: "Précisez la ville d'arrivée et la date aller." });
+    expect(await cocherCasePec(undefined, fd({ ...INTL, colonne: "HOTELLERIE", hotel: "Mar Blau" }))).toMatchObject({ ok: false, error: "Précisez la date d'arrivée et la date de départ." });
+    expect(await cocherCasePec(undefined, fd({ ...INTL, colonne: "VISA", adresse: "VFS Alger" }))).toMatchObject({ ok: false, error: "Précisez le type de visa." });
+    expect(await cocherCasePec(undefined, fd({ ...INTL, colonne: "ACTIVITES" }))).toMatchObject({ ok: false, error: "Précisez le libellé de l'activité." });
+    expect(await cocherCasePec(undefined, fd({ ...INTL, colonne: "VISA", typeVisa: "SCHENGEN_COURT_SEJOUR", heureDebut: "9h" }))).toMatchObject({ ok: false, error: "L'heure est illisible (HH:MM)." });
+    expect(await cocherCasePec(undefined, fd({ ...INTL, colonne: "VISA", typeVisa: "TOURISTE" }))).toMatchObject({ ok: false, error: "Un choix de la fenêtre est inconnu : rechargez la page." });
+
+    const r1 = await cocherCasePec(undefined, fd({
+      ...INTL, colonne: "BILLETTERIE", transport: "AVION", trajet: "ALLER_RETOUR", villeDepart: "Alger", villeArrivee: "Barcelone",
+      dateDebut: "2027-08-26", heureDebut: "08:30", dateFin: "2027-08-31", heureFin: "18:00", classe: "ECONOMIQUE", preferences: "Hublot, bagage en soute", notes: "Végétarien",
+    }));
+    expect(r1.ok, msg(r1)).toBe(true);
+    const r2 = await cocherCasePec(undefined, fd({
+      ...INTL, colonne: "VISA", typeVisa: "SCHENGEN_COURT_SEJOUR", detail: "Multi-entrées", adresse: "VFS Alger", dateDebut: "2027-07-10", heureDebut: "09:15", notes: "Photos d'identité à apporter",
+    }));
+    expect(r2.ok, msg(r2)).toBe(true);
+    const r3 = await cocherCasePec(undefined, fd({ ...INTL, colonne: "INSCRIPTION", typeInscription: "ATELIER", detail: "Échocardiographie", statutParticipant: "ORATEUR", nombreJours: "2" }));
+    expect(r3.ok, msg(r3)).toBe(true);
+    const enBase = await prisma.careCell.findUniqueOrThrow({ where: { id: r1.id! }, select: { timeStart: true, champs: true } });
+    expect(enBase).toEqual({ timeStart: "08:30", champs: { heureFin: "18:00", classe: "ECONOMIQUE", preferences: "Hublot, bagage en soute" } });
+
+    await comme("dm");
+    const t = (await chargerTableauPec(ACTOR!, "CONGRESS_INTERNATIONAL", intlId))!;
+    const billet = t.cases.find((c) => c.id === r1.id)!;
+    expect(billet.champs).toMatchObject({
+      transport: "AVION", trajet: "ALLER_RETOUR", villeDepart: "Alger", villeArrivee: "Barcelone", dateDebut: "2027-08-26", heureDebut: "08:30",
+      dateFin: "2027-08-31", heureFin: "18:00", classe: "ECONOMIQUE", preferences: "Hublot, bagage en soute", notes: "Végétarien",
+    });
+    expect(billet.libelle).toBe("Billet Alger → Barcelone");
+    expect(billet.details).toEqual([
+      { libelle: "Mode", valeur: "Avion" }, { libelle: "Trajet", valeur: "Alger → Barcelone, aller-retour" },
+      { libelle: "Aller", valeur: "26/08/2027 à 08:30" }, { libelle: "Retour", valeur: "31/08/2027 à 18:00" },
+      { libelle: "Classe", valeur: "Économique" }, { libelle: "Préférences", valeur: "Hublot, bagage en soute" }, { libelle: "Notes", valeur: "Végétarien" },
+    ]);
+    const visa = t.cases.find((c) => c.id === r2.id)!;
+    expect(visa.champs).toMatchObject({ typeVisa: "SCHENGEN_COURT_SEJOUR", detail: "Multi-entrées", adresse: "VFS Alger", dateDebut: "2027-07-10", heureDebut: "09:15" });
+    expect(visa.libelle).toBe("Visa Schengen court séjour");
+    expect(visa.details).toEqual([
+      { libelle: "Type de visa", valeur: "Schengen court séjour — Multi-entrées" }, { libelle: "Consulat ou centre", valeur: "VFS Alger" },
+      { libelle: "Rendez-vous", valeur: "10/07/2027 à 09:15" }, { libelle: "Notes", valeur: "Photos d'identité à apporter" },
+    ]);
+    const inscription = t.cases.find((c) => c.id === r3.id)!;
+    expect(inscription.libelle).toBe("Inscription — atelier");
+    expect(inscription.details).toEqual([
+      { libelle: "Type d'inscription", valeur: "Atelier — Échocardiographie" }, { libelle: "Statut", valeur: "Orateur" }, { libelle: "Nombre de jours", valeur: "2" },
+    ]);
+
+    // « Modifier » : la même fenêtre ; ce qu'elle ne porte pas reste, ce qu'elle vide s'efface ; un champ exigé ne s'efface pas.
+    const m = await modifierCasePec(undefined, fd({ id: r2.id!, heureDebut: "10:00", detail: "" }));
+    expect(m.ok, msg(m)).toBe(true);
+    expect((await prisma.careCell.findUniqueOrThrow({ where: { id: r2.id! }, select: { timeStart: true, champs: true } }))).toEqual({ timeStart: "10:00", champs: { typeVisa: "SCHENGEN_COURT_SEJOUR" } });
+    expect(await modifierCasePec(undefined, fd({ id: r2.id!, typeVisa: "" }))).toMatchObject({ ok: false, error: "Précisez le type de visa." });
+    expect(await modifierCasePec(undefined, fd({ id: r1.id!, dateDebut: "" }))).toMatchObject({ ok: false, error: "Précisez la date aller." });
+    const n2 = await modifierCasePec(undefined, fd({ id: r1.id!, notes: "Siège côté couloir" }));
+    expect(n2.ok, msg(n2)).toBe(true);
+    expect((await prisma.careCell.findUniqueOrThrow({ where: { id: r1.id! }, select: { champs: true, notes: true } }))).toEqual({
+      champs: { heureFin: "18:00", classe: "ECONOMIQUE", preferences: "Hublot, bagage en soute" }, notes: "Siège côté couloir",
+    });
+  });
+
+  it("12. les pièces du professionnel depuis la fenêtre : le passeport joint, puis remplacé ; la lettre d'invitation ; jamais deux cases PIÈCE", async () => {
+    await comme("dm");
+    const avant = (await chargerTableauPec(ACTOR!, "CONGRESS_INTERNATIONAL", intlId))!;
+    const ligne = avant.lignes.find((l) => !l.estGroupe)!;
+    expect(ligne.pieces?.map((p) => [p.cle, p.etat, p.fichiers.length, p.peut.joindre])).toEqual([["PASSEPORT", "A_JOINDRE", 0, true], ["LETTRE_INVITATION", "A_JOINDRE", 0, true]]);
+
+    await comme("kam");
+    const joindre = (piece: string, nom: string, remplacer = false) => {
+      const f = fd({ beneficiaireId: ligne.beneficiaireId, piece, ...(remplacer ? { remplacer: "1" } : {}) });
+      f.append("fichier", pdf(nom));
+      return joindrePieceProfessionnelPec(undefined, f);
+    };
+    expect(await joindrePieceProfessionnelPec(undefined, fd({ beneficiaireId: ligne.beneficiaireId, piece: "PASSEPORT" }))).toMatchObject({ ok: false, error: "Aucun fichier sélectionné." });
+    const p1 = await joindre("PASSEPORT", "passeport-samia.pdf");
+    expect(p1.ok, msg(p1)).toBe(true);
+    expect(p1.message).toBe("Passeport reçu.");
+    const t1 = (await chargerTableauPec(ACTOR!, "CONGRESS_INTERNATIONAL", intlId))!;
+    const pass1 = t1.lignes.find((l) => l.beneficiaireId === ligne.beneficiaireId)!.pieces!.find((p) => p.cle === "PASSEPORT")!;
+    expect([pass1.etat, pass1.fichiers.map((f) => f.nom)]).toEqual(["RECUE", ["passeport-samia.pdf"]]);
+    expect(pass1.fichiers[0]!.url).toMatch(/^\/api\/documents\//);
+
+    const p2 = await joindre("PASSEPORT", "passeport-samia-v2.pdf", true);
+    expect(p2.ok, msg(p2)).toBe(true);
+    expect(p2.message).toBe("Passeport remplacé.");
+    const p3 = await joindre("LETTRE_INVITATION", "invitation-esc.pdf");
+    expect(p3.ok, msg(p3)).toBe(true);
+    const t2 = (await chargerTableauPec(ACTOR!, "CONGRESS_INTERNATIONAL", intlId))!;
+    const pieces = t2.lignes.find((l) => l.beneficiaireId === ligne.beneficiaireId)!.pieces!;
+    expect(pieces.map((p) => [p.cle, p.etat, p.fichiers.map((f) => f.nom)])).toEqual([
+      ["PASSEPORT", "RECUE", ["passeport-samia-v2.pdf"]], ["LETTRE_INVITATION", "RECUE", ["invitation-esc.pdf"]],
+    ]);
+    // Les cases PIÈCE de la ligne : le passeport demandé à l'acceptation (pièces attendues de l'international) est REPRIS — jamais
+    // un second ; la lettre d'invitation, qui n'existait pas, est née au dépôt.
+    const docs = await prisma.careCell.findMany({ where: { beneficiaryId: ligne.beneficiaireId, kind: "DOCUMENT" }, select: { label: true, status: true } });
+    expect(docs.sort((a, b) => a.label.localeCompare(b.label))).toEqual([
+      { label: "Informations de voyage", status: "REQUESTED" }, { label: "Lettre d'invitation", status: "PROVIDED" },
+      { label: "Passeport", status: "PROVIDED" }, { label: "Visa", status: "REQUESTED" },
+    ]);
+    expect(t2.lignes.find((l) => l.estGroupe)?.pieces).toBeUndefined();
   });
 });

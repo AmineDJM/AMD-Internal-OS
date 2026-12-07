@@ -4,7 +4,7 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { formatCurrency } from "@/lib/utils";
-import { colonnesDe, type CaseVue, type LigneVue, type TableauPec } from "../../../domaine/prise-en-charge/tableau";
+import { colonnesDe, type CaseVue, type LigneVue, type PieceProfessionnelVue, type TableauPec } from "../../../domaine/prise-en-charge/tableau";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -21,13 +21,14 @@ import { colonnesDe, type CaseVue, type LigneVue, type TableauPec } from "../../
 vi.mock("@/components/shared/use-rafraichir", () => ({ useRafraichir: () => ({ enCours: false, rafraichir: () => {} }) }));
 vi.mock("../../../actions-prise-en-charge-tableau", () => ({
   cocherCasePec: vi.fn(), modifierCasePec: vi.fn(), retirerCasePec: vi.fn(), validerCasesPec: vi.fn(), joindrePiecePec: vi.fn(),
-  deciderPiecePec: vi.fn(), demanderDevisPec: vi.fn(), preparerBcPec: vi.fn(), demanderPaiementPiecePec: vi.fn(),
+  deciderPiecePec: vi.fn(), demanderDevisPec: vi.fn(), preparerBcPec: vi.fn(), demanderPaiementPiecePec: vi.fn(), joindrePieceProfessionnelPec: vi.fn(),
 }));
 vi.mock("../../../actions-prise-en-charge", () => ({ addCareBeneficiary: vi.fn(), decideCareBeneficiary: vi.fn(), removeCareBeneficiary: vi.fn() }));
 vi.mock("../../../actions-congres-beneficiaires", () => ({ listBeneficiaryRefs: vi.fn() }));
 
 import { TableauPriseEnCharge } from "./tableau-pec";
 import { FenetreCase } from "./fenetre-case";
+import { FormulaireCase } from "./formulaire-case";
 import { friseDeLaCase, lignesAffichees, lireMontant } from "./regles";
 
 const TASSILI = "Tassili Évasion Voyages (fictif)";
@@ -54,6 +55,12 @@ function ligne(beneficiaireId: string, nom: string, p: Partial<LigneVue>): Ligne
 
 const BC1 = { id: "bc-1", numero: 1 };
 
+/** Les pièces d'un professionnel : le passeport de Nadia est reçu (un fichier), le reste est à joindre. */
+const PASSEPORT_RECU: PieceProfessionnelVue = {
+  cle: "PASSEPORT", libelle: "Passeport", etat: "RECUE", fichiers: [{ documentId: "doc-pass", nom: "passeport-nadia.pdf", url: "/api/documents/doc-pass" }], peut: { joindre: true },
+};
+const aJoindre = (cle: PieceProfessionnelVue["cle"], libelle: string): PieceProfessionnelVue => ({ cle, libelle, etat: "A_JOINDRE", fichiers: [], peut: { joindre: true } });
+
 function fixture(): TableauPec {
   return {
     entite: { type: "CONGRESS_INTERNATIONAL", id: "pec-1" },
@@ -61,8 +68,8 @@ function fixture(): TableauPec {
     regard: "DIRECTION",
     colonnes: colonnesDe(true),
     lignes: [
-      ligne("nadia", "Dr Nadia BELKACEM-TEST", { qualite: "Cardiologue · participante", totalDzd: 694_000 }),
-      ligne("karim", "Dr Karim MEZIANE-TEST", { qualite: "Cardiologue · orateur", totalDzd: 495_000 }),
+      ligne("nadia", "Dr Nadia BELKACEM-TEST", { qualite: "Cardiologue · participante", totalDzd: 694_000, pieces: [PASSEPORT_RECU, aJoindre("LETTRE_INVITATION", "Lettre d'invitation")] }),
+      ligne("karim", "Dr Karim MEZIANE-TEST", { qualite: "Cardiologue · orateur", totalDzd: 495_000, pieces: [aJoindre("PASSEPORT", "Passeport"), aJoindre("LETTRE_INVITATION", "Lettre d'invitation")] }),
       ligne("refus", "Dr Test REFUS-TEST", { statut: "REJECTED", motif: "Hors cible de la gamme", peut: { accepter: true, refuser: false, retirer: true, cocher: false } }),
       ligne("groupe", "Pour le groupe", { estGroupe: true, qualite: "Dépenses non nominatives" }),
     ],
@@ -251,6 +258,128 @@ describe("la fenêtre d'une case", () => {
     expect(f).toContain(">Modifier</button>");
   });
 });
+
+describe("les fenêtres complètes — chaque colonne a TOUS ses champs, créer comme modifier (07/12/2026)", () => {
+  const t = fixture();
+  const [nadia, karim, , groupe] = t.lignes;
+  const colonne = (cle: string) => t.colonnes.find((c) => c.cle === cle)!;
+  /** La fenêtre d'une case nouvelle de la colonne, pour Karim (ou `qui`). */
+  const nouvelle = (cle: string, qui: LigneVue = karim, tableau: TableauPec = t) => renderToStaticMarkup(React.createElement(FenetreCase, {
+    t: tableau, ligne: qui, colonne: colonne(cle), cases: [], caseInitiale: null, hotel: null, onFermer: () => {},
+  }));
+  /** Les noms des champs d'un formulaire rendu, dans l'ordre. */
+  const noms = (html: string) => [...html.matchAll(/<(?:input|select|textarea)[^>]*\bname="([^"]+)"/g)].map((m) => m[1]);
+  const type = (html: string, nom: string) => html.match(new RegExp(`<input[^>]*name="${nom}"[^>]*>`))?.[0].match(/type="([a-z]+)"/)?.[1] ?? "text";
+
+  it("Billetterie : transport et trajet à choisir, villes, date et heure de l'aller et du retour, classe, préférences, notes — et le passeport", () => {
+    const f = nouvelle("BILLETTERIE");
+    expect(noms(f)).toEqual(["transport", "trajet", "villeDepart", "villeArrivee", "dateDebut", "heureDebut", "dateFin", "heureFin", "classe", "preferences", "notes"]);
+    expect(f).toMatch(/<select[^>]*name="transport"/);
+    for (const o of ["Avion", "Train", "Bus", "Aller simple", "Aller-retour", "Économique", "Affaires"]) expect(f, o).toContain(`>${o}</option>`);
+    expect([type(f, "dateDebut"), type(f, "heureDebut"), type(f, "dateFin"), type(f, "heureFin")]).toEqual(["date", "time", "date", "time"]);
+    expect(f).toContain('aria-required="true"');
+    expect(f).toContain("champ exigé");
+    expect(f).toContain("Pièces de Dr Karim MEZIANE-TEST");
+    expect(f).toContain("Passeport");
+    expect(f).toContain("À joindre");
+    expect(f).toContain(">Joindre<");
+    expect(f).not.toContain("Lettre d&#x27;invitation");
+    expect(f).toContain('type="file"');
+  });
+
+  it("le passeport déjà reçu se montre et se remplace ; la ligne du groupe n'a pas de pièces", () => {
+    const f = nouvelle("BILLETTERIE", nadia);
+    expect(f).toContain("passeport-nadia.pdf");
+    expect(f).toContain('href="/api/documents/doc-pass"');
+    expect(f).toContain(">Reçue<");
+    expect(f).toContain(">Remplacer<");
+    expect(nouvelle("BILLETTERIE", groupe)).not.toContain("Pièces de");
+  });
+
+  it("Hôtellerie : hôtel souhaité, ville, adresse, arrivée, départ, nuits calculées, chambre single / double / twin, repas compris, notes", () => {
+    const f = nouvelle("HOTELLERIE");
+    expect(noms(f)).toEqual(["hotel", "ville", "adresse", "dateDebut", "dateFin", "chambre", "compris-PETIT_DEJEUNER", "compris-DEJEUNER", "compris-DINER", "notes"]);
+    expect(f).toContain("Nombre de nuits");
+    for (const o of ["Single", "Double", "Twin"]) expect(f, o).toContain(`>${o}</option>`);
+    // Modifier : les valeurs reviennent, les nuits se calculent (26 → 31/08 : 5).
+    const m = renderToStaticMarkup(React.createElement(FormulaireCase, {
+      id: "f", colonne: colonne("HOTELLERIE"), champs: t.cases.find((c) => c.id === "n-hot")!.champs, repasCompris: ["PETIT_DEJEUNER"], repas: { ...REPAS_VIDE_TEST }, onEnvoyer: () => {},
+    }));
+    expect(m).toContain('value="Mar Blau Barcelona"');
+    expect(m).toContain('value="2027-08-26"');
+    expect(m).toMatch(/Nombre de nuits : <span[^>]*>5<\/span>/);
+    expect(m).toMatch(/<option value="Single" selected="">Single<\/option>/);
+  });
+
+  it("Repas : par repas, le mode, un nombre, des dates — et des notes", () => {
+    const f = nouvelle("REPAS");
+    expect(noms(f)).toContain("mode-DINER");
+    expect(noms(f)).toContain("nombre-DEJEUNER");
+    expect(noms(f).at(-1)).toBe("notes");
+  });
+
+  it("Inscription au congrès : type (et sa précision), statut participant / orateur / modérateur, nombre de jours, notes", () => {
+    const f = nouvelle("INSCRIPTION");
+    expect(noms(f)).toEqual(["typeInscription", "detail", "statutParticipant", "nombreJours", "notes"]);
+    for (const o of ["Inscription complète", "À la journée", "Atelier", "Participant", "Orateur", "Modérateur"]) expect(f, o).toContain(`>${o}</option>`);
+    expect(type(f, "nombreJours")).toBe("number");
+  });
+
+  it("Frais de visa : type, consulat ou centre, date et heure du rendez-vous, notes — et les pièces : passeport et lettre d'invitation", () => {
+    const f = nouvelle("VISA");
+    expect(noms(f)).toEqual(["typeVisa", "detail", "adresse", "dateDebut", "heureDebut", "notes"]);
+    expect(f).toContain(">Schengen court séjour</option>");
+    expect(f).toContain("Consulat ou centre");
+    expect(f).toContain('placeholder="VFS Alger"');
+    expect(f).toContain("Date du rendez-vous");
+    expect(f).toContain("Heure du rendez-vous");
+    expect(type(f, "heureDebut")).toBe("time");
+    expect(f).toContain("Passeport");
+    expect(f).toContain("Lettre d&#x27;invitation");
+    expect(f.split(">Joindre<").length - 1).toBe(2);
+    // La lecture d'un visa complet : ses lignes, et les pièces encore là.
+    const visa = caseVue("k-visa", "karim", "VISA", {
+      kind: "VISA_FEE", libelle: "Visa Schengen court séjour", etat: "A_VALIDER", validee: false,
+      champs: { ...VIDES, typeVisa: "SCHENGEN_COURT_SEJOUR", adresse: "VFS Alger", dateDebut: "2027-07-10", heureDebut: "09:15" },
+      details: [{ libelle: "Type de visa", valeur: "Schengen court séjour" }, { libelle: "Consulat ou centre", valeur: "VFS Alger" }, { libelle: "Rendez-vous", valeur: "10/07/2027 à 09:15" }],
+    });
+    const lu = renderToStaticMarkup(React.createElement(FenetreCase, { t, ligne: karim, colonne: colonne("VISA"), cases: [visa], caseInitiale: "k-visa", hotel: null, onFermer: () => {} }));
+    for (const x of ["Type de visa", "Consulat ou centre", "VFS Alger", "Rendez-vous", "10/07/2027 à 09:15", "Lettre d&#x27;invitation", ">Modifier</button>"]) expect(lu, x).toContain(x);
+    // Modifier : le type choisi revient sélectionné.
+    const m = renderToStaticMarkup(React.createElement(FormulaireCase, { id: "f", colonne: colonne("VISA"), champs: visa.champs, repasCompris: [], repas: { ...REPAS_VIDE_TEST }, onEnvoyer: () => {} }));
+    expect(m).toMatch(/<option value="SCHENGEN_COURT_SEJOUR" selected="">/);
+    expect(m).toContain('value="09:15"');
+  });
+
+  it("Déplacement sur place : type taxi / navette / transfert / location / train, de, vers, date et heure, notes", () => {
+    const f = nouvelle("DEPLACEMENT");
+    expect(noms(f)).toEqual(["typeDeplacement", "villeDepart", "villeArrivee", "dateDebut", "heureDebut", "notes"]);
+    for (const o of ["Taxi", "Navette", "Transfert", "Location de voiture", "Train"]) expect(f, o).toContain(`>${o}</option>`);
+  });
+
+  it("Activités : libellé exigé, date et heure, lieu, notes ; Autres postes : libellé exigé, détail, dates, notes", () => {
+    const a = nouvelle("ACTIVITES");
+    expect(noms(a)).toEqual(["libelle", "dateDebut", "heureDebut", "adresse", "notes"]);
+    expect(a).toContain("Lieu");
+    expect(a).toMatch(/<input[^>]*name="libelle"[^>]*aria-required="true"|<input[^>]*aria-required="true"[^>]*name="libelle"/);
+    const o = nouvelle("AUTRES");
+    expect(noms(o)).toEqual(["libelle", "detail", "dateDebut", "dateFin", "notes"]);
+    expect(o).toContain("Détail");
+  });
+
+  it("le délégué remplit la même fenêtre, sans montant : le billet de Nadia, ses champs et son passeport", () => {
+    const d = vuParLeDelegue();
+    const f = nouvelle("BILLETTERIE", d.lignes[0], d);
+    expect(noms(f)).toContain("classe");
+    expect(f).toContain("passeport-nadia.pdf");
+    expect(f).not.toContain("DZD");
+    expect(f).toContain("Demander");
+  });
+});
+
+const REPAS_VIDE_TEST = {
+  PETIT_DEJEUNER: { mode: "NON" as const, nombre: null, dates: null }, DEJEUNER: { mode: "NON" as const, nombre: null, dates: null }, DINER: { mode: "NON" as const, nombre: null, dates: null },
+};
 
 describe("les règles d'affichage", () => {
   it("la ligne du groupe vient en dernier — représentée quand elle n'existe pas encore et qu'on peut cocher", () => {

@@ -3690,6 +3690,16 @@
   "annulation": "retour",
   "appelable": false
  },
+ "care-actions:joindrePieceProfessionnelPec": {
+  "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "inconnu",
+  "annulation": "retour",
+  "appelable": false
+ },
  "care-actions:lancerAchatsPec": {
   "risque": "R1",
   "familles": [

@@ -15,8 +15,10 @@ import type { CareBeneficiaryStatus } from "@prisma/client";
 import { TRAJET_LIBELLE, TRANSPORT_LIBELLE } from "../voyageurs";
 import type { StatutLigneAchat } from "./achats";
 import {
-  COLONNES_PEC, etatEngage, REPAS, REPAS_VIDE,
-  type CaseVue, type ChampsCase, type ColonnePec, type DetailRepas, type EtatCase, type ModeRepas, type RegardTableau, type Repas, type RepasDeLaCase,
+  CLASSES_BILLET, COLONNES_PEC, etatEngage, libelleDuChoix, nuits, PIECES_PROFESSIONNEL, REPAS, REPAS_VIDE, STATUTS_PARTICIPANT, TYPES_DEPLACEMENT,
+  TYPES_INSCRIPTION, TYPES_VISA,
+  type CaseVue, type ChampsCase, type Choix, type ColonnePec, type DetailRepas, type EtatCase, type EtatPieceProfessionnel, type ModeRepas,
+  type PieceProfessionnelVue, type RegardTableau, type Repas, type RepasDeLaCase,
 } from "./tableau";
 
 // ───────────────────────────────────────── L'état d'une case ─────────────────────────────────────────
@@ -130,25 +132,51 @@ export const LIBELLE_PAR_DEFAUT: Record<ColonnePec, string> = {
 /** « 26/08/2027 » depuis « 2027-08-26 ». */
 export const dateFr = (iso: string | null): string | null => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : null);
 
-/** Les nuits entre deux dates AAAA-MM-JJ (`null` si l'une manque ou si elles se suivent mal). */
-export function nuits(debut: string | null, fin: string | null): number | null {
-  if (!debut || !fin) return null;
-  const n = Math.round((Date.parse(`${fin.slice(0, 10)}T00:00:00Z`) - Date.parse(`${debut.slice(0, 10)}T00:00:00Z`)) / 86_400_000);
-  return Number.isFinite(n) && n > 0 ? n : null;
-}
+/** Les nuits entre deux dates — la règle vit dans le contrat (l'écran la calcule pendant la saisie). */
+export { nuits };
 
-/** « Billet Alger → Barcelone », « Hôtel Mar Blau », sinon le libellé saisi. */
-export function libelleDeLaCase(colonne: ColonnePec, c: Pick<ChampsCase, "libelle" | "villeDepart" | "villeArrivee" | "hotel">): string {
+/** « Billet Alger → Barcelone », « Hôtel Mar Blau », « Inscription complète », « Visa Schengen court séjour », « Taxi Aéroport →
+ *  Hôtel », sinon le libellé saisi. */
+export function libelleDeLaCase(
+  colonne: ColonnePec,
+  c: Pick<ChampsCase, "libelle" | "villeDepart" | "villeArrivee" | "hotel" | "typeInscription" | "typeVisa" | "typeDeplacement" | "detail">,
+): string {
   const saisi = c.libelle?.trim() || null;
   const parDefaut = !saisi || saisi === LIBELLE_PAR_DEFAUT[colonne];
   if (parDefaut && colonne === "BILLETTERIE" && c.villeDepart && c.villeArrivee) return `Billet ${c.villeDepart} → ${c.villeArrivee}`;
   if (parDefaut && colonne === "HOTELLERIE" && c.hotel) return `Hôtel ${c.hotel}`;
+  if (parDefaut && colonne === "INSCRIPTION" && c.typeInscription) {
+    if (c.typeInscription === "COMPLETE") return "Inscription complète";
+    const t = c.typeInscription === "AUTRE" ? c.detail : libelleDuChoix(TYPES_INSCRIPTION, c.typeInscription);
+    if (t) return `Inscription — ${minuscule(t)}`;
+  }
+  if (parDefaut && colonne === "VISA" && c.typeVisa) {
+    if (c.typeVisa === "AUTRE") return c.detail ? `Visa — ${c.detail}` : LIBELLE_PAR_DEFAUT.VISA;
+    const t = libelleDuChoix(TYPES_VISA, c.typeVisa);
+    if (t) return `Visa ${t}`;
+  }
+  if (parDefaut && colonne === "DEPLACEMENT" && c.typeDeplacement) {
+    const t = libelleDuChoix(TYPES_DEPLACEMENT, c.typeDeplacement);
+    if (t) return c.villeDepart && c.villeArrivee ? `${t} ${c.villeDepart} → ${c.villeArrivee}` : t;
+  }
   return saisi ?? LIBELLE_PAR_DEFAUT[colonne];
 }
 
 const trajetLu = (v: string | null) => (v && v in TRAJET_LIBELLE ? TRAJET_LIBELLE[v as keyof typeof TRAJET_LIBELLE] : v);
 const transportLu = (v: string | null) => (v && v in TRANSPORT_LIBELLE ? TRANSPORT_LIBELLE[v as keyof typeof TRANSPORT_LIBELLE] : v);
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const minuscule = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+/** « 26/08/2027 à 09:30 » ; la date seule, ou l'heure seule. */
+const quand = (date: string | null, heure: string | null | undefined) => [dateFr(date), heure ? `${date ? "à " : ""}${heure}` : null].filter(Boolean).join(" ") || null;
+/** « du 26/08/2027 au 31/08/2027 », ou le seul jour. */
+const periode = (debut: string | null, fin: string | null): string | null => {
+  const du = dateFr(debut);
+  const au = dateFr(fin);
+  return du && au && au !== du ? `du ${du} au ${au}` : du ?? (au ? `au ${au}` : null);
+};
+/** Le type choisi, et sa précision (« Atelier — échographie ») ; « Autre » se dit par sa seule précision. */
+const typePrecise = (choix: readonly Choix[], cle: string | null | undefined, detail: string | null | undefined) =>
+  [cle === "AUTRE" ? null : libelleDuChoix(choix, cle), detail?.trim() || null].filter(Boolean).join(" — ") || (cle === "AUTRE" ? "Autre" : null);
 
 /** Ce que la fenêtre d'une case affiche, dans l'ordre — les lignes vides ne s'écrivent pas. */
 export function detailsDeLaCase(
@@ -162,13 +190,16 @@ export function detailsDeLaCase(
       pousser("Mode", t ? majuscule(t) : null);
       const tr = trajetLu(c.trajet);
       pousser("Trajet", [c.villeDepart && c.villeArrivee ? `${c.villeDepart} → ${c.villeArrivee}` : c.villeDepart ?? c.villeArrivee, tr].filter(Boolean).join(", ") || null);
-      pousser("Aller", dateFr(c.dateDebut));
-      pousser("Retour", dateFr(c.dateFin));
+      pousser("Aller", quand(c.dateDebut, c.heureDebut));
+      pousser("Retour", quand(c.dateFin, c.heureFin));
+      pousser("Classe", libelleDuChoix(CLASSES_BILLET, c.classe));
+      pousser("Préférences", c.preferences);
       break;
     }
     case "HOTELLERIE": {
       pousser("Hôtel", c.hotel);
       pousser("Ville", c.ville);
+      pousser("Adresse", c.adresse);
       pousser("Arrivée", dateFr(c.dateDebut));
       pousser("Départ", dateFr(c.dateFin));
       const n = nuits(c.dateDebut, c.dateFin);
@@ -182,21 +213,140 @@ export function detailsDeLaCase(
       for (const { cle, libelle } of REPAS) pousser(libelle, phraseRepas(r[cle]));
       break;
     }
+    case "INSCRIPTION": {
+      pousser("Type d'inscription", typePrecise(TYPES_INSCRIPTION, c.typeInscription, c.detail));
+      pousser("Statut", libelleDuChoix(STATUTS_PARTICIPANT, c.statutParticipant));
+      pousser("Nombre de jours", c.nombreJours != null ? String(c.nombreJours) : null);
+      pousser("Date", periode(c.dateDebut, c.dateFin));
+      pousser("Ville", c.ville);
+      break;
+    }
+    case "VISA": {
+      pousser("Type de visa", typePrecise(TYPES_VISA, c.typeVisa, c.detail));
+      pousser("Consulat ou centre", c.adresse);
+      pousser("Rendez-vous", quand(c.dateDebut, c.heureDebut));
+      pousser("Ville", c.ville);
+      break;
+    }
+    case "DEPLACEMENT": {
+      pousser("Type", libelleDuChoix(TYPES_DEPLACEMENT, c.typeDeplacement));
+      const t = transportLu(c.transport);
+      pousser("Transport", t ? majuscule(t) : null);
+      pousser("Trajet", c.villeDepart && c.villeArrivee ? `${c.villeDepart} → ${c.villeArrivee}` : c.villeDepart ?? c.villeArrivee);
+      pousser("Date", c.heureDebut ? quand(c.dateDebut, c.heureDebut) : periode(c.dateDebut, c.dateFin));
+      pousser("Ville", c.ville);
+      break;
+    }
+    case "ACTIVITES": {
+      pousser("Libellé", c.libelle);
+      pousser("Date", c.heureDebut ? quand(c.dateDebut, c.heureDebut) : periode(c.dateDebut, c.dateFin));
+      pousser("Lieu", c.adresse);
+      pousser("Ville", c.ville);
+      break;
+    }
     default: {
-      if (colonne === "ACTIVITES" || colonne === "AUTRES") pousser("Libellé", c.libelle);
-      const du = dateFr(c.dateDebut);
-      const au = dateFr(c.dateFin);
-      pousser("Date", du && au && au !== du ? `du ${du} au ${au}` : du);
-      if (colonne === "DEPLACEMENT") {
-        const t = transportLu(c.transport);
-        pousser("Transport", t ? majuscule(t) : null);
-        pousser("Trajet", c.villeDepart && c.villeArrivee ? `${c.villeDepart} → ${c.villeArrivee}` : c.villeDepart ?? c.villeArrivee);
-      }
+      pousser("Libellé", c.libelle);
+      pousser("Détail", c.detail);
+      pousser("Date", periode(c.dateDebut, c.dateFin));
       pousser("Ville", c.ville);
     }
   }
   pousser("Notes", c.notes);
   return out.filter((d): d is { libelle: string; valeur: string } => d.valeur != null);
+}
+
+// ───────────────────────────────────────── Les valeurs sans colonne (`CareCell.champs`) ─────────────────────────────────────────
+
+/** Les clés de `ChampsCase` rangées dans `CareCell.champs` (JSON) — les autres ont leur colonne. */
+export const CLES_CHAMPS_JSON = ["heureFin", "classe", "preferences", "typeInscription", "statutParticipant", "nombreJours", "typeVisa", "typeDeplacement", "detail"] as const;
+export type CleChampJson = (typeof CLES_CHAMPS_JSON)[number];
+export type ChampsJson = Partial<Pick<ChampsCase, CleChampJson>>;
+
+const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** Une heure HH:MM lue — `null` si vide, « illisible » sinon. */
+export function heureLue(v: string | null | undefined): string | null | "illisible" {
+  const h = v?.trim();
+  if (!h) return null;
+  return HEURE.test(h) ? h : "illisible";
+}
+
+/** Les choix permis de chaque clé à choix — une valeur hors liste est illisible. */
+const CHOIX_DE: Partial<Record<CleChampJson, readonly Choix[]>> = {
+  classe: CLASSES_BILLET, typeInscription: TYPES_INSCRIPTION, statutParticipant: STATUTS_PARTICIPANT, typeVisa: TYPES_VISA, typeDeplacement: TYPES_DEPLACEMENT,
+};
+const LONGUEUR: Partial<Record<CleChampJson, number>> = { preferences: 500, detail: 300 };
+
+/**
+ * UNE VALEUR DE `CareCell.champs`, lue d'une saisie : `{ ok, valeur }` (`null` = vide, s'efface) ou le refus, en français.
+ * Les choix se vérifient sur leur liste, le nombre de jours est entier (1 à 60), l'heure HH:MM.
+ */
+export function lireChampJson(cle: CleChampJson, brut: string | null | undefined): { ok: true; valeur: string | number | null } | { ok: false; error: string } {
+  const v = brut?.trim() || null;
+  if (v == null) return { ok: true, valeur: null };
+  if (cle === "nombreJours") {
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 1 && n <= 60 ? { ok: true, valeur: n } : { ok: false, error: "Le nombre de jours est un entier de 1 à 60." };
+  }
+  if (cle === "heureFin") {
+    const h = heureLue(v);
+    return h === "illisible" ? { ok: false, error: "L'heure du retour est illisible (HH:MM)." } : { ok: true, valeur: h };
+  }
+  const choix = CHOIX_DE[cle];
+  if (choix && !choix.some((c) => c.cle === v)) return { ok: false, error: "Un choix de la fenêtre est inconnu : rechargez la page." };
+  return { ok: true, valeur: v.slice(0, LONGUEUR[cle] ?? 120) };
+}
+
+/** `CareCell.champs` lu de la base — ce qui est illisible est écarté, jamais deviné. */
+export function lireChampsJson(v: unknown): ChampsJson {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const o = v as Record<string, unknown>;
+  const out: Record<string, string | number> = {};
+  for (const cle of CLES_CHAMPS_JSON) {
+    const brut = o[cle];
+    if (brut == null || (typeof brut !== "string" && typeof brut !== "number")) continue;
+    const r = lireChampJson(cle, String(brut));
+    if (r.ok && r.valeur != null) out[cle] = r.valeur;
+  }
+  return out as ChampsJson;
+}
+
+/** Fondre une modification dans les valeurs d'avant : une clé portée remplace (`null` l'efface), les autres restent. */
+export function fondreChampsJson(avant: ChampsJson, apres: Partial<Record<CleChampJson, string | number | null>>): ChampsJson | null {
+  const out: Record<string, string | number> = { ...(avant as Record<string, string | number>) };
+  for (const [k, v] of Object.entries(apres)) {
+    if (v == null) delete out[k];
+    else out[k] = v;
+  }
+  return Object.keys(out).length ? (out as ChampsJson) : null;
+}
+
+// ───────────────────────────────────────── Les pièces du professionnel ─────────────────────────────────────────
+
+/** Une case PIÈCE (`DOCUMENT`) de la ligne, telle que la lecture la tient. */
+export interface CasePieceLue { id: string; label: string; status: "REQUESTED" | "PROVIDED" | "SETTLED" | "WAIVED" }
+
+const RANG_STATUT: Record<CasePieceLue["status"], number> = { SETTLED: 0, PROVIDED: 1, REQUESTED: 2, WAIVED: 3 };
+const ETAT_DU_STATUT: Record<CasePieceLue["status"], EtatPieceProfessionnel> = { REQUESTED: "A_JOINDRE", PROVIDED: "RECUE", SETTLED: "VALIDEE", WAIVED: "SANS_OBJET" };
+
+/** La case PIÈCE qui tient la pièce (« Copie du passeport » vaut le passeport) — la plus avancée s'il y en a deux. */
+export function caseDeLaPiece<T extends CasePieceLue>(cle: PieceProfessionnelVue["cle"], cases: readonly T[]): T | null {
+  const p = PIECES_PROFESSIONNEL.find((x) => x.cle === cle);
+  if (!p) return null;
+  return [...cases].filter((c) => p.reconnait.test(c.label)).sort((a, b) => RANG_STATUT[a.status] - RANG_STATUT[b.status])[0] ?? null;
+}
+
+/** LES PIÈCES D'UN PROFESSIONNEL — toutes, « à joindre » quand sa ligne n'en a pas encore la case ; `fichiers(caseId)` lit les siens. */
+export function piecesDuProfessionnel(
+  cases: readonly CasePieceLue[], fichiers: (caseId: string) => PieceProfessionnelVue["fichiers"], peutJoindre: boolean,
+): PieceProfessionnelVue[] {
+  return PIECES_PROFESSIONNEL.map((p) => {
+    const c = caseDeLaPiece(p.cle, cases);
+    const etat = c ? ETAT_DU_STATUT[c.status] : "A_JOINDRE";
+    return {
+      cle: p.cle, libelle: c?.label ?? p.libelle, etat, fichiers: c ? fichiers(c.id) : [],
+      peut: { joindre: peutJoindre && (etat === "A_JOINDRE" || etat === "RECUE") },
+    };
+  });
 }
 
 // ───────────────────────────────────────── Les postes d'avant le tableau ─────────────────────────────────────────

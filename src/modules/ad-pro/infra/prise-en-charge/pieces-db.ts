@@ -5,6 +5,8 @@ import { getAppSettings } from "@/lib/settings";
 import { validateAttachments } from "@/lib/attach-files";
 import { persistUploadedDocument } from "@/lib/documents";
 import { etatApresRetrait, principalApresDepot } from "../../domaine/prise-en-charge/pieces";
+import { caseDeLaPiece } from "../../domaine/prise-en-charge/tableau-etats";
+import type { PieceProfessionnel } from "../../domaine/prise-en-charge/tableau";
 import { sansBloquer } from "@/lib/journal";
 
 /**
@@ -19,6 +21,30 @@ import { sansBloquer } from "@/lib/journal";
 
 interface CasePiece { id: string; label: string; status: CareCellStatus; documentId: string | null }
 interface Cible { entityType: EntityType; entityId: string }
+
+/**
+ * LA CASE PIÈCE D'UN PROFESSIONNEL (tableau, 07/12/2026) — celle de sa ligne qui tient la pièce (« Copie du passeport » vaut le
+ * passeport), créée « demandée » si la ligne n'en a pas : sous un verrou propre à la ligne, deux dépôts simultanés n'en font
+ * pas deux.
+ */
+export async function pieceDuProfessionnel(
+  beneficiaryId: string, piece: { cle: PieceProfessionnel; libelle: string }, userId: string,
+): Promise<CasePiece> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('care-pieces-ligne'), hashtext(${beneficiaryId}))`;
+    const cases = await tx.careCell.findMany({
+      where: { beneficiaryId, kind: "DOCUMENT" }, orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      select: { id: true, label: true, status: true, documentId: true },
+    });
+    const tenue = caseDeLaPiece(piece.cle, cases);
+    if (tenue) return tenue;
+    const dernier = await tx.careCell.findFirst({ where: { beneficiaryId }, orderBy: { position: "desc" }, select: { position: true } });
+    return tx.careCell.create({
+      data: { beneficiaryId, kind: "DOCUMENT", serviceKind: null, label: piece.libelle, requestedById: userId, position: (dernier?.position ?? 0) + 1 },
+      select: { id: true, label: true, status: true, documentId: true },
+    });
+  });
+}
 
 /** L'état de la case a bougé pendant l'écriture (validée, sans objet) : rien n'est retiré. */
 class EtatChange extends Error {}
