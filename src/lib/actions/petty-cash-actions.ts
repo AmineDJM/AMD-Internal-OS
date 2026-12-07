@@ -3,11 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
 import type { UserRole } from "@prisma/client";
-import { userCan, hasGlobalView, getAccess, rolesWithModule, anyRoleFilter, PERMISSIONS } from "@/lib/rbac";
+import { hasGlobalView, getAccess, rolesWithModule, anyRoleFilter, PERMISSIONS } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
-import { notifyUser } from "@/lib/notify";
-import { lienRemiseCaisse, lienRallongeCaisse, lienCaisseAvance } from "@/lib/chemins/moyens-generaux";
+import { notifyRoles, notifyUser } from "@/lib/notify";
+import { lienRemiseCaisse, lienRallongeCaisse, lienCaisseAvance, lienSoldeCaisse } from "@/lib/chemins/moyens-generaux";
+import { canAllot } from "@/lib/general-means/droits-caisse";
+import { cheminRapportSolde, dzd, jourDuRapport, totauxDuSolde } from "@/lib/general-means/rapport-solde";
 import { deposerPieceDeModule } from "@/lib/storage";
 import { validateAttachments } from "@/lib/attach-files";
 import { normalizeAmount, normalizeYear } from "@/lib/department-budget";
@@ -44,17 +46,6 @@ const fichierJoint = (fd: FormData, nom: string): File | null => {
  * de la confirmation n'est pas de la bureaucratie : c'est la seule façon de savoir si l'argent
  * a réellement changé de mains, et donc de distinguer « décidé » de « détenu ».
  */
-
-/**
- * Remettre (ou rallonger) la caisse, et régler son montant mensuel : les RESSOURCES HUMAINES,
- * qui pilotent le module des moyens généraux — plus l'administration et les finances, qui
- * sortent l'argent. Jamais la détentrice : on ne se recharge pas soi-même.
- */
-function canAllot(user: Parameters<typeof userCan>[0]): boolean {
-  return hasGlobalView(user)
-    || userCan(user, "RH", "UPDATE")
-    || userCan(user, "BUDGETS", "UPDATE") || userCan(user, "BUDGETS", "VALIDATE");
-}
 
 /**
  * QUI TRANCHE UNE RALLONGE — et donc QUI EN EST PRÉVENU (audit Assistante de direction, 10/2026).
@@ -261,12 +252,17 @@ export async function confirmPettyCashReceipt(formData: FormData): Promise<Actio
  * zéro. Ne solder qu'une remise retirerait son montant du fond en y laissant les dépenses
  * imputées sur les autres — un solde qui s'effondre sans qu'une seule dépense n'ait été faite.
  * Il n'y a qu'une caisse : on la solde d'un bloc.
+ *
+ * LE SOLDE LAISSE SA FICHE ET SON RAPPORT (Super Admin, 07/12/2026 : « je veux un rapport récapitulatif en PDF montrant
+ * tous les détails, tous les bons et tout — le financier le voit aussi »). La fiche `PettyCashSolde` naît dans la même
+ * transaction que la clôture, sous le même verrou : elle nomme les remises arrêtées ensemble et fige les totaux du fond.
+ * L'action rend son identifiant (le lien du rapport s'en déduit) ; les Finances et la détentrice sont prévenues.
  */
 export async function closePettyCash(formData: FormData): Promise<ActionResult> { return annulable("petty-cash-actions:closePettyCash", "Clôturer une caisse d'avance", async () => {
   const user = await requireUser();
   const id = fdStr(formData, "id");
   if (!id) return { ok: false, error: "Caisse non précisée." };
-  const cash = await prisma.pettyCashAllotment.findUnique({ where: { id }, select: { departmentId: true } });
+  const cash = await prisma.pettyCashAllotment.findUnique({ where: { id }, select: { departmentId: true, department: { select: { name: true } } } });
   if (!cash) return { ok: false, error: "Caisse introuvable." };
 
   const toutes = await openRemittances(cash.departmentId);
@@ -288,20 +284,53 @@ export async function closePettyCash(formData: FormData): Promise<ActionResult> 
     await tx.$queryRaw`SELECT id FROM "Department" WHERE id = ${cash.departmentId} FOR UPDATE`;
     const encore = (await openRemittances(cash.departmentId, tx)).filter((r) => !r.enAttenteDuCentre);
     if (encore.length === 0) return null;
+    // LA FICHE DU SOLDE, avec les totaux du fond LU SOUS LE VERROU (`totauxDuSolde`, le calcul de l'écran) — puis les
+    // remises qu'elle arrête la désignent. Une seconde clôture simultanée ne trouve plus rien d'ouvert : aucune fiche vide.
+    const fiche = await tx.pettyCashSolde.create({
+      data: { departmentId: cash.departmentId, closedById: user.id, ...totauxDuSolde(encore) },
+      select: { id: true, closedAt: true },
+    });
     await tx.pettyCashAllotment.updateMany({
       where: { id: { in: encore.map((r) => r.id) }, status: { not: "CLOSED" } },
-      data: { status: "CLOSED" },
+      data: { status: "CLOSED", soldeId: fiche.id },
     });
-    return encore;
+    return { remises: encore, fiche };
   });
   if (!solde) return { ok: false, error: "Cette caisse est déjà soldée." };
-  const fund = continuousCash(solde);
+  const fund = continuousCash(solde.remises);
+  const rapport = cheminRapportSolde(solde.fiche.id);
+  const nb = solde.remises.length;
+  const phrase = `${nb} remise${nb > 1 ? "s" : ""}, ${dzd(fund.remitted)} remis, ${dzd(fund.spent)} dépensés, reliquat ${dzd(fund.remaining)}`;
+
+  // LES FINANCES LE VOIENT AUSSI (Super Admin, 07/12/2026) — par le rôle que le circuit de paiement prévient pour elles
+  // (`prevenirQuiALaMain`), puis la détentrice des remises soldées quand ce n'est pas elle qui solde. Le lien mène à la
+  // ligne du solde dans l'historique des remises, qui porte le rapport (PDF). Jamais en faisant échouer le solde.
+  const avis = {
+    type: "GENERIC" as const,
+    title: "Caisse d'avance soldée — rapport récapitulatif",
+    body: `${cash.department.name} : soldée le ${jourDuRapport(solde.fiche.closedAt.toISOString())} par ${user.name} — ${phrase}. Le rapport récapitulatif (PDF, avec tous les bons) est sur la ligne du solde, dans l'historique des remises.`,
+    link: lienSoldeCaisse(solde.fiche.id),
+  };
+  let finances: string[] = [];
+  let detentrices: string[] = [];
+  try {
+    finances = await notifyRoles(["FINANCE_BUDGET_MANAGER"], avis);
+    detentrices = [...new Set(solde.remises.map((r) => r.holderId).filter((h): h is string => Boolean(h)))]
+      .filter((h) => h !== user.id && !finances.includes(h));
+    for (const userId of detentrices) await notifyUser({ ...avis, userId });
+  } catch (e) {
+    console.error("[petty-cash] solde : Finances et détentrice non prévenues", e);
+  }
+
   await recordAudit({
     actorId: user.id, action: "UPDATE", module: "Budgets", entityType: "BUDGET", entityId: cash.departmentId,
-    summary: `Caisse d'avance soldée — ${solde.length} remise(s), ${fund.remitted} DZD remis, ${fund.spent} DZD dépensés, reliquat ${fund.remaining} DZD`,
+    summary: `Caisse d'avance soldée — ${nb} remise(s), ${fund.remitted} DZD remis, ${fund.spent} DZD dépensés, reliquat ${fund.remaining} DZD — rapport récapitulatif ${rapport} ; prévenus : ${finances.length} aux Finances, ${detentrices.length} détentrice(s)`,
   });
   revalidatePath(PATH);
-  return { ok: true };
+  return {
+    ok: true, id: solde.fiche.id,
+    message: `Caisse soldée : ${phrase}. Le rapport récapitulatif est prêt${finances.length > 0 ? " — les Finances en sont prévenues" : ""}.`,
+  };
 }); }
 
 /**

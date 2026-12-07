@@ -6,7 +6,7 @@ import { useRafraichir } from "@/components/shared/use-rafraichir";
 import { actionFailureMessage } from "@/lib/action-outcome";
 import {
   Loader2, Check, Plus, HandCoins, AlertTriangle, Lock,
-  CalendarClock, ThumbsUp, ThumbsDown, XCircle,
+  CalendarClock, ThumbsUp, ThumbsDown, XCircle, FileDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,9 +27,10 @@ import {
   allotPettyCash, confirmPettyCashReceipt, requestPettyCashTopUp, closePettyCash,
   decidePettyCashTopUp, setPettyCashPlan, annulerRallongeCaisse,
 } from "@/lib/actions/petty-cash-actions";
-import type { GeneralMeansView, GeneralMeansRemittance } from "@/lib/queries/general-means";
+import type { GeneralMeansView, GeneralMeansRemittance, GeneralMeansSolde } from "@/lib/queries/general-means";
 import { BoutonDecisif } from "@/components/ui/bouton-decisif";
-import { ancreRemise, ancreRallonge } from "@/lib/chemins/moyens-generaux";
+import { ancreRemise, ancreRallonge, ancreSolde } from "@/lib/chemins/moyens-generaux";
+import { aDesRemisesSansRapport, cheminRapportSolde, groupesDeLHistorique, LIBELLE_SANS_RAPPORT } from "@/lib/general-means/rapport-solde";
 
 /**
  * LA CAISSE D'AVANCE, À L'ÉCRAN — une seule, continue.
@@ -51,18 +52,25 @@ import { ancreRemise, ancreRallonge } from "@/lib/chemins/moyens-generaux";
 export function CashPanel({ view, people }: { view: GeneralMeansView; people: { id: string; name: string }[] }) {
   const { rafraichir } = useRafraichir();
   const [busy, setBusy] = React.useState<string | null>(null);
-  const [msg, setMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
+  /** La phrase du dernier geste — et, après un solde, le lien de son rapport récapitulatif (Super Admin, 07/12/2026). */
+  const [msg, setMsg] = React.useState<{ ok: boolean; text: string; lien?: { href: string; libelle: string } } | null>(null);
   const [pane, setPane] = React.useState<"none" | "topup" | "allot" | "plan" | "solder">("none");
   const [grant, setGrant] = React.useState<Record<string, string>>({});
 
   // LA PHRASE DE L'ACTION D'ABORD, quand elle en a une : celle de la remise porte la RÉFÉRENCE de
   // l'ordre parti au centre de paiement (§118.176) — c'est ce qu'on suit ensuite là-bas. Le texte
   // local ne sert qu'aux gestes dont l'action ne dit rien de plus qu'un succès.
-  const run = async (key: string, fn: () => Promise<{ ok: boolean; error?: string; message?: string }>, okText: string) => {
+  const run = async (
+    key: string, fn: () => Promise<{ ok: boolean; error?: string; message?: string; id?: string }>, okText: string,
+    lienDuSucces?: (id: string) => { href: string; libelle: string },
+  ) => {
     setBusy(key); setMsg(null);
     try {
       const r = await fn();
-      setMsg({ ok: r.ok, text: r.ok ? (r.message ?? okText) : (r.error ?? "L'opération sur la caisse n'a pas été enregistrée.") });
+      setMsg({
+        ok: r.ok, text: r.ok ? (r.message ?? okText) : (r.error ?? "L'opération sur la caisse n'a pas été enregistrée."),
+        lien: r.ok && r.id && lienDuSucces ? lienDuSucces(r.id) : undefined,
+      });
       if (r.ok) { setPane("none"); rafraichir(); }
     } catch {
       setMsg({ ok: false, text: actionFailureMessage("THROWN") });
@@ -270,7 +278,8 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
                 confirmation={`solder la caisse (${fund.remittanceCount} remise(s) arrêtée(s), reliquat ${formatCurrency(fund.remaining)})`}
                 onClick={() => {
                 const fd = new FormData(); fd.set("id", cash.currentId ?? "");
-                void run("close", () => closePettyCash(fd), "Caisse soldée.");
+                // LE RAPPORT RÉCAPITULATIF, AUSSITÔT (Super Admin, 07/12/2026) : l'action rend la fiche du solde.
+                void run("close", () => closePettyCash(fd), "Caisse soldée.", (id) => ({ href: cheminRapportSolde(id), libelle: "Télécharger le rapport récapitulatif (PDF)" }));
               }}>
                 {busy === "close" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />} Solder la caisse
               </BoutonDecisif>
@@ -526,6 +535,11 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
       {msg && (
         <p className={`rounded-xl px-3 py-2 text-sm ${msg.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
           {msg.text}
+          {msg.lien && (
+            <a href={msg.lien.href} target="_blank" rel="noreferrer" className="ml-1.5 inline-flex items-center gap-1 font-medium text-primary hover:underline">
+              <FileDown className="h-3.5 w-3.5" /> {msg.lien.libelle}
+            </a>
+          )}
         </p>
       )}
 
@@ -548,7 +562,7 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
               <RemittanceList title={`Remises en cours (${cash.remittances.length})`} rows={cash.remittances} dejaAncrees={new Set([...enAttente, ...rallongesEnCours, ...versees, ...(refusee ? [refusee] : [])].map((r) => r.id))} />
             )}
             {view.history.length > 0 && (
-              <RemittanceList title="Remises soldées" rows={view.history} muted dejaAncrees={new Set(refusee ? [refusee.id] : [])} />
+              <RemisesSoldees rows={view.history} soldes={view.soldes} dejaAncrees={new Set(refusee ? [refusee.id] : [])} />
             )}
           </div>
         </details>
@@ -557,14 +571,51 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
   );
 }
 
+/**
+ * LES REMISES SOLDÉES, PAR SOLDE (Super Admin, 07/12/2026) — chaque solde ouvre son groupe d'une ligne « Caisse soldée le … »
+ * qui porte le rapport récapitulatif (PDF), pour qui peut l'ouvrir ; la notification du solde y mène (`ancreSolde`). Les
+ * remises soldées avant le rapport n'en ont pas : la ligne le dit, sans en inventer un.
+ */
+function RemisesSoldees({ rows, soldes, dejaAncrees }: {
+  rows: GeneralMeansRemittance[]; soldes: GeneralMeansSolde[]; dejaAncrees?: ReadonlySet<string>;
+}) {
+  return (
+    <div className="space-y-2">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Remises soldées</h3>
+      {groupesDeLHistorique(rows, soldes).map((g) => (
+        <div key={g.solde?.id ?? "sans-solde"} className="space-y-1.5">
+          {g.solde ? (
+            <p id={ancreSolde(g.solde.id)} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-secondary/30 px-3 py-2 text-sm">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1">
+                Caisse soldée le {formatDate(g.solde.closedAt)}{g.solde.closedBy ? ` par ${g.solde.closedBy}` : ""}
+                <span className="text-muted-foreground"> — {g.solde.remittanceCount} remise{g.solde.remittanceCount > 1 ? "s" : ""}, reliquat </span>
+                <span className="tabular-nums">{formatCurrency(g.solde.remaining)}</span>
+              </span>
+              {g.solde.rapport && (
+                <a href={g.solde.rapport} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                  <FileDown className="h-3.5 w-3.5" /> Rapport récapitulatif (PDF)
+                </a>
+              )}
+            </p>
+          ) : aDesRemisesSansRapport(g.remises) && (
+            <p className="px-1 text-xs text-muted-foreground">{LIBELLE_SANS_RAPPORT}</p>
+          )}
+          <RemittanceList rows={g.remises} muted dejaAncrees={dejaAncrees} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function RemittanceList({ title, rows, muted, dejaAncrees }: {
-  title: string; rows: GeneralMeansRemittance[]; muted?: boolean;
+  title?: string; rows: GeneralMeansRemittance[]; muted?: boolean;
   /** Les remises déjà montrées plus haut (en attente, à confirmer) portent leur ancre là-bas : un identifiant ne se pose qu'une fois. */
   dejaAncrees?: ReadonlySet<string>;
 }) {
   return (
     <div className="space-y-1.5">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+      {title && <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>}
       {/* Une remise par ligne : au téléphone, une carte par remise plutôt qu'un tableau à tirer. */}
       <div className="sm:rounded-xl sm:border sm:border-border">
         <Table className="min-w-[34rem]">

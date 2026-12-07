@@ -67,6 +67,8 @@ const INVENTAIRE_GESTES_ECRAN: Readonly<Record<string, GesteEcran>> = {
   // POST (recette du 23/11) : la VUE FILTRÉE de la feuille — mêmes producteur et porte, restreints aux lignes affichées.
   "/api/medical/annuaire/export": { methodes: "GET,POST", classe: "EXPOSE", par: "exporter_annuaire" },
   "/api/medical/plan-de-tournee/[id]/pdf": { methodes: "GET", classe: "EXPOSE", par: "exporter_plan_de_tournee_pdf" },
+  // Super Admin, 07/12/2026 : le rapport récapitulatif d'une caisse d'avance soldée (lien de l'historique des remises).
+  "/api/moyens-generaux/solde/[id]/rapport": { methodes: "GET", classe: "EXPOSE", par: "exporter_rapport_solde_caisse" },
   // Direction, 01/11 : « l'export des demandes de paiement » — et des ordres du centre ; un bouton ajouté aux deux écrans.
   "/api/finances/demandes-paiement/export": { methodes: "GET", classe: "EXPOSE", par: "exporter_demandes_paiement" },
   "/api/finances/centre/export": { methodes: "GET", classe: "EXPOSE", par: "exporter_ordres_centre_paiement" },
@@ -339,6 +341,8 @@ describe("K7 — les exports au registre des capacités et à la sélection d'ou
     ["Exporte-moi les demandes de paiement en attente en Excel", "exporter_demandes_paiement"],
     ["Exporte les ordres du centre de paiement en attente", "exporter_ordres_centre_paiement"],
     ["Exporte ce tableau en CSV", "exporter_donnees"],
+    // Super Admin, 07/12/2026.
+    ["Le rapport récapitulatif de la caisse soldée, avec les bons", "exporter_rapport_solde_caisse"],
   ])("« %s » → %s en tête", (demande, attendu) => {
     expect(classer(demande, fiches, 3)[0]?.nom).toBe(attendu);
   });

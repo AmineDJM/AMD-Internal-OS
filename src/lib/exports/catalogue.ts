@@ -193,6 +193,14 @@ export const CATALOGUE_EXPORTS: readonly FicheExport[] = [
     },
     mots: "export exporte excel centre paiement ordres depense autoriser autorise refuse attente decision entite",
   },
+  // Super Admin, 07/12/2026 : « quand Radia fait "Solder la caisse", un rapport récapitulatif en PDF — tous les bons ».
+  {
+    outil: "exporter_rapport_solde_caisse", route: "/api/moyens-generaux/solde/[id]/rapport", ecran: "/moyens-generaux", format: "PDF",
+    libelle: "Télécharger le rapport récapitulatif d'une caisse d'avance soldée (PDF)",
+    description: "PRODUIT le RAPPORT RÉCAPITULATIF d'un SOLDE de la caisse d'avance (moyens généraux) : remises et rallonges, dépenses une par une, totaux par nature, reliquat rendu, et tous les bons (justificatifs, bons de remise) en annexe — le dernier solde par défaut. Réservé à la détentrice, à l'administration et aux Finances. Déposé dans le Drive (« Exports »).",
+    proprietes: { solde: { type: "string", description: "La date du solde (JJ/MM/AAAA) — par défaut : le dernier solde de la caisse." } },
+    mots: "rapport recapitulatif caisse avance soldee solde solder moyens generaux bons justificatifs tickets reliquat remises rallonges",
+  },
 ];
 
 /** Le dossier du Drive personnel où l'assistant dépose les exports. */

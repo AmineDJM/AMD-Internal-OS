@@ -701,6 +701,7 @@ model Department {
   budgetExpenses  DepartmentBudgetExpense[]
   pettyCash       PettyCashAllotment[]
   pettyCashPlan   PettyCashPlan?
+  pettyCashSoldes PettyCashSolde[]
   trainings       Training[]
   /// La Business Unit dont ce département est le sous-département, le cas échéant.
   businessUnits   BusinessUnit[]            @relation("BusinessUnitDepartment")
@@ -1579,6 +1580,7 @@ model User {
   pettyCashTopUps         PettyCashTopUpRequest[]    @relation("PettyCashTopUpRequester")
   pettyCashTopUpsDecided  PettyCashTopUpRequest[]    @relation("PettyCashTopUpDecider")
   pettyCashCreated        PettyCashAllotment[]       @relation("PettyCashCreator")
+  pettyCashSoldesClosed   PettyCashSolde[]           @relation("PettyCashSoldeCloser")
   assistantThreads        AssistantThread[]          @relation("AssistantThreads")
   assistantMemory         AssistantMemory?           @relation("AssistantMemory")
   assistantEpisodes       AssistantEpisode[]         @relation("AssistantEpisodes")
@@ -4197,6 +4199,11 @@ model PettyCashAllotment {
   /// l'avoir reçue. Nul = remise antérieure à la règle, qui se confirme comme avant.
   expenseOrderId String?         @unique
   expenseOrder   ExpenseOrder?   @relation("PettyCashAllotmentOrder", fields: [expenseOrderId], references: [id], onDelete: SetNull)
+  /// LE SOLDE qui a arrêté cette remise avec tout le fond (`PettyCashSolde`, Super Admin 07/12/2026) — c'est lui qui dit
+  /// quelles remises ont été soldées ENSEMBLE, et donc ce que couvre le rapport récapitulatif. Nul tant que la remise est
+  /// ouverte ; nul aussi pour une remise soldée avant le rapport récapitulatif, ou close par le refus du centre de paiement.
+  soldeId        String?
+  solde          PettyCashSolde? @relation(fields: [soldeId], references: [id], onDelete: SetNull)
   createdById    String?
   createdBy      User?           @relation("PettyCashCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt      DateTime        @default(now())
@@ -4207,6 +4214,40 @@ model PettyCashAllotment {
 
   @@index([departmentId, period])
   @@index([holderId, status])
+  @@index([soldeId])
+}
+
+/// LE SOLDE D'UNE CAISSE D'AVANCE (Super Admin, 07/12/2026 : « quand Radia fait "Solder la caisse", je veux un rapport
+/// récapitulatif en PDF montrant tous les détails, tous les bons et tout — le financier le voit aussi »).
+///
+/// Solder arrête le fond ENTIER (`closePettyCash`) : toutes les remises ouvertes se closent ensemble, sous le verrou du
+/// département. Cette fiche, écrite dans la même transaction, dit LESQUELLES (`PettyCashAllotment.soldeId`), qui a soldé
+/// et quand, et FIGE les totaux du fond à cet instant (`continuousCash`) : le rapport récapitulatif se relit à l'identique
+/// plus tard — et s'il venait à différer des lignes relues, il le dit au lieu de le taire.
+model PettyCashSolde {
+  id              String     @id @default(cuid())
+  departmentId    String
+  department      Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  closedAt        DateTime   @default(now())
+  /// Qui a soldé — la détentrice, ou l'administration (`canAllot`).
+  closedById      String?
+  closedBy        User?      @relation("PettyCashSoldeCloser", fields: [closedById], references: [id], onDelete: SetNull)
+  /// Tout ce qui a été remis sur les remises soldées ensemble, rallonges comprises.
+  remitted        Decimal    @default(0) @db.Decimal(14, 2)
+  /// Dont les rallonges accordées (lues sur l'ordre de chaque remise, `estUneRallonge`).
+  topUpAmount     Decimal    @default(0) @db.Decimal(14, 2)
+  /// Ce qui était EN MAIN : les remises confirmées reçues et les rallonges comptées.
+  received        Decimal    @default(0) @db.Decimal(14, 2)
+  spent           Decimal    @default(0) @db.Decimal(14, 2)
+  /// Le reliquat rendu : en main moins dépensé (négatif si la caisse était dépassée).
+  remaining       Decimal    @default(0) @db.Decimal(14, 2)
+  remittanceCount Int        @default(0)
+  expenseCount    Int        @default(0)
+
+  remittances PettyCashAllotment[]
+
+  @@index([departmentId, closedAt])
+  @@index([closedById])
 }
 
 /// DÉPENSE IMPUTÉE à un budget départemental — avec sa pièce justificative (Document lié par

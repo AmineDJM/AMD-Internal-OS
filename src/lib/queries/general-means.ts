@@ -14,6 +14,8 @@ import { isFullyClassified } from "@/lib/budget/imputation";
 import { natureDeLaDepense, partsParNature, type PartDeNature } from "@/lib/general-means/ecran";
 import { getAppSettings } from "@/lib/settings";
 import { dossierHrefByOrder } from "@/modules/finances/api";
+import { peutLireRapportSolde } from "@/lib/general-means/droits-caisse";
+import { cheminRapportSolde } from "@/lib/general-means/rapport-solde";
 
 /**
  * MOYENS GÉNÉRAUX — la lecture consolidée d'un département : son budget, ses dépenses, sa
@@ -79,6 +81,24 @@ export interface GeneralMeansRemittance {
   holder: string;
   receivedAt: string | null;
   note: string | null;
+  /** Le solde qui l'a arrêtée (`PettyCashSolde`) — `null` tant qu'elle est ouverte, ou soldée avant le rapport récapitulatif. */
+  soldeId: string | null;
+}
+
+/**
+ * UN SOLDE DE LA CAISSE, tel que l'historique le montre (Super Admin, 07/12/2026) : quand, par qui, ce qu'il a arrêté — et
+ * le lien de son rapport récapitulatif (PDF), pour qui peut l'ouvrir.
+ */
+export interface GeneralMeansSolde {
+  id: string;
+  closedAt: string;
+  closedBy: string | null;
+  remittanceCount: number;
+  remitted: number;
+  spent: number;
+  remaining: number;
+  /** Le rapport récapitulatif — `null` quand la personne ne l'ouvre pas (`peutLireRapportSolde`, la règle de la route). */
+  rapport: string | null;
 }
 
 /**
@@ -177,6 +197,8 @@ export interface GeneralMeansView {
   topUps: GeneralMeansTopUp[];
   /** Les remises SOLDÉES, la plus récente d'abord — ce qui a été arrêté, compté, rendu. */
   history: GeneralMeansRemittance[];
+  /** Les soldes de cet historique, le plus récent d'abord — chacun avec son rapport récapitulatif. */
+  soldes: GeneralMeansSolde[];
   expenses: GeneralMeansExpense[];
 }
 
@@ -206,7 +228,7 @@ export async function openRemittances(
    * transaction, après avoir verrouillé le département — deux dépenses simultanées ne lisent plus le même solde.
    */
   db: Pick<typeof prisma, "pettyCashAllotment"> = prisma,
-): Promise<(CashRemittance & { holderId: string | null; enAttenteDuCentre: boolean })[]> {
+): Promise<(CashRemittance & { holderId: string | null; enAttenteDuCentre: boolean; rallonge: boolean })[]> {
   const rows = await db.pettyCashAllotment.findMany({
     where: { departmentId, status: { not: "CLOSED" } },
     orderBy: { createdAt: "desc" },
@@ -234,6 +256,8 @@ export async function openRemittances(
       // elle ne se solde pas avec lui, et elle ne se confirme pas. Une rallonge comptée, si : elle y est.
       enAttenteDuCentre: attendHorsDuFond(etat, rallonge),
       imputable: remiseImputable(etat, rallonge),
+      // Le solde en fige la part (« dont rallonges », `totauxDuSolde`) : la même lecture de l'ordre.
+      rallonge,
       expenses: r.expenses.map((e) => ({ id: e.id, amount: toNumber(e.amount) })),
     };
   });
@@ -525,8 +549,34 @@ export async function getGeneralMeans(
       holder: r.holder?.name ?? "",
       receivedAt: r.receivedAt ? r.receivedAt.toISOString() : null,
       note: r.note,
+      soldeId: r.soldeId ?? null,
     };
   };
+
+  // LES SOLDES DE L'HISTORIQUE (Super Admin, 07/12/2026) — ceux qui ont arrêté les remises affichées, chacun avec le lien
+  // de son rapport récapitulatif pour qui peut l'ouvrir (la règle même de la route : détentrice, administration,
+  // Finances, vue globale). Une remise soldée avant le rapport n'a pas de solde : l'écran le dit, sans en inventer un.
+  const soldeIds = [...new Set(closedRows.map((r) => r.soldeId).filter((x): x is string => Boolean(x)))];
+  const soldeRows = soldeIds.length
+    ? await prisma.pettyCashSolde.findMany({
+        where: { id: { in: soldeIds } },
+        orderBy: { closedAt: "desc" },
+        select: {
+          id: true, closedAt: true, remittanceCount: true, remitted: true, spent: true, remaining: true,
+          closedBy: { select: { name: true } }, remittances: { select: { holderId: true } },
+        },
+      })
+    : [];
+  const soldes: GeneralMeansSolde[] = soldeRows.map((s) => ({
+    id: s.id,
+    closedAt: s.closedAt.toISOString(),
+    closedBy: s.closedBy?.name ?? null,
+    remittanceCount: s.remittanceCount,
+    remitted: toNumber(s.remitted),
+    spent: toNumber(s.spent),
+    remaining: toNumber(s.remaining),
+    rapport: peutLireRapportSolde(user, s.remittances.map((r) => r.holderId)) ? cheminRapportSolde(s.id) : null,
+  }));
 
   // LE FOND NE COMPTE QUE CE QUI A ÉTÉ VERSÉ (§118.176). Une remise qui attend le centre n'a pas
   // quitté la banque : la compter « remise » ferait annoncer à la détentrice une somme à
@@ -620,6 +670,7 @@ export async function getGeneralMeans(
       };
     }),
     history: closedRows.map(readable),
+    soldes,
     expenses: allExpenses,
     estLeService,
     refusee: derniere && centreDe(derniere) === "REFUSEE" ? { ...readable(derniere), motif: motifDuRefus(derniere.note) } : null,

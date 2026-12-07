@@ -5,6 +5,7 @@ import { lienBonDeCommande, ancreBonDeCommande, CHEMIN_BONS_DE_COMMANDE } from "
 import { lienFormation, ancreFormation, CHEMIN_FORMATIONS } from "./formations";
 import {
   lienRemiseCaisse, lienRallongeCaisse, lienCaisseAvance, ancreRemise, ancreRallonge, ANCRE_CAISSE_AVANCE, CHEMIN_MOYENS_GENERAUX,
+  lienSoldeCaisse, ancreSolde,
 } from "./moyens-generaux";
 import { lienDemandeBudgetDepartement, lienCibleEnveloppe, ancreCategorieBudget, ancreDemandeBudget } from "./budgets";
 import { lienRapportsDeDelegue } from "./rapports-terrain";
@@ -34,6 +35,9 @@ describe("les adresses ouvrent l'objet exact", () => {
     expect(lienRallongeCaisse("t1")).toBe(`${CHEMIN_MOYENS_GENERAUX}?cible=${ancreRallonge("t1")}`);
     expect(lienRemiseCaisse(null)).toBe(lienCaisseAvance());
     expect(lienCaisseAvance()).toBe(`${CHEMIN_MOYENS_GENERAUX}?cible=${ANCRE_CAISSE_AVANCE}`);
+    // Le solde (Super Admin, 07/12/2026) : sa ligne de l'historique, qui porte le rapport récapitulatif.
+    expect(lienSoldeCaisse("s1")).toBe(`${CHEMIN_MOYENS_GENERAUX}?cible=${ancreSolde("s1")}`);
+    expect(lienSoldeCaisse(null)).toBe(lienCaisseAvance());
   });
   it("Rapports terrain : ?delegue=<compte> pour « Voir ses rapports »", () => {
     expect(lienRapportsDeDelegue("u1")).toBe("/medical/rapports?delegue=u1");
@@ -52,6 +56,7 @@ describe("une notification déjà en base garde sa cible à l'affichage", () => 
     lienBonDeCommande("doc1"),
     lienFormation("t1"),
     lienRemiseCaisse("r1"),
+    lienSoldeCaisse("s1"),
     lienDemandeBudgetDepartement("q1", 2026),
   ])("%s n'est pas réécrit", (lien) => {
     expect(reécriteLienNotification(lien)).toBe(lien);
@@ -69,6 +74,7 @@ describe("l'écran pose l'ancre que l'adresse vise", () => {
     ["src/app/(app)/formations/training-board.tsx", "ancreFormation(", ancreFormation("x")],
     ["src/app/(app)/moyens-generaux/cash-panel.tsx", "ancreRemise(", ancreRemise("x")],
     ["src/app/(app)/moyens-generaux/cash-panel.tsx", "ancreRallonge(", ancreRallonge("x")],
+    ["src/app/(app)/moyens-generaux/cash-panel.tsx", "ancreSolde(", ancreSolde("x")],
     ["src/app/(app)/budgets/departements/department-budget-table.tsx", "ancreDemandeBudget(", ancreDemandeBudget("x")],
     ["src/app/(app)/budgets/vues-budget.tsx", "ancreCategorieBudget(", ancreCategorieBudget("x")],
     ["src/app/(app)/budgets/vue-regulatory.tsx", "ancreCategorieBudget(", ancreCategorieBudget("x")],

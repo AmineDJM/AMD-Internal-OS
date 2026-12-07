@@ -14,6 +14,7 @@ import { exporterDemandeStocks } from "@/lib/exports/demande-stocks";
 import { exporterSuiviCoaching, exporterFicheCoaching } from "@/lib/exports/coaching";
 import { exporterAnnuaire } from "@/lib/exports/annuaire";
 import { exporterPlanTourneePdf } from "@/lib/exports/plan-de-tournee";
+import { exporterRapportSolde } from "@/lib/exports/rapport-solde";
 import { exporterInscritsEvenement } from "./evenement";
 import { exporterDemandesPaiement, exporterOrdresCentre } from "./paiements";
 import { exporterEtudeDeMarche, exporterPresentationEtude } from "./etude-de-marche";
@@ -66,6 +67,7 @@ const PRODUCTEURS: Readonly<Record<string, Producteur>> = {
   exporter_plan_de_tournee_pdf: (user, e) => exporterPlanTourneePdf(user, { kam: texte(e, "kam") || null, mois: texte(e, "mois") || null }),
   exporter_demandes_paiement: (user, e) => exporterDemandesPaiement(user, { perimetre: texte(e, "perimetre") || null, statuts: liste(e, "statuts") }),
   exporter_ordres_centre_paiement: (user, e) => exporterOrdresCentre(user, { entite: texte(e, "entite") || null, statuts: liste(e, "statuts") }),
+  exporter_rapport_solde_caisse: (user, e) => exporterRapportSolde(user, { solde: texte(e, "solde") || null }),
 };
 
 /**
@@ -93,6 +95,9 @@ const OUVERTURES: Readonly<Record<string, (u: CurrentUser) => boolean>> = {
   // (25/11/2026) : l'outil ne s'offre qu'à qui y siège.
   exporter_demandes_paiement: () => true,
   exporter_ordres_centre_paiement: (u) => sitsOnPaymentCentre(u),
+  // Le bouton vit sur l'écran des Moyens généraux ; les Finances le reçoivent aussi (07/12/2026). La fonction rejuge le
+  // solde demandé (détentrice, administration, Finances, vue globale).
+  exporter_rapport_solde_caisse: (u) => voit(u, "GENERAL_MEANS", "FINANCES"),
 };
 
 export const exportOuvert = (outil: string, user: CurrentUser): boolean => OUVERTURES[outil]?.(user) ?? false;

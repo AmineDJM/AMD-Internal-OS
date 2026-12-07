@@ -19,6 +19,8 @@ export const ANCRE_SERVICE_MOYENS_GENERAUX = "service-moyens-generaux";
 
 export const ancreRemise = (id: string): string => `remise-${id}`;
 export const ancreRallonge = (id: string): string => `rallonge-${id}`;
+/** La ligne « Caisse soldée le … — Rapport récapitulatif (PDF) » de l'historique des remises. */
+export const ancreSolde = (id: string): string => `solde-${id}`;
 
 function lien(ancre: string): string {
   return `${CHEMIN_MOYENS_GENERAUX}?cible=${encodeURIComponent(ancre)}`;
@@ -30,3 +32,9 @@ export const lienCaisseAvance = (): string => lien(ANCRE_CAISSE_AVANCE);
 export const lienRemiseCaisse = (id?: string | null): string => (id ? lien(ancreRemise(id)) : lienCaisseAvance());
 /** UNE demande de rallonge (à trancher, retirée, accordée, refusée). */
 export const lienRallongeCaisse = (id?: string | null): string => (id ? lien(ancreRallonge(id)) : lienCaisseAvance());
+/**
+ * UN SOLDE DE LA CAISSE — sa ligne dans l'historique des remises, qui porte le lien du rapport récapitulatif (PDF). Le
+ * fichier lui-même n'est pas un lien de notification : la liste des notifications précharge ses liens, et chaque
+ * préchargement fabriquerait le PDF.
+ */
+export const lienSoldeCaisse = (id?: string | null): string => (id ? lien(ancreSolde(id)) : lienCaisseAvance());

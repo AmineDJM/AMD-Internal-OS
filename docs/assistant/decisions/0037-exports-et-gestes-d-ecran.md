@@ -56,7 +56,7 @@ disant** (400, avec la liste des valeurs admises) — jamais deviné.
 ## 3. Les outils `exporter_*` de l'Assistant IA
 
 Le catalogue (`lib/exports/catalogue.ts`, pur) porte **une fiche par export** : outil, route, libellé français, écran,
-format, filtres, mots d'une demande. Seize exports (les deux de l'argent ajoutés le 01/11, § 7) :
+format, filtres, mots d'une demande. Dix-sept exports (les deux de l'argent ajoutés le 01/11, § 7 ; le rapport récapitulatif d'une caisse d'avance soldée le 07/12/2026) :
 
 | Outil | Ce qu'il produit | Écran |
 |---|---|---|
@@ -76,6 +76,7 @@ format, filtres, mots d'une demande. Seize exports (les deux de l'argent ajouté
 | `exporter_demandes_paiement` | Excel des demandes de paiement (miennes, file à instruire des Finances ; états) | `/validations/paiements` |
 | `exporter_ordres_centre_paiement` | Excel des ordres du centre de paiement (entité, section, statuts) | `/centre-de-paiement` |
 | `exporter_plan_de_tournee_pdf` | PDF d'un plan de tournée validé | `/medical/plan-de-tournee` |
+| `exporter_rapport_solde_caisse` | PDF du rapport récapitulatif d'une caisse d'avance soldée, avec tous les bons en annexe (07/12/2026) | `/moyens-generaux` |
 
 - **Offert à qui a le bouton** (`exportOuvert` : le module de l'écran) ; la fonction rejuge tout à chaque appel.
 - **Familles de la console** : `DRIVE` (le fichier y est déposé) et celle du domaine (`REGLEMENTAIRE`, `BUDGETS`,
@@ -125,7 +126,7 @@ pièce du Drive). Restent hors de l'assistant, avec leur raison : les télévers
 fil (elles s'ouvrent là où le fil les porte) et deux gestes d'écriture lourds qui restent au bouton (le **livret de
 séjour**, qui range un PDF dans la demande avec un voyageur choisi ; le **lancement de l'analyse** d'un dossier CTD).
 
-### Exposé par ce lot (17)
+### Exposé par ce lot (17, et le rapport d'un solde de caisse le 07/12/2026)
 
 | Route | Méthodes | Outil |
 |---|---|---|
@@ -145,6 +146,7 @@ séjour**, qui range un PDF dans la demande avec un voyageur choisi ; le **lance
 | `/api/medical/coaching/[id]/export` | GET | `exporter_fiche_coaching` |
 | `/api/medical/annuaire/export` | GET | `exporter_annuaire` |
 | `/api/medical/plan-de-tournee/[id]/pdf` | GET | `exporter_plan_de_tournee_pdf` |
+| `/api/moyens-generaux/solde/[id]/rapport` | GET | `exporter_rapport_solde_caisse` (Super Admin, 07/12/2026 : le rapport récapitulatif d'une caisse soldée ; route, lien d'écran et fiche ajoutés ensemble) |
 | `/api/messaging/upload` | POST | `send_message` — joindre un fichier à un message : l'assistant joint une pièce du Drive (un export, un document), carte à confirmer |
 
 ### Déjà couvert par un outil (10)
