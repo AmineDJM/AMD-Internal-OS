@@ -257,7 +257,6 @@ export async function FichePriseEnCharge(p: {
   // ── « LA DEMANDE » : les faits, et UN chiffre — le budget, somme des postes accordés (Direction, 06/12/2026) ──
   const budget = budgetDesPostesAccordes(items);
   const suiviSimple = contexte.suiviSimple;
-  const taux = care.reglages.taux;
   const dates = detail.date
     ? `${formatDate(detail.date)}${detail.endDate && detail.endDate.slice(0, 10) !== detail.date.slice(0, 10) ? ` → ${formatDate(detail.endDate)}` : ""}`
     : null;
@@ -328,9 +327,6 @@ export async function FichePriseEnCharge(p: {
             <Chiffre label="Budget de la demande" valeur={formatCurrency(budget.total)} note={noteBudgetDesPostes(budget.postes)} />
             {enveloppe != null && <Chiffre label="Enveloppe accordée" valeur={formatCurrency(enveloppe)} note="accord d'avant les postes" />}
           </BandeauArgent>
-        )}
-        {!suiviSimple && taux != null && (
-          <p className="text-xs text-muted-foreground">Montants en DZD — taux figé de la demande : 1 USD = {taux} DZD.</p>
         )}
       </CarteLaDemande>
 
@@ -408,7 +404,6 @@ export async function FichePriseEnCharge(p: {
               <Fait label="Demandeur" valeur={detail.requester} />
               <Fait label="Référent Direction Marketing" valeur={detail.productManager} />
               {detail.finalBy && <Fait label="Validée par" valeur={[detail.finalBy, detail.finalAt ? `le ${formatDate(detail.finalAt)}` : null].filter(Boolean).join(", ")} />}
-              {taux != null && <Fait label="Taux figé" valeur={`1 USD = ${taux} DZD`} />}
               {dossierActif && <Fait label="Mode (dossier détaillé)" valeur={MODE_LIBELLE[care.reglages.mode]} />}
             </Faits>
             {notes.map(([titre, texte]) => (
