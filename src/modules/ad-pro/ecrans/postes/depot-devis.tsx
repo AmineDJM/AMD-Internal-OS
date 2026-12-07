@@ -343,6 +343,9 @@ export function DepotDevis({
       if (fournisseur) fd.set("fournisseur", fournisseur);
       if (proforma === "imposee" || d.proforma) fd.set("proforma", "on");
       for (const a of autres) fd.append("autresPostes", a);
+      // UNE CARTE PAR APPEL : chacune dit combien de devis part avec elle — un devis de la Direction Marketing n'est retenu
+      // d'office que s'il part seul (07/12/2026, `suiteDuDevisDeLaDirection`).
+      if (cartes) fd.set("devisDuLot", String(devis.length));
       return fd;
     };
     if (cartes) {

@@ -7,10 +7,11 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { cn, formatDate } from "@/lib/utils";
 import { FormulaireSignature } from "@/components/signature/formulaire-signature";
 import type { SignaturePrete } from "@/lib/signature-en-ligne/partage";
-import { friseAgence, pasAgence, type FaitsPosteAgence, type GesteAgence, type RegardAgence } from "../../domaine/parcours-agence";
+import { friseAgence, laDirectionDeposeUnDevis, pasAgence, type FaitsPosteAgence, type GesteAgence, type RegardAgence } from "../../domaine/parcours-agence";
 import { demanderProspection, transmettreDevisAgences, retenirLignesDesAgences, soumettreBcMarketing, validerSignerBcMarketing, signerBcMarketing } from "../../actions-postes-agence";
 import { marquerBcEnvoye, envoyerBatConformite, deciderConformitePoste, signerReceptionPoste } from "../../actions-postes-execution";
 import { preparerBrouillonPoste } from "../../actions-postes-lignes";
+import { validerCreationPoste } from "../../actions-postes-decision";
 import { lienFichierEmis } from "@/lib/lecteurs/fichiers-emis";
 import { emailDeProspection } from "../../domaine/email-prospection";
 import type { ItemRow, Run } from "../items-panel";
@@ -23,6 +24,7 @@ import { faitsAgenceDuPoste } from "./resume-poste";
 export type GesteDelegue = "DEVIS" | "VISER_BC" | "DEMANDER_PAIEMENT" | "BC" | "PAIEMENT";
 
 const ICONE: Record<GesteAgence, React.ReactNode> = {
+  VALIDER_CREATION: <ShieldCheck className="h-4 w-4" />,
   DEMANDER_PROSPECTION: <Search className="h-4 w-4" />, DEPOSER_DEVIS: <Building2 className="h-4 w-4" />, CHOISIR_AGENCE: <Hand className="h-4 w-4" />,
   PREPARER_BC: <FileSignature className="h-4 w-4" />, FINALISER_BC: <FileSignature className="h-4 w-4" />, VALIDER_SIGNER_BC: <ShieldCheck className="h-4 w-4" />,
   SIGNER_BC_MARKETING: <ShieldCheck className="h-4 w-4" />, VISER_BC: <BadgeCheck className="h-4 w-4" />, ENVOYER_BC: <Send className="h-4 w-4" />,
@@ -143,6 +145,8 @@ export function ParcoursAgence({ item, regard, assistantes, signature, busy, run
   const fermer = () => setOuvert(null);
   const agir = (g: GesteAgence) => {
     if (g === "DEPOSER_DEVIS") return ouvrir("DEVIS");
+    // LA CRÉATION D'UN POSTE AJOUTÉ PAR UN AUTRE (06/12/2026, redit le 07/12) : validée, c'est son auteur qui l'envoie à l'assistante.
+    if (g === "VALIDER_CREATION") return void run(`agvc:${item.id}`, () => validerCreationPoste(undefined, fd()), "Création du poste validée — le demandeur l'envoie à l'assistante.");
     if (g === "VISER_BC") return ouvrir("VISER_BC");
     if (g === "DEPOSER_FACTURE") return ouvrir("DEMANDER_PAIEMENT");
     // La facture est là : la case « Paiement » porte la demande (et l'argumentation d'un écart avec le BC).
@@ -178,6 +182,13 @@ export function ParcoursAgence({ item, regard, assistantes, signature, busy, run
       ) : pas.attente ? (
         <p className="flex items-start gap-1.5 text-sm text-muted-foreground"><Clock className="mt-0.5 h-4 w-4 shrink-0" /> <span>{pas.attente}</span></p>
       ) : null}
+      {/* LA DIRECTION MARKETING DÉPOSE ELLE-MÊME LE DEVIS D'UNE AGENCE (07/12/2026) : il est accepté — seul, retenu en entier ;
+          plusieurs, elle les compare. Sans transmission. */}
+      {laDirectionDeposeUnDevis(faits, regard) && (
+        <Button size="sm" variant="outline" className="h-8 w-full sm:w-auto" onClick={() => ouvrir("DEVIS")} disabled={enCours}>
+          <Building2 className="h-3.5 w-3.5" /> Déposer le devis d&apos;une agence
+        </Button>
+      )}
 
       {a.cahierDesCharges && (
         <div className="space-y-1.5">

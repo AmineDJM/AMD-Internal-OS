@@ -19,11 +19,13 @@ import { apposerSignatureEnLigne, enSuppleance, titreSignataire } from "@/lib/si
 import { PARENTS, revalidate, audit, loadItem, REFUS_HISTORIQUE, peutTrancherSur, canEditItems, refusAvantPrevalidation, refusDemandeFermee, devisDuPoste, estAssistanteDuPoste, ouvrirDeclarationSiPostesValides, signalerPostesALaDeclaration, seDeclareALInformationMedicale, refusSiClos, reprojeterMontantDemande } from "./infra/postes/commun";
 import { ecrireChoixDesAgences, defaireLesLignesRetenues, RefusChoixAgences } from "./infra/postes/scission-agence";
 import { unSeulSignalPorteDg } from "./infra/porte-dg";
-import { devisDesPostes, refusCategoriePourLaDemande } from "@/modules/ad-pro/api";
+import { assistantesDeDirection, devisDesPostes, refusCategoriePourLaDemande } from "@/modules/ad-pro/api";
 import { libellePosteScinde, lireLignesCochees, montantDesLignesRetenues, nomAgence, planDuChoix, suiteBudgetAChoisir } from "./domaine/choix-agences";
 import { decideAdProItem } from "./actions-postes-decision";
 import { creationAValider, REFUS_CREATION_NON_VALIDEE } from "./domaine/postes";
 import { preparerBrouillonPoste, validerEtEnvoyerBcPoste } from "./actions-postes-lignes";
+import { ajouterDevisPoste } from "./actions-postes-paiement";
+import { suiteDuDevisDeLaDirection } from "./domaine/parcours-agence";
 
 /**
  * POSTES AD & PRO — LE PARCOURS AGENCE, DE LA PROSPECTION AU BC SIGNÉ (Direction, 15/11/2026).
@@ -64,9 +66,12 @@ export async function demanderProspection(formData: FormData): Promise<ActionRes
   const { item, owner, info, exec } = c;
   // QUI ENVOIE À L'ASSISTANTE (Direction, 06/12/2026) : la Direction Marketing, comme avant — et, une fois la création du poste
   // validée par elle, qui décrit les postes de la demande (le délégué qui l'a ajouté) : « ensuite, on peut l'envoyer à Radia ».
-  if (!(await marketing(user, owner))) {
-    if (!canEditItems(user, owner)) return { ok: false, error: "La prospection d'agences se demande par la Direction Marketing — ou, une fois la création du poste validée, par qui décrit les postes de la demande." };
-    if (creationAValider(item)) return { ok: false, error: REFUS_CREATION_NON_VALIDEE };
+  const parLaDirection = await marketing(user, owner);
+  if (!parLaDirection && !canEditItems(user, owner)) return { ok: false, error: "La prospection d'agences se demande par la Direction Marketing — ou, une fois la création du poste validée, par qui décrit les postes de la demande." };
+  // LA CRÉATION D'ABORD, POUR TOUS (Direction, redit le 07/12/2026) — la Direction Marketing comprise : sa demande de prospection
+  // validait et envoyait d'un coup, et le délégué qui avait ajouté le poste ne l'envoyait jamais. Elle valide ; il envoie.
+  if (creationAValider(item)) {
+    return { ok: false, error: parLaDirection ? "Validez d'abord la création du poste (« Valider la création du poste ») : son demandeur l'enverra ensuite à l'assistante." : REFUS_CREATION_NON_VALIDEE };
   }
   const avant = refusAvantPrevalidation(info) ?? refusDemandeFermee(info);
   if (avant) return { ok: false, error: avant };
@@ -144,9 +149,10 @@ type LectureDuChoix = (devis: readonly DevisDuChoix[]) => ReturnType<typeof lire
 type PosteDuChoix = { id: string; label: string; supplier: string | null };
 
 /** Le formulaire minimal d'une action sur un poste — son seul identifiant. */
-const formulaireDuPoste = (id: string): FormData => {
+const formulaireDuPoste = (id: string, extra: Record<string, string> = {}): FormData => {
   const fd = new FormData();
   fd.set("id", id);
+  for (const [k, v] of Object.entries(extra)) fd.set(k, v);
   return fd;
 };
 
@@ -292,6 +298,71 @@ export async function choisirAgencePoste(formData: FormData): Promise<ActionResu
     return { ok: true, parDevis: new Map([[pieceId, d.lignes.map((l) => l.id)]]) };
   };
   return retenirLesAgences(formData, toutLeDevis);
+}
+
+/**
+ * 1 bis. LE DEVIS QUE LA DIRECTION MARKETING DÉPOSE ELLE-MÊME EST ACCEPTÉ (Direction, 07/12/2026) — « parfois, ce n'est pas Radia
+ * qui ajoute le devis ; quand Assia l'ajoute, il est accepté : le poste passe directement au BC et continue son chemin ».
+ *
+ * Le dépôt ordinaire d'abord (`ajouterDevisPoste` : la pièce au registre, la lecture par l'IA) ; puis, SANS « Transmettre à la
+ * Direction Marketing » (c'est elle qui l'apporte) : un devis SEUL est retenu en entier — « Toutes les lignes de ce devis » ›
+ * « Retenir ces lignes » (`choisirAgencePoste`) : le poste accordé au total de ses lignes, le BC en brouillon chez l'assistante,
+ * la porte du DG au-dessus du seuil — ; plusieurs se comparent (« Comparer les devis et choisir l'agence »). La règle est pure
+ * (`suiteDuDevisDeLaDirection`). Le devis déposé par l'assistante garde son chemin (transmission, choix de la Direction).
+ * Tout ce qui refuse passe AVANT le dépôt (§118.18).
+ */
+export async function deposerDevisDeLaDirection(formData: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const c = await cadreAgence(user, fdStr(formData, "id"));
+  if ("error" in c) return { ok: false, error: c.error };
+  const { item, owner, info, exec } = c;
+  if (!(await marketing(user, owner))) return { ok: false, error: "Un devis accepté au dépôt se dépose par la Direction Marketing (ou le Super Admin) : déposez-le comme un devis d'agence ordinaire." };
+  if (formData.getAll("autresPostes").some((x) => String(x).trim())) return { ok: false, error: "Le devis accepté au dépôt couvre ce seul poste : déposez-le sans cocher d'autres postes." };
+  if (creationAValider(item)) return { ok: false, error: "Validez d'abord la création du poste (« Valider la création du poste ») : le devis que vous déposerez sera alors accepté." };
+  if (exec?.agenceRetenueAt) return { ok: false, error: "L'agence est déjà choisie pour ce poste : ses autres devis ne s'acceptent plus d'ici." };
+  if (!["DRAFT", "REVISION", "PENDING"].includes(item.status)) return { ok: false, error: "Ce poste est déjà décidé : il ne reçoit plus de devis à accepter." };
+  const avant = refusAvantPrevalidation(info) ?? refusDemandeFermee(info);
+  if (avant) return { ok: false, error: avant };
+  // LE BC SE FINALISE CHEZ L'ASSISTANTE DU POSTE : celle de la prospection, sinon la seule assistante de direction active.
+  const assistantes = exec?.assistanteId ? [] : await assistantesDeDirection();
+  const assistanteId = exec?.assistanteId ?? (assistantes.length === 1 ? assistantes[0]!.id : null);
+  if (!assistanteId) return { ok: false, error: "Aucune assistante n'est chargée de ce poste pour finaliser son bon de commande : « Demander la prospection d'agences » la désigne, puis déposez le devis." };
+
+  const depot = await ajouterDevisPoste(undefined, formData);
+  if (!depot.ok) return depot;
+  // ACCEPTÉ : ni prospection à demander, ni devis à transmettre — le poste attend le choix de la Direction Marketing.
+  const maintenant = new Date();
+  await prisma.adProExecutionPoste.upsert({ where: { itemId: item.id }, create: { itemId: item.id }, update: {} });
+  await prisma.$transaction([
+    prisma.adProExecutionPoste.updateMany({ where: { itemId: item.id, prospectionDemandeeAt: null }, data: { prospectionDemandeeAt: maintenant, prospectionDemandeeParId: user.id } }),
+    prisma.adProExecutionPoste.updateMany({ where: { itemId: item.id, assistanteId: null }, data: { assistanteId } }),
+    prisma.adProExecutionPoste.updateMany({ where: { itemId: item.id, devisTransmisAt: null }, data: { devisTransmisAt: maintenant, devisTransmisParId: user.id } }),
+    prisma.adProItem.updateMany({
+      where: { id: item.id, status: { in: ["DRAFT", "REVISION"] } },
+      data: { status: "PENDING", submittedAt: maintenant, opsDecidedAt: maintenant, opsDecidedById: user.id, updatedById: user.id },
+    }),
+  ]);
+  const devis = ((await devisDesPostes([item.id])).get(item.id) ?? []).filter((d) => !d.annule);
+  const depose = devis.find((d) => d.pieceId === depot.id) ?? null;
+  const suite = suiteDuDevisDeLaDirection({
+    devisDuPoste: devis.length, devisDuDepot: Math.max(1, Number(fdStr(formData, "devisDuLot") ?? "1") || 1), lignesLues: depose?.lignes.length ?? 0,
+  });
+  let phrase: string;
+  if (suite === "RETENIR" && depose) {
+    const r = await choisirAgencePoste(formulaireDuPoste(item.id, { pieceId: depose.pieceId }));
+    phrase = r.ok
+      ? `Devis accepté et retenu en entier — ${r.message ?? "agence retenue."}`
+      : `Devis accepté, mais pas retenu d'office : ${r.error ?? "le choix a été refusé"} « Comparer les devis et choisir l'agence » le reprend.`;
+  } else if (suite === "LIGNES") {
+    phrase = "Devis accepté. Ses lignes n'ont pas pu être lues : ouvrez « Comparer les devis et choisir l'agence », saisissez-les (« Corriger les lignes »), puis retenez-les.";
+  } else {
+    phrase = `Devis accepté — ${devis.length} devis sur le poste : « Comparer les devis et choisir l'agence ».`;
+  }
+  await audit(user, owner.parent, owner.id, "UPDATE", `Devis déposé par la Direction Marketing sur le poste « ${item.label} » : accepté, sans transmission (${suite === "RETENIR" ? "retenu en entier" : suite === "LIGNES" ? "lignes à saisir" : "devis à comparer"}).`);
+  revalidate(owner.parent, owner.id);
+  revalidatePath("/agences");
+  revalidatePath("/demandes");
+  return { ok: true, id: depot.id, message: `${depot.message ?? "Devis déposé."} ${phrase}` };
 }
 
 /**

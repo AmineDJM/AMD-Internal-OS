@@ -42,6 +42,8 @@ export function faitsAgenceDuPoste(item: ItemRow): FaitsPosteAgence | null {
     orderDecisionNote: item.orderDecisionNote ?? null,
     // Le paiement attend le budget, pas le BC (recette 24/11/2026).
     budgetChoisi: Boolean(item.budgetCategoryId),
+    // LA CRÉATION ATTEND LA DIRECTION MARKETING (06/12/2026) : lue, elle retient la prospection ; absente, la règle d'avant.
+    creationValidee: item.creationValideeLe === undefined ? undefined : item.creationValideeLe !== null,
     agence: item.agence.faits,
   };
 }
@@ -76,7 +78,12 @@ export function regardDuPoste(it: ItemRow, d: DroitsDesPostes): RegardPoste {
 /** Le regard du parcours agence — celui que la carte construit pour sa frise (`PosteCarte` → `ParcoursAgence`). */
 function regardAgenceDuPoste(it: ItemRow, regard: RegardPoste, infoMed: boolean): RegardAgence {
   const assistante = Boolean(it.agence?.assistanteId && it.agence.assistanteId === regard.moiId);
-  return { marketing: (regard.validation ?? { marketing: false }).marketing, assistante, infoMed, centre: regard.canViserBC, fige: regard.fige };
+  const v = regard.validation ?? { operations: false, marketing: false };
+  return {
+    marketing: v.marketing, assistante, infoMed, centre: regard.canViserBC, fige: regard.fige,
+    // Le demandeur envoie son poste à l'assistante, la création validée ; la Direction Marketing la valide, même sur SA demande.
+    auteur: regard.canEdit, valideCreation: v.marketing || Boolean(v.marketingSurSaDemande),
+  };
 }
 
 interface LigneDePoste {

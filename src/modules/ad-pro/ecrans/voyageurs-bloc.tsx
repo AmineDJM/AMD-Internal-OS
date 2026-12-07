@@ -12,7 +12,7 @@ import { ChoixFichiers } from "@/components/shared/choix-fichiers";
 import { ajouterDevisVoyageur } from "../actions-postes-paiement";
 import { demanderBCBilletterie } from "../actions-postes";
 import { ajouterVoyageur, modifierVoyageur, retirerVoyageur, validerDevisVoyageur } from "../actions-postes-voyageurs";
-import { EnvoiFiche, BandeauEnvois } from "@/components/reservation-fiche/envoi-fiche";
+import { EnvoiFiche, BandeauEnvois, fichesChezLAssistante } from "@/components/reservation-fiche/envoi-fiche";
 import type { DevisAgenceVue, EnvoiVue } from "@/lib/reservation-fiche/etat";
 import { useConfirmer } from "@/components/ui/dialogue";
 import {
@@ -76,7 +76,7 @@ const jour = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00.000Z`) : n
  */
 export function BlocVoyageurs({
   itemId, voyageurs, nomsSuggeres, reservation, peutEditer, peutReserver, busy, run,
-  montantAccorde, bcPossible, assistantes, envois, moiId,
+  montantAccorde, bcPossible, assistantes, envois, moiId, accepteLesDevis = false,
 }: {
   itemId: string;
   voyageurs: VoyageurVue[];
@@ -97,12 +97,15 @@ export function BlocVoyageurs({
   assistantes: { id: string; name: string }[];
   /** L'ÉTAT DE CHAQUE FICHE chez l'assistante (`EnvoiVue`, par voyageur) — chaque fiche s'envoie seule (14/10). */
   envois?: Record<string, EnvoiVue>;
-  /** La personne qui regarde : seul le demandeur de la fiche accepte le devis de l'agence depuis ici. */
+  /** La personne qui regarde : le demandeur de la fiche accepte le devis de l'agence depuis ici. */
   moiId?: string;
+  /** La Direction Marketing (ou le Super Admin) : elle accepte le devis de l'agence de toute fiche, et le joint elle-même (07/12/2026). */
+  accepteLesDevis?: boolean;
 }) {
   const confirmer = useConfirmer();
   const [ajout, setAjout] = React.useState(false);
   const [ouvert, setOuvert] = React.useState<{ id: string; quoi: "MENU" | "EDITER" | "PASSEPORT" | "DEVIS" | "CHOIX" } | null>(null);
+  const freres = fichesChezLAssistante(voyageurs.map((v) => ({ id: v.id, nom: nomComplet(v) })), envois);
   const [assistanteId, setAssistanteId] = React.useState("");
   const fermer = () => setOuvert(null);
   const basculer = (id: string, quoi: NonNullable<typeof ouvert>["quoi"]) =>
@@ -184,7 +187,8 @@ export function BlocVoyageurs({
                           <Upload className="h-3.5 w-3.5" /> Joindre le passeport
                         </Button>
                       )}
-                      {geste === "DEVIS" && (
+                      {/* La fiche est chez l'assistante : la Direction Marketing joint le devis SUR la fiche (accepté d'office, 07/12/2026). */}
+                      {geste === "DEVIS" && !(accepteLesDevis && freres.some((x) => x.demandeId === envois?.[v.id]?.demandeId)) && (
                         <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => basculer(v.id, "DEVIS")}>
                           <Upload className="h-3.5 w-3.5" /> Joindre le devis de l&apos;agence
                         </Button>
@@ -221,7 +225,7 @@ export function BlocVoyageurs({
                 )}
                 {manque.length > 0 && <p className="text-[0.6875rem] text-muted-foreground">À préciser pour réserver : {manque.join(", ")}.</p>}
                 {v.notes && <p className="text-muted-foreground">{v.notes}</p>}
-                {peutReserver && <EnvoiFiche envoi={envois?.[v.id]} peutEditer={peutEditer} busy={busy} run={run} moiId={moiId} />}
+                {peutReserver && <EnvoiFiche envoi={envois?.[v.id]} peutEditer={peutEditer} busy={busy} run={run} moiId={moiId} accepteLesDevis={accepteLesDevis} freres={freres} />}
 
                 {mode === "MENU" && peutEditer && (
                   <div className="flex flex-wrap gap-1.5 rounded-lg border border-border bg-secondary/30 p-1.5" role="menu">
@@ -469,7 +473,7 @@ type Etape = { de: string; vers: string; date: string };
  * passer en multi-destinations sans rien retaper. Le passeport et les autres documents se joignent DÈS la création.
  * Seul le nom de famille est exigé : le reste peut venir plus tard.
  */
-function FormulaireVoyageur({ suggestions, defaut, busy, libelle, onSubmit, onCancel }: {
+export function FormulaireVoyageur({ suggestions, defaut, busy, libelle, onSubmit, onCancel }: {
   suggestions: string[];
   defaut?: VoyageurVue;
   busy: boolean;

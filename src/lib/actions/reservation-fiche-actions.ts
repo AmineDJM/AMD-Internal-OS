@@ -11,10 +11,10 @@ import { createWithRetry, referenceDeSerie } from "@/lib/refs";
 import { validateAttachments } from "@/lib/attach-files";
 import { persistUploadedDocument } from "@/lib/documents";
 import { fdStr, fdNum, type ActionResult } from "@/lib/actions/types";
-import { submitDocumentRequest } from "@/lib/actions/document-request-actions";
+import { decideDocumentRequest, submitDocumentRequest } from "@/lib/actions/document-request-actions";
 import { createCareQuote } from "@/modules/ad-pro/actions-prise-en-charge";
 import { TAUX_USD_DZD_DEFAUT } from "@/modules/ad-pro/partage";
-import { marquerAcheteeParDepot, refusAchatHorsBcPec } from "@/modules/ad-pro/api";
+import { accepteurDuDevisAgence, laDirectionMarketingDuPoste, marquerAcheteeParDepot, refusAchatHorsBcPec } from "@/modules/ad-pro/api";
 import { montantDitDevisAgence, noteDevisAgence } from "@/lib/reservation-fiche/devis-agence";
 import {
   chargerFiche, chargerFiches, cleFiche, colonneFiche, ficheDeLaDemande, MODULE_OPERATION, type FicheReservation,
@@ -87,6 +87,8 @@ async function chargerDemande(id: string) {
 }
 
 const prenom = (nom: string | null | undefined) => (nom ?? "").trim().split(/\s+/)[0] || "l'assistante";
+
+const fdDe = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
 
 // ───────────────────────────── Côté demandeur ─────────────────────────────
 
@@ -469,10 +471,15 @@ async function prochaineReferencePiece(): Promise<string> {
 export async function joindreDevisAgence(formData: FormData): Promise<ActionResult> {
   return actionReversible("reservation-fiche-actions:joindreDevisAgence", "Devis de l'agence joint", async () => {
     const user = await requireUser();
-    if (!peutTraiter(user)) return { ok: false, error: "Réservé à l'assistante de direction." };
     const id = fdStr(formData, "id");
+    const c = id ? await chargerDemande(id) : null;
+    // LA DIRECTION MARKETING JOINT AUSSI LE DEVIS DE L'AGENCE (Direction, 07/12/2026) — « quand Assia ajoute le devis, il est
+    // accepté » : sur une fiche de poste, le sien l'est d'office (pas d'« Accepter le devis »). L'assistante et le Super Admin
+    // gardent le chemin d'avant (le demandeur — ou, pour le délégué, la Direction Marketing — l'accepte).
+    const direction = Boolean(c && c.f.source !== "CARE_CELL" && c.f.itemId && user.role !== "SUPER_ADMIN" && !hasRole(user, "DIRECTION_ASSISTANT"))
+      && await laDirectionMarketingDuPoste(user, c!.f.itemId!);
+    if (!peutTraiter(user) && !direction) return { ok: false, error: "Réservé à l'assistante de direction." };
     if (!id) return { ok: false, error: "Fiche non précisée." };
-    const c = await chargerDemande(id);
     if (!c) return { ok: false, error: "Fiche introuvable." };
     const { d, f } = c;
     const refus = refusGeste("JOINDRE_DEVIS", d.etat as EtatDemande);
@@ -513,6 +520,8 @@ export async function joindreDevisAgence(formData: FormData): Promise<ActionResu
     const pour = couvertes.map((c) => `${NATURE_LIBELLE[c.f.nature].toLowerCase()} · ${c.f.nom}`).join(", ");
 
     let devisRef: string;
+    // LE DÉLÉGUÉ SUIT SANS LES MONTANTS (07/12/2026) : le devis de sa fiche est demandé à la Direction Marketing, qui l'accepte.
+    const accepteur = f.source !== "CARE_CELL" && f.itemId ? await accepteurDuDevisAgence(f.itemId, d.demandeurId) : { id: d.demandeurId, delegue: false };
     if (f.source === "CARE_CELL") {
       if (!fournisseur || montant === null) return { ok: false, error: "Le devis d'une prise en charge dit son agence et son montant." };
       const fd = new FormData();
@@ -537,7 +546,7 @@ export async function joindreDevisAgence(formData: FormData): Promise<ActionResu
         data: {
           reference: await prochaineReferencePiece(), entityType: "AD_PRO_ITEM", entityId: itemId, link: f.operation.chemin,
           label: `Devis de l'agence — ${pour}`.slice(0, 300), note, kind: "QUOTE",
-          askedById: d.demandeurId, askedToId: user.id, status: "PENDING",
+          askedById: accepteur.id, askedToId: user.id, status: "PENDING",
         },
         select: { id: true },
       }));
@@ -574,18 +583,37 @@ export async function joindreDevisAgence(formData: FormData): Promise<ActionResu
     }
     const couvertesNoms = aussi.map((c) => c.f.nom).filter((n) => !nonCouvertes.includes(n));
     const phrase = `Devis de l'agence joint — ${NATURE_LIBELLE[f.nature]} · ${f.nom}${couvertesNoms.length ? `, couvre aussi : ${couvertesNoms.join(", ")}` : ""}${fournisseur ? ` (${fournisseur})` : ""}${montantDit ? ` — ${montantDit}${couvertesNoms.length ? " au total" : ""}` : ""}.`;
+    // Ni agence ni montant pour le délégué (il lit le fil de sa fiche) : la Direction Marketing les lit sur le poste.
+    const sansMontant = `Devis de l'agence joint — ${NATURE_LIBELLE[f.nature]} · ${f.nom}${couvertesNoms.length ? `, couvre aussi : ${couvertesNoms.join(", ")}` : ""}.`;
     // Les fiches d'un même poste partagent d'ordinaire son sujet : une ligne par fil, pas une par fiche.
     for (const dossierId of new Set(couvertes.map((c) => c.d.dossierId))) {
       await assurerMembre(dossierId, user.id);
-      await noterAuFil(dossierId, user.id, phrase);
+      await noterAuFil(dossierId, user.id, accepteur.delegue ? sansMontant : phrase);
     }
-    await prevenir([d.demandeurId], {
-      title: "Devis de l'agence reçu", body: f.source === "CARE_CELL" ? `${phrase} Retenez-le pour demander le BC.` : `${phrase} Acceptez-le pour qu'il rejoigne le poste.`,
-      link: f.source === "CARE_CELL" ? f.operation.chemin : `/pieces/${devisRef}`,
-    }, user.id);
+    // JOINT PAR LA DIRECTION MARKETING, IL EST ACCEPTÉ (07/12/2026) — la même action que « Accepter le devis » : la pièce Legal
+    // naît sur le poste (onglet « Devis »), avec l'agence et le montant saisis ; ses lignes se lisent puis se valident.
+    const acceptation = direction && f.source !== "CARE_CELL" ? await decideDocumentRequest(fdDe({ id: devisRef, accept: "1" })) : null;
+    if (f.source === "CARE_CELL") {
+      await prevenir([d.demandeurId], { title: "Devis de l'agence reçu", body: `${phrase} Retenez-le pour demander le BC.`, link: f.operation.chemin }, user.id);
+    } else if (acceptation?.ok) {
+      await prevenir([d.demandeurId], { title: "Devis de l'agence accepté", body: `${accepteur.delegue ? sansMontant : phrase} Accepté par la Direction Marketing : il rejoint le poste.`, link: f.operation.chemin }, user.id);
+    } else if (accepteur.delegue) {
+      await prevenir([accepteur.id], { title: "Devis de l'agence à accepter", body: `${phrase} Le demandeur suit sans les montants : acceptez-le pour qu'il rejoigne le poste.`, link: `/pieces/${devisRef}` }, user.id);
+      await prevenir([d.demandeurId], { title: "Devis de l'agence reçu", body: `${sansMontant} La Direction Marketing l'accepte.`, link: f.operation.chemin }, user.id);
+    } else {
+      await prevenir([d.demandeurId], { title: "Devis de l'agence reçu", body: `${phrase} Acceptez-le pour qu'il rejoigne le poste.`, link: `/pieces/${devisRef}` }, user.id);
+    }
     await auditer(user, f, phrase);
     revalider(f);
     if (f.source === "CARE_CELL") return { ok: true, id, message: "Devis enregistré sur la prise en charge — le demandeur le retient." };
+    if (acceptation) {
+      return acceptation.ok
+        ? { ok: true, id, message: `Devis de l'agence joint et accepté${couvertesNoms.length ? ` — un seul devis pour ${couvertesNoms.length + 1} fiches` : ""} : il rejoint l'onglet « Devis » du poste, où ses lignes se lisent puis se valident.` }
+        : { ok: true, id, message: `Devis de l'agence joint, mais pas accepté d'office (${acceptation.error ?? "refusé"}) : acceptez-le depuis la fiche.` };
+    }
+    if (accepteur.delegue) {
+      return { ok: true, id, message: `Devis transmis à la Direction Marketing par la demande de pièce du poste (le demandeur suit sans les montants) : elle l'accepte, et le devis rejoint le poste.` };
+    }
     return {
       ok: true, id,
       message: `Devis transmis au demandeur par la demande de pièce du poste${couvertesNoms.length ? ` — un seul devis pour ${couvertesNoms.length + 1} fiches` : ""} : il l'accepte, et le devis rejoint le poste.${nonCouvertes.length ? ` Non couverte${nonCouvertes.length > 1 ? "s" : ""} (elle${nonCouvertes.length > 1 ? "s ont" : " a"} changé d'état entre-temps) : ${nonCouvertes.join(", ")}.` : ""}`,

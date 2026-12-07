@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Send, Loader2, BellRing, RotateCcw, Undo2, CheckCircle2, ExternalLink } from "lucide-react";
+import { Send, Loader2, BellRing, RotateCcw, Undo2, CheckCircle2, ExternalLink, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DocumentPreview } from "@/components/documents/document-preview";
-import { envoyerFiche, envoyerFichesPretes, relancerFiche, retirerFiche } from "@/lib/actions/reservation-fiche-actions";
+import { envoyerFiche, envoyerFichesPretes, joindreDevisAgence, relancerFiche, retirerFiche } from "@/lib/actions/reservation-fiche-actions";
 import { decideDocumentRequest } from "@/lib/actions/document-request-actions";
-import { fichesAEnvoyer, peutEnvoyer, resumeEnvois, type DevisAgenceVue, type EnvoiVue } from "@/lib/reservation-fiche/etat";
+import { fichesAEnvoyer, NATURE_LIBELLE, peutEnvoyer, resumeEnvois, type DevisAgenceVue, type EnvoiVue, type NatureFiche } from "@/lib/reservation-fiche/etat";
 import { montantDzd } from "@/lib/utils";
 
 type Resultat = { ok: boolean; error?: string; message?: string };
@@ -23,12 +23,20 @@ const fd = (o: Record<string, string>) => { const f = new FormData(); for (const
  * Chaque fiche part seule. La règle est `reservation-fiche/etat.ts`, calculée au serveur (`EnvoiVue`) : l'écran
  * n'offre pas un geste que l'action refuserait.
  */
-export function EnvoiFiche({ envoi, peutEditer, busy, run, moiId }: {
+export function EnvoiFiche({ envoi, peutEditer, busy, run, moiId, accepteLesDevis = false, freres = [] }: {
   envoi: EnvoiVue | undefined; peutEditer: boolean; busy: string | null; run: RunEnvoi;
-  /** La personne qui regarde — seul le demandeur de la fiche accepte le devis de l'agence (l'action le revérifie). */
+  /** La personne qui regarde — le demandeur de la fiche accepte le devis de l'agence (l'action le revérifie). */
   moiId?: string;
+  /**
+   * La Direction Marketing (ou le Super Admin) : elle accepte le devis de l'agence, quelle que soit la personne qui a envoyé la
+   * fiche (le délégué ne l'accepte jamais : il suit sans les montants), et elle le joint elle-même — accepté d'office (07/12/2026).
+   */
+  accepteLesDevis?: boolean;
+  /** Les autres fiches du poste chez l'assistante — celles qu'un même devis peut couvrir (« Ce devis couvre aussi »). */
+  freres?: readonly { demandeId: string; nom: string; nature: NatureFiche }[];
 }) {
   const [retrait, setRetrait] = React.useState(false);
+  const [joindre, setJoindre] = React.useState(false);
   const [motif, setMotif] = React.useState("");
   if (!envoi) return null;
   const e = envoi;
@@ -36,6 +44,7 @@ export function EnvoiFiche({ envoi, peutEditer, busy, run, moiId }: {
   const chezElle = e.etat === "ENVOYEE" || e.etat === "PRISE" || e.etat === "DEVIS_RECU";
   const envoyable = peutEnvoyer(e.etat, e.manques);
   const retirable = chezElle || e.etat === "MANQUE_SIGNALE" || e.etat === "MODIFIEE_APRES_ENVOI";
+  const joignable = accepteLesDevis && (e.etat === "ENVOYEE" || e.etat === "PRISE") && e.demandeId !== null && e.source !== "CARE_CELL";
 
   return (
     <div className="space-y-1 rounded-md bg-secondary/30 px-2 py-1.5" data-envoi-fiche={e.etat}>
@@ -71,7 +80,13 @@ export function EnvoiFiche({ envoi, peutEditer, busy, run, moiId }: {
           </span>
         )}
       </div>
-      {e.devisAgence && <DevisAgence devis={e.devisAgence} moiId={moiId} peutEditer={peutEditer} busy={busy} run={run} />}
+      {joignable && !joindre && (
+        <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => setJoindre(true)}>
+          <FileText className="h-3.5 w-3.5" /> Joindre le devis de l&apos;agence
+        </Button>
+      )}
+      {joignable && joindre && <JoindreDevisDirection demandeId={e.demandeId!} freres={freres.filter((x) => x.demandeId !== e.demandeId)} busy={busy} run={run} onAnnuler={() => setJoindre(false)} />}
+      {e.devisAgence && <DevisAgence devis={e.devisAgence} moiId={moiId} peutEditer={peutEditer} accepteLesDevis={accepteLesDevis} busy={busy} run={run} />}
       {e.etat === "BROUILLON" && e.manques.length > 0 && (
         <p className="text-[0.6875rem] text-warning">Il manque : {e.manques.join(", ")} — la fiche part dès qu&apos;elle est complète.</p>
       )}
@@ -124,7 +139,7 @@ export function EnvoiFiche({ envoi, peutEditer, busy, run, moiId }: {
  * Accepté, le devis rejoint l'onglet « Devis » des pièces du poste, avec l'agence et le montant saisis par l'assistante.
  * Qui n'a pas envoyé la fiche n'a pas le bouton — l'action le refuserait (§118.83) : il a le lien vers la pièce.
  */
-function DevisAgence({ devis, moiId, peutEditer, busy, run }: { devis: DevisAgenceVue; moiId?: string; peutEditer: boolean; busy: string | null; run: RunEnvoi }) {
+function DevisAgence({ devis, moiId, peutEditer, accepteLesDevis, busy, run }: { devis: DevisAgenceVue; moiId?: string; peutEditer: boolean; accepteLesDevis: boolean; busy: string | null; run: RunEnvoi }) {
   const cle = `devis-agence:${devis.pieceId}`;
   const quoi = [devis.fournisseur, devis.montantDzd != null ? montantDzd(devis.montantDzd) : null].filter(Boolean).join(" · ");
   const commun = devis.fiches > 1 ? ` — un devis pour ${devis.fiches} fiches` : "";
@@ -142,7 +157,7 @@ function DevisAgence({ devis, moiId, peutEditer, busy, run }: { devis: DevisAgen
     );
   }
   if (devis.statut !== "A_ACCEPTER") return <p className="text-[0.6875rem] text-muted-foreground">Devis de l&apos;agence {devis.reference} — {lien("voir la pièce")}</p>;
-  const aMoi = peutEditer && moiId !== undefined && moiId === devis.demandeurId;
+  const aMoi = (peutEditer && moiId !== undefined && moiId === devis.demandeurId) || accepteLesDevis;
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-primary/30 bg-primary/5 px-2 py-1.5 text-[0.6875rem]" data-devis-agence={devis.statut}>
       <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -158,9 +173,68 @@ function DevisAgence({ devis, moiId, peutEditer, busy, run }: { devis: DevisAgen
             {busy === cle ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />} Accepter le devis
           </Button>
         )}
-        {lien(aMoi ? "Voir la pièce" : moiId === undefined ? "Voir et accepter le devis" : "Voir le devis (à accepter par le demandeur de la fiche)")}
+        {lien(aMoi ? "Voir la pièce" : moiId === undefined ? "Voir et accepter le devis" : "Voir le devis (à accepter par le demandeur de la fiche ou la Direction Marketing)")}
       </span>
     </div>
+  );
+}
+
+/** Les fiches d'un poste chez l'assistante (envoyées ou prises) — celles qu'un même devis de l'agence peut couvrir. */
+export function fichesChezLAssistante(fiches: readonly { id: string; nom: string }[], envois?: Record<string, EnvoiVue>): { demandeId: string; nom: string; nature: NatureFiche }[] {
+  return fiches.flatMap((f) => {
+    const e = envois?.[f.id];
+    return e?.demandeId && (e.etat === "ENVOYEE" || e.etat === "PRISE") ? [{ demandeId: e.demandeId, nom: f.nom, nature: e.nature }] : [];
+  });
+}
+
+const CHAMP_DEVIS = "mt-0.5 w-full rounded-lg border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary/60";
+
+/**
+ * LA DIRECTION MARKETING JOINT LE DEVIS DE L'AGENCE (Direction, 07/12/2026) — sur une fiche chez l'assistante, par l'action de
+ * l'assistante (`joindreDevisAgence`) : joint par elle, il est accepté d'office — pas d'« Accepter le devis » — et rejoint
+ * l'onglet « Devis » du poste. « Ce devis couvre aussi » : les autres fiches du poste, une seule pièce, le montant est le total.
+ */
+function JoindreDevisDirection({ demandeId, freres, busy, run, onAnnuler }: {
+  demandeId: string; freres: readonly { demandeId: string; nom: string; nature: NatureFiche }[]; busy: string | null; run: RunEnvoi; onAnnuler: () => void;
+}) {
+  const cle = `devis-direction:${demandeId}`;
+  return (
+    <form
+      className="space-y-1.5 rounded-md border border-primary/30 bg-primary/5 p-2 text-[0.6875rem]"
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        const f = new FormData(ev.currentTarget);
+        f.set("id", demandeId);
+        void run(cle, () => joindreDevisAgence(f), "Devis de l'agence joint et accepté.");
+      }}
+    >
+      <p className="text-muted-foreground">Joint par vous, le devis est accepté : il rejoint l&apos;onglet « Devis » du poste, où ses lignes se lisent puis se valident.</p>
+      <label className="block">Fichier du devis<input name="attachment" type="file" required className={CHAMP_DEVIS} /></label>
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1.5">
+        <label className="block">Agence<input name="fournisseur" className={CHAMP_DEVIS} /></label>
+        <label className="block">{freres.length > 0 ? "Montant total" : "Montant"}<input name="montant" type="number" min="0" step="0.01" inputMode="decimal" className={CHAMP_DEVIS} /></label>
+        <label className="block">Devise
+          <select name="devise" defaultValue="DZD" className={CHAMP_DEVIS}><option value="DZD">DZD</option><option value="USD">USD</option></select>
+        </label>
+      </div>
+      {freres.length > 0 && (
+        <fieldset className="space-y-1">
+          <legend className="font-medium">Ce devis couvre aussi :</legend>
+          {freres.map((x) => (
+            <label key={x.demandeId} className="flex min-h-9 items-center gap-2 sm:min-h-0">
+              <input type="checkbox" name="aussi" value={x.demandeId} className="shrink-0 max-sm:h-5 max-sm:w-5" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{x.nom} · {NATURE_LIBELLE[x.nature].toLowerCase()}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <div className="flex gap-1.5">
+        <Button type="submit" size="sm" disabled={busy !== null}>
+          {busy === cle ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />} Joindre — accepté
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onAnnuler}>Annuler</Button>
+      </div>
+    </form>
   );
 }
 

@@ -38,7 +38,8 @@ import { CasePiece, ChaineDuPoste, estPosteStock, EtatBC, ETIQUETTE, IconeGeste,
 import { AllocateField, BoiteDecision, ChoixDuBudget, ChoixVoie, DemandeBC, DemandeSecretariat, EditItemForm, FormulairePiece, FormulaireRepartition, GesteAvecMotif, VerifierBC, VisaBC } from "./formulaires";
 import { ParcoursAgence } from "./parcours-agence";
 import { choisirVoiePoste } from "../../actions-postes-execution";
-import { pasAgence, paiementAttendLeBudget, voieParDefaut } from "../../domaine/parcours-agence";
+import { laDirectionDeposeUnDevis, pasAgence, paiementAttendLeBudget, voieParDefaut } from "../../domaine/parcours-agence";
+import { deposerDevisDeLaDirection } from "../../actions-postes-agence";
 import { SIGNATURE_RIEN_DE_PRET, type SignaturePrete } from "@/lib/signature-en-ligne/partage";
 import { SectionRepliable } from "@/components/shared/section-repliable";
 import { DiscussionDuPoste } from "./discussion-poste";
@@ -130,6 +131,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
   const assistanteAgence = Boolean(agence?.assistanteId && agence.assistanteId === regard.moiId);
   const regardAgence = {
     marketing: droits.marketing, assistante: assistanteAgence, infoMed, centre: regard.canViserBC, fige: regard.fige,
+    auteur: regard.canEdit, valideCreation: droits.marketing || Boolean(droits.marketingSurSaDemande),
   };
   // LE BUDGET, EN PARALLÈLE DU BC (recette 24/11/2026) : montré à côté du pas principal, sauf s'il le redirait (`budgetAffiche`,
   // recette du 01/12/2026). Un poste « agence » se compare au pas de SON parcours — celui qu'on voit —, jamais au `prochainPas`
@@ -293,6 +295,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
   const enCours = busy !== null && (busy === RAFRAICHISSEMENT || busy.endsWith(`:${item.id}`));
   // DÉPOSER UN DEVIS : le demandeur ou qui arbitre (`ajouterDevisPoste`), tant que le poste vit et n'est pas payé.
   const peutDeposerDevis = (regard.canEdit || regard.canAllocate || assistanteAgence) && !regard.fige && !stock && item.status !== "REJECTED" && !item.expenseOrderId;
+  const devisAccepte = Boolean(faitsAgence && laDirectionDeposeUnDevis(faitsAgence, regardAgence)); // la Direction Marketing dépose : accepté (07/12/2026)
   // LES DEVIS D'AGENCE TRANSMIS (07/12/2026) : leurs lignes se corrigent par l'assistante ou la Direction Marketing (`parcoursDeLaCorrection`) ;
   // l'agence choisie, seule la Direction Marketing coche ce que le poste commande.
   const corrigeLesLignes = agence?.faits.devisTransmis ? (assistanteAgence || droits.marketing) && !regard.fige && item.status !== "REJECTED" && !item.expenseOrderId : peutDeposerDevis;
@@ -619,9 +622,9 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
       {panneau === "DEVIS" && peutDeposerDevis && (
         <DepotDevis
           titre={direct ? `Joindre la ${justificatif.toLocaleLowerCase("fr")}` : "Joindre un devis ou une facture pro forma"}
-          aide="Le fichier est obligatoire. Un même devis peut couvrir d'autres postes de cette demande."
-          itemId={item.id} fournisseurInitial={item.supplier ?? ""} proforma={direct ? "imposee" : "choix"} freres={freres}
-          busy={busy} run={run} onClose={fermer} deposer={(fd) => ajouterDevisPoste(undefined, fd)}
+          aide={devisAccepte ? "Déposé par vous, le devis est accepté : seul, il est retenu en entier et le poste passe au bon de commande ; plusieurs, vous les comparez." : "Le fichier est obligatoire. Un même devis peut couvrir d'autres postes de cette demande."}
+          itemId={item.id} fournisseurInitial={item.supplier ?? ""} proforma={direct ? "imposee" : "choix"} freres={devisAccepte ? [] : freres}
+          busy={busy} run={run} onClose={fermer} deposer={(fd) => (devisAccepte ? deposerDevisDeLaDirection(fd) : ajouterDevisPoste(undefined, fd))}
           onDepose={(id) => setDepose({ case: "DEVIS", id, avant: item.pieces.devis.map((d) => d.id) })}
         />
       )}
@@ -780,6 +783,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
             assistantes={assistantes}
             envois={item.envois}
             moiId={regard.moiId}
+            accepteLesDevis={droits.marketing || Boolean(regard.superAdmin)}
           />
           </SectionRepliable>
         )}
@@ -799,6 +803,7 @@ export function PosteCarte({ item, parent, parentId, regard, freres, assistantes
             run={run}
             envois={item.envois}
             moiId={regard.moiId}
+            accepteLesDevis={droits.marketing || Boolean(regard.superAdmin)}
           />
           </SectionRepliable>
         )}

@@ -738,15 +738,19 @@ export async function validerCreationPoste(_prev: ActionResult | undefined, form
   });
   if (ecrit.count === 0) return { ok: false, error: "La création de ce poste vient d'être validée, ou il a changé d'état." };
   await audit(user, owner.parent, owner.id, "UPDATE", `Création du poste « ${item.label} » validée par la Direction Marketing.`);
+  // CE QUE LE DEMANDEUR FAIT ENSUITE (07/12/2026) : il l'envoie à l'assistante — la prospection d'un poste « agence », ses fiches
+  // d'une billetterie ou d'une hôtellerie ; sinon, il le soumet et demande le devis.
+  const ensuite = item.voie === "AGENCE" ? "l'envoyer à l'assistante, qui lancera la prospection d'agences"
+    : item.kind === "TICKETING" || item.kind === "ACCOMMODATION" ? "envoyer ses fiches à l'assistante" : "le soumettre et l'envoyer à l'assistante";
   const auteur = await prisma.adProItem.findUnique({ where: { id }, select: { createdById: true } });
   if (auteur?.createdById && auteur.createdById !== user.id) {
     const info = await PARENTS[owner.parent].load(owner.id);
     await notifyUser({
       userId: auteur.createdById, type: "GENERIC", title: "Poste validé par la Direction Marketing",
-      body: `${info?.ref ?? "Demande Ad & Pro"} — « ${item.label} » : vous pouvez le soumettre et l'envoyer à l'assistante.`,
+      body: `${info?.ref ?? "Demande Ad & Pro"} — « ${item.label} » : vous pouvez ${ensuite} (« Envoyer à l'assistante »).`,
       link: lienPosteAdPro(owner.parent, owner.id, id),
     }).catch(sansBloquer("ad-pro-item-actions.validerCreationPoste.notifyUser"));
   }
   revalidate(owner.parent, owner.id);
-  return { ok: true, message: "Création du poste validée — le demandeur peut le soumettre et l'envoyer à l'assistante." };
+  return { ok: true, message: `Création du poste validée — le demandeur peut ${ensuite}.` };
 }

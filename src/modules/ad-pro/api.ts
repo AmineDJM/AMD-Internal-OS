@@ -38,6 +38,8 @@ export { lireLaMarcheDuBC, notificationDuCentreBC, REFUS_MARCHE_PRISE, relacherL
 export { type DemandeAvecMedecins, relierMedecinsCoches } from "./infra/medecins-coches";
 export { peutLirePasseportDuSujet, peutLirePieceDePriseEnCharge } from "./infra/passeport-acces";
 export { peutLireFichierDuPosteConfie } from "./infra/postes/discussion";
+// LE DEVIS DE L'AGENCE D'UNE FICHE DE VOYAGE (07/12/2026) : la Direction Marketing l'accepte (jamais le délégué) ; joint par elle, il l'est d'office.
+export { accepteurDuDevisAgence, laDirectionMarketingDuPoste, peutTrancherLeDevisAgence } from "./infra/postes/devis-direction";
 // LES DROITS DE LA FICHE SUR SES POSTES — la règle des actions (`canEditItems`, `canAllocate`), lue par les cinq fiches (recette 03/12/2026).
 export { droitsSurLesPostes, type DroitsSurLesPostes, porteurDeCles } from "./infra/postes/commun";
 // LE POSTE DU SPONSORING NAÎT À SA PRÉVALIDATION (recette 24/11/2026) — appelé par le moteur du circuit.

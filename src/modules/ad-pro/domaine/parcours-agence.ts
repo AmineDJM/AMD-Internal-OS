@@ -63,8 +63,17 @@ export interface FaitsPosteAgence {
    * paiement se propose comme avant (l'action, elle, garde la règle).
    */
   budgetChoisi?: boolean;
+  /**
+   * La création du poste validée par la Direction Marketing (Direction, 06/12/2026, redit le 07/12) — `false` : le brouillon
+   * l'attend, rien ne part (pas même la prospection) ; absente : non lue (la règle d'avant — l'action garde la porte).
+   */
+  creationValidee?: boolean;
   agence: FaitsAgence;
 }
+
+/** LA CRÉATION ATTEND LA DIRECTION MARKETING — la règle de `creationAValider` (`domaine/postes.ts`), lue sur les faits du parcours. */
+export const creationEnAttente = (p: Pick<FaitsPosteAgence, "status" | "creationValidee">): boolean =>
+  p.status === "DRAFT" && p.creationValidee === false;
 
 export type EtapeAgence =
   | "PROSPECTION_A_DEMANDER" | "PROSPECTION" | "CHOIX"
@@ -146,10 +155,17 @@ export interface RegardAgence {
   centre: boolean;
   /** Demande close : on exécute encore, on ne décide plus. */
   fige: boolean;
+  /**
+   * Décrit les postes de la demande (le délégué qui a ajouté le poste) : la création validée, C'EST LUI qui envoie le poste
+   * à l'assistante — la prospection (Direction, 06/12/2026, redit le 07/12). Absent : non.
+   */
+  auteur?: boolean;
+  /** Valide la création d'un poste : la Direction Marketing, même sur SA demande. Absent : comme `marketing`. */
+  valideCreation?: boolean;
 }
 
 export type GesteAgence =
-  | "DEMANDER_PROSPECTION" | "DEPOSER_DEVIS" | "CHOISIR_AGENCE" | "PREPARER_BC" | "FINALISER_BC"
+  | "VALIDER_CREATION" | "DEMANDER_PROSPECTION" | "DEPOSER_DEVIS" | "CHOISIR_AGENCE" | "PREPARER_BC" | "FINALISER_BC"
   | "VALIDER_SIGNER_BC" | "SIGNER_BC_MARKETING" | "VISER_BC" | "ENVOYER_BC" | "ENVOYER_BAT" | "CONTROLER_BAT"
   | "SIGNER_RECEPTION" | "DEPOSER_FACTURE" | "DEMANDER_PAIEMENT";
 
@@ -180,12 +196,23 @@ export function pasAgence(p: FaitsPosteAgence, r: RegardAgence): PasAgence {
   const mk = r.marketing && !r.fige;
   // LE PAIEMENT ATTEND LE BUDGET (recette 24/11/2026) — le BC, non : il se choisit en parallèle (« Choisir le budget », à côté
   // sur la carte), et la facture ne se dépose avec sa demande de paiement qu'une fois le budget posé.
+  // LA CRÉATION ATTEND LA DIRECTION MARKETING (Direction, 06/12/2026, redit le 07/12) : son geste est de la valider — pas de
+  // demander la prospection, qui validait et envoyait à l'assistante d'un coup, sans que le délégué l'envoie jamais. Personne ne
+  // demande la prospection avant (`demanderProspection` la refuse à tous).
+  if (creationEnAttente(p)) {
+    return (r.valideCreation ?? r.marketing) && !r.fige
+      ? g("VALIDER_CREATION", "Valider la création du poste")
+      : att(`En attente — ${DM} valide la création de ce poste ; le demandeur l'enverra ensuite à l'assistante.`);
+  }
   if (paiementAttendLeBudget(p)) {
     return att(`${e === "FACTURE" ? "Réceptionné" : "Facture déposée"} — le paiement attend le budget : ${DM} le choisit.`);
   }
   switch (e) {
     case "PROSPECTION_A_DEMANDER":
-      return mk ? g("DEMANDER_PROSPECTION", "Demander la prospection d'agences") : att(`À lancer — ${DM} demande la prospection d'agences.`);
+      // LE DEMANDEUR L'ENVOIE À L'ASSISTANTE, la création validée (06/12, redit le 07/12) ; la Direction Marketing garde le geste
+      // (ses postes, validés d'office ; en secours, ceux des autres).
+      if (mk) return g("DEMANDER_PROSPECTION", "Demander la prospection d'agences");
+      return r.auteur && !r.fige ? g("DEMANDER_PROSPECTION", "Envoyer à l'assistante") : att(`À lancer — ${DM} demande la prospection d'agences.`);
     case "PROSPECTION":
       return r.assistante ? g("DEPOSER_DEVIS", "Déposer les devis des agences") : att(`Prospection d'agences — ${chezAssistante}.`);
     case "CHOIX":
@@ -230,6 +257,31 @@ export function pasAgence(p: FaitsPosteAgence, r: RegardAgence): PasAgence {
     case "REFUSE":
       return { geste: null, attente: null };
   }
+}
+
+/**
+ * LA DIRECTION MARKETING DÉPOSE ELLE-MÊME LE DEVIS D'UNE AGENCE (Direction, 07/12/2026) — « parfois, ce n'est pas Radia qui ajoute
+ * le devis ; quand Assia l'ajoute, il est accepté ». Tant que l'agence n'est pas choisie (prospection à lancer, en cours, ou devis à
+ * comparer), jamais avant la validation de la création. Son dépôt vaut acceptation (`deposerDevisDeLaDirection`) : pas de
+ * transmission ; un devis seul est retenu en entier, plusieurs se comparent (`suiteDuDevisDeLaDirection`).
+ */
+export function laDirectionDeposeUnDevis(p: FaitsPosteAgence, r: RegardAgence): boolean {
+  if (!r.marketing || r.fige || creationEnAttente(p) || p.agence.agenceRetenue) return false;
+  const e = etapeAgence(p);
+  return e === "PROSPECTION_A_DEMANDER" || e === "PROSPECTION" || e === "CHOIX";
+}
+
+/**
+ * LA SUITE DU DEVIS DÉPOSÉ PAR LA DIRECTION MARKETING — pure, lue par l'action et par les bancs :
+ *   • `RETENIR` : il est le SEUL devis du poste (et le seul de son dépôt), ses lignes lues — retenu en entier, comme « Toutes les
+ *     lignes de ce devis » › « Retenir ces lignes » ;
+ *   • `LIGNES` : seul, mais sans lignes lisibles — elle les saisit depuis le choix (« Corriger les lignes »), puis les retient ;
+ *   • `COMPARER` : plusieurs devis — « Comparer les devis et choisir l'agence », sans transmission.
+ */
+export type SuiteDevisDirection = "RETENIR" | "LIGNES" | "COMPARER";
+export function suiteDuDevisDeLaDirection(f: { devisDuPoste: number; devisDuDepot: number; lignesLues: number }): SuiteDevisDirection {
+  if (f.devisDuPoste > 1 || f.devisDuDepot > 1) return "COMPARER";
+  return f.lignesLues > 0 ? "RETENIR" : "LIGNES";
 }
 
 /**

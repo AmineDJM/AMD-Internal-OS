@@ -10,7 +10,7 @@ import { ChoixFichiers } from "@/components/shared/choix-fichiers";
 import { ajouterHebergement, modifierHebergement, retirerHebergement } from "../actions-postes-voyageurs";
 import { jourLisible, nomComplet } from "../domaine/voyageurs";
 import { nuitsLisibles, TYPES_CHAMBRE } from "../domaine/hebergements";
-import { EnvoiFiche, BandeauEnvois } from "@/components/reservation-fiche/envoi-fiche";
+import { EnvoiFiche, BandeauEnvois, fichesChezLAssistante } from "@/components/reservation-fiche/envoi-fiche";
 import type { EnvoiVue } from "@/lib/reservation-fiche/etat";
 import { useConfirmer } from "@/components/ui/dialogue";
 
@@ -43,7 +43,7 @@ const jour = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00.000Z`) : n
  * `obligatoire` : le poste ne se soumet pas sans au moins une fiche — sauf dans un sponsoring
  * indirect, où elles restent possibles mais facultatives (la règle est `refusFichesPersonnes`).
  */
-export function BlocHebergements({ itemId, hebergements, nomsSuggeres, peutEditer, peutEnvoyer = true, obligatoire, busy, run, envois, moiId }: {
+export function BlocHebergements({ itemId, hebergements, nomsSuggeres, peutEditer, peutEnvoyer = true, obligatoire, busy, run, envois, moiId, accepteLesDevis = false }: {
   itemId: string;
   /**
    * Les fiches peuvent-elles partir chez l'assistante ? Non tant que la Direction Marketing n'a pas validé la création
@@ -59,10 +59,13 @@ export function BlocHebergements({ itemId, hebergements, nomsSuggeres, peutEdite
   run: Run;
   /** L'ÉTAT DE CHAQUE FICHE chez l'assistante (`EnvoiVue`, par fiche) — chaque fiche s'envoie seule (14/10). */
   envois?: Record<string, EnvoiVue>;
-  /** La personne qui regarde : seul le demandeur de la fiche accepte le devis de l'agence depuis ici. */
+  /** La personne qui regarde : le demandeur de la fiche accepte le devis de l'agence depuis ici. */
   moiId?: string;
+  /** La Direction Marketing (ou le Super Admin) : elle accepte le devis de l'agence de toute fiche, et le joint elle-même (07/12/2026). */
+  accepteLesDevis?: boolean;
 }) {
   const confirmer = useConfirmer();
+  const freres = fichesChezLAssistante(hebergements.map((h) => ({ id: h.id, nom: nomComplet(h) })), envois);
   const [ajout, setAjout] = React.useState(false);
   const [ouvert, setOuvert] = React.useState<{ id: string; quoi: "MENU" | "EDITER" | "DOCUMENTS" } | null>(null);
   const fermer = () => setOuvert(null);
@@ -115,7 +118,7 @@ export function BlocHebergements({ itemId, hebergements, nomsSuggeres, peutEdite
                   )}
                 </div>
                 {h.notes && <p className="text-muted-foreground">{h.notes}</p>}
-                <EnvoiFiche envoi={envois?.[h.id]} peutEditer={peutEditer && peutEnvoyer} busy={busy} run={run} moiId={moiId} />
+                <EnvoiFiche envoi={envois?.[h.id]} peutEditer={peutEditer && peutEnvoyer} busy={busy} run={run} moiId={moiId} accepteLesDevis={accepteLesDevis} freres={freres} />
 
                 {mode === "MENU" && peutEditer && (
                   <div className="flex flex-wrap gap-1.5 rounded-lg border border-border bg-secondary/30 p-1.5" role="menu">
@@ -202,7 +205,7 @@ export function BlocHebergements({ itemId, hebergements, nomsSuggeres, peutEdite
  * LE FORMULAIRE D'UNE FICHE HÔTELLERIE — nom et prénom, hôtel, ville, arrivée, départ, chambre ; à la
  * création, la pièce d'identité et les autres documents. Seul le nom est exigé.
  */
-function FormulaireHebergement({ suggestions, defaut, busy, libelle, onSubmit, onCancel }: {
+export function FormulaireHebergement({ suggestions, defaut, busy, libelle, onSubmit, onCancel }: {
   suggestions: string[];
   defaut?: HebergementVue;
   busy: boolean;

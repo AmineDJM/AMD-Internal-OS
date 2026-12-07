@@ -18,7 +18,7 @@ import { companyIdForNew } from "@/lib/company";
 import { pieceKindOf, legalKindOfPiece, legalTitleFromPiece, PIECE_KIND_LABEL } from "@/lib/legal/from-piece";
 import { aiguillerBC } from "@/lib/bons-de-commande/aiguillage";
 import { reserveDeLAiguillage } from "@/lib/bons-de-commande/regle";
-import { assistantesDeDirection, natureDePiece, rattacherPieceAuPoste, societeDuPoste } from "@/modules/ad-pro/api";
+import { assistantesDeDirection, natureDePiece, peutTrancherLeDevisAgence, rattacherPieceAuPoste, societeDuPoste } from "@/modules/ad-pro/api";
 import { lireNoteDevisAgence } from "@/lib/reservation-fiche/devis-agence";
 
 const PATH = "/pieces";
@@ -246,7 +246,12 @@ export async function decideDocumentRequest(formData: FormData): Promise<ActionR
     if (!id) return { ok: false, error: "Demande introuvable." };
     const req = await prisma.documentRequest.findUnique({ where: { id } });
     if (!req) return { ok: false, error: "Demande introuvable." };
-    if (!canDecide(req, user.id)) return { ok: false, error: "Seule la personne qui a demandé peut trancher." };
+    // LE DEVIS DE L'AGENCE D'UNE FICHE DE VOYAGE (07/12/2026) : la Direction Marketing (ou le Super Admin) le tranche, quelle que
+    // soit la personne qui a envoyé la fiche — le délégué, jamais (il suit sans les montants). Toute autre pièce : la règle d'avant.
+    const devisAgence = await peutTrancherLeDevisAgence(user, req);
+    if (devisAgence === false || (devisAgence === null && !canDecide(req, user.id))) {
+      return { ok: false, error: devisAgence === false ? "Le devis de l'agence s'accepte par la Direction Marketing." : "Seule la personne qui a demandé peut trancher." };
+    }
 
     const next = nextDocRequestStatus(req.status, accept ? "ACCEPT" : "DECLINE");
     if (!next) return { ok: false, error: "Cette demande n'attend pas de décision." };

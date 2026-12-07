@@ -40,8 +40,11 @@ export function classerExclusionsAttestations(): void {
   X("LE PARCOURS AGENCE D'UN POSTE (Direction, 15/11/2026) — demander la prospection, transmettre les devis, choisir l'agence au "
     + "vu du comparatif, soumettre le BC finalisé, choisir la voie de paiement, envoyer le BC, transmettre le BAT, décider de sa "
     + "conformité, signer le PV de réception — sont des gestes d'ÉCRAN, chacun posé par la personne dont c'est le tour, devant la "
-    + "pièce qu'elle juge (devis, BAT, marchandise reçue) : la carte du poste, « Prospection d'agences », « Contrôles de conformité ».", [
+    + "pièce qu'elle juge (devis, BAT, marchandise reçue) : la carte du poste, « Prospection d'agences », « Contrôles de conformité ». "
+    + "Le devis qu'y dépose la Direction Marketing (07/12/2026) est ACCEPTÉ au dépôt — retenu en entier s'il est seul : c'est son choix, "
+    + "devant le papier, jamais celui d'une lecture.", [
     "ad-pro-agence-actions:demanderProspection", "ad-pro-agence-actions:transmettreDevisAgences", "ad-pro-agence-actions:choisirAgencePoste",
+    "ad-pro-agence-actions:deposerDevisDeLaDirection",
     "ad-pro-agence-actions:retenirLignesDesAgences", "ad-pro-agence-actions:soumettreBcMarketing",
     "ad-pro-execution-actions:choisirVoiePoste", "ad-pro-execution-actions:marquerBcEnvoye", "ad-pro-execution-actions:envoyerBatConformite",
     "ad-pro-execution-actions:deciderConformitePoste", "ad-pro-execution-actions:signerReceptionPoste",
