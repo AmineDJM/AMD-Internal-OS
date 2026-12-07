@@ -34,7 +34,14 @@ export interface ModuleTab {
  * extrémités, le chevron est désactivé plutôt que masqué : un bouton qui disparaît déplace les
  * autres sous le curseur.
  */
-export function ModuleTabs({ tabs, arrows = false }: { tabs: ModuleTab[]; arrows?: boolean }) {
+export function ModuleTabs({ tabs, arrows = false, compact = false }: {
+  tabs: ModuleTab[]; arrows?: boolean;
+  /**
+   * UNE LIGNE, MOINS HAUTE (Super Admin, 07/12/2026 : « que le tableau domine ») — les onglets ne passent jamais à la ligne :
+   * ils glissent, et leur texte est plus petit. Pour une page dont le tableau est le sujet (la liste Ad & Pro).
+   */
+  compact?: boolean;
+}) {
   const pathname = usePathname();
   // `href` = l'adresse qui allume l'onglet ; `lien` = celle où il mène (les deux se confondent sans `chemin`).
   const visible = tabs.filter((t) => t.show !== false).map((t) => ({ ...t, href: t.chemin ?? t.href, lien: t.href }));
@@ -63,7 +70,10 @@ export function ModuleTabs({ tabs, arrows = false }: { tabs: ModuleTab[]; arrows
   if (visible.length <= 1) return null;
 
   return (
-    <div ref={barre} className="no-scrollbar relative -mx-3 flex snap-x items-center gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-3 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+    <div ref={barre} className={cn(
+      "no-scrollbar relative -mx-3 flex snap-x items-center gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-3 sm:mx-0 sm:px-0",
+      compact ? "gap-0.5" : "sm:flex-wrap sm:overflow-visible",
+    )}>
       {arrows && (
         prev ? (
           <Link href={prev.lien} aria-label={`Sous-module précédent : ${prev.label}`} title={prev.label} className={cn(arrowCls, "hover:bg-secondary hover:text-foreground")}>
@@ -80,7 +90,8 @@ export function ModuleTabs({ tabs, arrows = false }: { tabs: ModuleTab[]; arrows
           // L'onglet actif se DIT aussi aux lecteurs d'écran : la couleur seule ne se lit pas.
           aria-current={isActive(t.href) ? "page" : undefined}
           className={cn(
-            "shrink-0 snap-start whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors sm:py-2",
+            "shrink-0 snap-start whitespace-nowrap border-b-2 font-medium transition-colors",
+            compact ? "px-2.5 py-1.5 text-[13px]" : "px-3.5 py-2.5 text-sm sm:py-2",
             isActive(t.href)
               ? "border-primary text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground",

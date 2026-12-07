@@ -21,7 +21,7 @@ import { CarteDemande, EnteteTriable, LigneDemande } from "./ligne-demande";
  */
 
 /** Police ≥ 16 px au téléphone : iOS ne zoome pas sur le champ. */
-const champ = "h-10 w-full rounded-lg border border-input bg-background px-3 text-base outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:text-sm";
+const champ = "h-10 w-full rounded-lg border border-input bg-background px-3 text-base outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:text-sm";
 
 export function AdProList({ rows, maintenant }: {
   rows: LigneAdPro[];
@@ -55,34 +55,37 @@ export function AdProList({ rows, maintenant }: {
   }, []);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {/* UNE SEULE BARRE (Super Admin, 25/11/2026) : la recherche. La nature se choisit par les onglets du haut de la page —
           plus de pastilles d'état ni de nature en double, plus de filtres de colonne. Le tri par en-tête de colonne reste. */}
-      <div className="relative min-w-0">
-        <label htmlFor="recherche-ad-pro" className="sr-only">Rechercher une demande</label>
-        <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          ref={recherche} id="recherche-ad-pro" type="search" autoComplete="off"
-          value={f.q} onChange={(e) => poser("q", e.target.value)}
-          placeholder="Objet, médecin, demandeur, référence…"
-          className={cn(champ, "pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden")}
-        />
-        {f.q && (
-          <button
-            type="button" onClick={() => { poser("q", ""); recherche.current?.focus(); }}
-            aria-label="Effacer la recherche"
-            className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X aria-hidden className="h-4 w-4" />
-          </button>
-        )}
-      </div>
+      {/* LA RECHERCHE ET LE COMPTE SUR UNE LIGNE (Super Admin, 07/12/2026 : « que le tableau domine »). */}
+      <div className="flex items-center gap-3">
+        <div className="relative min-w-0 flex-1">
+          <label htmlFor="recherche-ad-pro" className="sr-only">Rechercher une demande</label>
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            ref={recherche} id="recherche-ad-pro" type="search" autoComplete="off"
+            value={f.q} onChange={(e) => poser("q", e.target.value)}
+            placeholder="Objet, médecin, demandeur, référence…"
+            className={cn(champ, "pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden")}
+          />
+          {f.q && (
+            <button
+              type="button" onClick={() => { poser("q", ""); recherche.current?.focus(); }}
+              aria-label="Effacer la recherche"
+              className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X aria-hidden className="h-4 w-4" />
+            </button>
+          )}
+        </div>
 
-      <p aria-live="polite" className="px-1 text-xs text-muted-foreground">
-        {visibles.length === rows.length
-          ? `${rows.length} demande${rows.length > 1 ? "s" : ""}`
-          : `${visibles.length} sur ${rows.length} demande${rows.length > 1 ? "s" : ""}`}
-      </p>
+        <p aria-live="polite" className="shrink-0 px-1 text-xs text-muted-foreground">
+          {visibles.length === rows.length
+            ? `${rows.length} demande${rows.length > 1 ? "s" : ""}`
+            : `${visibles.length} sur ${rows.length} demande${rows.length > 1 ? "s" : ""}`}
+        </p>
+      </div>
 
       {visibles.length === 0 ? (
         <div className="rounded-[var(--radius)] border border-dashed border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
@@ -93,8 +96,9 @@ export function AdProList({ rows, maintenant }: {
         </div>
       ) : (
         <>
-          {/* BUREAU — l'en-tête reste visible : le tableau défile dans son cadre. */}
-          <div className="hidden overflow-auto rounded-[var(--radius)] border border-border bg-card shadow-sm md:block md:max-h-[calc(100dvh-var(--app-chrome-top)-15rem)] md:min-h-[16rem]">
+          {/* BUREAU — l'en-tête reste visible : le tableau défile dans son cadre, qui prend TOUTE la hauteur restante de l'écran
+              (07/12/2026) : la ligne d'outils au-dessus est compacte, environ 6,5 rem avec la marge du bas. */}
+          <div className="hidden overflow-auto rounded-[var(--radius)] border border-border bg-card shadow-sm md:block md:max-h-[calc(100dvh-var(--app-chrome-top)-var(--app-main-pt)-6.75rem)] md:min-h-[20rem]">
             <table className="w-full border-separate border-spacing-0 text-sm">
               <caption className="sr-only">Demandes Ad &amp; Pro — un clic sur un en-tête trie la colonne</caption>
               <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">

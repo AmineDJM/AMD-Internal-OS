@@ -70,7 +70,7 @@ export function NewRequestPicker({ kinds, data }: NewRequestPickerProps) {
 
   return (
     <>
-      <Button onClick={() => { setKind(null); setOpen(true); }}><Plus className="h-4 w-4" /> Nouvelle demande</Button>
+      <Button size="sm" onClick={() => { setKind(null); setOpen(true); }}><Plus className="h-4 w-4" /> Nouvelle demande</Button>
       <Sheet
         open={open}
         onClose={close}

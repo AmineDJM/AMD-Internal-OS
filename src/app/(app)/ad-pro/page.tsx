@@ -1,6 +1,5 @@
 import { userCan, type Module } from "@/lib/rbac";
 import { getAdProRequests, getAdProCreateData, requireModuleOuAgences } from "@/modules/ad-pro/api";
-import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { creatableKinds } from "@/modules/ad-pro/partage";
 import { ModuleTabs } from "@/components/shared/module-tabs";
@@ -50,20 +49,24 @@ export default async function AdProPage() {
   const lignes = await lignesPourLaListe(user, rows);
 
   return (
-    <div className="space-y-5">
-      <PageHeader title="Ad & Pro">
-        <NewRequestPicker
-          kinds={kinds}
-          data={createData}
-        />
-      </PageHeader>
-
-      {/* LA BARRE D'ONGLETS DU PÔLE — c'est ICI que mène le menu « Ad & Pro ». Elle manquait sur
-          cette seule page : le Stock et le Catalogue promotionnels, qui ne sont pas des natures de
-          demande et n'ont donc aucune autre porte, étaient introuvables depuis le menu — tous les
-          autres écrans du pôle la portaient, celui par lequel on entre ne la portait pas (§118.169).
-          `onglets-porte.test.ts` l'exige de toute entrée de menu à onglets. */}
-      <ModuleTabs tabs={tabs} />
+    <div className="space-y-2">
+      {/* LE TABLEAU DOMINE (Super Admin, 07/12/2026 : « que ce tableau prenne plus de place, réduis le reste ») — le titre, les
+          onglets du pôle et « Nouvelle demande » tiennent sur UNE ligne compacte ; la recherche et le tableau prennent le reste
+          de l'écran. La barre d'onglets reste là (`onglets-porte.test.ts`) : elle glisse au lieu de passer à la ligne. */}
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
+        <h1 className="shrink-0 text-lg font-semibold tracking-tight text-foreground">Ad &amp; Pro</h1>
+        <div className="min-w-0 flex-1">
+          {/* LA BARRE D'ONGLETS DU PÔLE — c'est ICI que mène le menu « Ad & Pro » ; le Stock et le Catalogue promotionnels
+              n'ont pas d'autre porte (§118.169). */}
+          <ModuleTabs tabs={tabs} compact />
+        </div>
+        <div className="shrink-0">
+          <NewRequestPicker
+            kinds={kinds}
+            data={createData}
+          />
+        </div>
+      </div>
 
       {rows.length === 0 ? (
         <EmptyState
