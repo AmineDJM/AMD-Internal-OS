@@ -1,5 +1,24 @@
 ## 🧾 Journal des évolutions récentes
 
+### AD & PRO ET CAISSE D'AVANCE, RETOURS DU 07/12 : NATURE DU SPONSORING À LA PRÉVALIDATION, POSTES DES DÉLÉGUÉS, RAPPORT RÉCAPITULATIF DU SOLDE (2026-12-07)
+
+Retours de la Direction du 07/12/2026, livrés le jour même.
+- **Sponsoring** : la nature (direct ou indirect) quitte le formulaire de création ; la Direction Marketing la choisit à la
+  prévalidation, dans « À vous » (`ecrans/nature-sponsoring.tsx`, `choisirNatureSponsoring`) — c'est elle qui ouvre le poste
+  du sponsoring. Le moteur refuse d'approuver la prévalidation tant qu'elle n'est pas choisie (`lib/workflow/engine.ts`).
+- **Postes des délégués** : le délégué ajoute ses postes depuis la vue simplifiée ; la Direction Marketing valide leur
+  création, puis le délégué les envoie à l'assistante (« Envoyer à l'assistante » : prospection ou demande de devis,
+  `domaine/envoi-assistante.ts`), sans voir les montants.
+- **Page Ad & Pro** : en-tête compact, onglets aux libellés courts (`lib/labels/onglets.ts`, `court`), le tableau des demandes
+  prend la hauteur de la page.
+- **Prise en charge** : le « Taux figé » quitte la fiche (les montants se saisissent en DZD).
+- **Caisse d'avance** : « Solder la caisse » est un bouton en vue, et la détentrice démarre elle-même la caisse suivante
+  (`refusDemarrageParLaDetentrice`). Chaque solde laisse sa fiche (`PettyCashSolde`, totaux figés, migration
+  `20270249800000_solde_caisse`) et un **rapport récapitulatif en PDF** : en-tête, synthèse, remises, dépenses, totaux par
+  nature, puis tous les bons en annexe — reçus des dépenses et bons de remise (`lib/general-means/rapport-solde.ts`, rendu
+  `rapport-solde-pdf.ts`, route `GET /api/moyens-generaux/solde/[id]/rapport`, téléchargement audité). Le lisent : la
+  détentrice, toute personne qui peut remettre une caisse et les Finances (`peutLireRapportSolde`) ; les Finances sont prévenues à chaque solde.
+
 ### RECETTE AD & PRO DU 06/12 : FICHE ALLÉGÉE, POSTES VALIDÉS PAR LA DIRECTION MARKETING, DISCUSSION EN BULLE, RÉOUVERTURE, SIGNATURE AU MOT DE PASSE (2026-12-06)
 
 Retours de la recette Ad & Pro du 06/12/2026 (Direction), livrés le jour même.
