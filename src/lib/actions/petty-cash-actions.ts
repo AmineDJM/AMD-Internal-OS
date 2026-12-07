@@ -18,7 +18,7 @@ import { continuousCash, canSpendFromFund } from "@/lib/general-means/continuous
 import { openRemittances, refusHorsServiceMoyensGeneraux, serviceDesMoyensGeneraux } from "@/lib/queries/general-means";
 import { toNumber } from "@/lib/utils";
 import { createExpenseOrder } from "@/modules/finances/api";
-import { ordreDeRemise, estUneRallonge } from "@/lib/general-means/remettre";
+import { ordreDeRemise, estUneRallonge, refusDemarrageParLaDetentrice, REFUS_REMISE_RESERVEE } from "@/lib/general-means/remettre";
 import { etatRemise, refusConfirmationRemise } from "@/lib/general-means/remise-centre";
 import { fdStr, fdNum, fdCase, type ActionResult } from "@/lib/actions/types";
 import { refusAnnulationRallonge } from "@/lib/annulations/regles";
@@ -109,11 +109,25 @@ async function prevenirQuiTranche(input: { type: "VALIDATION_REQUIRED" | "GENERI
  */
 export async function allotPettyCash(formData: FormData): Promise<ActionResult> { return annulable("petty-cash-actions:allotPettyCash", "Remettre une caisse d'avance", async () => {
   const user = await requireUser();
-  if (!canAllot(user)) return { ok: false, error: "Remettre une caisse d'avance est réservé à l'administration." };
-
   const departmentId = fdStr(formData, "departmentId");
-  const holderId = fdStr(formData, "holderId");
-  if (!departmentId) return { ok: false, error: "Département non précisé." };
+  if (!departmentId) return { ok: false, error: canAllot(user) ? "Département non précisé." : REFUS_REMISE_RESERVEE };
+  // LA DÉTENTRICE DÉMARRE SA CAISSE (Super Admin, 07/12/2026) — l'administration remet comme avant ; la personne que le
+  // réglage mensuel désigne démarre la caisse suivante POUR ELLE-MÊME, l'ancienne soldée, au plus le montant mensuel. Le
+  // circuit reste celui du 24/11 : bon de remise, centre de paiement, Finances, confirmation de la réception.
+  const parLaDetentrice = !canAllot(user);
+  if (parLaDetentrice) {
+    const reglage = await prisma.pettyCashPlan.findUnique({ where: { departmentId }, select: { holderId: true, isActive: true, monthlyAmount: true } });
+    const lu = normalizeAmount(fdStr(formData, "amount"));
+    const refus = refusDemarrageParLaDetentrice({
+      userId: user.id,
+      plan: reglage ? { holderId: reglage.holderId, isActive: reglage.isActive, monthlyAmount: toNumber(reglage.monthlyAmount) } : null,
+      remisesOuvertes: (await openRemittances(departmentId)).length,
+      montant: typeof lu === "number" ? lu : 0,
+    });
+    if (refus) return { ok: false, error: refus };
+  }
+  // Elle démarre SA caisse : la remise est à son nom, quoi que dise le formulaire.
+  const holderId = parLaDetentrice ? user.id : fdStr(formData, "holderId");
   const period = fdStr(formData, "period") || currentPeriod();
   const amount = normalizeAmount(fdStr(formData, "amount"));
   if (typeof amount !== "number") return { ok: false, error: amount.error };

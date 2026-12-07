@@ -9,7 +9,7 @@ import { continuousCash, remittanceSpent, type ContinuousCash, type CashRemittan
 import {
   etatRemise, attendHorsDuFond, remiseImputable, statutPourLeFond, motifDuRefus, apparierRallonges, type EtatRemise,
 } from "@/lib/general-means/remise-centre";
-import { estUneRallonge } from "@/lib/general-means/remettre";
+import { estUneRallonge, refusDemarrageParLaDetentrice } from "@/lib/general-means/remettre";
 import { isFullyClassified } from "@/lib/budget/imputation";
 import { natureDeLaDepense, partsParNature, type PartDeNature } from "@/lib/general-means/ecran";
 import { getAppSettings } from "@/lib/settings";
@@ -148,6 +148,12 @@ export interface GeneralMeansView {
   canAllot: boolean;
   /** Est-il le DÉTENTEUR de la caisse courante ? (c'est lui qui confirme la réception) */
   isHolder: boolean;
+  /**
+   * PEUT-IL DÉMARRER SA CAISSE ? (Super Admin, 07/12/2026) — la personne que le réglage mensuel désigne, quand aucune remise
+   * n'est ouverte (l'ancienne soldée) : la MÊME règle que l'action (`refusDemarrageParLaDetentrice`), lue ici pour qu'un
+   * bouton visible ne mène pas à un refus. Jamais pour l'administration, qui remet par « Remettre une somme ».
+   */
+  peutDemarrer: boolean;
   /** Peut-il corriger ou supprimer une dépense payée SUR LA CAISSE ? C'est de l'argent
    *  physique : seule la personne qui le détient — ou la direction — y touche. Calculé ici
    *  avec la MÊME règle que le serveur, pour qu'un bouton visible ne mène pas à un refus. */
@@ -591,6 +597,8 @@ export async function getGeneralMeans(
     // HUMAINES, qui pilotent le module des moyens généraux de tous les départements.
     canAllot: hasGlobalView(user) || rights.canManageBudgets || rights.canManageHr,
     isHolder,
+    peutDemarrer: estLeService && !(hasGlobalView(user) || rights.canManageBudgets || rights.canManageHr)
+      && refusDemarrageParLaDetentrice({ userId: user.id, plan, remisesOuvertes: openRows.length, montant: plan?.monthlyAmount ?? 0 }) === null,
     canAmendCash: isHolder || hasGlobalView(user),
     cash,
     plan,

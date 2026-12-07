@@ -246,15 +246,16 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
                 <Plus className="h-4 w-4" /> Remettre une somme
               </Button>
             )}
-            {/* « Réglage mensuel » et « Solder la caisse » : rares, donc derrière ⋯ (Direction, 09/10). */}
-            {(peutRemettre || ((view.isHolder || view.canAllot) && cash.currentId)) && (
+            {/* SOLDER LA CAISSE, EN VUE (Super Admin, 07/12/2026 : « Radia ne peut pas solder la caisse ») : rangé derrière « ⋯ »,
+                la détentrice ne le trouvait pas. Le « Réglage mensuel », rare et réservé aux RH, y reste. */}
+            {(view.isHolder || view.canAllot) && cash.currentId && (
+              <Button size="sm" variant="outline" onClick={() => setPane(pane === "solder" ? "none" : "solder")}>
+                <Lock className="h-4 w-4" /> Solder la caisse
+              </Button>
+            )}
+            {peutRemettre && (
               <MenuPlus label="Autres gestes de la caisse">
-                {peutRemettre && (
-                  <EntreeMenu onClick={() => setPane("plan")}><CalendarClock className="h-4 w-4 text-muted-foreground" /> Réglage mensuel</EntreeMenu>
-                )}
-                {(view.isHolder || view.canAllot) && cash.currentId && (
-                  <EntreeMenu onClick={() => setPane("solder")}><Lock className="h-4 w-4 text-muted-foreground" /> Solder la caisse</EntreeMenu>
-                )}
+                <EntreeMenu onClick={() => setPane("plan")}><CalendarClock className="h-4 w-4 text-muted-foreground" /> Réglage mensuel</EntreeMenu>
               </MenuPlus>
             )}
           </div>
@@ -283,7 +284,9 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
           title="Aucune somme en caisse"
           description={peutRemettre
             ? "Remettez une somme à la personne qui achète au quotidien."
-            : "L'administration n'a pas encore remis de somme pour ce département."}
+            : view.peutDemarrer
+              ? "Démarrez votre nouvelle caisse ci-dessous : le montant du réglage mensuel, par le centre de paiement et les Finances."
+              : "L'administration n'a pas encore remis de somme pour ce département."}
         />
       )}
 
@@ -333,6 +336,41 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
             </Button>
             {cash && <Button size="sm" type="button" variant="outline" onClick={() => setPane("none")}>Annuler</Button>}
           </div>
+        </form>
+      )}
+
+      {/* DÉMARRER UNE NOUVELLE CAISSE (Super Admin, 07/12/2026) — la détentrice que le réglage mensuel désigne, l'ancienne caisse
+          soldée : la remise est à son nom, au plus le montant mensuel, et suit le circuit du 24/11 (bon de remise, centre de
+          paiement, Finances, sa confirmation de la réception). `refusDemarrageParLaDetentrice` décide, ici comme à l'action. */}
+      {view.peutDemarrer && !cash && view.plan && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            fd.set("departmentId", view.department.id);
+            void run("demarrer", () => allotPettyCash(fd), "Nouvelle caisse demandée au centre de paiement — payée par les Finances, elle comptera dès que vous en confirmerez la réception.");
+          }}
+          className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3"
+        >
+          <p className="text-sm font-medium">Démarrer une nouvelle caisse</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className="text-xs">
+              Montant (DZD) — au plus {formatCurrency(view.plan.monthlyAmount)}
+              <Input name="amount" inputMode="decimal" defaultValue={String(view.plan.monthlyAmount)} required className="mt-1 h-9 text-right tabular-nums" />
+            </label>
+            <label className="text-xs">
+              Précision
+              <Input name="note" placeholder="Facultatif" className="mt-1 h-9" />
+            </label>
+          </div>
+          <label className="block text-xs">
+            Bon de remise
+            <Input name="bonDeRemise" type="file" className="mt-1 h-9" />
+            <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">Sans lui, la remise attend avant le centre de paiement : il pourra se joindre ensuite au dossier de paiement.</span>
+          </label>
+          <Button size="sm" type="submit" disabled={busy === "demarrer"}>
+            {busy === "demarrer" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Démarrer la caisse
+          </Button>
         </form>
       )}
 

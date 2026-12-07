@@ -55,3 +55,31 @@ export function ordreDeRemise(d: DemandeRemise) {
 export function estUneRallonge(ordre: { label: string } | null | undefined): boolean {
   return Boolean(ordre?.label.startsWith(LIBELLE_ORDRE_RALLONGE));
 }
+
+/**
+ * LA DÉTENTRICE DÉMARRE SA CAISSE (Super Admin, 07/12/2026 : « Radia ne peut pas solder la caisse et en démarrer une
+ * nouvelle »). La personne que le réglage mensuel désigne, et elle seule, démarre la caisse suivante POUR ELLE-MÊME, une fois
+ * l'ancienne soldée — au plus le montant mensuel (au-delà, c'est une rallonge). Rien ne court-circuite le circuit du 24/11 : la
+ * remise part avec son bon de remise au centre de paiement, les Finances la paient, et elle en confirme la réception.
+ * Rend le refus à dire, ou `null`. Les RH et l'administration remettent comme avant (`canAllot`).
+ */
+export function refusDemarrageParLaDetentrice(f: {
+  userId: string;
+  plan: { holderId: string | null; isActive: boolean; monthlyAmount: number } | null;
+  /** Les remises encore ouvertes du département (en main, à confirmer, ou en route vers le centre). */
+  remisesOuvertes: number;
+  montant: number;
+}): string | null {
+  if (!f.plan || f.plan.holderId !== f.userId) return REFUS_REMISE_RESERVEE;
+  if (!f.plan.isActive) return "Le réglage mensuel de la caisse est suspendu : les RH le réactivent, ou remettent la somme.";
+  if (f.plan.monthlyAmount <= 0) return "Le réglage mensuel n'a pas de montant : les RH le fixent, ou remettent la somme.";
+  if (f.remisesOuvertes > 0) return "Soldez d'abord la caisse en cours : la nouvelle démarre quand l'ancienne est arrêtée — ou une remise est déjà en route.";
+  if (!(f.montant > 0)) return "Indiquez la somme de la nouvelle caisse.";
+  if (f.montant > f.plan.monthlyAmount) {
+    return `Au plus ${f.plan.monthlyAmount.toLocaleString("fr-FR")} DZD, le montant mensuel — au-delà, demandez une rallonge.`;
+  }
+  return null;
+}
+
+/** Le refus de toujours, quand la personne n'est ni de l'administration ni la détentrice désignée. */
+export const REFUS_REMISE_RESERVEE = "Remettre une caisse d'avance est réservé à l'administration — ou à la personne que le réglage mensuel désigne, pour démarrer sa caisse.";
