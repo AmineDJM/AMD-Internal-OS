@@ -15,6 +15,8 @@ import { toNumber } from "@/lib/utils";
 
 type Perimetre = "NATIONAL" | "INTERNATIONAL";
 
+const aUnPlan = <T extends object>(d: T): d is T & { hasBooth: boolean; hasSymposium: boolean } => "hasBooth" in d && "hasSymposium" in d;
+
 const ENTITE = { NATIONAL: "CONGRESS_NATIONAL", INTERNATIONAL: "CONGRESS_INTERNATIONAL" } as const;
 
 export async function lireLaFichePec(scope: Perimetre, id: string, requesterId: string | null) {
@@ -34,7 +36,8 @@ export async function lireLaFichePec(scope: Perimetre, id: string, requesterId: 
     demande: demande ? {
       enveloppe: demande.finalAmount != null ? toNumber(demande.finalAmount) : null,
       requestStatus: demande.requestStatus,
-      plan: "hasBooth" in demande ? { hasBooth: demande.hasBooth, hasSymposium: demande.hasSymposium } : undefined,
+      // Le stand et le symposium annoncés : la prise en charge NATIONALE seule les porte.
+      plan: aUnPlan(demande) ? { hasBooth: demande.hasBooth, hasSymposium: demande.hasSymposium } : undefined,
       modifieeLe: demande.updatedAt,
     } : null,
     documents: documents.map((d) => ({

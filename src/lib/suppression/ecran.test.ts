@@ -83,12 +83,25 @@ describe("Écran — un événement se supprime par la même fenêtre, plus par 
 });
 
 describe("Écran — toute fiche du pôle Ad & Pro offre la suppression (Super Admin, directeur des opérations, directrice marketing)", () => {
+  const FICHE_PEC = "src/modules/ad-pro/ecrans/prise-en-charge/fiche-prise-en-charge.tsx";
+  const PERIMETRE_PEC: Record<string, string | undefined> = { CONGRESS_NATIONAL: "NATIONAL", CONGRESS_INTERNATIONAL: "INTERNATIONAL" };
   it("les sept fiches montent le bouton, avec LEUR type au registre ET la porte de l'action (§118.175)", () => {
     for (const nature of AD_PRO_KINDS) {
       const type = AD_PRO_ENTITY_TYPE[nature.kind];
       const kind = DELETABLE_KINDS.find((k) => DELETE_REGISTRY[k].entityType === type);
       expect(kind, `${nature.kind} doit être au registre`).toBeDefined();
-      const src = code(`src/app/(app)${nature.href}/[id]/page.tsx`);
+      const page = code(`src/app/(app)${nature.href}/[id]/page.tsx`);
+      // LES DEUX PRISES EN CHARGE (06/12/2026) : la page passe son PÉRIMÈTRE à la fiche commune (`FichePriseEnCharge`), qui
+      // monte le bouton sur la nature de ce périmètre — on lit les deux, et la table de la fiche doit donner CE type.
+      const pec = PERIMETRE_PEC[nature.kind];
+      if (pec) {
+        const fiche = code(FICHE_PEC);
+        expect(page, `${nature.href}/[id] doit monter la fiche commune sur son périmètre`).toMatch(new RegExp(`<FichePriseEnCharge[\\s\\S]*scope="${pec}"`));
+        expect(fiche, "la fiche commune donne à chaque périmètre SA nature").toContain(`${pec}: "${kind}"`);
+        expect(fiche, "la fiche commune arme le bouton sur la porte de l’action").toMatch(/peutSupprimerUneDemandeAdPro\(user, nature, detail\.id\)[\s\S]*<SupprimerDemandeAdPro[^>]*kind=\{nature\}[^>]*enabled=\{peutSupprimer\}/);
+        continue;
+      }
+      const src = page;
       // Le bouton s'arme sur la MÊME règle que l'action qui supprime : armé sur le seul rôle Super
       // Admin, il resterait caché au directeur des opérations que l'action accepte (§118.83).
       // La porte se lit en ligne, ou une fois dans une constante que le bouton reçoit (la fiche du matériel promotionnel

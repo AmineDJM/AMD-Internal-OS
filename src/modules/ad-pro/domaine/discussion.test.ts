@@ -40,6 +40,16 @@ describe("la section discussion d'une demande Ad & Pro", () => {
     expect(Object.keys(ECRANS).sort(), "la table des écrans doit couvrir le registre canonique")
       .toEqual(AD_PRO_KINDS.map((k) => k.kind).sort());
     for (const [kind, ecran] of Object.entries(ECRANS)) {
+      // LES DEUX PRISES EN CHARGE (06/12/2026) : la page passe son périmètre à la fiche commune, qui monte la bulle sur la
+      // nature de ce périmètre (`entityType={nature}`) — on lit la page ET la fiche, et la table de la fiche donne CE type.
+      const pec = ({ CONGRESS_NATIONAL: "NATIONAL", CONGRESS_INTERNATIONAL: "INTERNATIONAL" } as Record<string, string | undefined>)[kind];
+      if (pec) {
+        const fiche = lire("src/modules/ad-pro/ecrans/prise-en-charge/fiche-prise-en-charge.tsx");
+        expect(lire(ecran), `${kind} : la page monte la fiche commune sur son périmètre`).toMatch(new RegExp(`<FichePriseEnCharge[\\s\\S]*scope="${pec}"`));
+        expect(fiche, `${kind} : la fiche commune monte la bulle sur la nature du périmètre`).toContain("<DiscussionEnBulle entityType={nature}");
+        expect(fiche).toContain(`${pec}: "${AD_PRO_ENTITY_TYPE[kind as keyof typeof AD_PRO_ENTITY_TYPE]}"`);
+        continue;
+      }
       const src = lire(ecran);
       // EN BULLE (Direction, 06/12/2026) : l'écran monte `<DiscussionEnBulle>`, qui porte la MÊME carte (`AdProDiscussionCard`).
       expect(src, `${kind} : l'écran doit monter la discussion en bulle`).toContain("<DiscussionEnBulle");
