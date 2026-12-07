@@ -51,6 +51,7 @@ import { BoutonLivret } from "./bouton-livret";
 import { BoutonMarquerRealisee } from "./marquer-realisee";
 import { Professionnels, type ProfessionnelVue } from "./professionnels";
 import { TableauPriseEnCharge } from "./tableau/tableau-pec";
+import { BonsDeCommandePec } from "./achats-tableau";
 import { OuvrirSurAncre } from "./tableau/ouvrir-sur-ancre";
 
 /**
@@ -167,7 +168,8 @@ export async function FichePriseEnCharge(p: {
     // LE MAGASIN où un poste « Matériel du stock » pioche, et qui confirme après l'événement (§118.167).
     contexteMaterielStock(user, nature, detail.id, surLesPostes.canAllocate),
     personnesDeLaPriseEnCharge(scope, detail.id, items.map((i) => i.id)),
-    dossierActif ? vueAchatsPec(user, scope, detail.id) : Promise.resolve(null),
+    // Le tableau aussi lit le circuit d'achat : ses BC (signature de la Direction Marketing, achats, paiement) s'affichent sous lui.
+    dossierActif || tableau ? vueAchatsPec(user, scope, detail.id) : Promise.resolve(null),
     dossierActif ? carePromoOptions() : Promise.resolve([]),
     peutSupprimerUneDemandeAdPro(user, nature, detail.id),
   ]);
@@ -408,7 +410,12 @@ export async function FichePriseEnCharge(p: {
       {/* LE TABLEAU (07/12/2026) — « Prise en charge des professionnels » : une ligne par professionnel, une colonne par
           nature. Il remplace les postes, le dossier détaillé et « Professionnels » ; sans lui, la fiche d'avant, à l'identique. */}
       {tableau ? (
-        <TableauPriseEnCharge tableau={tableau} directory={directory} />
+        <>
+          <TableauPriseEnCharge tableau={tableau} directory={directory} />
+          {/* LES BC NÉS DU TABLEAU (« Préparer le BC ») : la signature de la Direction Marketing, puis le circuit d'achat
+              d'avant (visa, Finances, achats de l'assistante, facture, paiement) — sans le chiffrage d'avant. */}
+          {achats && achats.bcs.length > 0 && <BonsDeCommandePec vue={achats} />}
+        </>
       ) : (
         <>
           {/* LES POSTES — CE QUI est pris en charge, un poste par nature, chacun validé par la Direction Marketing. */}

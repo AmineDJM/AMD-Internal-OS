@@ -246,6 +246,59 @@ export function AchatsPriseEnCharge({ scope, requestId, vue, peutAjouter, budget
 
 type Geste = (cle: string, fn: () => Promise<ActionResult>) => Promise<boolean>;
 
+/**
+ * LES BC D'UNE PRISE EN CHARGE TENUE PAR LE TABLEAU (Direction, 07/12/2026) — le BC naît d'une sélection de cases
+ * (« Préparer le BC ») ; la suite reste le circuit d'achat d'avant : la signature de la Direction Marketing ici, puis le visa,
+ * les Finances, les achats de l'assistante (« Achats »), la facture et le paiement. Sans le chiffrage d'avant (« Valider et
+ * lancer les achats », professionnels chiffrés) : le tableau le remplace.
+ */
+export function BonsDeCommandePec({ vue }: { vue: VueAchatsPec }) {
+  const { busy, error, setError, run } = useKeyedAction();
+  const [info, setInfo] = React.useState<string | null>(null);
+  const geste: Geste = (cle, fn) => run(cle, async () => {
+    setInfo(null);
+    const r = await fn();
+    if (r.ok && r.message) setInfo(r.message);
+    return r;
+  });
+  const signer = vue.bcs.find((b) => b.etape === "SIGNATURE_DM" && vue.peut.piloter) ?? null;
+  return (
+    <div className="space-y-3" id="circuit-achat">
+      {error && <Retour ton="erreur" onFermer={() => setError(null)}>{error}</Retour>}
+      {info && <Retour ton="succes" onFermer={() => setInfo(null)}>{info}</Retour>}
+      {signer && <SignatureBc bc={signer} busy={busy} geste={geste} />}
+      <section aria-labelledby="pec-bcs-tableau" className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="px-4 py-4">
+          <h3 id="pec-bcs-tableau" className="text-base font-semibold">Bons de commande · {vue.bcs.length}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">Un BC signé ne se réécrit jamais : un ajout après signature part dans un BC complémentaire.</p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] border-collapse text-sm">
+            <tbody>
+              {vue.bcs.map((b) => (
+                <tr key={b.id} className="border-t border-border">
+                  <td className="px-4 py-3 font-semibold">BC n°{b.numero}{b.reference && <span className="block text-xs font-normal text-muted-foreground">{b.reference}</span>}</td>
+                  <td className="px-3 py-3">{b.contenu}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{dzd(b.montant)}</td>
+                  <td className="px-3 py-3">{b.phrase}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-end gap-3">
+                      {b.pdf && <a href={b.pdf} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"><FileText className="h-4 w-4" /> Voir le PDF</a>}
+                      {vue.peut.montants && (b.etape === "ACHAT" || b.etape === "PAIEMENT") && (
+                        <a href={b.lienAchat} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"><ShoppingCart className="h-4 w-4" /> Achats</a>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 /** LA SIGNATURE DE LA DIRECTION MARKETING : relire, mot de passe (plus de code d'application, 06/12/2026) — puis le BC part au centre. */
 function SignatureBc({ bc, busy, geste }: { bc: VueAchatsPec["bcs"][number]; busy: string | null; geste: Geste }) {
   const [lu, setLu] = React.useState(false);
