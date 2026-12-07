@@ -82,3 +82,4 @@ export { postesDeclares, type PosteDeclare } from "./infra/requetes/postes-decla
 export { getCareDossier } from "./infra/requetes/prise-en-charge";
 export { peutSupprimerUneDemandeAdPro } from "./infra/requetes/suppression";
 export { ajusterVisaAuMontant, blocageCentreAdPro, lireVisaAdPro, montantPourLeVisa, phraseGesteVisa, poserVisaAdPro, retirerVisaEnAttente, seuilAdProEnVigueur } from "./infra/visa";
+export { chargerTableauPec } from "./infra/requetes/tableau-pec";
