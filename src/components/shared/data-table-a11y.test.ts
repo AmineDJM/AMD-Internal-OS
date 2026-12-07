@@ -57,3 +57,29 @@ describe("DataTable — accessibilité clavier", () => {
     expect(html).toMatch(/aria-label="Page suivante"/);
   });
 });
+
+describe("DataTable compact — la liste des onglets d'Ad & Pro (07/12/2026)", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(
+      AppRouterContext.Provider,
+      { value: routeur as never },
+      React.createElement(DataTable<Ligne>, {
+        columns: colonnes, rows: lignes, pageSize: 2, compact: true,
+        getRowHref: (r: Ligne) => `/x/${r.id}`,
+      }),
+    ),
+  );
+
+  it("toutes les lignes dans le cadre, sans pagination", () => {
+    expect(html.match(/<tr[^>]*tabindex="0"/g) ?? []).toHaveLength(3);
+    expect(html).not.toMatch(/Page suivante/);
+  });
+  it("la recherche a un nom, et le compte se lit à côté d'elle", () => {
+    expect(html).toMatch(/<label for="[^"]+" class="sr-only">Rechercher…<\/label>/);
+    expect(html).toContain("3 demandes");
+  });
+  it("l'en-tête du tableau reste collé en haut du cadre qui défile", () => {
+    expect(html).toMatch(/<thead class="[^"]*\bsticky top-0\b/);
+    expect(html).toContain("md:max-h-[calc(100dvh-var(--app-chrome-top)-var(--app-main-pt)-6.75rem)]");
+  });
+});

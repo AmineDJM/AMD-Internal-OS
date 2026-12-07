@@ -4,16 +4,15 @@ import { userCan, scopeAdProOther } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { platformScope, getMyCompanies, companyOptions } from "@/lib/company";
 import { toNumber, formatCurrency, formatDate } from "@/lib/utils";
-import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { ModuleTabs } from "@/components/shared/module-tabs";
 import { CreateRecordButton } from "@/components/shared/create-record-button";
 import { PartagerButton } from "@/components/shared/partager-button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AD_PRO_OTHER_STATUS, EVENTS_TABS } from "@/lib/labels";
+import { TableauCompact, type ColonneCompacte, type LigneCompacte } from "@/components/shared/tableau-compact";
+import { AD_PRO_OTHER_STATUS } from "@/lib/labels";
 import { adProOtherCreateFields } from "@/modules/ad-pro/partage";
 import { createAdProOtherRequest } from "@/modules/ad-pro/actions-autres";
+import { EnTeteAdPro } from "../en-tete-ad-pro";
 
 export const dynamic = "force-dynamic";
 
@@ -46,14 +45,62 @@ export default async function AdProOtherPage() {
     }),
 ]);
 
+  // LA MISE EN PAGE DE « TOUTES LES DEMANDES » (Super Admin, 07/12/2026 : « que le tableau domine ») — l'en-tête commun du
+  // pôle, puis le tableau.
+  const colonnes: ColonneCompacte[] = [
+    { cle: "reference", entete: "Référence", triable: true },
+    { cle: "objet", entete: "Objet", triable: true },
+    { cle: "beneficiaire", entete: "Pour qui", triable: true },
+    { cle: "montant", entete: "Montant", align: "right", triable: true },
+    { cle: "statut", entete: "Statut", triable: true },
+    { cle: "creeeLe", entete: "Créée le", triable: true },
+  ];
+  const lignes: LigneCompacte[] = requests.map((r) => {
+    const montant = r.amount != null ? toNumber(r.amount) : null;
+    return {
+      id: r.id,
+      href: `/ad-pro/autres/${r.id}`,
+      valeurs: {
+        reference: r.reference,
+        objet: r.title,
+        beneficiaire: r.beneficiary || null,
+        montant,
+        statut: AD_PRO_OTHER_STATUS[r.status]?.label ?? r.status,
+        creeeLe: r.createdAt.toISOString(),
+      },
+      cellules: {
+        reference: <Link href={`/ad-pro/autres/${r.id}`} className="font-mono text-xs hover:underline">{r.reference}</Link>,
+        objet: (
+          <div className="font-medium">
+            <Link href={`/ad-pro/autres/${r.id}`} className="hover:underline [overflow-wrap:anywhere]">{r.title}</Link>
+            {r.company && <div className="mt-0.5 text-xs text-muted-foreground">{r.company.name}</div>}
+          </div>
+        ),
+        beneficiaire: <span className="text-muted-foreground">{r.beneficiary || "—"}</span>,
+        montant: <span className="tabular-nums">{montant != null ? formatCurrency(montant) : "—"}</span>,
+        statut: <StatusBadge map={AD_PRO_OTHER_STATUS} value={r.status} dot={false} />,
+        creeeLe: (
+          <span className="flex items-center gap-2 whitespace-nowrap text-muted-foreground">
+            {formatDate(r.createdAt.toISOString())}
+            <PartagerButton
+              iconOnly variant="ghost"
+              refType="AD_PRO_OTHER" refId={r.id}
+              refLabel={`${r.reference} — ${r.title}`}
+              href={`/ad-pro/autres/${r.id}`}
+            />
+          </span>
+        ),
+      },
+    };
+  });
+
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Autres demandes"
-        description="Les demandes de promotion qui n'entrent dans aucune autre nature. Un demandeur, une description, une décision."
-      >
-        {canCreate && (
+    <div className="space-y-2">
+      <EnTeteAdPro
+        user={user}
+        action={canCreate && (
           <CreateRecordButton
+            size="sm"
             autoOpenParam="new"
             label="Nouvelle demande"
             title="Demande Ad & Pro — autre"
@@ -64,9 +111,7 @@ export default async function AdProOtherPage() {
             fields={adProOtherCreateFields({ companies: companyOptions(companies), businessUnits })}
           />
         )}
-      </PageHeader>
-
-      <ModuleTabs tabs={EVENTS_TABS.map((t) => ({ label: t.label, href: t.href, show: userCan(user, t.module, "VIEW") }))} />
+      />
 
       {requests.length === 0 ? (
         <EmptyState
@@ -75,47 +120,12 @@ export default async function AdProOtherPage() {
           description={canCreate ? "Utilisez cette nature pour ce qui n'entre dans aucune autre — plutôt que de le déclarer sous une étiquette fausse." : "Les demandes apparaîtront ici."}
         />
       ) : (
-        <div className="surface p-1.5 sm:p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Référence</TableHead>
-                <TableHead>Objet</TableHead>
-                <TableHead>Pour qui</TableHead>
-                <TableHead className="text-right">Montant</TableHead>
-                <TableHead>Statut</TableHead>
-                <TableHead>Créée le</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {requests.map((r) => (
-                <TableRow key={r.id} className="cursor-pointer">
-                  <TableCell className="font-mono text-xs">
-                    <Link href={`/ad-pro/autres/${r.id}`} className="hover:underline">{r.reference}</Link>
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    <Link href={`/ad-pro/autres/${r.id}`} className="hover:underline [overflow-wrap:anywhere]">{r.title}</Link>
-                    {r.company && <div className="mt-0.5 text-xs text-muted-foreground">{r.company.name}</div>}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{r.beneficiary || "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.amount != null ? formatCurrency(toNumber(r.amount)) : "—"}</TableCell>
-                  <TableCell><StatusBadge map={AD_PRO_OTHER_STATUS} value={r.status} dot={false} /></TableCell>
-                  <TableCell className="text-muted-foreground">
-                    <span className="flex items-center justify-end gap-2 whitespace-nowrap sm:justify-start">
-                      {formatDate(r.createdAt.toISOString())}
-                      <PartagerButton
-                        iconOnly variant="ghost"
-                        refType="AD_PRO_OTHER" refId={r.id}
-                        refLabel={`${r.reference} — ${r.title}`}
-                        href={`/ad-pro/autres/${r.id}`}
-                      />
-                    </span>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <TableauCompact
+          colonnes={colonnes} lignes={lignes}
+          fichier="autres-demandes"
+          recherche="Rechercher une référence, un objet, un bénéficiaire…"
+          vide="Aucune demande ne correspond à la recherche"
+        />
       )}
     </div>
   );

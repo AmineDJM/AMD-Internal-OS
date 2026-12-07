@@ -298,15 +298,17 @@ export function DemandeMaterielForm({ catalogue, produits, onDone, onCancel, can
  * d'Ad & Pro : une seule définition, deux portes d'entrée. `?new=1` l'ouvre (lien direct de la
  * vue unifiée, `createHref`).
  */
-export function NouvelleDemandeMaterielButton({ catalogue, produits }: {
+export function NouvelleDemandeMaterielButton({ catalogue, produits, size }: {
   catalogue: OptionCatalogue[];
   produits: { id: string; nom: string }[];
+  /** Un bouton plus petit, pour l'en-tête compact de la liste (Ad & Pro, 07/12/2026). */
+  size?: "sm";
 }) {
   const [open, setOpen] = React.useState(false);
   useAutoOpen("new", () => setOpen(true));
   return (
     <>
-      <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Nouvelle demande</Button>
+      <Button size={size} onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Nouvelle demande</Button>
       <Sheet
         open={open} onClose={() => setOpen(false)} width="lg"
         title="Demande de matériel promotionnel"

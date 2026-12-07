@@ -2,15 +2,12 @@ import { requireModule } from "@/lib/session";
 import { userCan } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { platformScope, getMyCompanies, companyOptions } from "@/lib/company";
-import { PageHeader } from "@/components/shared/page-header";
-import { KpiCard } from "@/components/shared/kpi-card";
 import { EmptyState } from "@/components/shared/empty-state";
-import { ModuleTabs } from "@/components/shared/module-tabs";
 import { CreateRecordButton } from "@/components/shared/create-record-button";
-import { EVENTS_TABS } from "@/lib/labels";
-import { consultingCreateFields, isOverdue } from "@/modules/ad-pro/partage";
+import { consultingCreateFields } from "@/modules/ad-pro/partage";
 import { createConsultingContract } from "@/lib/actions/consulting-actions";
 import { ContractsTable } from "@/components/consulting/contracts-table";
+import { EnTeteAdPro } from "../ad-pro/en-tete-ad-pro";
 
 export const dynamic = "force-dynamic";
 
@@ -42,18 +39,16 @@ export default async function ConsultingPage() {
     }),
 ]);
 
-  const active = contracts.filter((c) => c.status === "ACTIVE");
-  const awaiting = contracts.filter((c) => c.status === "AWAITING_VALIDATION");
-  const overdue = contracts.filter((c) => isOverdue(c));
-
+  // LA MISE EN PAGE DE « TOUTES LES DEMANDES » (Super Admin, 07/12/2026 : « que le tableau domine ») — l'en-tête commun du
+  // pôle, puis le tableau. Les tuiles-compteurs sont parties, comme sur la liste commune : le compte vit à droite de la
+  // recherche, l'état de chaque contrat dans sa ligne, et le terme dépassé reste SIGNALÉ sur la sienne (`ContractsTable`).
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Consulting"
-        description="Les contrats passés avec des consultants et des cabinets : mission, rémunération, durée, tâches attendues et pièces signées."
-      >
-        {canCreate && (
+    <div className="space-y-2">
+      <EnTeteAdPro
+        user={user}
+        action={canCreate && (
           <CreateRecordButton
+            size="sm"
             autoOpenParam="new"
             label="Nouveau contrat"
             title="Nouveau contrat de consulting"
@@ -63,18 +58,7 @@ export default async function ConsultingPage() {
             fields={consultingCreateFields({ companies: companyOptions(companies), businessUnits })}
           />
         )}
-      </PageHeader>
-
-      <ModuleTabs tabs={EVENTS_TABS.map((t) => ({ label: t.label, href: t.href, show: userCan(user, t.module, "VIEW") }))} />
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <KpiCard label="Contrats" value={contracts.length} icon="Handshake" />
-        <KpiCard label="Actifs" value={active.length} icon="CircleCheck" tone="success" />
-        <KpiCard label="En cours de validation" value={awaiting.length} icon="Hourglass" tone={awaiting.length > 0 ? "warning" : "default"} />
-        {/* Le terme dépassé se SIGNALE : une échéance d'un jour se prolonge souvent d'un avenant,
-            et un logiciel qui clôt de lui-même la relation oblige à la rouvrir. */}
-        <KpiCard label="Terme dépassé" value={overdue.length} icon="CalendarX" tone={overdue.length > 0 ? "danger" : "default"} />
-      </div>
+      />
 
       {contracts.length === 0 ? (
         <EmptyState
@@ -83,7 +67,7 @@ export default async function ConsultingPage() {
           description={canCreate ? "Créez un contrat pour suivre la mission, la rémunération et ce qui reste à livrer." : "Les contrats apparaîtront ici."}
         />
       ) : (
-        <ContractsTable contracts={contracts} />
+        <ContractsTable contracts={contracts} compact />
       )}
     </div>
   );

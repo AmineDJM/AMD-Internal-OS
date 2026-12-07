@@ -46,7 +46,9 @@ export function SponsoringTable({ rows }: { rows: SponsoringRow[] }) {
   ];
 
   return (
+    // LA LISTE COMPACTE DU PÔLE (07/12/2026) : recherche, Export et compte sur une ligne, le tableau sur toute la hauteur.
     <DataTable
+      compact
       rows={rows}
       columns={columns}
       filename="sponsoring"

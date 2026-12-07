@@ -2,12 +2,10 @@ import { userCan, type Module } from "@/lib/rbac";
 import { getAdProRequests, getAdProCreateData, requireModuleOuAgences } from "@/modules/ad-pro/api";
 import { EmptyState } from "@/components/shared/empty-state";
 import { creatableKinds } from "@/modules/ad-pro/partage";
-import { ModuleTabs } from "@/components/shared/module-tabs";
-import { visibleTabs } from "@/lib/nav-tabs";
-import { EVENTS_TABS } from "@/lib/labels";
 import { AdProList } from "./ad-pro-list";
 import { lignesPourLaListe } from "./attente";
 import { NewRequestPicker } from "./new-request-picker";
+import { EnTeteAdPro } from "./en-tete-ad-pro";
 
 export const dynamic = "force-dynamic";
 
@@ -39,10 +37,9 @@ export default async function AdProPage() {
   // Créer et consulter ne sont pas le même droit : le panneau ne propose que les natures qui
   // aboutiront, la liste des écrans détaillés suit les modules simplement accessibles.
   const kinds = creatableKinds((m) => userCan(user, m as Module, "CREATE"));
-  const [rows, createData, tabs] = await Promise.all([
+  const [rows, createData] = await Promise.all([
     getAdProRequests(user),
     getAdProCreateData(user.id, kinds.map((k) => k.kind)),
-    visibleTabs(user, EVENTS_TABS),
   ]);
   // Chez qui en est chaque demande, depuis quand, et ce qui attend la personne qui regarde : lu à côté de la liste,
   // sans la changer (`attente.ts`).
@@ -50,23 +47,9 @@ export default async function AdProPage() {
 
   return (
     <div className="space-y-2">
-      {/* LE TABLEAU DOMINE (Super Admin, 07/12/2026 : « que ce tableau prenne plus de place, réduis le reste ») — le titre, les
-          onglets du pôle et « Nouvelle demande » tiennent sur UNE ligne compacte ; la recherche et le tableau prennent le reste
-          de l'écran. La barre d'onglets reste là (`onglets-porte.test.ts`) : elle glisse au lieu de passer à la ligne. */}
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
-        <h1 className="shrink-0 text-lg font-semibold tracking-tight text-foreground">Ad &amp; Pro</h1>
-        <div className="min-w-0 flex-1">
-          {/* LA BARRE D'ONGLETS DU PÔLE — c'est ICI que mène le menu « Ad & Pro » ; le Stock et le Catalogue promotionnels
-              n'ont pas d'autre porte (§118.169). */}
-          <ModuleTabs tabs={tabs} compact />
-        </div>
-        <div className="shrink-0">
-          <NewRequestPicker
-            kinds={kinds}
-            data={createData}
-          />
-        </div>
-      </div>
+      {/* LE TABLEAU DOMINE (Super Admin, 07/12/2026 : « que ce tableau prenne plus de place, réduis le reste ») — l'en-tête
+          (titre, onglets du pôle, « Nouvelle demande ») est COMMUN à toutes les listes d'Ad & Pro (`en-tete-ad-pro.tsx`). */}
+      <EnTeteAdPro user={user} action={<NewRequestPicker kinds={kinds} data={createData} />} />
 
       {rows.length === 0 ? (
         <EmptyState

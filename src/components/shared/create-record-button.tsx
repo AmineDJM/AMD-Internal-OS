@@ -163,6 +163,8 @@ interface CreateRecordButtonProps {
   autoOpenParam?: string;
   /** Les champs secondaires, repliés sous « Plus de détails » (voir `RecordForm`). */
   champsReplies?: readonly string[];
+  /** Un bouton plus petit, pour l'en-tête compact d'une liste (Ad & Pro, 07/12/2026). */
+  size?: "sm";
 }
 
 interface RecordFormProps {
@@ -769,6 +771,7 @@ export function CreateRecordButton({
   analyze,
   autoOpenParam,
   champsReplies,
+  size,
 }: CreateRecordButtonProps) {
   const [open, setOpen] = React.useState(false);
 
@@ -777,7 +780,7 @@ export function CreateRecordButton({
 
   return (
     <>
-      <Button onClick={() => setOpen(true)}>
+      <Button size={size} onClick={() => setOpen(true)}>
         <Plus className="h-4 w-4" />
         {label}
       </Button>

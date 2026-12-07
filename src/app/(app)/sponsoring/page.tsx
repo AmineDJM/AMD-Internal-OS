@@ -2,13 +2,11 @@ import { userCan } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { clauseSponsoringsVisibles } from "@/lib/queries/visibilite-listes";
 import { toNumber } from "@/lib/utils";
-import { PageHeader } from "@/components/shared/page-header";
 import { CreateRecordButton } from "@/components/shared/create-record-button";
-import { ModuleTabs } from "@/components/shared/module-tabs";
 import { createSponsoring } from "@/modules/ad-pro/actions-sponsoring";
 import { getAdProCreateData, requireModuleOuAgences } from "@/modules/ad-pro/api";
 import { sponsoringCreateFields } from "@/modules/ad-pro/partage";
-import { EVENTS_TABS } from "@/lib/labels";
+import { EnTeteAdPro } from "../ad-pro/en-tete-ad-pro";
 import { SponsoringTable, type SponsoringRow } from "./sponsoring-table";
 
 export const dynamic = "force-dynamic";
@@ -62,10 +60,13 @@ export default async function SponsoringPage() {
   }));
 
   return (
-    <div className="space-y-5">
-      <PageHeader title="Sponsoring" description="Gestion des demandes de sponsoring et de leur validation.">
-        {canCreate && (
+    <div className="space-y-2">
+      {/* LA MISE EN PAGE DE « TOUTES LES DEMANDES » (Super Admin, 07/12/2026) : l'en-tête commun du pôle, puis le tableau. */}
+      <EnTeteAdPro
+        user={user}
+        action={canCreate && (
           <CreateRecordButton
+            size="sm"
             autoOpenParam="new"
             label="Nouvelle demande"
             title="Nouvelle demande de sponsoring"
@@ -78,8 +79,7 @@ export default async function SponsoringPage() {
             fields={fields}
           />
         )}
-      </PageHeader>
-      <ModuleTabs tabs={EVENTS_TABS.map((t) => ({ label: t.label, href: t.href, show: userCan(user, t.module, "VIEW") }))} />
+      />
 
       <SponsoringTable rows={rows} />
     </div>

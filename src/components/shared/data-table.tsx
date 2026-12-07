@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { celluleCsv } from "@/lib/formats/csv-cellule";
+import { BarreListe, CADRE_TABLEAU, ENTETE_COLLANT, NOM_DEMANDES, libelleCompte } from "@/components/shared/liste-compacte";
 
 export interface Column<T> {
   key: string;
@@ -48,6 +49,25 @@ interface DataTableProps<T> {
   toolbar?: React.ReactNode;
   pageSize?: number;
   enableExport?: boolean;
+  /**
+   * LA LISTE COMPACTE D'AD & PRO (Super Admin, 07/12/2026 : « que le tableau domine ») — la recherche, les outils et le
+   * compte sur une ligne (`BarreListe`), puis TOUTES les lignes dans un cadre qui prend la hauteur restante de l'écran et
+   * défile sous un en-tête collant : plus de pagination. La même mise en page que « Toutes les demandes ».
+   */
+  compact?: boolean;
+  /** Le nom de ce que compte la liste compacte, au singulier et au pluriel — « demande(s) » par défaut. */
+  nomCompte?: readonly [string, string];
+}
+
+/**
+ * Un clic sur un lien, un bouton ou un champ DE la ligne — ou dans une fenêtre qu'elle a ouverte, rendue ailleurs dans la
+ * page (portail) — fait son propre travail : il n'ouvre pas, en plus, la fiche de la ligne.
+ */
+function clicSurUnControle(e: React.MouseEvent<HTMLElement>): boolean {
+  const cible = e.target as Element;
+  if (!e.currentTarget.contains(cible)) return true;
+  const controle = cible.closest("a, button, input, select, textarea, label");
+  return controle !== null && e.currentTarget.contains(controle);
 }
 
 function accessorValue<T>(col: Column<T>, row: T): string {
@@ -85,20 +105,26 @@ export function DataTable<T>({
   toolbar,
   pageSize = 12,
   enableExport = true,
+  compact = false,
+  nomCompte = NOM_DEMANDES,
 }: DataTableProps<T>) {
   const router = useRouter();
+  const idRecherche = React.useId();
   const [query, setQuery] = React.useState("");
   const [sortKey, setSortKey] = React.useState<string | null>(null);
   const [sortDir, setSortDir] = React.useState<"asc" | "desc">("asc");
   const [page, setPage] = React.useState(0);
+  // La liste compacte montre TOUTES ses lignes : la frappe reste fluide, le tableau suit la recherche un battement après.
+  const queryDifferee = React.useDeferredValue(query);
+  const recherche = compact ? queryDifferee : query;
 
   const filtered = React.useMemo(() => {
-    if (!query.trim()) return rows;
-    const q = query.toLowerCase();
+    if (!recherche.trim()) return rows;
+    const q = recherche.toLowerCase();
     return rows.filter((row) =>
       columns.some((col) => accessorValue(col, row).toLowerCase().includes(q)),
     );
-  }, [rows, columns, query]);
+  }, [rows, columns, recherche]);
 
   const sorted = React.useMemo(() => {
     if (!sortKey) return filtered;
@@ -117,9 +143,10 @@ export function DataTable<T>({
     return copy;
   }, [filtered, sortKey, sortDir, columns]);
 
-  const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const taillePage = compact ? Number.POSITIVE_INFINITY : pageSize;
+  const pageCount = Math.max(1, Math.ceil(sorted.length / taillePage));
   const currentPage = Math.min(page, pageCount - 1);
-  const paged = sorted.slice(currentPage * pageSize, currentPage * pageSize + pageSize);
+  const paged = compact ? sorted : sorted.slice(currentPage * pageSize, currentPage * pageSize + pageSize);
 
   React.useEffect(() => setPage(0), [query, sortKey, sortDir]);
 
@@ -143,6 +170,113 @@ export function DataTable<T>({
     a.download = `${filename}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  const entetes = (
+    <TableRow>
+      {columns.map((col) => (
+        <TableHead
+          key={col.key}
+          className={cn(
+            col.align === "right" && "text-right",
+            col.align === "center" && "text-center",
+            col.className,
+          )}
+          aria-sort={col.sortable ? (sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : "none") : undefined}
+        >
+          {/* UN VRAI BOUTON (audit 27/10/2026, FRONTEND-UX-03) : un `<th onClick>` ne se trie
+              ni au clavier ni au lecteur d'écran — Tab ne s'y arrête pas. */}
+          {col.sortable ? (
+            <button
+              type="button"
+              onClick={() => toggleSort(col.key)}
+              className="inline-flex select-none items-center gap-1 rounded focus-ring hover:text-foreground"
+            >
+              {col.header}
+              {sortKey === col.key ? (
+                sortDir === "asc" ? (
+                  <ChevronUp className="h-3.5 w-3.5" aria-hidden />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+                )
+              ) : (
+                <ArrowUpDown className="h-3 w-3 opacity-40" aria-hidden />
+              )}
+            </button>
+          ) : (
+            col.header
+          )}
+        </TableHead>
+      ))}
+    </TableRow>
+  );
+
+  const lignes = paged.map((row, i) => {
+    const href = getRowHref?.(row);
+    return (
+      <TableRow
+        key={i}
+        className={href ? "cursor-pointer focus-ring" : undefined}
+        onClick={href ? (e) => { if (!clicSurUnControle(e)) router.push(href); } : undefined}
+        // La ligne cliquable s'ouvre AUSSI au clavier : Tab s'y arrête, Entrée l'ouvre.
+        tabIndex={href ? 0 : undefined}
+        onKeyDown={href ? (e) => { if (e.key === "Enter" && e.target === e.currentTarget) router.push(href); } : undefined}
+      >
+        {columns.map((col) => (
+          <TableCell
+            key={col.key}
+            className={cn(
+              col.align === "right" && "text-right",
+              col.align === "center" && "text-center",
+              col.className,
+            )}
+          >
+            {col.render ? col.render(row) : accessorValue(col, row) || "—"}
+          </TableCell>
+        ))}
+      </TableRow>
+    );
+  });
+
+  const vide = sorted.length === 0 && (
+    <div className="p-4">
+      <EmptyState title={emptyTitle} description={emptyDescription} icon="SearchX" />
+    </div>
+  );
+
+  if (compact) {
+    return (
+      <div className="space-y-2">
+        <BarreListe
+          id={idRecherche} etiquette={searchPlaceholder}
+          valeur={query} onValeur={setQuery}
+          placeholder={searchPlaceholder}
+          outils={toolbar || enableExport ? (
+            <div className="flex shrink-0 items-center gap-2">
+              {toolbar}
+              {enableExport && (
+                <Button variant="outline" size="sm" onClick={exportCsv} title="Exporter en CSV (Excel)" aria-label="Export">
+                  <Download className="h-4 w-4" />
+                  {/* Au téléphone, l'icône seule : la recherche garde la place. */}
+                  <span className="hidden sm:inline">Export</span>
+                </Button>
+              )}
+            </div>
+          ) : undefined}
+          compte={libelleCompte(sorted.length, rows.length, nomCompte)}
+        />
+
+        {/* Le cadre prend la hauteur restante de l'écran et le tableau défile DEDANS, sous un en-tête collant. Les filets
+            sont portés par les cellules : un filet de ligne (`<tr>`) ne suit pas un en-tête collant. */}
+        <div className={CADRE_TABLEAU}>
+          <table className="w-full border-separate border-spacing-0 text-sm [&_td]:border-b [&_td]:border-border [&_tbody>tr:last-child>td]:border-b-0 [&_th]:border-b [&_th]:border-border">
+            <TableHeader className={ENTETE_COLLANT}>{entetes}</TableHeader>
+            <TableBody>{lignes}</TableBody>
+          </table>
+          {vide}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -171,81 +305,12 @@ export function DataTable<T>({
 
       <div className="surface overflow-hidden">
         <Table>
-          <TableHeader>
-            <TableRow>
-              {columns.map((col) => (
-                <TableHead
-                  key={col.key}
-                  className={cn(
-                    col.align === "right" && "text-right",
-                    col.align === "center" && "text-center",
-                    col.className,
-                  )}
-                  aria-sort={col.sortable ? (sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : "none") : undefined}
-                >
-                  {/* UN VRAI BOUTON (audit 27/10/2026, FRONTEND-UX-03) : un `<th onClick>` ne se trie
-                      ni au clavier ni au lecteur d'écran — Tab ne s'y arrête pas. */}
-                  {col.sortable ? (
-                    <button
-                      type="button"
-                      onClick={() => toggleSort(col.key)}
-                      className="inline-flex select-none items-center gap-1 rounded focus-ring hover:text-foreground"
-                    >
-                      {col.header}
-                      {sortKey === col.key ? (
-                        sortDir === "asc" ? (
-                          <ChevronUp className="h-3.5 w-3.5" aria-hidden />
-                        ) : (
-                          <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-                        )
-                      ) : (
-                        <ArrowUpDown className="h-3 w-3 opacity-40" aria-hidden />
-                      )}
-                    </button>
-                  ) : (
-                    col.header
-                  )}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paged.map((row, i) => {
-              const href = getRowHref?.(row);
-              return (
-                <TableRow
-                  key={i}
-                  className={href ? "cursor-pointer focus-ring" : undefined}
-                  onClick={href ? () => router.push(href) : undefined}
-                  // La ligne cliquable s'ouvre AUSSI au clavier : Tab s'y arrête, Entrée l'ouvre.
-                  tabIndex={href ? 0 : undefined}
-                  onKeyDown={href ? (e) => { if (e.key === "Enter" && e.target === e.currentTarget) router.push(href); } : undefined}
-                >
-                  {columns.map((col) => (
-                    <TableCell
-                      key={col.key}
-                      className={cn(
-                        col.align === "right" && "text-right",
-                        col.align === "center" && "text-center",
-                        col.className,
-                      )}
-                    >
-                      {col.render ? col.render(row) : accessorValue(col, row) || "—"}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              );
-            })}
-          </TableBody>
+          <TableHeader>{entetes}</TableHeader>
+          <TableBody>{lignes}</TableBody>
         </Table>
 
-        {sorted.length === 0 && (
-          <div className="p-4">
-            <EmptyState title={emptyTitle} description={emptyDescription} icon="SearchX" />
-          </div>
-        )}
+        {vide}
       </div>
-
       {sorted.length > pageSize && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>

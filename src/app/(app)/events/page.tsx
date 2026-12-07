@@ -2,15 +2,14 @@ import Link from "next/link";
 import { userCan } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { getEvents, getAdProCreateData, requireModuleOuAgences } from "@/modules/ad-pro/api";
-import { PageHeader } from "@/components/shared/page-header";
-import { KpiCard } from "@/components/shared/kpi-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { ModuleTabs } from "@/components/shared/module-tabs";
+import { TableauCompact, type ColonneCompacte, type LigneCompacte } from "@/components/shared/tableau-compact";
 import { Badge } from "@/components/ui/badge";
-import { EVENT_TYPE, EVENT_FORMAT, EVENT_STATUS, EVENTS_TABS } from "@/lib/labels";
+import { EVENT_TYPE, EVENT_FORMAT, EVENT_STATUS } from "@/lib/labels";
 import { formatDate } from "@/lib/utils";
 import { CreateEventButton } from "./event-form";
+import { EnTeteAdPro } from "../ad-pro/en-tete-ad-pro";
 
 export const dynamic = "force-dynamic";
 
@@ -31,13 +30,50 @@ export default async function EventsPage() {
     canCreate ? getAdProCreateData(user.id, ["EVENT"]) : Promise.resolve(null),
   ]);
 
-  const upcoming = events.filter((e) => e.startDate && new Date(e.startDate) >= new Date() && e.status !== "CANCELLED").length;
-  const totalReg = events.reduce((a, e) => a + e.registrations, 0);
+  // LA MISE EN PAGE DE « TOUTES LES DEMANDES » (Super Admin, 07/12/2026 : « que le tableau domine ») — l'en-tête commun du
+  // pôle, puis le tableau : les cartes, trois par rangée sous des tuiles-compteurs, laissaient voir six événements par écran.
+  // Chaque carte est devenue une ligne, et dit les mêmes choses : le nom, la nature, la date, les inscrits, l'état.
+  const colonnes: ColonneCompacte[] = [
+    { cle: "evenement", entete: "Événement", triable: true },
+    { cle: "date", entete: "Date", triable: true },
+    { cle: "inscrits", entete: "Inscrits", align: "right", triable: true },
+    { cle: "statut", entete: "Statut", triable: true },
+  ];
+  const lignes: LigneCompacte[] = events.map((e) => {
+    const nature = `${EVENT_TYPE[e.type]} · ${EVENT_FORMAT[e.format]}${e.city ? ` · ${e.city}` : ""}`;
+    return {
+      id: e.id,
+      href: `/events/${e.id}`,
+      valeurs: {
+        evenement: `${e.name} — ${nature}`,
+        date: e.startDate,
+        inscrits: e.registrations,
+        statut: EVENT_STATUS[e.status]?.label ?? e.status,
+      },
+      cellules: {
+        evenement: (
+          <div className="min-w-0">
+            <Link href={`/events/${e.id}`} className="break-words font-medium hover:underline">{e.name}</Link>
+            <p className="text-xs text-muted-foreground">{nature}</p>
+          </div>
+        ),
+        date: <span className="whitespace-nowrap text-muted-foreground">{e.startDate ? formatDate(e.startDate) : "Date à définir"}</span>,
+        inscrits: (
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <Badge tone="info" dot={false}>{e.registrations} inscrit{e.registrations > 1 ? "s" : ""}</Badge>
+            {e.present > 0 && <Badge tone="success" dot={false}>{e.present} présent{e.present > 1 ? "s" : ""}</Badge>}
+          </div>
+        ),
+        statut: <StatusBadge map={EVENT_STATUS} value={e.status} />,
+      },
+    };
+  });
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Events" description="Événements externes — staffs, webinaires, congrès et journées d'autres organisateurs.">
-        {canCreate && (
+    <div className="space-y-2">
+      <EnTeteAdPro
+        user={user}
+        action={canCreate && (
           <CreateEventButton
             responsibles={responsibles}
             referentiels={adPro ? {
@@ -47,36 +83,18 @@ export default async function EventsPage() {
             } : undefined}
           />
         )}
-      </PageHeader>
-      <ModuleTabs tabs={EVENTS_TABS.map((t) => ({ label: t.label, href: t.href, show: userCan(user, t.module, "VIEW") }))} />
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <KpiCard label="Événements" value={events.length} icon="CalendarDays" />
-        <KpiCard label="À venir" value={upcoming} icon="CalendarClock" tone="info" />
-        <KpiCard label="Inscrits (total)" value={totalReg} icon="Users" />
-      </div>
+      />
 
       {events.length === 0 ? (
         <EmptyState icon="Ticket" title="Aucun événement" description={canCreate ? "Déclarez un événement externe (staff, webinaire, congrès, journée) auquel l'équipe participe." : "Les événements apparaîtront ici."} />
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {events.map((e) => (
-            <Link key={e.id} href={`/events/${e.id}`} className="surface flex flex-col gap-2 p-4 transition-colors hover:bg-secondary/40">
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="min-w-0 break-words font-semibold leading-tight">{e.name}</h3>
-                <StatusBadge map={EVENT_STATUS} value={e.status} />
-              </div>
-              <p className="text-xs text-muted-foreground">{EVENT_TYPE[e.type]} · {EVENT_FORMAT[e.format]}{e.city ? ` · ${e.city}` : ""}</p>
-              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-muted-foreground">
-                <span>{e.startDate ? formatDate(e.startDate) : "Date à définir"}</span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge tone="info" dot={false}>{e.registrations} inscrit{e.registrations > 1 ? "s" : ""}</Badge>
-                  {e.present > 0 && <Badge tone="success" dot={false}>{e.present} présent{e.present > 1 ? "s" : ""}</Badge>}
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <TableauCompact
+          colonnes={colonnes} lignes={lignes}
+          fichier="evenements"
+          recherche="Rechercher un événement, une ville, un état…"
+          vide="Aucun événement ne correspond à la recherche"
+          nom={["événement", "événements"]}
+        />
       )}
     </div>
   );

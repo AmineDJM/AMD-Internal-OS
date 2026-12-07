@@ -264,13 +264,16 @@ export function CongressRequestForm({
  * Le formulaire se remonte à chaque ouverture — les médecins cochés et l'erreur affichée
  * la fois précédente ne reviennent donc pas accueillir la demande suivante.
  */
-export function CongressRequestButton(props: CongressFormProps) {
+export function CongressRequestButton({ size, ...props }: CongressFormProps & {
+  /** Un bouton plus petit, pour l'en-tête compact de la liste (Ad & Pro, 07/12/2026). */
+  size?: "sm";
+}) {
   const [open, setOpen] = React.useState(false);
   // Lien direct `?new=1` vers ce formulaire — voir `useAutoOpen`.
   useAutoOpen("new", () => setOpen(true));
   return (
     <>
-      <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Nouvelle demande</Button>
+      <Button size={size} onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Nouvelle demande</Button>
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
