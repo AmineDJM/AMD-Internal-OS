@@ -27,7 +27,7 @@ import { BackLink } from "@/components/shared/back-link";
 import { AdProEditButton } from "@/modules/ad-pro/ecrans/edit-request-button";
 import { AdProItemsPanel } from "@/modules/ad-pro/ecrans/items-panel";
 import { PiecesLegalDeLaDemande } from "@/modules/ad-pro/ecrans/pieces-legal-demande";
-import { Faits, Fait, BandeauArgent, Chiffre, SectionTracabilite } from "@/modules/ad-pro/ecrans/carte-demande";
+import { BandeauArgent, Chiffre, SectionTracabilite } from "@/modules/ad-pro/ecrans/carte-demande";
 import { BarreEtapes, CarteAVous, CarteLaDemande, CartePostes, PlusDInformations, SectionDeclaration, SectionPieces, ligneDeLaDemande, type GesteAVous } from "@/modules/ad-pro/ecrans/fiche";
 import { droitsDesPostes, gesteDeLaDeclaration, gestesDesPostes } from "@/modules/ad-pro/ecrans/fiche-gestes";
 import { circuitPourLaBarre } from "@/lib/workflow/frise-circuit";
@@ -220,8 +220,6 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
         )}
       </PageHeader>
 
-      <BlocHistorique user={user} type="EVENT" id={e.id} />
-
       {/* LE BLOC « SUIVI DE VALIDATION » A ÉTÉ RETIRÉ (demande de la Direction, 09/2026).
           Il montrait une frise « Brouillon → En attente → Validé » dérivée de `Event.status`,
           c'est-à-dire d'un champ que le formulaire « Modifier » écrivait à la main — et il
@@ -257,9 +255,25 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
           { label: "Lieu", valeur: lieuTexte },
           { label: "Dates", valeur: dateTexte },
           { label: "Produits", valeur: e.products },
+          // LES DÉTAILS DE L'ÉVÉNEMENT, REMONTÉS DE « PLUS D'INFORMATIONS » (recette 07/12/2026) — les mêmes faits, aux mêmes conditions.
+          { label: "Responsable", valeur: e.responsibleName },
+          { label: "Portée", valeur: EVENT_SCOPE[e.scope] ?? e.scope },
+          { label: "Format", valeur: EVENT_FORMAT[e.format] ?? e.format },
+          { label: "Spécialité", valeur: e.specialty },
+          ...(e.doctor ? [{ label: "Médecins", valeur: e.doctor }] : []),
+          { label: "Organisateur", valeur: e.organizer },
+          ...(e.meetingLink ? [{
+            label: "Webinar", large: true,
+            valeur: <a href={e.meetingLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary hover:underline"><Video className="h-4 w-4" /> Lien de connexion</a>,
+          }] : []),
         ]}
         description={e.description}
       >
+        {e.stats.bySpecialty.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {e.stats.bySpecialty.map((x) => `${x.name} · ${x.count}`).join(" — ")}
+          </p>
+        )}
         {/* LE BUDGET, SEUL (Direction, 06/12/2026) : la SOMME DES POSTES ACCORDÉS — chaque poste validé s'y ajoute. Les
             autres cases de « Montants et budget » ne s'affichent plus (`budgetDesPostesAccordes`). Le délégué médical, qui suit
             sans les montants des postes (15/11/2026), ne la voit pas. */}
@@ -267,6 +281,10 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
           <Chiffre label="Budget de l'événement" valeur={formatCurrency(budgetDemande.total)} note={noteBudgetDesPostes(budgetDemande.postes)} />
         </BandeauArgent>}
       </CarteLaDemande>
+
+      {/* UNE DEMANDE « HISTORIQUE 2026 » (intégration des dépenses réelles) : son bloc SOUS « La demande », plus en tête — la barre
+          et le circuit d'abord, comme sur toute fiche (recette 07/12/2026). Rien pour une autre demande. */}
+      <BlocHistorique user={user} type="EVENT" id={e.id} />
 
       {/* POSTES de l'événement : consulting, traiteur, location de salle… chacun validé à part par la Direction, avec son
           budget et son bon de commande — comme sur le sponsoring. Un tableau ; « Ouvrir » déplie la carte complète du poste. */}
@@ -295,30 +313,6 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
 
       {/* PLUS D'INFORMATIONS, REPLIÉ : tout le reste de la fiche, chaque partie avec son composant d'avant. */}
       <PlusDInformations>
-        <SectionRepliable titre="Détails de l'événement" resume={[e.responsibleName, EVENT_FORMAT[e.format] ?? e.format].filter(Boolean).join(" · ")}>
-          <div className="space-y-3">
-            <Faits>
-              <Fait label="Responsable" valeur={e.responsibleName} />
-              <Fait label="Portée" valeur={EVENT_SCOPE[e.scope] ?? e.scope} />
-              <Fait label="Format" valeur={EVENT_FORMAT[e.format] ?? e.format} />
-              <Fait label="Spécialité" valeur={e.specialty} />
-              {e.doctor && <Fait label="Médecins" valeur={e.doctor} />}
-              <Fait label="Organisateur" valeur={e.organizer} />
-              {e.meetingLink && (
-                <Fait
-                  large
-                  label="Webinar"
-                  valeur={<a href={e.meetingLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary hover:underline"><Video className="h-4 w-4" /> Lien de connexion</a>}
-                />
-              )}
-            </Faits>
-            {e.stats.bySpecialty.length > 0 && (
-              <p className="text-sm text-muted-foreground">
-                {e.stats.bySpecialty.map((x) => `${x.name} · ${x.count}`).join(" — ")}
-              </p>
-            )}
-          </div>
-        </SectionRepliable>
         {/* LES MÉDECINS CONCERNÉS (Direction, 08/10) — choisis dans l'annuaire : le lien que lisent le cockpit marketing et la fiche du praticien. */}
         <MedecinsConcernesSection user={user} entityType="EVENT" entityId={e.id} />
         <SectionPieces

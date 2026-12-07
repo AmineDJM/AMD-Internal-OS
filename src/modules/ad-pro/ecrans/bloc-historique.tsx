@@ -1,3 +1,4 @@
+import * as React from "react";
 import { History, Landmark, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { SessionUser } from "@/lib/rbac";
@@ -12,24 +13,30 @@ const jour = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 
 /**
  * LE BLOC « HISTORIQUE 2026 » D'UNE DEMANDE AD & PRO (intégration des dépenses réelles, maquette validée).
  *
- * Posé en tête des fiches (sponsoring, congrès, événement, matériel promotionnel, information médicale, et la fiche
- * d'intégration d'une formation). Il ne rend RIEN pour une demande qu'aucun lot actif ne porte. Pour une demande créée
+ * Posé SOUS « La demande » (recette 07/12/2026 : en tête, avant la barre, il cachait le circuit) — la barre et ses
+ * « Détails du circuit », « À vous », « La demande », puis ce bloc, puis les postes ; sur une fiche sans ce gabarit, sous sa
+ * carte principale (sponsoring, congrès, événement, matériel promotionnel, information médicale, et la fiche d'intégration
+ * d'une formation, où il est seul). Il ne rend RIEN pour une demande qu'aucun lot actif ne porte. Pour une demande créée
  * par le lot : le badge, « Demandé par : Direction Marketing », et le rappel qu'aucun circuit ne s'applique ; pour toutes :
  * les postes payés (montant, date, imputation, ligne du fichier), l'écriture de trésorerie reliée (lecture seule) et son
  * écart, les pièces attendues / manquantes avec le dépôt multi-fichiers, à tout moment.
  */
-export async function BlocHistorique({ user, type, id }: { user: SessionUser; type: TypeDemandeIntegree; id: string }) {
+export async function BlocHistorique({ user, type, id }: { user: SessionUser; type: TypeDemandeIntegree; id: string }): Promise<React.ReactElement | null> {
   const bloc = await blocHistoriqueDe(user, type, id);
   if (!bloc) return null;
   // Les écritures que le Rapprochement a rattachées à cette demande : sa preuve de paiement, en lecture seule.
   const rapprochees = await ecrituresRapprochees(bloc.demandeRowId);
   return (
-    <section id="historique-2026" className="surface space-y-3 rounded-xl border-purple-200 p-4 text-sm">
-      <header className="flex flex-wrap items-center gap-2">
-        <History className="h-4 w-4 text-purple-700" />
-        {bloc.badge ? <Badge tone="purple">{BADGE_HISTORIQUE}</Badge> : <Badge tone="info">Complétée par l&apos;intégration 2026</Badge>}
+    // LE CADRE ET LE TITRE DES CARTES DE LA FICHE (recette 07/12/2026) : le bloc se range SOUS « La demande », au dessin de
+    // « La demande » et de « Postes » — le libellé du badge en devient le titre ; le contenu ne change pas.
+    <section id="historique-2026" aria-labelledby="historique-2026-titre" className="scroll-mt-20 space-y-3 rounded-[var(--radius)] border border-border bg-card px-4 py-4 text-sm shadow-sm sm:px-5">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h2 id="historique-2026-titre" className="flex items-center gap-2 text-base font-semibold">
+          <History className="h-4 w-4 shrink-0 text-purple-700 dark:text-purple-300" aria-hidden />
+          {bloc.badge ? BADGE_HISTORIQUE : "Complétée par l'intégration 2026"}
+        </h2>
         <span className="text-xs text-muted-foreground">Fichier « Dépenses AP », ligne{bloc.lignes.length > 1 ? "s" : ""} {bloc.lignes.map((l) => `L${l}`).join(" + ")}</span>
-        <span className="ml-auto font-semibold tabular-nums">{dzd(bloc.montant)}</span>
+        <span className="ml-auto text-base font-semibold tabular-nums">{dzd(bloc.montant)}</span>
       </header>
       {bloc.demandeurAffiche && <p><span className="text-muted-foreground">Demandé par :</span> <strong>{bloc.demandeurAffiche}</strong></p>}
       {bloc.badge && (
