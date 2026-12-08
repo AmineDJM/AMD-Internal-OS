@@ -5,7 +5,7 @@ import { userCan } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import {
   ordresAvecFacture, chargerOrdresDesFinances, dossierHrefByOrder, chargerTresorerie, comptesTresorerie, chargerDossiersDesLignes,
-  type DossierDeLigne, retenuesRegleesParLesOrdres,
+  type DossierDeLigne, retenuesRegleesParLesOrdres, budgetsDesPostesDesOrdres,
 } from "@/modules/finances/api";
 import { companyScopedWhere, getMyCompanies, companyOptions } from "@/lib/company";
 import { entiteParDefaut } from "@/lib/company-defaut";
@@ -73,7 +73,7 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
   // ne dépendent que des ordres et de l'entité : UN aller-retour (audit performance PERF-11).
   const ids = new Set(visibles.map((o) => o.id));
   const sourceFilters = visibles.filter((o) => o.sourceType && o.sourceId).map((o) => ({ entityType: o.sourceType!, entityId: o.sourceId! }));
-  const [avecFacture, dossiers, doublons, avecQuittance, modulesSources, envelopes, categoryLines, tresorerie, tousLesComptes, demandeOuverte, panneaux, panneauxAPayer, partsRetenues] = await Promise.all([
+  const [avecFacture, dossiers, doublons, avecQuittance, modulesSources, envelopes, categoryLines, tresorerie, tousLesComptes, demandeOuverte, panneaux, panneauxAPayer, partsRetenues, budgetsDesPostes] = await Promise.all([
     ordresAvecFacture(orders.filter((o) => o.requiresInvoice && ids.has(o.id))),
     dossierHrefByOrder([...ids]),
     marquesDesOrdres([...ids]),
@@ -81,7 +81,7 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
     modulesDesEntites(sourceFilters),
     prisma.budgetEnvelope.findMany({
       where: { isActive: true },
-      select: { id: true, isActive: true, modules: true, module: true, periodStart: true, name: true },
+      select: { id: true, isActive: true, modules: true, module: true, periodStart: true, periodEnd: true, companyId: true, name: true },
     }),
     prisma.budgetCategoryLine.findMany({
       where: { envelope: { isActive: true } },
@@ -100,6 +100,8 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
     vue === "a-payer" ? Promise.resolve(null) : chargerDossiersDesLignes(aPayer),
     // La part « retenues à la source » d'une G50 se règle sans budget, comme le serveur (`settleExpenseOrder`).
     retenuesRegleesParLesOrdres(visibles),
+    // L'ordre sans catégorie qui paie un poste Ad & Pro imputé se règle sur la catégorie du poste, comme le serveur.
+    budgetsDesPostesDesOrdres(visibles.filter((o) => !o.budgetCategoryId)),
   ]);
   // « PAYÉS » : d'où, quand, comment — lus sur l'écriture de trésorerie de chaque ordre réglé (compte, mode, référence).
   const ecritures = vue !== "payes" ? new Map<string, { date: Date; method: string; notes: string | null; compte: string | null }>()
@@ -115,7 +117,8 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
     o.sourceType
       ? pickAutoCategory(
           (o.sourceId ? modulesSources.get(`${o.sourceType}:${o.sourceId}`) : undefined) ?? ENTITY_MODULE[o.sourceType],
-          envelopes, categoryLines,
+          // La société de l'ordre et l'exercice d'aujourd'hui, comme le serveur au règlement (`ContexteAttribution`).
+          envelopes, categoryLines, { societeId: o.companyId, quand: now },
         )
       : null;
   const libelleBudget = new Map(budgets.map((b) => [b.id, b.label]));
@@ -144,11 +147,14 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
     const remise = Boolean(o.pettyCashAllotment);
     const retenues = partsRetenues.has(o.id);
     const avance = ordreHorsBudget(o);
-    const auto = o.budgetCategoryId ? null : autoOf(o);
+    const duPoste = o.budgetCategoryId ? null : budgetsDesPostes.get(o.id) ?? null;
+    const classee = o.budgetCategoryId ?? duPoste;
+    const auto = classee ? null : autoOf(o);
     const budget = remise ? "pas de budget (remise de caisse)"
       : retenues ? "pas de budget (retenues déjà imputées aux dépenses)"
         : avance ? "pas de budget (avance sur salaire — reprise sur la paie)"
       : o.budgetCategoryId ? libelleBudget.get(o.budgetCategoryId) ?? "budget classé"
+        : duPoste ? `${libelleBudget.get(duPoste) ?? "budget"} (celui du poste)`
         : auto ? `${libelleBudget.get(auto) ?? "budget"} (automatique)` : categoryLines.length > 0 ? "à classer au paiement" : "hors enveloppe";
     return {
       id: o.id, reference: o.reference,
@@ -171,7 +177,7 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
       remise,
       // UNE REMISE DE CAISSE NE SE CLASSE PAS (son écrivain l'écrit sans budget) : la demander était un geste que le
       // serveur ignorait (défaut du 24/11/2026).
-      needsBudget: !remise && !retenues && !avance && needsBudgetChoice({ onOrder: o.budgetCategoryId, auto: autoOf(o), availableCount: categoryLines.length }),
+      needsBudget: !remise && !retenues && !avance && needsBudgetChoice({ onOrder: classee, auto, availableCount: categoryLines.length }),
       compteParDefautId: compteParDefaut(tousLesComptes, o.companyId),
       bv: nature ? { nature: LIBELLE_NATURE_BV[nature], quittanceJointe: avecQuittance.has(o.id) } : null,
       dossierHref: dossiers.get(o.id) ?? null,

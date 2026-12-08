@@ -95,13 +95,16 @@ suite("le pouvoir des directeurs", () => {
     await compte("dg", "GENERAL_MANAGER", A);
     await compte("rh", "VIEWER", A);
     await compte("direction", "DIRECTION", A);
+    // Le directeur des opérations de la société B : un compte ordinaire, que la liste d'accès de l'enveloppe ne nomme pas.
+    await compte("dirOpsB", "VIEWER", B);
     await prisma.department.create({ data: { name: "Direction des opérations", code: `${TAG}OPS`, companyId: A, headId: e.dirOps } });
     await prisma.department.create({ data: { name: "Marketing", code: `${TAG}MKT`, companyId: A, headId: e.dirMkt } });
+    await prisma.department.create({ data: { name: "Direction des opérations", code: `${TAG}OPSB`, companyId: B, headId: e.dirOpsB } });
     // Les RH : la fonction RH sur les formations, ouverte dans la console à un compte ordinaire.
     await prisma.userAccess.create({ data: { userId: u.rh, module: "TRAINING", canView: true, canCreate: true, canUpdate: true, canValidate: true, scope: "ALL" } });
     await enveloppe("ops1", A, 1_000_000, { carburant: 600_000, telephonie: 400_000 });
     await enveloppe("ops2", A, 500_000, { masse: 500_000 });
-    await enveloppe("opsB", B, 300_000, { autreSociete: 300_000 });
+    await enveloppe("opsB", B, 300_000, { autreSociete: 300_000, autreSocieteFormation: 0 });
   }, 120_000);
   afterAll(nettoyer, 120_000);
 
@@ -135,6 +138,15 @@ suite("le pouvoir des directeurs", () => {
     expect(r.ok).toBe(false);
     expect(r.ok ? "" : r.error).toMatch(/même budget/);
     expect(await alloue("autreSociete")).toBe(300_000);
+    expect(await totalDe("opsB")).toBe(300_000);
+  });
+
+  it("le directeur que la liste d'accès ne nomme pas réalloue quand même dans SON budget (08/12/2026 : « Catégorie introuvable »)", async () => {
+    ACTOR = await actorFor(u.dirOpsB);
+    const r = await reallouer("autreSociete", "autreSocieteFormation", 20_000);
+    expect(r.ok, r.ok ? undefined : r.error).toBe(true);
+    expect(await alloue("autreSociete")).toBe(280_000);
+    expect(await alloue("autreSocieteFormation")).toBe(20_000);
     expect(await totalDe("opsB")).toBe(300_000);
   });
 

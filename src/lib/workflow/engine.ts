@@ -27,6 +27,7 @@ import { parcoursEffectif, seuilFranchissement, SLUG_MARKETING } from "./parcour
 import { adProOriginRank } from "./origin";
 import { getAppSettings } from "@/lib/settings";
 import { statutDepuisCircuit, PARENT_COLONNE, type AdProParent } from "@/modules/ad-pro/partage";
+import type { NatureDemandeAdPro } from "@/modules/ad-pro/api";
 import { issueTerminaleSponsoring } from "./issue-sponsoring";
 import { etapeDeReprise, peutResoumettre } from "./renvoi";
 import { CATEGORY_LABELS, entityToCategory, type ActorScope } from "./types";
@@ -39,6 +40,9 @@ import { countAdProItems, montantADeclarer } from "./engine/montants";
 import { projectPose, projectReject } from "./engine/projections";
 import { notifyStepManager, prevenirEtapeAtteinte, prevenirLaPose } from "./engine/notifications";
 import type { ResultatRevision } from "./engine/cycle";
+
+/** Les demandes dont la catégorie budgétaire se juge par la règle Ad & Pro (`refusCategoriePourLaDemande`). */
+const NATURES_CATEGORIE_AD_PRO: readonly NatureDemandeAdPro[] = ["SPONSORING", "CONGRESS_NATIONAL", "CONGRESS_INTERNATIONAL", "EVENT", "AD_PRO_OTHER", "PROMO_MATERIAL"];
 
 export { stepCreate, getDefinition, orderedSteps, stepBySlug, lectureDeLApprobation, canActOnStep, type LoadedInstance } from "./engine/definitions";
 export type { AdvanceInput } from "./engine/gestes";
@@ -475,6 +479,16 @@ async function appliquerLeGeste(ctx: ContexteGeste): Promise<AdvanceResult> {
   if (budgetCategoryId) {
     const okCat = await prisma.budgetCategoryLine.count({ where: { id: budgetCategoryId } });
     if (okCat === 0) return { ok: false, error: "La (sous-)catégorie budgétaire choisie est introuvable." };
+    // LA CATÉGORIE DOIT CONVENIR À LA DEMANDE (audit budget, 08/12/2026) — elle n'était contrôlée qu'en existence : une
+    // catégorie d'une enveloppe désactivée, d'un autre exercice, d'une autre nature ou d'une autre gamme passait ici, puis
+    // l'ordre émis s'imputait au règlement là où « Choisir le budget » l'aurait refusée. La même règle que ce geste
+    // (`refusCategoriePourLaDemande`) pour une demande Ad & Pro ; ailleurs, une enveloppe active au moins.
+    const refusCat = NATURES_CATEGORIE_AD_PRO.includes(entityType as NatureDemandeAdPro)
+      ? await import("@/modules/ad-pro/api").then((m) => m.refusCategoriePourLaDemande(budgetCategoryId, entityType as NatureDemandeAdPro, entityId))
+      : (await prisma.budgetCategoryLine.count({ where: { id: budgetCategoryId, envelope: { isActive: true } } })) === 0
+        ? "La (sous-)catégorie budgétaire choisie appartient à une enveloppe désactivée : elle ne reçoit plus de dépense."
+        : null;
+    if (refusCat) return { ok: false, error: refusCat };
   }
   if (assigneeId) {
     const okUser = await prisma.user.count({ where: { id: assigneeId, isActive: true } });

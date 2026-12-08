@@ -1,11 +1,12 @@
 import type { EntityType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { toNumber } from "@/lib/utils";
-import { ENTITY_MODULE } from "@/lib/entity-access";
+import { arrondirAuCentime, toNumber } from "@/lib/utils";
+import { ENTITY_MODULE, modulesDesEntites } from "@/lib/entity-access";
 import { pickAutoCategory } from "@/lib/budget/auto-category";
 import { ordreHorsBudget } from "@/modules/finances/partage";
+import { budgetsDesPostesDesOrdres, retenuesRegleesParLesOrdres } from "@/modules/finances/api";
 import { STATUTS_ORDRE_ENGAGES, dateDeLaDepense, ordreEngage } from "@/lib/budget/engage";
-import { depenseDuPoste, ordreEnCircuit, type DepensePoste, type FaitsDepensePoste } from "@/lib/budget/depense-poste";
+import { demandeMorte, depenseDuPoste, ordreEnCircuit, type DemandeDuPoste, type DepensePoste, type FaitsDepensePoste } from "@/lib/budget/depense-poste";
 import { contextesDesCategories, jugerEngagements } from "@/lib/queries/budget-integration";
 import { depensesDesDossiersPromo } from "@/lib/queries/promo-budget";
 import { ordreEnCircuitPromo } from "@/lib/promo-material/budget";
@@ -87,10 +88,13 @@ export async function depensesDesPostes(postes: readonly PostePourDepense[]): Pr
   const out = new Map<string, DepenseLue>();
   if (postes.length === 0) return out;
   const posteIds = postes.map((p) => p.id);
-  const [pieces, demandesBc] = await Promise.all([
+  const [pieces, demandesBc, parents] = await Promise.all([
     prisma.adProItemPiece.findMany({ where: { itemId: { in: posteIds }, nature: { in: ["BON_DE_COMMANDE", "FACTURE"] } }, select: { itemId: true, legalDocumentId: true, nature: true } }),
     prisma.documentRequest.findMany({ where: { entityType: "AD_PRO_ITEM", entityId: { in: posteIds }, legalDocumentId: { not: null } }, select: { entityId: true, legalDocumentId: true } }),
+    // LA DEMANDE DU POSTE (audit budget, 08/12/2026) : annulée ou refusée, elle libère l'engagement de ses postes.
+    prisma.adProItem.findMany({ where: { id: { in: posteIds } }, select: { id: true, ...STATUTS_DES_PARENTS } }),
   ]);
+  const demandeDu = new Map(parents.map((p) => [p.id, demandeDuPoste(p)]));
   const docsDuPoste = new Map<string, Set<string>>();
   for (const l of [...pieces.map((p) => ({ poste: p.itemId, doc: p.legalDocumentId })), ...demandesBc.map((d) => ({ poste: d.entityId, doc: d.legalDocumentId as string }))]) {
     docsDuPoste.set(l.poste, (docsDuPoste.get(l.poste) ?? new Set()).add(l.doc));
@@ -145,6 +149,7 @@ export async function depensesDesPostes(postes: readonly PostePourDepense[]): Pr
       montantAccorde: p.amountGranted == null ? null : toNumber(p.amountGranted as Parameters<typeof toNumber>[0]),
       imputeeLe: p.depenseImputeeLe,
       annuleeLe: p.depenseAnnuleeLe,
+      demandeAnnulee: demandeMorte(demandeDu.get(p.id)),
       ordres: [
         ...sesOrdres.map((o) => ({ id: o.id, montant: o.montant, statut: o.statut, centralStatus: o.centralStatus })),
         ...regleesDirectement.map((f) => ({ id: `facture:${f.id}`, montant: f.amount == null ? 0 : toNumber(f.amount), statut: "PAID", centralStatus: null })),
@@ -160,6 +165,31 @@ export async function depensesDesPostes(postes: readonly PostePourDepense[]): Pr
     });
   }
   return out;
+}
+
+/** Le statut de la demande d'un poste, quelle que soit sa nature — lu par `demandeDuPoste`. */
+export const STATUTS_DES_PARENTS = {
+  sponsoring: { select: { status: true } }, congressNational: { select: { status: true } }, congressInternational: { select: { status: true } },
+  event: { select: { status: true } }, otherRequest: { select: { status: true } }, training: { select: { status: true } },
+  promoMaterialParent: { select: { status: true, circuitState: true } }, declarationInfoMed: { select: { status: true } },
+} as const;
+
+type StatutParent = { status: string } | null;
+/** La demande d'un poste (sa nature, son statut) — `demandeMorte` dit si elle est annulée ou refusée. */
+export function demandeDuPoste(p: {
+  sponsoring?: StatutParent; congressNational?: StatutParent; congressInternational?: StatutParent; event?: StatutParent;
+  otherRequest?: StatutParent; training?: StatutParent; promoMaterialParent?: { status: string; circuitState: string | null } | null;
+  declarationInfoMed?: StatutParent;
+}): DemandeDuPoste | null {
+  if (p.sponsoring) return { nature: "SPONSORING", statut: p.sponsoring.status };
+  if (p.congressNational) return { nature: "CONGRESS_NATIONAL", statut: p.congressNational.status };
+  if (p.congressInternational) return { nature: "CONGRESS_INTERNATIONAL", statut: p.congressInternational.status };
+  if (p.event) return { nature: "EVENT", statut: p.event.status };
+  if (p.otherRequest) return { nature: "AD_PRO_OTHER", statut: p.otherRequest.status };
+  if (p.training) return { nature: "TRAINING", statut: p.training.status };
+  if (p.promoMaterialParent) return { nature: "PROMO_MATERIAL", statut: p.promoMaterialParent.status, circuit: p.promoMaterialParent.circuitState };
+  if (p.declarationInfoMed) return { nature: "MEDICAL_INFO_DECLARATION", statut: p.declarationInfoMed.status };
+  return null;
 }
 
 /** Les engagements BRUTS (avant la règle d'intégration) — pour juger chacun, et lister ceux « absents du fichier ». */
@@ -190,7 +220,13 @@ export async function engagementsBruts(catIds: readonly string[], periodEnd: Dat
     for (const o of lue.ordres) rattaches.add(o.id);
     if (!cat || !dansLEnveloppe.has(cat)) continue;
     for (const o of lue.ordres) {
-      if (ordreEnCircuit(o.statut, o.centralStatus)) ajouter({ categoryId: cat, montant: o.montant, posteId: p.id, sourceType: null, sourceId: null, nature: "EN_CIRCUIT", ordreId: o.id });
+      // L'ORDRE PÈSE LÀ OÙ SON RÈGLEMENT LE CONSOMMERA (audit budget, 08/12/2026) : sa propre catégorie quand il en porte
+      // une (le règlement l'y impute), sinon celle du poste (`budgetsDesPostesDesOrdres`, que le règlement lui donne). Lu
+      // sur le seul poste, un ordre resté sur l'ancien budget après un changement s'engageait ici et se payait ailleurs.
+      const cible = o.budgetCategoryId ?? cat;
+      if (dansLEnveloppe.has(cible) && ordreEnCircuit(o.statut, o.centralStatus)) {
+        ajouter({ categoryId: cible, montant: o.montant, posteId: p.id, sourceType: null, sourceId: null, nature: "EN_CIRCUIT", ordreId: o.id });
+      }
     }
     ajouter({ categoryId: cat, montant: lue.depense.engage, posteId: p.id, sourceType: null, sourceId: null, nature: "ENGAGE" });
   }
@@ -214,6 +250,12 @@ export async function engagementsBruts(catIds: readonly string[], periodEnd: Dat
     ajouter({ categoryId: cat, montant: lue.engage, posteId: null, sourceType: "PROMO_MATERIAL", sourceId: pm.id, nature: "ENGAGE" });
   }
 
+  // ── 1 ter. Les BC des prises en charge (dossier détaillé, `CarePecBc`, audit budget 08/12/2026) : un BC signé engage
+  // ses lignes vivantes (dans le BC, ou achetées — au montant de l'achat) sur SA catégorie, jusqu'à ce que son ordre de
+  // dépense existe ; l'ordre compte alors seul (étape 2, puis le règlement). Un ordre annulé ou refusé au centre ne
+  // couvre plus rien : le BC signé engage de nouveau. Une demande annulée n'engage rien.
+  await engagementsDesBcPec(catIds, dansLEnveloppe, ajouter);
+
   // ── 2. Les ordres émis hors poste ───────────────────────────────────────────────────────────────────────
   const ordres = await prisma.expenseOrder.findMany({
     where: {
@@ -223,32 +265,85 @@ export async function engagementsBruts(catIds: readonly string[], periodEnd: Dat
       ],
     },
     select: {
-      id: true, status: true, centralStatus: true, amount: true, budgetCategoryId: true, sourceType: true, sourceId: true,
+      id: true, status: true, centralStatus: true, amount: true, budgetCategoryId: true, sourceType: true, sourceId: true, companyId: true,
       pettyCashAllotment: { select: { id: true } }, payrollWire: { select: { id: true } },
     },
   });
-  // Un ordre d'un poste accordé rangé dans une AUTRE enveloppe n'est pas hors poste : il pèse là où son poste est rangé.
-  const autresPostes = ordres.length
-    ? await prisma.adProItem.findMany({ where: { expenseOrderId: { in: ordres.map((o) => o.id) }, status: "APPROVED", budgetCategoryId: { not: null } }, select: { expenseOrderId: true } })
-    : [];
-  for (const a of autresPostes) if (a.expenseOrderId) rattaches.add(a.expenseOrderId);
+  // LA PART « RETENUES À LA SOURCE » D'UNE G50 (08/12/2026) : ces retenues ont déjà consommé la ligne des dépenses qui les
+  // ont retenues — son ordre se règle SANS ligne budgétaire (`settleExpenseOrder`). En attente au centre, il n'engage donc
+  // rien non plus : l'attribution automatique le posait sur la première ligne d'« Impôts & taxes », engagé pour rien.
+  const partsRetenues = await retenuesRegleesParLesOrdres(ordres);
+  for (const id of partsRetenues.keys()) rattaches.add(id);
   // Une avance sur salaire n'engage aucun budget (trésorerie seulement, `ordreHorsBudget`) : elle n'est pas une charge.
-  const sansCategorie = ordres.filter((o) => !rattaches.has(o.id) && ordreEngage(o.status, o.centralStatus) && !o.budgetCategoryId && !o.pettyCashAllotment && !o.payrollWire && !ordreHorsBudget(o));
-  let auto: ((m: string | null) => string | null) | null = null;
+  const candidats = ordres.filter((o) => !rattaches.has(o.id) && ordreEngage(o.status, o.centralStatus) && !o.pettyCashAllotment && !o.payrollWire && !ordreHorsBudget(o));
+  // L'ORDRE SANS CATÉGORIE QUI PAIE UN POSTE IMPUTÉ (d'une autre enveloppe, ou d'un lien que l'étape 1 ne lit pas) pèse sur
+  // la catégorie de ce poste — celle que son règlement lui donnera (`settleExpenseOrder`). Un ordre qui porte SA catégorie
+  // pèse sur elle, quelle que soit l'enveloppe de son poste : c'est là que son règlement le consommera.
+  const duPoste = await budgetsDesPostesDesOrdres(candidats.filter((o) => !o.budgetCategoryId));
+  const sansCategorie = candidats.filter((o) => !o.budgetCategoryId && !duPoste.has(o.id));
+  // L'ATTERRISSAGE QUE LE RÈGLEMENT FERA (08/12/2026) : le module lu sur la source comme au règlement (`moduleDeLEntite` —
+  // un consultant passé aux RH s'engage sur l'enveloppe RH, pas sur Ad & Pro), la société de l'ordre et l'exercice
+  // d'aujourd'hui (`ContexteAttribution`) — sinon l'engagé et le consommé du même ordre se lisaient dans deux budgets.
+  let auto: ((o: (typeof ordres)[number]) => string | null) | null = null;
   if (sansCategorie.length) {
-    const [envelopes, categories] = await Promise.all([
-      prisma.budgetEnvelope.findMany({ where: { isActive: true }, select: { id: true, isActive: true, modules: true, module: true, periodStart: true } }),
+    const [envelopes, categories, modules] = await Promise.all([
+      prisma.budgetEnvelope.findMany({ where: { isActive: true }, select: { id: true, isActive: true, modules: true, module: true, periodStart: true, periodEnd: true, companyId: true } }),
       prisma.budgetCategoryLine.findMany({ where: { parentId: null, envelope: { isActive: true } }, select: { id: true, envelopeId: true, module: true, parentId: true, createdAt: true } }),
+      modulesDesEntites(sansCategorie.filter((o) => o.sourceType && o.sourceId).map((o) => ({ entityType: o.sourceType as EntityType, entityId: o.sourceId as string }))),
     ]);
-    auto = (m) => pickAutoCategory(m, envelopes, categories);
+    const maintenant = new Date();
+    auto = (o) => o.sourceType
+      ? pickAutoCategory((o.sourceId ? modules.get(`${o.sourceType}:${o.sourceId}`) : undefined) ?? ENTITY_MODULE[o.sourceType] ?? null, envelopes, categories, { societeId: o.companyId, quand: maintenant })
+      : null;
   }
-  for (const o of ordres) {
-    if (rattaches.has(o.id) || !ordreEngage(o.status, o.centralStatus) || o.pettyCashAllotment || o.payrollWire || ordreHorsBudget(o)) continue;
-    const cat = o.budgetCategoryId ?? (auto && o.sourceType ? auto(ENTITY_MODULE[o.sourceType] ?? null) : null);
+  for (const o of candidats) {
+    const cat = o.budgetCategoryId ?? duPoste.get(o.id) ?? (auto ? auto(o) : null);
     if (!cat || !dansLEnveloppe.has(cat)) continue;
     ajouter({ categoryId: cat, montant: toNumber(o.amount), posteId: null, sourceType: o.sourceType, sourceId: o.sourceId, nature: "EN_CIRCUIT", ordreId: o.id });
   }
   return { parCategorie, enCircuitParCategorie, details };
+}
+
+/** L'engagé des BC de prise en charge (`CarePecBc`) rangés dans ces catégories — l'étape 1 ter d'`engagementsBruts`. */
+async function engagementsDesBcPec(catIds: readonly string[], dansLEnveloppe: ReadonlySet<string>, ajouter: (d: DetailEngagement) => void): Promise<void> {
+  const bcs = await prisma.carePecBc.findMany({
+    where: { budgetCategoryId: { in: [...catIds] } },
+    select: {
+      id: true, budgetCategoryId: true, expenseOrderId: true, legalDocumentId: true, congressNationalId: true, congressInternationalId: true,
+      congressNational: { select: { status: true } }, congressInternational: { select: { status: true } },
+      lignes: { select: { statut: true, montantDzd: true, montantAchatDzd: true } },
+    },
+  });
+  if (bcs.length === 0) return;
+  const docIds = bcs.map((b) => b.legalDocumentId).filter((x): x is string => Boolean(x));
+  const ordreIds = bcs.map((b) => b.expenseOrderId).filter((x): x is string => Boolean(x));
+  const [docs, ordres] = await Promise.all([
+    docIds.length ? prisma.legalDocument.findMany({ where: { id: { in: docIds } }, select: { id: true, signedAt: true, status: true, cancelledAt: true } }) : Promise.resolve([]),
+    ordreIds.length ? prisma.expenseOrder.findMany({ where: { id: { in: ordreIds } }, select: { id: true, status: true, centralStatus: true } }) : Promise.resolve([]),
+  ]);
+  const docDe = new Map(docs.map((d) => [d.id, d]));
+  const ordreDe = new Map(ordres.map((o) => [o.id, o]));
+  for (const bc of bcs) {
+    const cat = bc.budgetCategoryId;
+    if (!cat || !dansLEnveloppe.has(cat)) continue;
+    const doc = bc.legalDocumentId ? docDe.get(bc.legalDocumentId) : undefined;
+    // Signé (`signedAt` posé — la règle du BC), ni annulé : un BC qui n'est pas parti ne promet rien au fournisseur.
+    if (!doc || doc.signedAt === null || doc.status === "CANCELLED" || doc.cancelledAt !== null) continue;
+    const demande: DemandeDuPoste | null = bc.congressNational ? { nature: "CONGRESS_NATIONAL", statut: bc.congressNational.status }
+      : bc.congressInternational ? { nature: "CONGRESS_INTERNATIONAL", statut: bc.congressInternational.status } : null;
+    if (demandeMorte(demande)) continue;
+    const ordre = bc.expenseOrderId ? ordreDe.get(bc.expenseOrderId) : undefined;
+    if (ordre && (ordre.status === "PAID" || ordreEngage(ordre.status, ordre.centralStatus))) continue;
+    const montant = arrondirAuCentime(bc.lignes.reduce((a, l) => a + (
+      l.statut === "ACTIVE" ? toNumber(l.montantDzd)
+        : l.statut === "ACHETEE" ? toNumber(l.montantAchatDzd ?? l.montantDzd)
+          : 0
+    ), 0));
+    ajouter({
+      categoryId: cat, montant, posteId: null, nature: "ENGAGE",
+      sourceType: bc.congressNationalId ? "CONGRESS_NATIONAL" : "CONGRESS_INTERNATIONAL", sourceId: bc.congressNationalId ?? bc.congressInternationalId,
+    });
+  }
 }
 
 /**

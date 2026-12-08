@@ -10,7 +10,7 @@ import {
   refusSeparationDesTaches, ordreAFacture, nextFinanceRef, canDisburse, blockedReason, type CentralStatus,
   checkDeferral, budgetGate, dossierHrefByOrder, compteDeLEcriture, verserLaRemise, solderLeDossierCompagnon,
   solderVirementPaie, STATUTS_SOLDES_PAR_UN_REGLEMENT, lireSaisieReglement, noteDeReference, justificatifsDesOrdres, REFUS_REGLEMENT_SANS_JUSTIFICATIF,
-  constaterRetenueAuReglement, marquerRetenuesReversees, ordreHorsBudget, retenuesRegleesParLesOrdres,
+  constaterRetenueAuReglement, marquerRetenuesReversees, ordreHorsBudget, retenuesRegleesParLesOrdres, budgetsDesPostesDesOrdres,
 } from "@/modules/finances/api";
 import { refusSurReserve } from "./domaine/charges-fixes";
 import { pickAutoCategory } from "@/lib/budget/auto-category";
@@ -160,6 +160,9 @@ export async function settleExpenseOrder(formData: FormData): Promise<ActionResu
     const exists = await prisma.budgetCategoryLine.count({ where: { id: budgetCategoryId } });
     if (exists === 0) budgetCategoryId = null;
   }
+  // L'ORDRE QUI PAIE UN POSTE AD & PRO IMPUTÉ (audit budget, 08/12/2026) : sans catégorie à lui, il prend celle du poste —
+  // celle de son engagé, choisie par la Direction Marketing — et non celle qu'un automatisme ou les Finances devineraient.
+  if (!budgetCategoryId) budgetCategoryId = (await budgetsDesPostesDesOrdres([order])).get(order.id) ?? null;
   if (!budgetCategoryId && order.sourceType) {
     // Le module de la SOURCE, lu sur la ligne quand il en dépend — un consultant passé aux RH se
     // paie sur une enveloppe RH (§118.150) ; l'écran des paiements lit la même réponse.
@@ -172,14 +175,16 @@ export async function settleExpenseOrder(formData: FormData): Promise<ActionResu
       const [envelopes, categories] = await Promise.all([
         prisma.budgetEnvelope.findMany({
           where: { isActive: true },
-          select: { id: true, isActive: true, modules: true, module: true, periodStart: true },
+          select: { id: true, isActive: true, modules: true, module: true, periodStart: true, periodEnd: true, companyId: true },
         }),
         prisma.budgetCategoryLine.findMany({
           where: { parentId: null, envelope: { isActive: true } },
           select: { id: true, envelopeId: true, module: true, parentId: true, createdAt: true },
         }),
       ]);
-      budgetCategoryId = pickAutoCategory(sourceModule, envelopes, categories);
+      // SA SOCIÉTÉ ET SON EXERCICE (08/12/2026) : jamais l'enveloppe d'une autre société, et celle qui couvre la date
+      // du paiement avant celle de l'an prochain déjà ouverte (`ContexteAttribution`).
+      budgetCategoryId = pickAutoCategory(sourceModule, envelopes, categories, { societeId: order.companyId, quand: saisie.date });
     }
   }
 

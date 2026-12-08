@@ -253,8 +253,9 @@ export async function reallouerCategorie(formData: FormData): Promise<ActionResu
   if (refusDroit) return { ok: false, error: refusDroit };
 
   // La part cessible, lue par la vue d'ensemble (règle d'intégration comprise) — le même chiffre que l'écran. Lue SANS
-  // filtre de visibilité : le droit vient d'être établi ci-dessus (le directeur n'a pas toujours la liste d'accès).
-  const overview = await getBudgetOverview(user, env.id, null, null, {});
+  // filtre de visibilité : le droit vient d'être établi ci-dessus (le directeur n'a pas toujours la liste d'accès) —
+  // `droitEtabli`, sans quoi la vue rendait `null` et le directeur lisait « Catégorie introuvable » (08/12/2026).
+  const overview = await getBudgetOverview(user, env.id, null, null, { droitEtabli: true });
   const noeud = overview ? arbreCategories(overview.categories).find((n) => n.id === source.id) : undefined;
   if (!overview || !noeud) return { ok: false, error: "Catégorie introuvable." };
   const plancher = Math.max(0, noeud.paye + noeud.engage, noeud.sousAlloue);

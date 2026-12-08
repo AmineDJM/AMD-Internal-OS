@@ -49,10 +49,11 @@ export async function ligneBudgetaireDeLaNature(nature: NatureDepense, companyId
   }
   if (nature.module) {
     const [envelopes, categories] = await Promise.all([
-      prisma.budgetEnvelope.findMany({ where: { isActive: true, ...societes }, select: { id: true, isActive: true, modules: true, module: true, periodStart: true } }),
+      prisma.budgetEnvelope.findMany({ where: { isActive: true, ...societes }, select: { id: true, isActive: true, modules: true, module: true, periodStart: true, periodEnd: true, companyId: true } }),
       prisma.budgetCategoryLine.findMany({ where: { parentId: null, envelope: { isActive: true, ...societes } }, select: { id: true, envelopeId: true, module: true, parentId: true, createdAt: true } }),
     ]);
-    return pickAutoCategory(nature.module, envelopes, categories);
+    // La société d'abord, puis l'exercice en cours — le rang de la ligne à clé ci-dessus, la règle du règlement.
+    return pickAutoCategory(nature.module, envelopes, categories, { societeId: companyId, quand });
   }
   return null;
 }

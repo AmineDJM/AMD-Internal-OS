@@ -10,7 +10,7 @@ import { datesReellesDesEcritures, engagementsDesCategories } from "@/lib/querie
 import { contextesDesCategories, jugerEcritures, jugerLignes } from "@/lib/queries/budget-integration";
 import { consommationHistorique } from "@/lib/budget/integration-regle";
 import { lienDemande } from "@/lib/budget-marketing/integration-vue";
-import { cleMois, dansLaPeriode } from "@/lib/budget/engage";
+import { bornesDeLecture, cleMois, dansLaPeriode, filtreDeDate } from "@/lib/budget/engage";
 import { NATURE_NON_RENSEIGNEE, natureDeLaDepense, natureDuPoste, repartirParNature } from "@/lib/budget/natures";
 import {
   moisEntre, moisSuivantAnnee, nomComparable, roulerCategories,
@@ -163,14 +163,18 @@ async function originesDesEcritures(ids: readonly string[]): Promise<Map<string,
 async function faitsPayes(overview: BudgetOverview, versTete: Record<string, string>, nomTete: Map<string, string>, from: Date, to: Date, demandesVues: Set<string>): Promise<{ faits: Fait[]; lignes: Omit<LigneDepense, "demande">[]; demandeDeLigne: (string | null)[]; sans: { total: number; count: number } }> {
   const catIds = overview.categories.map((c) => c.id);
   const select = { id: true, date: true, createdAt: true, amount: true, category: true, label: true, reference: true, budgetCategoryId: true } as const;
+  // Ce qui est imputé à l'enveloppe compte quelle que soit sa date, comme dans la vue d'ensemble (`bornesDeLecture`) : le
+  // rapport, l'Excel et le PDF additionnent les mêmes dinars que les tuiles ; `pousser` les ramène au bord de la période.
+  const bornes = bornesDeLecture({ periodStart: new Date(overview.envelope.periodStart), periodEnd: new Date(overview.envelope.periodEnd) }, from, to);
+  const parDate = filtreDeDate(bornes);
   const aImputer = await clauseAImputer(from, to, { societeId: overview.envelope.companyId ?? null });
   const [imputees, sansCat, lignesBudget, moyens, paie] = await Promise.all([
     catIds.length
-      ? prisma.financeTransaction.findMany({ where: { direction: "OUT", status: "SETTLED", budgetCategoryId: { in: catIds }, date: { gte: from, lte: to } }, select })
+      ? prisma.financeTransaction.findMany({ where: { direction: "OUT", status: "SETTLED", budgetCategoryId: { in: catIds }, ...parDate }, select })
       : Promise.resolve([] as Ecriture[]),
     prisma.financeTransaction.findMany({ where: aImputer, select }),
-    catIds.length ? prisma.budgetExpenseLine.findMany({ where: { categoryId: { in: catIds }, date: { gte: from, lte: to } }, select: { id: true, date: true, createdAt: true, amount: true, reference: true, categoryId: true } }) : Promise.resolve([]),
-    generalMeansConsumption(catIds, from, to),
+    catIds.length ? prisma.budgetExpenseLine.findMany({ where: { categoryId: { in: catIds }, ...parDate }, select: { id: true, date: true, createdAt: true, amount: true, reference: true, categoryId: true } }) : Promise.resolve([]),
+    generalMeansConsumption(catIds, bornes.du, bornes.au),
     masseSalarialeConsumption(overview.categories.map((c) => ({
       id: c.id, cle: c.cle ?? null, businessUnitId: c.businessUnitId ?? null,
       envelope: { id: overview.envelope.id, periodStart: new Date(overview.envelope.periodStart), periodEnd: new Date(overview.envelope.periodEnd), companyId: overview.envelope.companyId ?? null },
@@ -226,7 +230,7 @@ async function faitsPayes(overview: BudgetOverview, versTete: Record<string, str
   }
   // (a) Les postes HISTORIQUES : payés, à leur date, dans leur catégorie, nature dérivée du poste.
   for (const ctx of ctxs) {
-    for (const h of consommationHistorique(ctx.postes, new Set(catIds), from, to).lignes) {
+    for (const h of consommationHistorique(ctx.postes, new Set(catIds), bornes.du, bornes.au).lignes) {
       pousser(h.categoryId ? versTete[h.categoryId] ?? null : null, h.payeLe, natureDuPoste(h.kind) ?? NATURE_NON_RENSEIGNEE, h.demande, h.montant, {
         reference: h.ligne ? `Fichier L${h.ligne}` : "Historique 2026", libelle: h.libelle, origine: "Historique 2026",
       });

@@ -85,6 +85,39 @@ export interface FaitsDepensePoste {
   annuleeLe: string | Date | null;
   /** Les ordres de dépense du poste (son ordre, ceux qui le désignent, ceux de ses factures). */
   ordres: readonly OrdreDeLaDepense[];
+  /**
+   * LA DEMANDE DU POSTE EST ANNULÉE OU REFUSÉE (audit budget, 08/12/2026) — `demandeMorte`. Le poste garde son accord
+   * et son imputation (rien ne les défait à l'annulation de la demande) : sans ce fait, ses BC signés restaient
+   * « engagés » sur l'enveloppe pour une dépense qui n'aura plus lieu. Ses ordres encore vivants, eux, comptent.
+   */
+  demandeAnnulee?: boolean;
+}
+
+/** Une demande Ad & Pro telle que son poste la lit : sa nature et son statut. */
+export interface DemandeDuPoste {
+  nature: "SPONSORING" | "CONGRESS_NATIONAL" | "CONGRESS_INTERNATIONAL" | "EVENT" | "AD_PRO_OTHER" | "TRAINING" | "PROMO_MATERIAL" | "MEDICAL_INFO_DECLARATION";
+  statut: string | null;
+  /** Le circuit d'un dossier de matériel promotionnel (`PromoMaterial.circuitState`) — « REFUSED » le clôt. */
+  circuit?: string | null;
+}
+
+/** Les statuts qui CLOSENT une demande sans dépense — par nature (les énumérations Prisma, recopiées : module sans import). */
+const STATUTS_MORTS: Record<DemandeDuPoste["nature"], readonly string[]> = {
+  SPONSORING: ["REFUSED", "CANCELLED"],
+  CONGRESS_NATIONAL: ["CANCELLED"],
+  CONGRESS_INTERNATIONAL: ["CANCELLED"],
+  EVENT: ["CANCELLED"],
+  AD_PRO_OTHER: ["REFUSED", "CANCELLED"],
+  TRAINING: ["REJECTED", "CANCELLED"],
+  PROMO_MATERIAL: ["CANCELLED"],
+  MEDICAL_INFO_DECLARATION: [],
+};
+
+/** LA DEMANDE EST-ELLE MORTE (annulée, refusée) ? Une demande terminée, payée ou close ne l'est pas : sa dépense a eu lieu. */
+export function demandeMorte(d: DemandeDuPoste | null | undefined): boolean {
+  if (!d) return false;
+  if (d.nature === "PROMO_MATERIAL" && d.circuit === "REFUSED") return true;
+  return d.statut != null && STATUTS_MORTS[d.nature].includes(d.statut);
 }
 
 export interface DepensePoste {
@@ -163,7 +196,8 @@ export function depenseDuPoste(f: FaitsDepensePoste): DepensePoste {
     if (refuses.length > 0 && paye === 0) return { ...base, etat: "CONSOMMEE", lieu: "REFUSEE" };
     return { ...base, etat: "PAYEE", lieu: null };
   }
-  if (f.annuleeLe) return { ...base, etat: "ANNULEE", lieu: null };
+  // Annulée par la Direction Marketing — ou sa DEMANDE annulée / refusée : l'engagement se libère.
+  if (f.annuleeLe || f.demandeAnnulee) return { ...base, etat: "ANNULEE", lieu: null };
   if (f.imputeeLe) return { ...base, etat: "ENGAGEE", lieu: null, engage: montantEngage };
   if (f.accorde && tousBcSignes(f.bcs)) return { ...base, etat: "A_IMPUTER", lieu: null };
   return { ...base, etat: null, lieu: null };

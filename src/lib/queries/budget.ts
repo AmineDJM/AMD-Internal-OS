@@ -11,7 +11,7 @@ import { masseSalarialeConsumption } from "@/lib/queries/budget-operations";
 import { fraisMissionConsumption } from "@/lib/missions-equipe/imputation-serveur";
 import { bvAcceptesConsumption } from "@/lib/queries/budget-bv-acceptes";
 import { datesReellesDesEcritures, engagementsDesCategories } from "@/lib/queries/budget-sources";
-import { dansLaPeriode } from "@/lib/budget/engage";
+import { bornesDeLecture, dansLaPeriode, filtreDeDate } from "@/lib/budget/engage";
 import { lienMission } from "@/lib/chemins/espace";
 import { categoriesGouvernees, consommationIntegree, contexteDeLEnveloppe, contextesDesCategories } from "@/lib/queries/budget-integration";
 import { estAbsenteDuFichier } from "@/lib/budget/integration-regle";
@@ -22,6 +22,14 @@ import { lienDemandeIntegree } from "@/lib/budget-marketing/integration-vue";
  * seules enveloppes `domaine = MARKETING`. Mêmes requêtes, mêmes calculs — un filtre de plus, jamais une copie.
  */
 export interface OptionsPortee { portee?: PorteeBudget }
+
+/**
+ * `droitEtabli` : l'appelant a DÉJÀ établi le droit sur cette enveloppe précise (le directeur du budget qui réalloue,
+ * `reallouerCategorie`) — la liste d'accès n'est pas relue. Sans lui, un directeur que la liste ne nomme pas (nommé
+ * après l'ouverture de l'enveloppe, ou dont le rôle n'ouvre pas le budget du pôle) se voyait refuser sa réallocation
+ * par un « Catégorie introuvable » (08/12/2026).
+ */
+export interface OptionsVue extends OptionsPortee { droitEtabli?: boolean }
 
 /** Une enveloppe est visible d'un non-gestionnaire seulement si l'admin lui a ouvert la
  *  visualisation (rôle/personne) ou lui a délégué la gestion — sinon invisible (strict). */
@@ -338,8 +346,8 @@ export interface BudgetCategoryOption { id: string; label: string; isSub: boolea
 
 /**
  * Options de **(sous-)catégories** budgétaires proposées à la Direction pour attribuer
- * une dépense à la validation définitive. Priorité aux enveloppes actives couvrant le
- * module ; sinon toutes les enveloppes actives. Le libellé montre le chemin complet
+ * une dépense à la validation définitive. Avec un module : les seules enveloppes actives qui le
+ * couvrent (aucune → liste vide) ; sans module : toutes les enveloppes actives. Le libellé montre le chemin complet
  * « Enveloppe › Catégorie › Sous-catégorie ».
  *
  * `viewer` (la Direction qui décide) RESTREINT aux enveloppes qui lui sont accessibles
@@ -358,8 +366,10 @@ export async function getBudgetCategoryOptions(module?: string | string[], viewe
   // être imputée à n'importe quelle enveloppe couvrant la famille, pas seulement le
   // module exact d'où vient la demande.
   const wanted = module ? (Array.isArray(module) ? module : [module]) : null;
-  const relevant = wanted ? accessible.filter((e) => wanted.some((m) => e.modules.includes(m) || e.module === m)) : accessible;
-  const list = relevant.length ? relevant : accessible;
+  // PLUS DE REPLI SUR « TOUTES LES ENVELOPPES » (audit budget, 08/12/2026) : quand aucune enveloppe accessible ne couvre le
+  // module, la liste proposait toutes les autres — des catégories que l'action refusera ensuite (nature, exercice,
+  // domaine). Vide, l'écran dit pourquoi (aucune enveloppe ouverte ne couvre ce module) au lieu d'offrir un choix perdu.
+  const list = wanted ? accessible.filter((e) => wanted.some((m) => e.modules.includes(m) || e.module === m)) : accessible;
   const out: BudgetCategoryOption[] = [];
   // Trois « Informatique 2026 », une par société : la société se lit dans le chemin dès qu'il y en a plusieurs.
   const societe = await societesAffichees();
@@ -393,11 +403,16 @@ export interface EnveloppeConsommee {
  */
 export async function consommationDesCategories(envelope: EnveloppeConsommee, from: Date, to: Date) {
   const catIds = envelope.categories.map((c) => c.id);
+  // CE QUI EST IMPUTÉ À L'ENVELOPPE LUI APPARTIENT, QUELLE QUE SOIT SA DATE (08/12/2026) : une borne qui atteint le bord
+  // de l'enveloppe s'ouvre (`bornesDeLecture`) — un ordre du budget 2026 réglé en janvier 2027 compte dans 2026, comme
+  // dans le « Total des enveloppes ». La masse salariale, lue mois par mois sur la période, garde ses bornes.
+  const bornes = bornesDeLecture(envelope, from, to);
+  const parDate = filtreDeDate(bornes);
   // L'INTÉGRATION DES DÉPENSES RÉELLES (Ad & Pro 2026) : une enveloppe dont un lot est validé se lit par la règle du lot
   // (`budget/integration-regle.ts`) — postes historiques, ce qui naît après, jamais deux fois. Sans lot : `null`, et
   // rien ne change ci-dessous.
   const ctxIntegration = await contexteDeLEnveloppe(envelope.id);
-  const integ = ctxIntegration ? await consommationIntegree([ctxIntegration], catIds, from, to) : null;
+  const integ = ctxIntegration ? await consommationIntegree([ctxIntegration], catIds, bornes.du, bornes.au) : null;
   // ⚠️ FILTRE SUR LES CATÉGORIES DE **CETTE** ENVELOPPE — la faute qui gonflait le consommé.
   // Sans lui, le groupBy ramenait TOUTES les dépenses de la plateforme : celles imputées aux
   // enveloppes VOISINES et celles ENCORE NON IMPUTÉES (clé `null`). Le total (ligne « consommé »)
@@ -411,7 +426,7 @@ export async function consommationDesCategories(envelope: EnveloppeConsommee, fr
       : catIds.length
       ? prisma.financeTransaction.groupBy({
           by: ["budgetCategoryId", "status"],
-          where: { direction: "OUT", date: { gte: from, lte: to }, status: { in: ["SETTLED", "PENDING"] }, budgetCategoryId: { in: catIds } },
+          where: { direction: "OUT", ...parDate, status: { in: ["SETTLED", "PENDING"] }, budgetCategoryId: { in: catIds } },
           _sum: { amount: true },
         })
       : Promise.resolve([] as { budgetCategoryId: string | null; status: string; _sum: { amount: unknown } }[]),
@@ -421,13 +436,13 @@ export async function consommationDesCategories(envelope: EnveloppeConsommee, fr
       : catIds.length
       ? prisma.budgetExpenseLine.groupBy({
           by: ["categoryId"],
-          where: { categoryId: { in: catIds }, date: { gte: from, lte: to } },
+          where: { categoryId: { in: catIds }, ...parDate },
           _sum: { amount: true },
         })
       : Promise.resolve([] as { categoryId: string; _sum: { amount: unknown } }[]),
     // Les achats des moyens généraux, classés par ceux qui les font — c'est ce qui remplit
     // l'enveloppe « Moyens généraux » sans double saisie.
-    generalMeansConsumption(catIds, from, to),
+    generalMeansConsumption(catIds, bornes.du, bornes.au),
     getAppSettings(),
   ]);
 
@@ -471,7 +486,7 @@ export async function consommationDesCategories(envelope: EnveloppeConsommee, fr
   // de frais de mission compte dans la catégorie Operations & Sales du membre — engagée en route, consommée une fois
   // validée par les RH. Seules les catégories d'une enveloppe Operations & Sales la lisent : Ad & Pro ne la voit jamais.
   // (Le transport et l'hébergement intégrés à la clôture sont des lignes budgétaires, déjà comptées plus haut.)
-  const fraisMission = await fraisMissionConsumption(catIds, from, to);
+  const fraisMission = await fraisMissionConsumption(catIds, bornes.du, bornes.au);
   for (const [catId, amount] of fraisMission.consumed) {
     consumedByCat.set(catId, (consumedByCat.get(catId) ?? 0) + amount);
   }
@@ -481,14 +496,14 @@ export async function consommationDesCategories(envelope: EnveloppeConsommee, fr
   // LES BV ACCEPTÉS AU CENTRE DE VALIDATIONS (Super Admin, 24/11/2026) : sans ordre de dépense ni écriture, ils pèsent
   // pourtant sur leur ligne BV 25 % / 75 % — engagés dès l'acceptation, consommés quand le paiement est « fait » (le même
   // montant change de colonne). Seules les catégories BV d'une enveloppe Regulatory les lisent.
-  const bvAcceptes = await bvAcceptesConsumption(catIds, from, to);
+  const bvAcceptes = await bvAcceptesConsumption(catIds, bornes.du, bornes.au);
   for (const [catId, amount] of bvAcceptes.consumed) {
     consumedByCat.set(catId, (consumedByCat.get(catId) ?? 0) + amount);
   }
   for (const [catId, amount] of bvAcceptes.committed) {
     committedByCat.set(catId, (committedByCat.get(catId) ?? 0) + amount);
   }
-  return { consumedByCat, committedByCat, integ, ctxIntegration, reglages, generalMeans, paie, fraisMission, bvAcceptes, engagements };
+  return { consumedByCat, committedByCat, integ, ctxIntegration, reglages, generalMeans, paie, fraisMission, bvAcceptes, engagements, parDate };
 }
 
 /** Synthèse budgétaire d'une enveloppe sur une période (par défaut la période de l'enveloppe). */
@@ -497,7 +512,7 @@ export async function getBudgetOverview(
   envelopeId: string | null,
   fromArg?: Date | null,
   toArg?: Date | null,
-  opts: OptionsPortee = {},
+  opts: OptionsVue = {},
 ): Promise<BudgetOverview | null> {
   // Sélection de l'enveloppe à afficher :
   //  • enveloppe explicitement demandée (sélecteur) → on la charge telle quelle ;
@@ -525,13 +540,13 @@ export async function getBudgetOverview(
   }
   if (!envelope) return null;
   // Accès : un non-gestionnaire ne peut ouvrir qu'une enveloppe qui lui est ouverte
-  // (garde-fou pour le cas d'une enveloppe explicitement demandée via `env`).
-  if (!envelopeVisible(viewer, envelope)) return null;
+  // (garde-fou pour le cas d'une enveloppe explicitement demandée via `env`) — sauf droit déjà établi par l'appelant.
+  if (!(opts.droitEtabli && envelopeId === envelope.id) && !envelopeVisible(viewer, envelope)) return null;
 
   const from = fromArg ?? envelope.periodStart;
   const to = toArg ?? envelope.periodEnd;
 
-  const { consumedByCat, committedByCat, integ, ctxIntegration, reglages, generalMeans, paie, fraisMission, bvAcceptes, engagements } = await consommationDesCategories(envelope, from, to);
+  const { consumedByCat, committedByCat, integ, ctxIntegration, reglages, generalMeans, paie, fraisMission, bvAcceptes, engagements, parDate } = await consommationDesCategories(envelope, from, to);
 
   const categories: BudgetCategoryView[] = envelope.categories.map((c) => {
     const allocated = toNumber(c.allocated);
@@ -589,13 +604,13 @@ export async function getBudgetOverview(
     : catNameById.size
     ? await Promise.all([
         prisma.financeTransaction.findMany({
-          where: { direction: "OUT", budgetCategoryId: { in: [...catNameById.keys()] }, date: { gte: from, lte: to } },
+          where: { direction: "OUT", budgetCategoryId: { in: [...catNameById.keys()] }, ...parDate },
           orderBy: { date: "desc" },
           take: 60,
           select: { id: true, reference: true, date: true, label: true, amount: true, counterparty: true, status: true, budgetCategoryId: true },
         }),
         prisma.budgetExpenseLine.findMany({
-          where: { categoryId: { in: [...catNameById.keys()] }, date: { gte: from, lte: to } },
+          where: { categoryId: { in: [...catNameById.keys()] }, ...parDate },
           orderBy: { date: "desc" },
           take: 60,
           select: { id: true, reference: true, date: true, amount: true, categoryId: true },
@@ -609,11 +624,11 @@ export async function getBudgetOverview(
     : catNameById.size
     ? await Promise.all([
         prisma.financeTransaction.findMany({
-          where: { direction: "OUT", status: "SETTLED", budgetCategoryId: { in: [...catNameById.keys()] }, date: { gte: from, lte: to } },
+          where: { direction: "OUT", status: "SETTLED", budgetCategoryId: { in: [...catNameById.keys()] }, ...parDate },
           select: { id: true, date: true, createdAt: true, amount: true },
         }),
         prisma.budgetExpenseLine.findMany({
-          where: { categoryId: { in: [...catNameById.keys()] }, date: { gte: from, lte: to } },
+          where: { categoryId: { in: [...catNameById.keys()] }, ...parDate },
           select: { date: true, amount: true },
         }),
       ])
@@ -622,16 +637,19 @@ export async function getBudgetOverview(
   // date par ce qui la date vraiment (`datesReellesDesEcritures`), ramenée dans la période pour que la courbe et le
   // compteur racontent la même histoire.
   const datesReelles = await datesReellesDesEcritures(monthlyFinance);
+  // Ce qui est imputé à l'enveloppe mais daté hors de la période lue (réglé après sa fin, `bornesDeLecture`) se pose au
+  // bord : la courbe et le compteur comptent les mêmes dinars.
+  const auBord = (d: Date) => dansLaPeriode(d, from, to);
   const monthly = buildMonthlySeries(from, to, toNumber(envelope.totalAmount), [
-    ...monthlyFinance.map((t) => ({ date: dansLaPeriode(datesReelles.get(t.id) ?? t.date, from, to), amount: toNumber(t.amount) })),
-    ...monthlyLines.map((l) => ({ date: l.date, amount: toNumber(l.amount) })),
+    ...monthlyFinance.map((t) => ({ date: auBord(datesReelles.get(t.id) ?? t.date), amount: toNumber(t.amount) })),
+    ...monthlyLines.map((l) => ({ date: auBord(l.date), amount: toNumber(l.amount) })),
     // La courbe doit raconter la MÊME histoire que le compteur : sans les moyens généraux,
     // elle resterait plate pendant que le consommé, lui, monte.
-    ...generalMeans.rows.map((r) => ({ date: r.date, amount: r.amount })),
+    ...generalMeans.rows.map((r) => ({ date: auBord(r.date), amount: r.amount })),
     ...paie.rows.map((r) => ({ date: r.date, amount: r.amount })),
-    ...fraisMission.rows.map((r) => ({ date: dansLaPeriode(r.date, from, to), amount: r.amount })),
-    ...bvAcceptes.rows.map((r) => ({ date: r.date, amount: r.amount })),
-    ...(integ?.historiques ?? []).map((h) => ({ date: h.payeLe, amount: h.montant })),
+    ...fraisMission.rows.map((r) => ({ date: auBord(r.date), amount: r.amount })),
+    ...bvAcceptes.rows.map((r) => ({ date: auBord(r.date), amount: r.amount })),
+    ...(integ?.historiques ?? []).map((h) => ({ date: auBord(h.payeLe), amount: h.montant })),
   ]);
 
   const attributedTx: AttributedTx[] = [

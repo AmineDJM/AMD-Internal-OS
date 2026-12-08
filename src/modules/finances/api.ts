@@ -28,6 +28,8 @@ export * from "./api-tva";
 export { createExpenseOrder, dossierHrefByOrder, SERIE_DEMANDES_PAIEMENT } from "./infra/expense-orders";
 export { apresRevisionOrdre, type ResultatRevision, reviserOrdreNonRegle } from "./infra/revision-ordre";
 export { annulerOrdreNonRegle } from "./infra/annulation";
+// L'ordre sans catégorie qui paie un poste Ad & Pro imputé prend la catégorie du poste (audit budget, 08/12/2026).
+export { budgetsDesPostesDesOrdres } from "./infra/budget-du-poste";
 // La nature de la dépense et la retenue à la source (24/11/2026) : l'ordre d'une demande selon sa nature, et la vie des retenues.
 export { ligneBudgetaireDeLaNature, type OrdrePrepare, preparerOrdreDeLaDemande, prevoirLaRetenue } from "./infra/ordre-de-demande";
 export {
