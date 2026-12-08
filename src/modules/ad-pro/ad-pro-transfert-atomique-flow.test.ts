@@ -55,6 +55,7 @@ const fd = (o: Record<string, string>) => { const f = new FormData(); for (const
 
 suite("ADPRO-09 — deux transferts simultanés de la même demande, sans file commune", () => {
   let saId = "", kamId = "", sourceId = "";
+  const autres: string[] = [];
 
   beforeAll(async () => {
     saId = (await prisma.user.create({ data: { name: `${TAG}sa`, email: `${TAG}sa@t.dz`, role: "SUPER_ADMIN", passwordHash: "x" } })).id;
@@ -65,12 +66,12 @@ suite("ADPRO-09 — deux transferts simultanés de la même demande, sans file c
 
   afterAll(async () => {
     const cibles = (await prisma.sponsoringRequest.findMany({ where: { requesterId: kamId }, select: { id: true } })).map((c) => c.id);
-    const inst = (await prisma.workflowInstance.findMany({ where: { entityId: { in: [sourceId, ...cibles] } }, select: { id: true } })).map((i) => i.id);
+    const inst = (await prisma.workflowInstance.findMany({ where: { entityId: { in: [sourceId, ...autres, ...cibles] } }, select: { id: true } })).map((i) => i.id);
     await prisma.workflowStepEvent.deleteMany({ where: { instanceId: { in: inst } } }).catch(() => {});
     await prisma.workflowInstance.deleteMany({ where: { id: { in: inst } } }).catch(() => {});
     for (const id of [sourceId, ...cibles]) await prisma.notification.deleteMany({ where: { link: { contains: id } } }).catch(() => {});
     await prisma.sponsoringRequest.deleteMany({ where: { id: { in: cibles } } }).catch(() => {});
-    await prisma.congressNational.deleteMany({ where: { id: sourceId } }).catch(() => {});
+    await prisma.congressNational.deleteMany({ where: { id: { in: [sourceId, ...autres] } } }).catch(() => {});
     await prisma.notification.deleteMany({ where: { userId: { in: [saId, kamId] } } }).catch(() => {});
     await prisma.auditLog.deleteMany({ where: { actorId: saId } }).catch(() => {});
     await retirerComptesEtSemis({ where: { id: { in: [saId, kamId] } } }).catch(() => {});
@@ -84,5 +85,16 @@ suite("ADPRO-09 — deux transferts simultanés de la même demande, sans file c
     expect([a.ok, b.ok].filter(Boolean), JSON.stringify([a, b])).toHaveLength(1);
     expect(await prisma.sponsoringRequest.count({ where: { requesterId: kamId } }), "une seule cible").toBe(1);
     expect((await prisma.congressNational.findUniqueOrThrow({ where: { id: sourceId } })).requestStatus).toBe("CANCELLED");
+  });
+  // LE TABLEAU DE LA PRISE EN CHARGE ENGAGE AUSSI (08/12/2026) : un BC du tableau qui a son ordre de dépense — transférée,
+  // la demande d'origine serait annulée avec cet ordre encore payable. Le transfert le refuse et ne touche à rien.
+  it("une prise en charge dont un BC du tableau a un ordre ne se transfère plus", async () => {
+    const src = (await prisma.congressNational.create({ data: { name: `${TAG} Congrès BC`, requesterId: kamId, requestStatus: "AWAITING_PRELIMINARY" } })).id;
+    autres.push(src);
+    await prisma.carePecBc.create({ data: { congressNationalId: src, numero: 1, fournisseur: `${TAG} agence`, expenseOrderId: `${TAG}ordre` } });
+    const r = await transferAdProRequest(undefined, fd({ from: "CONGRESS_NATIONAL", to: "SPONSORING", sourceId: src }));
+    expect(r.ok, JSON.stringify(r)).toBe(false);
+    expect(r.ok ? "" : r.error).toMatch(/bons de commande de cette prise en charge/);
+    expect((await prisma.congressNational.findUniqueOrThrow({ where: { id: src } })).requestStatus).toBe("AWAITING_PRELIMINARY");
   });
 });
