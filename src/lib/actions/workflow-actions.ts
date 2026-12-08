@@ -94,7 +94,7 @@ export async function advanceWorkflow(formData: FormData): Promise<ActionResult>
   revalidatePath("/finances/paiements-a-faire");
   revalidatePath("/finances");
   revalidatePath("/mon-espace");
-  return { ok: true };
+  return { ok: true, ...(res.message ? { message: res.message } : {}) };
 }
 
 /** Le module de chaque demande à circuit — c'est lui que « trancher » (VALIDATE) désigne. */

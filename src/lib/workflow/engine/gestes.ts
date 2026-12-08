@@ -30,7 +30,8 @@ export interface AdvanceInput {
   assigneeId?: string | null;
 }
 
-export type AdvanceResult = { ok: true; category: WorkflowCategory } | { ok: false; error: string };
+/** `message` : ce que le geste a emporté et que l'écran doit dire (un refus définitif et ses ordres annulés, 08/12/2026). */
+export type AdvanceResult = { ok: true; category: WorkflowCategory; message?: string } | { ok: false; error: string };
 
 /** Ce que les gestes d'avance lisent — validé par `advanceWorkflowInstance`, sous prise. */
 export interface ContexteGeste {

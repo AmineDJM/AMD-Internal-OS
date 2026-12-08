@@ -144,14 +144,23 @@ async function engagementPriseEnCharge(
   if (r.expenseOrderId) return ENGAGE_PAR_ORDRE;
   if (r.requestStatus === "CANCELLED") return "Cette demande est annulée (ou déjà transférée) : elle ne se transfère plus.";
   const colonne = COLONNE_POSTE[kind];
-  const [postesEngages, devisPayes] = await Promise.all([
+  // LE TABLEAU DE LA PRISE EN CHARGE (07/12/2026) engage aussi : un BC émis à une agence, un ordre posé sur une case ou sur
+  // un BC — transférée, la demande d'origine serait annulée avec ces engagements encore payables (08/12/2026).
+  const [postesEngages, devisPayes, bcsPec, casesPayees] = await Promise.all([
     prisma.adProItem.count({
       where: { [colonne]: id, OR: [{ expenseOrderId: { not: null } }, { orderStage: { in: ["REQUESTED", "DIRECTION_OK", "ISSUED"] } }] },
     }),
     prisma.careQuote.count({ where: { [colonne]: id, expenseOrderId: { not: null } } }),
+    prisma.carePecBc.findMany({ where: { [colonne]: id }, select: { legalDocumentId: true, expenseOrderId: true } }),
+    prisma.careCell.count({ where: { beneficiary: { [colonne]: id }, expenseOrderId: { not: null } } }),
   ]);
+  const docsBc = bcsPec.map((b) => b.legalDocumentId).filter((x): x is string => Boolean(x));
+  const bcsVivants = bcsPec.filter((b) => b.expenseOrderId).length
+    + (docsBc.length ? await prisma.legalDocument.count({ where: { id: { in: docsBc }, status: { not: "CANCELLED" } } }) : 0);
   if (postesEngages > 0) return `${postesEngages} poste(s) de cette demande engagent déjà la dépense (bon de commande ou ordre) : elle ne peut plus être transférée.`;
   if (devisPayes > 0) return `${devisPayes} devis de cette prise en charge ont déjà un ordre de dépense : elle ne peut plus être transférée.`;
+  if (bcsVivants > 0) return "Des bons de commande de cette prise en charge sont émis (ou payés) : elle ne peut plus être transférée.";
+  if (casesPayees > 0) return `${casesPayees} case(s) de cette prise en charge ont déjà un ordre de dépense : elle ne peut plus être transférée.`;
   return null;
 }
 

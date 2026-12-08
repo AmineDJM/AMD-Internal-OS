@@ -19,7 +19,7 @@ import { ChampLienMeet } from "@/components/google/champ-lien-meet";
 import { ConfirmationSuppression } from "@/components/shared/super-admin-delete";
 import { useFormAction } from "@/components/shared/use-action";
 import { useRafraichir } from "@/components/shared/use-rafraichir";
-import { Retour } from "@/components/ui/retour";
+import { Retour, useRetours } from "@/components/ui/retour";
 import { actionFailureMessage } from "@/lib/action-outcome";
 import { wilayaOptions } from "@/lib/geo/algeria";
 import { optionsPays, paysCanonique } from "@/lib/pays";
@@ -374,7 +374,14 @@ export function EditEventButton({ event, responsibles, referentiels, canDelete, 
   const router = useRouter();
   const { rafraichir } = useRafraichir();
   const [open, setOpen] = React.useState(false);
-  const { action: enregistrer, busy: saving, err, setErr } = useFormAction(updateEvent, {
+  const retours = useRetours();
+  // PASSÉ À « ANNULÉ », L'ÉVÉNEMENT DIT CE QU'IL A EMPORTÉ (08/12/2026) : « Événement annulé — 1 ordre non réglé annulé (…). »
+  const enregistrerEtDire = React.useCallback(async (fd: FormData) => {
+    const r = await updateEvent(fd);
+    if (r.ok && r.message) retours.succes(r.message);
+    return r;
+  }, [retours]);
+  const { action: enregistrer, busy: saving, err, setErr } = useFormAction(enregistrerEtDire, {
     prepare: (fd) => fd.set("id", event.id),
     onOk: () => setOpen(false),
   });

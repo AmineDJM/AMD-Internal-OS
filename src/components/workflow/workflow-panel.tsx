@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRafraichir } from "@/components/shared/use-rafraichir";
+import { useRetours } from "@/components/ui/retour";
 import { Check, X, Loader2, MessageSquare, ArrowRight, SkipForward, Undo2, Send, Ban } from "lucide-react";
 import type { EntityType } from "@prisma/client";
 import { advanceWorkflow, faireAppelAdPro, resoumettreDemande, retirerDemandeAdPro } from "@/lib/actions/workflow-actions";
@@ -77,6 +78,7 @@ export function WorkflowPanel({ entityType, entityId, view, compact = false, sui
   // LE RAFRAÎCHISSEMENT EST SUIVI (§118.172) : tant que les données d'après n'ont pas remplacé
   // l'écran, ses gestes restent fermés — sinon un second clic agirait sur l'état d'avant.
   const { enCours, rafraichir } = useRafraichir();
+  const retours = useRetours();
   const [pendingAction, start] = React.useTransition();
   const pending = pendingAction || enCours;
   const [err, setErr] = React.useState<string | null>(null);
@@ -127,6 +129,8 @@ export function WorkflowPanel({ entityType, entityId, view, compact = false, sui
         return;
       }
       if (!r.ok) { setErr(r.error ?? "La décision n'a pas été enregistrée."); return; }
+      // UN REFUS DÉFINITIF DIT CE QU'IL A EMPORTÉ (08/12/2026) : « Refus enregistré — 2 ordres non réglés annulés (…). »
+      if (r.message) retours.succes(r.message);
       resetForm();
       rafraichir();
     });

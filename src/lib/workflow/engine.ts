@@ -377,15 +377,15 @@ async function appliquerLeGeste(ctx: ContexteGeste): Promise<AdvanceResult> {
 
     // DERNIÈRE étape (décision de la Direction) : le refus est définitif.
     await prisma.workflowInstance.update({ where: { id: instance.id }, data: { status: "REJECTED", currentSlug: null } });
-    await projectReject(entityType, entityId, viewer, note);
+    const ordres = await projectReject(entityType, entityId, viewer, note);
     await recordEvent(instance.id, step, "REJECT", viewer, note, null);
     if (summary.requesterId) {
       // LE MOTIF VOYAGE AVEC LE REFUS (R03) : « demande refusée » sans dire pourquoi obligeait le
       // demandeur à chercher une explication qu'aucun écran ne lui montrait.
       await notifyUser({ userId: summary.requesterId, type: "GENERIC", title: `${CATEGORY_LABELS[category]} — demande refusée`, body: `${summary.name} — ${step.title} : ${note}`, link: `${entityPath(entityType, entityId)}` });
     }
-    await recordAudit({ actorId: viewer.id, action: "REFUSE", module: auditModule(entityType), entityType, entityId, summary: `Refus définitif (${step.title}) — ${summary.name}` });
-    return { ok: true, category };
+    await recordAudit({ actorId: viewer.id, action: "REFUSE", module: auditModule(entityType), entityType, entityId, summary: `Refus définitif (${step.title}) — ${summary.name}${ordres ? ` — ${ordres}` : ""}` });
+    return { ok: true, category, ...(ordres ? { message: `Refus enregistré — ${ordres}` } : {}) };
   }
 
   // SKIP : sauter une étape INTERMÉDIAIRE, à la main, avec RAISON OBLIGATOIRE (anti-bureaucratie).

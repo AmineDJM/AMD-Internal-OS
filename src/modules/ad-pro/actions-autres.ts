@@ -4,7 +4,7 @@ import type { AdProOtherStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireUser, requireUserAuNomDeLaVue } from "@/lib/session";
 import { userCan, hasGlobalView, type SessionUser } from "@/lib/rbac";
-import { retirerVisaEnAttente, ecrireAuFil, gammeImposee, relierMedecinsCoches, faitsDeReouverture, quiRouvreLaDemande } from "@/modules/ad-pro/api";
+import { retirerVisaEnAttente, ecrireAuFil, gammeImposee, relierMedecinsCoches, faitsDeReouverture, quiRouvreLaDemande, annulerLesOrdresNonReglesDeLaDemande } from "@/modules/ad-pro/api";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser } from "@/lib/notify";
@@ -180,7 +180,8 @@ export async function decideAdProOtherRequest(formData: FormData): Promise<Actio
     });
     if (!r.ok) return { ok: false, error: r.error };
     revalidate(id);
-    return { ok: true, id, message: approve ? "Avis enregistré : la demande avance dans son circuit." : "Refus enregistré dans le circuit." };
+    // Un refus DÉFINITIF dit aussi les ordres non réglés qu'il a emportés (le message du moteur, 08/12/2026).
+    return { ok: true, id, message: approve ? "Avis enregistré : la demande avance dans son circuit." : r.message ?? "Refus enregistré dans le circuit." };
   } catch (err) {
     console.error("[ad-pro-other] decideAdProOtherRequest failed", err);
     return { ok: false, error: "La décision n'a pas pu être enregistrée." };
@@ -286,10 +287,16 @@ export async function closeAdProOtherRequest(formData: FormData): Promise<Action
         .catch((e) => console.error("[ad-pro-other] circuit non fermé (non bloquant)", e));
     }
     const portes = cancel ? await retirerVisaEnAttente("AD_PRO_OTHER", id) : 0;
+    // SES ORDRES NON RÉGLÉS PARTENT AVEC ELLE (Direction, 08/12/2026) — après l'écriture gagnante seulement ; un ordre
+    // déjà réglé reste, et l'annulation n'échoue pas pour lui. Une panne ici ne défait pas l'annulation écrite.
+    const ordres = cancel
+      ? await annulerLesOrdresNonReglesDeLaDemande("AD_PRO_OTHER", id, { acteurId: user.id, motif: `annulée — ${note}` })
+        .catch(sansBloquer("ad-pro-other-actions.closeAdProOtherRequest.ordres", null))
+      : null;
     if (cancel && note) await ecrireAuFil({ entityType: "AD_PRO_OTHER", entityId: id, authorId: user.id, body: `Demande annulée — ${note}` });
-    await audit(user, id, "UPDATE", `${cancel ? "Demande annulée" : "Demande terminée"} — ${req.reference}${cancel && note ? ` — ${note}` : ""}${portes ? " (sa demande au centre Ad & Pro est retirée)" : ""}`);
+    await audit(user, id, "UPDATE", `${cancel ? "Demande annulée" : "Demande terminée"} — ${req.reference}${cancel && note ? ` — ${note}` : ""}${portes ? " (sa demande au centre Ad & Pro est retirée)" : ""}${ordres?.phrase ? ` — ${ordres.phrase}` : ""}`);
     revalidate(id);
-    return { ok: true, id };
+    return { ok: true, id, ...(ordres?.phrase ? { message: `Demande annulée — ${ordres.phrase}` } : {}) };
   } catch (err) {
     console.error("[ad-pro-other] closeAdProOtherRequest failed", err);
     return { ok: false, error: "L'opération a échoué." };

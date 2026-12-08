@@ -3,12 +3,30 @@
  * refus, d'un renvoi pour correction ou d'une pose (l'approbation reste dans `engine.ts`).
  */
 import type { EntityType } from "@prisma/client";
+import { AD_PRO_PARENTS, type AdProParent } from "@/lib/chemins/ad-pro";
+import { sansBloquer } from "@/lib/journal";
 import { statutDepuisCircuit } from "@/modules/ad-pro/partage";
 import { statutLegacyALEtape } from "../renvoi";
 import { type LoadedDefinition, type LoadedStep, orderedSteps, type Viewer } from "./definitions";
 import { LEGACY_FIELD, updateEntity } from "./entites";
 
-export async function projectReject(entityType: EntityType, entityId: string, viewer: Viewer, reason: string) {
+/**
+ * LE REFUS DÉFINITIF — le statut de la demande, puis ses ordres de dépense non réglés (Direction, 08/12/2026) : une
+ * demande refusée ne paie plus rien, ses postes ne partent plus (`refusDemandeFermee`), et ses ordres restés au centre
+ * de paiement ou chez les Finances partent avec elle. Appelé sous la PRISE du circuit (`advanceWorkflowInstance`) : seul
+ * le geste gagnant écrit le refus, et seul lui annule. Un ordre réglé reste ; une panne n'empêche pas le refus.
+ * Rend la phrase du bilan (`null` sans ordre vivant), pour le message et l'audit du refus.
+ */
+export async function projectReject(entityType: EntityType, entityId: string, viewer: Viewer, reason: string): Promise<string | null> {
+  await ecrireLeRefus(entityType, entityId, viewer, reason);
+  if (!(AD_PRO_PARENTS as readonly string[]).includes(entityType)) return null;
+  const bilan = await import("@/modules/ad-pro/api")
+    .then((m) => m.annulerLesOrdresNonReglesDeLaDemande(entityType as AdProParent, entityId, { acteurId: viewer.id, motif: `refusée — ${reason}` }))
+    .catch(sansBloquer("workflow-engine.projectReject.ordres", null));
+  return bilan?.phrase ?? null;
+}
+
+async function ecrireLeRefus(entityType: EntityType, entityId: string, viewer: Viewer, reason: string) {
   const now = new Date();
   if (entityType === "SPONSORING") {
     await updateEntity(entityType, entityId, { status: "REFUSED", finalDecision: reason, finalById: viewer.id, finalAt: now, validatedBy: viewer.name ?? null, validationDate: now, updatedById: viewer.id });
