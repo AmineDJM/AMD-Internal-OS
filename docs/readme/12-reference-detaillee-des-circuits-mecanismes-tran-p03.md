@@ -503,7 +503,8 @@ budgets et les données marché (`lib/marketing-cockpit/donnees.ts` ; calculs pu
   matériel promotionnel, autre demande portent désormais des **praticiens de l'annuaire** (`AdProMedecin`, rôle
   Bénéficiaire · Orateur · Invité · Autre ; carte `components/ad-pro/medecins-concernes.tsx` sur chaque fiche, actions
   `ad-pro-medecins-actions.ts`, règles pures `lib/ad-pro/medecins-concernes.ts`, lecture `queries/ad-pro-medecins.ts`).
-  Pour un congrès, invités et prises en charge s'additionnent sans doublon (rien n'est copié). Le cockpit (dépenses par
+  Pour un congrès, invités et prises en charge s'additionnent sans doublon (rien n'est copié) ; la fiche d'une prise en
+  charge ne monte plus la carte depuis le 07/12/2026 : ses professionnels le disent. Le cockpit (dépenses par
   praticien), la fiche praticien, Produits 360 et le ROI Ad & Pro lisent ce lien. Depuis le 24/11/2026, la carte propose
   une **liste déroulante de tout l'annuaire**, filtrable : plusieurs médecins cochés se relient d'un geste avec un rôle
   (`ajouterMedecinsConcernes`, `modules/ad-pro/actions-medecins.ts` ; écran `ecrans/medecins-concernes-client.tsx`).
@@ -1033,7 +1034,7 @@ blanche `EDITABLE_FIELDS`). On atterrit sur `#professionnels` ; chaque professio
 | Un poste = une `CareCell` SERVICE ; le 1er billet / le 1er hôtel est le **principal** | `billetPrincipal`, `hotelPrincipal` | Un « + » par catégorie (billetterie, hôtellerie, transport, déjeuner, dîner, accès, autre) — autant de fois qu'il le faut. |
 | « Sans billet / sans hôtel » | case principale `WAIVED` | La trace qu'on a regardé. |
 | Billet et hôtel lus par les règles du **sponsoring** | `lirePosteSaisi` → `lireVoyageur` / `lireHebergement`, `manquesPourReserver` | Une seule règle de trajet, d'étapes et de dates. Passeport exigé à l'international ; pièce d'identité facultative au national. |
-| **Dollar** à l'international sauf la billetterie | `deviseDuPoste`, `versDzd`, `usdDzdRate` (240, `TAUX_USD_DZD_DEFAUT`, figé à la création) | `amount` + `currency` gardent la saisie ; `amountDzd` nourrit totaux, enveloppe, ordre de dépense. Un devis mêlant billets et autres postes se refuse (`deviseDuDevis`). |
+| **Dollar** à l'international sauf la billetterie | `deviseDuPoste`, `versDzd`, `usdDzdRate` (240, `TAUX_USD_DZD_DEFAUT`, figé à la création) | `amount` + `currency` gardent la saisie ; `amountDzd` nourrit totaux, enveloppe, ordre de dépense. Un devis mêlant billets et autres postes se refuse (`deviseDuDevis`). Dossier détaillé d’avant le tableau seulement : le tableau de la prise en charge (07/12/2026) se saisit en DZD. |
 | Estimé = devis qui comptent + montants saisis + postes de groupe | `estimations` (pure, testée) | Un devis accepté ou **retenu** compte en entier, partagé entre les cases qu'il couvre ; indépendant du mode. |
 | Mode **de groupe** | `casesDeLaCategorie`, `CareGroupPoste` (`montantPosteGroupe`) | Un devis par catégorie couvre tout le monde ; « repas 100 par personne » × personnes vivantes, exclusions une à une. |
 | Dépassement de l'enveloppe | `depassementEnveloppe` | Dit, jamais bloquant. |
@@ -1047,6 +1048,17 @@ Fichiers : `lib/care-fiches.ts` (+ `care-fiches.test.ts`), `components/care/{car
 Migration `20270119090000_fiches_voyageur_prise_en_charge` (idempotente ; taux 240 posé sur les
 internationales existantes, rien d'autre de deviné).
 
+**Le tableau par professionnel (Direction, 07–08/12/2026)** remplace ce dossier sur la fiche : la carte
+« Prise en charge des professionnels » y prend la place des postes, du dossier détaillé et de
+« Professionnels », sur les mêmes tables — `CareBeneficiary` la ligne (plus « Pour le groupe »,
+`estGroupe`), `CareCell` la case (une colonne par nature : billetterie, hôtellerie, repas, inscription,
+visa à l'international, déplacement, activités, autres), `CareQuote` la pièce, qui couvre des cases de
+plusieurs colonnes, `CarePecBc` le BC, un par agence. Le BC ne sert qu'à la billetterie, à l'hôtellerie
+et aux repas compris dans l'hôtel, le reste se paie directement sur sa pièce ; BC et paiements
+s'imputent au budget de la prise en charge, choisi une fois par la Direction Marketing. Les postes
+d'avant le tableau se replient dans « Plus d'informations », où l'on n'en ajoute plus. Contrat pur
+`modules/ad-pro/domaine/prise-en-charge/tableau.ts` ; détail : journal du 08/12/2026.
+
 ### Ad & Pro — postes, validation par poste et chaîne jusqu'au paiement
 
 `SponsoringRequest` ne portait qu'un montant (`amountRequested` → `amountProposed` →
@@ -1054,7 +1066,8 @@ internationales existantes, rien d'autre de deviné).
 `hasSymposium`) qui annonçaient un stand ou un symposium sans jamais les chiffrer. Ces opérations
 couvrent pourtant plusieurs choses, payées à plusieurs personnes. `AdProItem` décrit ces
 **postes** — pour les **quatre** opérations du pôle : sponsoring, prises en charge **nationales**
-et **internationales**, **événements**.
+et **internationales**, **événements**. Depuis le 07/12/2026, une prise en charge coche ses besoins dans
+son tableau par professionnel (ci-dessus) : ses postes sont ceux d'avant, et sa fiche n'en ajoute plus.
 
 **Un sponsoring NAÎT avec son poste (27/09/2026).** « Sponsoring direct (association) » ou « Sponsoring
 indirect (prise en charge) » selon la nature choisie à la création, chiffré au montant suggéré par le

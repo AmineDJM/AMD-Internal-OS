@@ -7,6 +7,8 @@ Par une agence, il suit un seul chemin, le même pour toutes les natures :
    charges, assistante choisie). Depuis le 24/11/2026, « Créer les postes depuis un fichier » fait les deux d'un geste : le
    cahier des charges reste dans les pièces de la demande, l'IA propose les postes, chaque poste « par une agence » part en
    prospection chez l'assistante choisie avec son cahier des charges.
+   Un poste « par une agence » ajouté par un **délégué** (07/12/2026) : la Direction Marketing « Valider la création du
+   poste », puis son auteur « Envoyer à l'assistante » (cahier des charges repris du poste) — elle ne l'envoie plus à sa place.
 2. **Assistante de direction** — dépose les devis des agences (3 conseillés ; plusieurs fichiers d'un coup, une carte lue par
    l'IA par fichier, « Déposer les N devis »), vérifie leurs lignes, « Transmettre ».
    Sa file : **Prospection d'agences** (`/agences`) ; elle ne voit que les postes qu'on lui confie.
