@@ -29,7 +29,7 @@ import { fichiersDeLaCase } from "../../domaine/prise-en-charge/pieces";
 import { type Scope, parentWhere } from "../prise-en-charge/actions-commun";
 import { lignesDesPostes } from "../prise-en-charge/achats";
 import { demandePrevalidee } from "../prise-en-charge/engagement";
-import { regardSurLaPec, scopeDe, NOM_LIGNE_GROUPE, type EntiteTableau } from "../prise-en-charge/tableau";
+import { regardSurLaPec, scopeDe, travailleSurLaPec, NOM_LIGNE_GROUPE, type EntiteTableau } from "../prise-en-charge/tableau";
 
 const num = (v: unknown): number | null => (v == null ? null : toNumber(v as never));
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -61,6 +61,8 @@ export async function chargerTableauPec(user: SessionUser, entityType: EntiteTab
   const regard = await regardSurLaPec(user, scope, entityId, req.requesterId);
   if (!regard) return null;
   const montants = voitLesMontants(regard);
+  // « TOUT LE MONDE CRÉE, LA DIRECTION MARKETING PRÉ-VALIDE » (08/12/2026) : qui travaille sur la demande coche et complète.
+  const editeur = await travailleSurLaPec(user, scope, entityId, regard);
   const ouverte = !CLOSES.includes(req.requestStatus);
   const internationale = scope === "INTERNATIONAL";
 
@@ -101,14 +103,18 @@ export async function chargerTableauPec(user: SessionUser, entityType: EntiteTab
     const c = casesPieces.find((x) => x.id === caseId);
     return c ? fichiersDeLaCase(c, docsPieces).map((d) => ({ documentId: d.id, nom: d.name, url: `/api/documents/${d.id}` })) : [];
   };
-  const [lignes, docs, fichiers, etats, sigsDm, docsBc] = await Promise.all([
+  const auteursIds = [...new Set(rows.flatMap((r) => r.cells.map((c) => c.requestedById)).filter((x): x is string => Boolean(x)))];
+  const [lignes, docs, fichiers, etats, sigsDm, docsBc, auteurs] = await Promise.all([
     lignesDesPostes(cellIds),
     docIds.length ? prisma.medicalDoctor.findMany({ where: { id: { in: docIds } }, select: { id: true, name: true } }) : Promise.resolve([]),
     montants ? prisma.document.findMany({ where: { id: { in: quotes.map((q) => q.documentId).filter((x): x is string => Boolean(x)) } }, select: { id: true, name: true } }) : Promise.resolve([]),
     etatsDesBC(legalIds),
     legalIds.length ? prisma.signatureBC.findMany({ where: { legalDocumentId: { in: legalIds }, qualite: "DIRECTION_MARKETING" }, select: { legalDocumentId: true } }) : Promise.resolve([]),
     legalIds.length ? prisma.legalDocument.findMany({ where: { id: { in: legalIds } }, select: { id: true, custom: true } }) : Promise.resolve([]),
+    // QUI A COCHÉ chaque case — la fenêtre d'une case « À valider » le dit.
+    auteursIds.length ? prisma.user.findMany({ where: { id: { in: auteursIds } }, select: { id: true, name: true } }) : Promise.resolve([]),
   ]);
+  const nomAuteur = new Map(auteurs.map((a) => [a.id, a.name]));
   // LES ORDRES DE DÉPENSE : ceux des cases, des pièces et des BC — un ordre annulé ne compte pas.
   const ordreIds = [...new Set([
     ...rows.flatMap((r) => r.cells.map((c) => c.expenseOrderId)), ...quotes.map((q) => q.expenseOrderId), ...bcs.map((b) => b.expenseOrderId),
@@ -170,10 +176,13 @@ export async function chargerTableauPec(user: SessionUser, entityType: EntiteTab
         piecesIds: montants ? pieces.filter((q) => q.status !== "REJECTED").map((q) => q.id) : [],
         bc: bc ? { id: bc.id, numero: bc.numero } : null,
         billetDepose: c.issuedDocumentId != null,
-        peut: gestesDeLaCase(regard, etat),
+        peut: gestesDeLaCase(regard, etat, editeur),
+        cocheePar: c.requestedById ? nomAuteur.get(c.requestedById) ?? null : null,
       };
-      // Le délégué demandeur retire SES cases pas encore validées ; celles d'un autre, non.
-      if (regard === "DEMANDEUR" && c.requestedById && c.requestedById !== user.id) vue.peut = { ...vue.peut, retirer: false };
+      // Hors Direction, chacun retire SES cases pas encore validées (une case sans auteur, d'avant : le délégué demandeur) ;
+      // celles d'un autre, non.
+      const sienne = c.requestedById ? c.requestedById === user.id : regard === "DEMANDEUR";
+      if (regard !== "DIRECTION" && !sienne) vue.peut = { ...vue.peut, retirer: false };
       if (!ouverte) vue.peut = { modifier: false, retirer: false };
       engageeParCase.set(c.id, caseEngagee(etat) || pieces.some((q) => q.status !== "REJECTED"));
       vues.push(vue);
@@ -184,7 +193,8 @@ export async function chargerTableauPec(user: SessionUser, entityType: EntiteTab
 
   // ── Les lignes : les professionnels dans l'ordre de la liste, puis le groupe ──
   const dirige = regard === "DIRECTION";
-  const cochent = ouverte && (dirige || regard === "DEMANDEUR");
+  // Tous ceux qui travaillent sur la demande cochent et ajoutent un professionnel ; la Direction pré-valide (08/12/2026).
+  const cochent = ouverte && editeur;
   const versLigne = (r: (typeof rows)[number]): LigneVue => {
     const vues = lignesDeLaRow.get(r.id) ?? [];
     const tenue = r.cells.some((c) => engageeParCase.get(c.id));
@@ -207,7 +217,7 @@ export async function chargerTableauPec(user: SessionUser, entityType: EntiteTab
       ...(r.estGroupe ? {} : {
         pieces: piecesDuProfessionnel(
           casesPieces.filter((c) => c.beneficiaryId === r.id), fichiersDeLaPiece,
-          ouverte && (dirige || regard === "DEMANDEUR" || regard === "ASSISTANTE") && (statut === "PROPOSED" || statut === "APPROVED"),
+          ouverte && editeur && (statut === "PROPOSED" || statut === "APPROVED"),
         ),
       }),
     };

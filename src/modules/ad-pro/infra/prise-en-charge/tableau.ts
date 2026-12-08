@@ -3,7 +3,8 @@ import type { SessionUser } from "@/lib/rbac";
 import { canAccessEntity } from "@/lib/entity-access";
 import { regardDuTableau } from "../../domaine/prise-en-charge/tableau-etats";
 import type { RegardTableau } from "../../domaine/prise-en-charge/tableau";
-import { type Scope, SPEC, parentWhere } from "./actions-commun";
+import { type Scope, SPEC, canEdit, parentWhere } from "./actions-commun";
+import { prevenirLaDirectionMarketing } from "./achats";
 import { pilotePriseEnCharge, tientLesMontantsDe } from "../requetes/achats-pec";
 
 /**
@@ -42,6 +43,40 @@ export async function regardSurLaPec(user: SessionUser, scope: Scope, requestId:
   const demandeur = requesterId != null && requesterId === user.id;
   const lecteur = assistante || demandeur ? false : await canAccessEntity(user, SPEC[scope].module, requestId, "VIEW");
   return regardDuTableau({ direction, assistante, demandeur, lecteur });
+}
+
+/**
+ * QUI TRAVAILLE SUR LE TABLEAU (Direction, 08/12/2026) — « tout le monde crée, la Direction Marketing pré-valide » : la
+ * Direction Marketing, l'assistante sollicitée, le délégué demandeur, et tout autre lecteur qui peut MODIFIER la demande (le
+ * droit du module et la fiche ouverte en écriture — la porte d'avant de `addCareBeneficiary`). Ils ajoutent un professionnel,
+ * cochent et complètent les cases ; les autres lecteurs restent en lecture.
+ */
+export async function travailleSurLaPec(user: SessionUser, scope: Scope, requestId: string, regard: RegardTableau | null): Promise<boolean> {
+  if (!regard) return false;
+  if (regard !== "LECTURE") return true;
+  return canEdit(user, scope) && canAccessEntity(user, SPEC[scope].module, requestId, "UPDATE");
+}
+
+/**
+ * PRÉVENIR LA DIRECTION MARKETING QU'UN AJOUT ATTEND SA PRÉ-VALIDATION — sa fiche nommément (`productManagerId`), sinon son
+ * rôle (`prevenirLaDirectionMarketing`). `regrouper` : pas de second avis tant que le premier (même titre, même fiche) n'est
+ * pas lu — dix cases cochées d'affilée font UN avis, pas dix.
+ */
+export async function prevenirLaDirectionAValider(scope: Scope, requestId: string, avis: { title: string; body: string }, auteurId: string, regrouper = false): Promise<void> {
+  const link = `${SPEC[scope].path}/${requestId}`;
+  const pm = scope === "NATIONAL"
+    ? await prisma.congressNational.findUnique({ where: { id: requestId }, select: { productManagerId: true } })
+    : await prisma.congressInternational.findUnique({ where: { id: requestId }, select: { productManagerId: true } });
+  if (regrouper) {
+    // TOUJOURS PAR UN INDEX (la table compte des millions d'avis) : les non lus de la Direction de la fiche
+    // (`[userId, isRead, createdAt]`), sinon ceux du jour (`[createdAt]`) quand l'avis part au rôle.
+    const nominatif = pm?.productManagerId && pm.productManagerId !== auteurId ? pm.productManagerId : null;
+    const deja = await prisma.notification.count({
+      where: { ...(nominatif ? { userId: nominatif } : { createdAt: { gte: new Date(Date.now() - 24 * 3_600_000) } }), isRead: false, title: avis.title, link },
+    });
+    if (deja > 0) return;
+  }
+  await prevenirLaDirectionMarketing(pm ?? {}, { ...avis, link }, auteurId);
 }
 
 /** DÉPOSER UNE PIÈCE SUR LA DEMANDE — la porte « UPLOAD » de toujours (celle de `deposerPiecePriseEnCharge`), pour les pièces

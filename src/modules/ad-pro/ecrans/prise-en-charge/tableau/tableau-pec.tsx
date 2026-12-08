@@ -205,7 +205,10 @@ export function TableauPriseEnCharge({ tableau: t, directory }: {
           <AddBeneficiaryForm
             scope={scope} requestId={t.entite.id} directory={directory} busy={busy === "ajout"}
             onCancel={() => setAjout(false)}
-            onSubmit={(f) => void run("ajout", () => addCareBeneficiary(undefined, f), { succes: "Professionnel ajouté — la Direction Marketing l'accepte ou le refuse." })
+            onSubmit={(f) => void run("ajout", () => addCareBeneficiary(undefined, f), {
+              // Ajouté par la Direction Marketing (ou le Super Admin) : accepté d'office (08/12/2026).
+              succes: t.regard === "DIRECTION" ? "Professionnel ajouté et accepté." : "Professionnel ajouté — la Direction Marketing l'accepte ou le refuse.",
+            })
               .then((ok) => { if (ok) setAjout(false); })}
           />
         </div>
@@ -213,7 +216,9 @@ export function TableauPriseEnCharge({ tableau: t, directory }: {
 
       {pros.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          Aucun professionnel pour l&apos;instant — ajoutez ceux que la prise en charge concerne : la Direction Marketing accepte ou refuse chacun.
+          {t.regard === "DIRECTION"
+            ? "Aucun professionnel pour l'instant — ajoutez ceux que la prise en charge concerne : ajoutés par la Direction Marketing, ils sont acceptés d'office."
+            : "Aucun professionnel pour l'instant — ajoutez ceux que la prise en charge concerne : la Direction Marketing accepte ou refuse chacun."}
         </p>
       )}
 

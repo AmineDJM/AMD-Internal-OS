@@ -21,6 +21,7 @@ import { relierALaPersonne } from "@/modules/referentiels/api";
 import { sansBloquer } from "@/lib/journal";
 import { type Scope, SPEC, isScope, revalidate, canEdit, audit, loadRequest, tauxDe, CELL_FICHE_SELECT, versCellRow, ecrireAAssistante, parentWhere, scopeOfBeneficiary, nameOf, rolesDe } from "./infra/prise-en-charge/actions-commun";
 import { circuitAchat, lignesBcDesCases, solliciterChiffrage } from "./infra/prise-en-charge/achats";
+import { prevenirLaDirectionAValider, regardSurLaPec, travailleSurLaPec } from "./infra/prise-en-charge/tableau";
 import { faitsDuDossierDetaille, postesPourLaRealisation } from "./infra/prise-en-charge/dossier-detaille";
 import { dossierDetaille, refusRealisationPec } from "./domaine/prise-en-charge/dossier-detaille";
 import { addDirectoryDoctor } from "@/lib/actions/medical-directory-actions";
@@ -53,6 +54,9 @@ function canDecide(user: SessionUser, scope: Scope): boolean {
 
 // ───────────────────────────── Les personnes ─────────────────────────────
 
+/** La note de décision d'un professionnel que la Direction Marketing ajoute elle-même (accepté d'office, 08/12/2026). */
+const ACCEPTE_D_OFFICE = "Ajouté par la Direction Marketing — accepté d'office.";
+
 /**
  * Ajoute un PROFESSIONNEL PROPOSÉ pour la prise en charge — la source UNIQUE de « qui est pris en
  * charge » (décision du 04/10/2026). Trois façons, un seul écrivain :
@@ -66,6 +70,11 @@ function canDecide(user: SessionUser, scope: Scope): boolean {
  * personne. La porte est celle de la FICHE (`canAccessEntity`), pas le seul droit de module : un
  * délégué n'ajoute pas une personne au congrès d'un collègue (§118.71).
  *
+ * « TOUT LE MONDE CRÉE, LA DIRECTION MARKETING PRÉ-VALIDE » (08/12/2026) : quiconque travaille sur la demande
+ * (`travailleSurLaPec` — le délégué demandeur, l'assistante sollicitée, la Direction Marketing, un lecteur qui peut modifier
+ * la demande) ajoute un professionnel ; la Direction Marketing est prévenue. Ajouté par la Direction Marketing (ou le Super
+ * Admin), il est ACCEPTÉ D'OFFICE (`APPROVED`, ses pièces attendues créées comme à l'acceptation).
+ *
  * LE CIRCUIT D'ACHAT (Super Admin, 24/11/2026) : la fiche naît SANS poste (plus de billetterie ni d'hôtellerie ouvertes
  * d'office — les postes s'ajoutent à la main) ; « Ajouter à l'annuaire » (`ajouterAnnuaire=on`, profil libre) crée la
  * fiche par l'écrivain de l'annuaire (`addDirectoryDoctor` : sa garde, la Personne, la société, la wilaya) ; « Demander son
@@ -75,13 +84,17 @@ export async function addCareBeneficiary(_prev: ActionResult | undefined, formDa
   const user = await requireUser();
   const scopeRaw = fdStr(formData, "scope") ?? "";
   if (!isScope(scopeRaw)) return { ok: false, error: "Périmètre inconnu." };
-  if (!canEdit(user, scopeRaw)) return { ok: false, error: "Non autorisé." };
 
   const requestId = fdStr(formData, "requestId");
   if (!requestId) return { ok: false, error: "Demande non précisée." };
-  if (!(await canAccessEntity(user, SPEC[scopeRaw].module, requestId, "UPDATE"))) return { ok: false, error: "Demande introuvable." };
   const req = await loadRequest(scopeRaw, requestId);
   if (!req) return { ok: false, error: "Demande introuvable." };
+  // QUICONQUE TRAVAILLE SUR LA DEMANDE (08/12/2026) ; la Direction Marketing (ou le Super Admin) accepte d'office.
+  const regard = await regardSurLaPec(user, scopeRaw, requestId, req.requesterId);
+  if (!(await travailleSurLaPec(user, scopeRaw, requestId, regard))) {
+    return { ok: false, error: regard ? "Non autorisé : vous suivez cette prise en charge en lecture." : canEdit(user, scopeRaw) ? "Demande introuvable." : "Non autorisé." };
+  }
+  const direction = regard === "DIRECTION";
 
   const creer = fdStr(formData, "createDoctor") === "on";
   const versAnnuaire = !creer && !fdStr(formData, "doctorId") && fdStr(formData, "ajouterAnnuaire") === "on";
@@ -130,22 +143,44 @@ export async function addCareBeneficiary(_prev: ActionResult | undefined, formDa
           position: (last?.position ?? 0) + 1,
           createdById: user.id,
           updatedById: user.id,
+          // AJOUTÉ PAR LA DIRECTION MARKETING : accepté d'office — sa décision est tracée comme si elle l'avait accepté.
+          ...(direction ? { status: "APPROVED" as const, decidedById: user.id, decidedAt: new Date(), decisionNote: ACCEPTE_D_OFFICE } : {}),
         },
         select: { id: true, doctorId: true, firstName: true, lastName: true },
       });
+      if (direction) {
+        // Ses pièces attendues naissent comme à l'acceptation (`decideCareBeneficiary`) : la pièce d'identité d'abord.
+        await tx.careCell.createMany({
+          data: defaultCells(scopeRaw).map((c, i) => ({
+            beneficiaryId: b.id, kind: c.kind, serviceKind: c.serviceKind, label: c.label, requestedById: user.id, position: i + 1,
+          })),
+        });
+      }
       // DOUBLE ÉCRITURE (refonte, lot V2-B) : la Personne (celle du praticien, s'il vient de l'annuaire), derrière son interrupteur.
       await relierALaPersonne(tx, "CareBeneficiary", b.id, user.id);
       return b;
     });
 
-    await audit(user, scopeRaw, requestId, "CREATE", `Professionnel proposé pour la prise en charge : ${await nameOf(created)}${versAnnuaire ? " (ajouté à l'annuaire)" : ""}.`);
+    const nom = await nameOf(created);
+    await audit(user, scopeRaw, requestId, "CREATE", direction
+      ? `Professionnel ajouté et accepté d'office par la Direction Marketing : ${nom}${versAnnuaire ? " (ajouté à l'annuaire)" : ""}.`
+      : `Professionnel proposé pour la prise en charge : ${nom}${versAnnuaire ? " (ajouté à l'annuaire)" : ""}.`);
+    if (!direction) {
+      await prevenirLaDirectionAValider(scopeRaw, requestId, {
+        title: "Professionnel à accepter — prise en charge",
+        body: `${req.name} : ${user.name} propose ${nom}. Acceptez-le ou refusez-le dans le tableau.`,
+      }, user.id);
+    }
     let suite = "";
     if (fdStr(formData, "demanderDevis") === "on") {
       const ch = await solliciterChiffrage(user, scopeRaw, requestId, { beneficiaryIds: [created.id] });
       suite = ch.ok ? " Son devis est demandé à l'assistante de direction." : ` Le devis n'a pas pu être demandé : ${ch.error}`;
     }
     revalidate(scopeRaw, requestId);
-    return { ok: true, id: created.id, message: `Professionnel ajouté.${suite}` };
+    return {
+      ok: true, id: created.id,
+      message: direction ? `Professionnel ajouté et accepté.${suite}` : `Professionnel ajouté — la Direction Marketing l'accepte ou le refuse.${suite}`,
+    };
   } catch (err) {
     console.error("[care] ajout de personne impossible", err);
     return { ok: false, error: "La personne n'a pas pu être ajoutée." };

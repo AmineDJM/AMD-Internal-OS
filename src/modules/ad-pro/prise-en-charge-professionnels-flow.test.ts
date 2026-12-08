@@ -84,6 +84,8 @@ suite("Prise en charge — professionnels proposés et pièces par personne", ()
     const fiche = await prisma.medicalDoctor.findFirstOrThrow({ where: { name: `${TAG}Dr Nouveau` } });
     const ligne = await prisma.careBeneficiary.findUniqueOrThrow({ where: { id: cree.id! } });
     expect([ligne.doctorId, ligne.jobTitle, ligne.lastName]).toEqual([fiche.id, "Orateur", null]);
+    // AJOUTÉ PAR LA DIRECTION MARKETING : accepté d'office (08/12/2026).
+    expect([ligne.status, ligne.decidedById]).toEqual(["APPROVED", pmId]);
 
     const libre = await addCareBeneficiary(undefined, fdOf({ scope: "INTERNATIONAL", requestId: intlId, lastName: `${TAG}Libre`, firstName: "Sara" }));
     expect(libre.ok).toBe(true);
@@ -104,13 +106,18 @@ suite("Prise en charge — professionnels proposés et pièces par personne", ()
 
   it("DEMANDER LES PIÈCES : international = passeport, visa, voyage pour chaque personne vivante — jamais deux fois, jamais pour un écarté", async () => {
     ACTOR = PM;
-    // Une personne écartée ne reçoit rien. Le chef d'écran (VALIDATE) tranche : la Direction Marketing.
-    const ecartee = await addCareBeneficiary(undefined, fdOf({ scope: "INTERNATIONAL", requestId: intlId, lastName: `${TAG}Ecartee` }));
-    const dec = await decideCareBeneficiary(undefined, fdOf({ id: ecartee.id!, decision: "REJECTED" }));
+    // Une personne écartée ne reçoit rien. Le chef d'écran (VALIDATE) tranche : la Direction Marketing. La proposition vient d'un
+    // autre qu'elle — ce qu'elle ajoute elle-même est accepté d'office, ses pièces demandées (08/12/2026) — : écrite ici.
+    const ecartee = await prisma.careBeneficiary.create({
+      data: { congressInternationalId: intlId, lastName: `${TAG}Ecartee`, position: 99, createdById: delegueId, updatedById: delegueId }, select: { id: true },
+    });
+    const dec = await decideCareBeneficiary(undefined, fdOf({ id: ecartee.id, decision: "REJECTED" }));
     expect(dec.ok, dec.ok ? "" : dec.error).toBe(true);
 
     const r = await demanderPiecesPriseEnCharge(undefined, fdOf({ scope: "INTERNATIONAL", requestId: intlId }));
-    expect(r.ok && r.message).toBe("9 pièce(s) demandée(s) pour 3 professionnel(s).");
+    // Les deux professionnels ajoutés par la Direction Marketing ont reçu leurs pièces à leur acceptation d'office : reste le
+    // praticien proposé à la création.
+    expect(r.ok && r.message).toBe("3 pièce(s) demandée(s) pour 1 professionnel(s).");
     const d = await getCareDossier("INTERNATIONAL", intlId);
     for (const b of d.beneficiaries) {
       const etats = piecesDuProfessionnel("INTERNATIONAL", b.cells).map((p) => [p.label, p.etat]);
@@ -169,8 +176,11 @@ suite("Prise en charge — professionnels proposés et pièces par personne", ()
     const autre = await prisma.careBeneficiary.findFirstOrThrow({ where: { congressInternationalId: intlId } });
     const mauvais = await removeCongressBeneficiary(fdOf({ kind: "NATIONAL", id: natId, benefId: autre.id }));
     expect(mauvais.ok === false && mauvais.error).toBe("Personne introuvable sur cette demande.");
+    // Ajoutée par la Direction Marketing : acceptée d'office, sa pièce déjà demandée (08/12/2026) — rien de plus à demander.
+    expect(ligne.status).toBe("APPROVED");
+    expect(await prisma.careCell.count({ where: { beneficiaryId: ligne.id, kind: "DOCUMENT" } })).toBe(1);
     const req = await requestBeneficiaryIds(fdOf({ kind: "NATIONAL", id: natId }));
-    expect(req.ok && req.message).toBe("1 pièce(s) demandée(s) pour 1 professionnel(s).");
+    expect(req.ok && req.message).toMatch(/^Rien à demander/);
     const retire = await removeCongressBeneficiary(fdOf({ kind: "NATIONAL", id: natId, benefId: ligne.id }));
     expect(retire.ok).toBe(true);
     expect(await prisma.careBeneficiary.count({ where: { id: ligne.id } })).toBe(0);

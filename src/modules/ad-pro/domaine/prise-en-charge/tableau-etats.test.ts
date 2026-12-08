@@ -133,6 +133,11 @@ describe("le regard et les gestes", () => {
     expect(gestesDeLaCase("DEMANDEUR", "A_CHIFFRER")).toEqual({ modifier: true, retirer: false });
     expect(gestesDeLaCase("ASSISTANTE", "A_CHIFFRER")).toEqual({ modifier: true, retirer: false });
     expect(gestesDeLaCase("LECTURE", "A_CHIFFRER")).toEqual({ modifier: false, retirer: false });
+    // « Tout le monde crée » (08/12/2026) : l'assistante et un lecteur qui peut modifier la demande retirent une case encore à valider.
+    expect(gestesDeLaCase("ASSISTANTE", "A_VALIDER")).toEqual({ modifier: true, retirer: true });
+    expect(gestesDeLaCase("LECTURE", "A_VALIDER")).toEqual({ modifier: false, retirer: false });
+    expect(gestesDeLaCase("LECTURE", "A_VALIDER", true)).toEqual({ modifier: true, retirer: true });
+    expect(gestesDeLaCase("LECTURE", "DANS_UN_BC", true)).toEqual({ modifier: true, retirer: false });
   });
 });
 

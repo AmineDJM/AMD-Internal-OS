@@ -375,6 +375,24 @@ describe("les fenêtres complètes — chaque colonne a TOUS ses champs, créer 
     expect(f).not.toContain("DZD");
     expect(f).toContain("Demander");
   });
+
+  it("« tout le monde crée, la Direction Marketing pré-valide » (08/12/2026) : la Direction coche (validée d'office), l'assistante demande", () => {
+    const direction = nouvelle("INSCRIPTION");
+    expect(direction).toContain("Cocher la case");
+    expect(direction).toContain("Cochée par la Direction Marketing, la case est validée");
+    const assistante = nouvelle("INSCRIPTION", karim, { ...t, regard: "ASSISTANTE" });
+    expect(assistante).toContain(">Demander</button>");
+    expect(assistante).not.toContain("Cocher la case");
+    expect(assistante).toContain("Votre demande part à la Direction Marketing : elle la valide");
+    // La fenêtre d'une case « À valider » dit qui l'a demandée ; une case validée, non.
+    const taxi = { ...t.cases.find((c) => c.id === "k-dep")!, cocheePar: "Samir Délégué" };
+    const ouverte = (c: CaseVue) => renderToStaticMarkup(React.createElement(FenetreCase, {
+      t, ligne: karim, colonne: colonne("DEPLACEMENT"), cases: [c], caseInitiale: c.id, hotel: null, onFermer: () => {},
+    }));
+    expect(ouverte(taxi)).toContain("Demandée par");
+    expect(ouverte(taxi)).toContain("Samir Délégué");
+    expect(ouverte({ ...taxi, etat: "A_CHIFFRER", validee: true })).not.toContain("Demandée par");
+  });
 });
 
 const REPAS_VIDE_TEST = {

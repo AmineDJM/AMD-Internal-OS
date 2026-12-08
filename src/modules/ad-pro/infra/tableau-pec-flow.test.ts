@@ -56,7 +56,7 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     return ACTOR;
   };
   let companyId = "", pecId = "", catId = "", envId = "", intlId = "";
-  const P = { a: "", b: "" };
+  const P = { a: "", b: "", y: "" };
   const C = { aBillet: "", aHotel: "", aInscr: "", aAct1: "", aAct2: "", bBillet: "", bHotel: "", bInscr: "", navette: "" };
   const PIECE = { devis: "", proForma: "" };
   const PEC = () => ({ entityType: "CONGRESS_NATIONAL", entityId: pecId });
@@ -139,8 +139,12 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     for (const [k, nom] of [["a", "Nadia"], ["b", "Karim"]] as const) {
       const r = await addCareBeneficiary(undefined, fd({ scope: "NATIONAL", requestId: pecId, lastName: `${RUN} ${nom}`, firstName: "Dr" }));
       expect(r.ok, msg(r)).toBe(true);
+      expect(r.message).toBe("Professionnel ajouté — la Direction Marketing l'accepte ou le refuse.");
       P[k] = r.id!;
     }
+    // Proposés (« À décider ») ; la Direction Marketing est prévenue de chacun.
+    expect((await prisma.careBeneficiary.findMany({ where: { id: { in: [P.a, P.b] } }, select: { status: true } })).map((b) => b.status)).toEqual(["PROPOSED", "PROPOSED"]);
+    expect(await prisma.notification.count({ where: { userId: u.dm, title: "Professionnel à accepter — prise en charge" } })).toBe(2);
     await comme("dm");
     for (const id of [P.a, P.b]) {
       const r = await decideCareBeneficiary(undefined, fd({ id, decision: "APPROVED" }));
@@ -164,9 +168,17 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     const visa = await cocherCasePec(undefined, fd({ ...PEC(), beneficiaireId: P.a, colonne: "VISA" }));
     expect(visa).toMatchObject({ ok: false, error: "La colonne « Frais de visa » n'existe qu'à l'international." });
     expect(await prisma.careCell.findUniqueOrThrow({ where: { id: C.aHotel }, select: { repasCompris: true } })).toEqual({ repasCompris: ["PETIT_DEJEUNER"] });
+    // Les cases du délégué attendent la validation ; la Direction Marketing reçoit UN avis pour les huit (regroupé tant qu'il n'est pas lu).
+    expect(await prisma.careCell.count({ where: { id: { in: [C.aBillet, C.aHotel, C.aInscr, C.aAct1, C.aAct2, C.bBillet, C.bHotel, C.bInscr] }, caseValideeLe: null } })).toBe(8);
+    expect(await prisma.notification.count({ where: { userId: u.dm, title: "Cases à valider — prise en charge", link: `/congress-national/${pecId}` } })).toBe(1);
 
     await comme("dm");
-    C.navette = await cocher("GROUPE", "DEPLACEMENT", { libelle: "Navette aéroport ↔ hôtel", notes: "2 trajets" });
+    const nav = await cocherCasePec(undefined, fd({ ...PEC(), beneficiaireId: "GROUPE", colonne: "DEPLACEMENT", libelle: "Navette aéroport ↔ hôtel", notes: "2 trajets" }));
+    expect(nav.ok, msg(nav)).toBe(true);
+    expect(nav.message).toMatch(/^Case « .+ » cochée et validée — Pour le groupe\.$/);
+    C.navette = nav.id!;
+    // COCHÉE PAR LA DIRECTION MARKETING : validée d'office (08/12/2026).
+    expect(await prisma.careCell.findUniqueOrThrow({ where: { id: C.navette }, select: { caseValideeParId: true } })).toEqual({ caseValideeParId: u.dm });
     const groupe = await prisma.careBeneficiary.findMany({ where: { congressNationalId: pecId, estGroupe: true } });
     expect(groupe).toHaveLength(1);
     expect(groupe[0]).toMatchObject({ status: "APPROVED", lastName: "Pour le groupe" });
@@ -187,11 +199,14 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
   it("3. « Valider les cases cochées » d'un clic — l'assistante est prévenue ; plus rien à valider ensuite", async () => {
     await comme("dm");
     const t = await chargerTableauPec(ACTOR!, "CONGRESS_NATIONAL", pecId);
-    expect(t?.aValider).toBe(9);
+    // Les 8 cases du délégué ; la navette, cochée par la Direction, est déjà validée (« À chiffrer ») et ne compte pas.
+    expect(t?.aValider).toBe(8);
+    expect(t?.cases.find((c) => c.id === C.navette)?.etat).toBe("A_CHIFFRER");
+    expect(t?.cases.find((c) => c.id === C.aBillet)).toMatchObject({ etat: "A_VALIDER", cocheePar: `${RUN}kam` });
     expect(t?.peut.validerCases).toBe(true);
     const r = await validerCasesPec(undefined, fd(PEC()));
     expect(r.ok, msg(r)).toBe(true);
-    expect(r.message).toMatch(/^9 cases validées\. L'assistante de direction est prévenue/);
+    expect(r.message).toMatch(/^8 cases validées\. L'assistante de direction est prévenue/);
     expect(await prisma.careCell.count({ where: { beneficiary: { congressNationalId: pecId }, kind: "SERVICE", caseValideeLe: { not: null } } })).toBe(9);
     expect(await prisma.notification.count({ where: { userId: u.da, title: { contains: "Cases à chiffrer" } } })).toBe(1);
     expect((await prisma.congressNational.findUniqueOrThrow({ where: { id: pecId } })).careReservationDossierId).toBeTruthy();
@@ -430,5 +445,85 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
       { label: "Passeport", status: "PROVIDED" }, { label: "Visa", status: "REQUESTED" },
     ]);
     expect(t2.lignes.find((l) => l.estGroupe)?.pieces).toBeUndefined();
+  });
+
+  // ─────────────── TOUT LE MONDE CRÉE, LA DIRECTION MARKETING PRÉ-VALIDE (08/12/2026) ───────────────
+
+  it("13. la Direction ajoute un professionnel : accepté d'office ; l'assistante en ajoute un : « À décider », la Direction est prévenue", async () => {
+    await comme("dm");
+    const r = await addCareBeneficiary(undefined, fd({ scope: "NATIONAL", requestId: pecId, lastName: `${RUN} Lina`, firstName: "Dr" }));
+    expect(r.ok, msg(r)).toBe(true);
+    expect(r.message).toBe("Professionnel ajouté et accepté.");
+    expect(await prisma.careBeneficiary.findUniqueOrThrow({ where: { id: r.id! }, select: { status: true, decidedById: true, decisionNote: true } }))
+      .toEqual({ status: "APPROVED", decidedById: u.dm, decisionNote: "Ajouté par la Direction Marketing — accepté d'office." });
+    // Ses pièces attendues naissent comme à l'acceptation.
+    expect(await prisma.careCell.count({ where: { beneficiaryId: r.id!, kind: "DOCUMENT" } })).toBeGreaterThan(0);
+    const avisAvant = await prisma.notification.count({ where: { userId: u.dm, title: "Professionnel à accepter — prise en charge" } });
+
+    await comme("da");
+    const t = (await chargerTableauPec(ACTOR!, "CONGRESS_NATIONAL", pecId))!;
+    expect(t.regard).toBe("ASSISTANTE");
+    expect(t.peut).toMatchObject({ ajouterProfessionnel: true, cocher: true, validerCases: false });
+    expect(t.lignes.find((l) => l.beneficiaireId === P.a)?.peut.cocher).toBe(true);
+    const y = await addCareBeneficiary(undefined, fd({ scope: "NATIONAL", requestId: pecId, lastName: `${RUN} Yasmine`, firstName: "Dr" }));
+    expect(y.ok, msg(y)).toBe(true);
+    expect(y.message).toBe("Professionnel ajouté — la Direction Marketing l'accepte ou le refuse.");
+    P.y = y.id!;
+    expect((await prisma.careBeneficiary.findUniqueOrThrow({ where: { id: P.y } })).status).toBe("PROPOSED");
+    expect(await prisma.notification.count({ where: { userId: u.dm, title: "Professionnel à accepter — prise en charge" } })).toBe(avisAvant + 1);
+  });
+
+  it("14. l'assistante et le délégué cochent (« À valider ») ; la Direction coche (validée d'office, hors du compte) ; un clic valide le reste", async () => {
+    await comme("da");
+    const d1 = await cocherCasePec(undefined, fd({ ...PEC(), beneficiaireId: P.a, colonne: "AUTRES", libelle: "Assurance voyage" }));
+    expect(d1.ok, msg(d1)).toBe(true);
+    expect(d1.message).toMatch(/^Case « Autres postes » demandée — Dr .+ : la Direction Marketing la valide\.$/);
+    const d2 = await cocherCasePec(undefined, fd({ ...PEC(), beneficiaireId: P.a, colonne: "AUTRES", libelle: "Taxi" }));
+    expect(d2.ok, msg(d2)).toBe(true);
+    // Sur un professionnel « À décider », la case attend son acceptation.
+    const surY = await cocherCasePec(undefined, fd({ ...PEC(), beneficiaireId: P.y, colonne: "INSCRIPTION" }));
+    expect(surY.ok, msg(surY)).toBe(true);
+    await comme("kam");
+    const k1 = await cocherCasePec(undefined, fd({ ...PEC(), beneficiaireId: P.b, colonne: "AUTRES", libelle: "Per diem" }));
+    expect(k1.ok, msg(k1)).toBe(true);
+    await comme("dm");
+    const m1 = await cocherCasePec(undefined, fd({ ...PEC(), beneficiaireId: P.b, colonne: "AUTRES", libelle: "Assurance voyage" }));
+    expect(m1.ok, msg(m1)).toBe(true);
+    expect(m1.message).toMatch(/^Case « Autres postes » cochée et validée — Dr .+\.$/);
+    const m2 = await cocherCasePec(undefined, fd({ ...PEC(), beneficiaireId: P.y, colonne: "ACTIVITES", libelle: "Atelier" }));
+    expect(m2.message).toMatch(/cochée et validée — .+\. Elle attend l'acceptation du professionnel\.$/);
+    // UN seul avis « Cases à valider » pour la fiche, toujours (non lu : les nouvelles cases ne le doublent pas).
+    expect(await prisma.notification.count({ where: { userId: u.dm, title: "Cases à valider — prise en charge", link: `/congress-national/${pecId}` } })).toBe(1);
+
+    const t = (await chargerTableauPec(ACTOR!, "CONGRESS_NATIONAL", pecId))!;
+    const vue = (id: string) => t.cases.find((c) => c.id === id)!;
+    expect(vue(d1.id!)).toMatchObject({ etat: "A_VALIDER", cocheePar: `${RUN}da` });
+    expect(vue(k1.id!)).toMatchObject({ etat: "A_VALIDER", cocheePar: `${RUN}kam` });
+    expect(vue(m1.id!)).toMatchObject({ etat: "A_CHIFFRER", validee: true });
+    expect(vue(surY.id!).etat).toBe("A_VALIDER");
+    // À valider : les trois cases de l'assistante et du délégué sur des lignes acceptées — ni celles de la Direction, ni celle
+    // de la ligne « À décider ».
+    expect(t.aValider).toBe(3);
+
+    // Retirer : chacun la sienne tant qu'elle est à valider ; celle d'un autre, non.
+    await comme("da");
+    const vueDa = (await chargerTableauPec(ACTOR!, "CONGRESS_NATIONAL", pecId))!;
+    expect(vueDa.cases.find((c) => c.id === d2.id)?.peut).toEqual({ modifier: true, retirer: true });
+    expect(vueDa.cases.find((c) => c.id === k1.id)?.peut).toEqual({ modifier: true, retirer: false });
+    expect(vueDa.cases.find((c) => c.id === m1.id)?.peut).toEqual({ modifier: true, retirer: false });
+    expect(await retirerCasePec(undefined, fd({ id: k1.id! }))).toMatchObject({ ok: false, error: "Cette case a été demandée par quelqu'un d'autre : seuls son auteur et la Direction Marketing la retirent." });
+    expect(await retirerCasePec(undefined, fd({ id: m1.id! }))).toMatchObject({ ok: false, error: "Cette case est validée par la Direction Marketing (ou cochée par elle) : demandez-lui de la retirer." });
+    const ret = await retirerCasePec(undefined, fd({ id: d2.id! }));
+    expect(ret.ok, msg(ret)).toBe(true);
+    const mod = await modifierCasePec(undefined, fd({ id: k1.id!, notes: "3 jours" }));
+    expect(mod.ok, msg(mod)).toBe(true);
+
+    // Un clic de la Direction valide les cases demandées (l'assistante, le délégué) ; celle de la ligne « À décider » attend.
+    await comme("dm");
+    const v = await validerCasesPec(undefined, fd(PEC()));
+    expect(v.ok, msg(v)).toBe(true);
+    expect(v.message).toMatch(/^2 cases validées\./);
+    expect(await prisma.careCell.count({ where: { id: { in: [d1.id!, k1.id!] }, caseValideeLe: { not: null }, caseValideeParId: u.dm } })).toBe(2);
+    expect((await prisma.careCell.findUniqueOrThrow({ where: { id: surY.id! } })).caseValideeLe).toBeNull();
   });
 });

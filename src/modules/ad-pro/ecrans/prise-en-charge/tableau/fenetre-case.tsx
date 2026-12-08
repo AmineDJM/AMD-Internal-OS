@@ -32,6 +32,8 @@ import { friseDeLaCase, PAIEMENT, sansMontants, STYLE_ETAT } from "./regles";
  * FENÊTRES COMPLÈTES (07/12/2026) : le formulaire porte TOUT ce que la nature demande (`formulaire-case.tsx`), et la fenêtre
  * du billet et du visa montre les pièces du professionnel (passeport, lettre d'invitation), jointes tout de suite — en lecture
  * comme en saisie. Sur un téléphone, les champs vont sur une colonne ; le pied (Annuler, Enregistrer) reste visible.
+ * TOUT LE MONDE CRÉE (08/12/2026) : la Direction Marketing « coche la case » (validée d'office) ; les autres la « demandent »
+ * (à valider) — la fenêtre d'une case « À valider » dit qui l'a demandée.
  */
 
 const fd = (o: Record<string, string>, base = new FormData()) => { for (const [k, v] of Object.entries(o)) base.set(k, v); return base; };
@@ -69,6 +71,7 @@ function VueDeLaCase({ t, c, ligne, colonne, hotel }: { t: TableauPec; c: CaseVu
         {montants && c.montantDzd !== null && <Ligne libelle="Montant">{formatCurrency(c.montantDzd)}</Ligne>}
         {montants && c.fournisseur && <Ligne libelle="Fournisseur">{c.fournisseur}</Ligne>}
         {montants && <Ligne libelle="Paiement">{PAIEMENT[c.voie]}</Ligne>}
+        {c.etat === "A_VALIDER" && c.cocheePar && <Ligne libelle="Demandée par">{c.cocheePar}</Ligne>}
         {c.bc && (
           <Ligne libelle="Bon de commande">
             BC n°{c.bc.numero}
@@ -139,6 +142,9 @@ export function FenetreCase({ t, ligne, colonne, cases, caseInitiale, hotel, onF
   }, [choix, courante, cases, ligne.peut.cocher, onFermer]);
 
   const delegue = sansMontants(t);
+  // « Tout le monde crée, la Direction Marketing pré-valide » (08/12/2026) : ce qu'elle coche naît validé ; les autres demandent.
+  const dirige = t.regard === "DIRECTION";
+  const enAttente = !ligne.estGroupe && ligne.statut === "PROPOSED";
   const piecesDeLaColonne = PIECES_DE_LA_COLONNE[colonne.cle] ?? [];
   const repasAffiche = repasAffiches(courante?.repas ?? null, hotel?.repasCompris ?? []);
   const nom = `${colonne.libelle} — ${ligne.nom}`;
@@ -152,7 +158,10 @@ export function FenetreCase({ t, ligne, colonne, cases, caseInitiale, hotel, onF
     }
     void run("cocher", () => cocherCasePec(undefined, fd({
       entityType: t.entite.type, entityId: t.entite.id, beneficiaireId: ligne.beneficiaireId, colonne: colonne.cle,
-    }, form)), { succes: delegue ? "Case demandée : la Direction Marketing la valide." : "Case cochée : elle rejoint les cases à valider." })
+    }, form)), {
+      succes: !dirige ? "Case demandée : la Direction Marketing la valide."
+        : enAttente ? "Case cochée et validée : elle attend l'acceptation du professionnel." : "Case cochée et validée.",
+    })
       .then((ok) => { if (ok) onFermer(); });
   };
   const retirer = (c: CaseVue) => run("retirer", () => retirerCasePec(undefined, fd({ id: c.id })), {
@@ -171,7 +180,7 @@ export function FenetreCase({ t, ligne, colonne, cases, caseInitiale, hotel, onF
       <Button type="button" variant="outline" size="sm" onClick={annulerEdition}>Annuler</Button>
       <Button type="submit" form={formId} size="sm" disabled={busy !== null}>
         {(busy === "enregistrer" || busy === "cocher") && <Loader2 className="h-4 w-4 animate-spin" />}
-        {courante ? "Enregistrer" : delegue ? "Demander" : "Cocher la case"}
+        {courante ? "Enregistrer" : dirige ? "Cocher la case" : "Demander"}
       </Button>
     </div>
   ) : (
@@ -220,9 +229,11 @@ export function FenetreCase({ t, ligne, colonne, cases, caseInitiale, hotel, onF
           <>
             {!courante && (
               <p className="rounded-lg bg-secondary px-3 py-2 text-xs text-muted-foreground">
-                {delegue
-                  ? "Votre demande part à la Direction Marketing ; vous ne voyez pas les montants."
-                  : "La case rejoint les cases à valider ; la Direction Marketing les valide toutes d'un clic."}
+                {dirige
+                  ? `Cochée par la Direction Marketing, la case est validée d'office : elle part au chiffrage${enAttente ? " dès que le professionnel est accepté" : ""}.`
+                  : delegue
+                    ? "Votre demande part à la Direction Marketing ; vous ne voyez pas les montants."
+                    : "Votre demande part à la Direction Marketing : elle la valide (avec les autres cases cochées) avant le chiffrage."}
               </p>
             )}
             <FormulaireCase

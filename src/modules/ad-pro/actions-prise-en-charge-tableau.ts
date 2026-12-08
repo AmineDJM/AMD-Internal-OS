@@ -32,7 +32,9 @@ import { type Scope, SPEC, revalidate, audit, loadRequest, scopeOfBeneficiary, n
 import { prevenirLaDirectionMarketing } from "./infra/prise-en-charge/achats";
 import { emettreBcPec, postesDuTableauPourBc, REFUS_SANS_SOCIETE, societeDeLaDemande, type ResultatLancement } from "./infra/prise-en-charge/bc-pec";
 import { demandePrevalidee, prendreLesCasesDuDevis, refusEngagementPriseEnCharge, rendreLaReserveDuDevis, REFUS_NON_PREVALIDEE } from "./infra/prise-en-charge/engagement";
-import { JETON_GROUPE, ligneDuGroupe, lireEntite, peutDeposerSurLaPec, regardSurLaPec, scopeDe, type EntiteTableau } from "./infra/prise-en-charge/tableau";
+import {
+  JETON_GROUPE, ligneDuGroupe, lireEntite, peutDeposerSurLaPec, prevenirLaDirectionAValider, regardSurLaPec, scopeDe, travailleSurLaPec, type EntiteTableau,
+} from "./infra/prise-en-charge/tableau";
 import { refusSiPorteDgFermee, signalerPorteDgSiBesoin } from "./infra/porte-dg";
 import { chargerTableauPec } from "./infra/requetes/tableau-pec";
 
@@ -42,7 +44,10 @@ import { chargerTableauPec } from "./infra/requetes/tableau-pec";
  * `domaine/prise-en-charge/tableau.ts`, les règles pures dans `tableau-etats.ts`, la lecture dans
  * `infra/requetes/tableau-pec.ts`. Morceau de la clé `care-actions` (`src/lib/actions/parc.ts`).
  *
- *   cocher / modifier / retirer une case — le délégué demandeur et la Direction Marketing (l'assistante complète le détail) ;
+ *   cocher / modifier une case — quiconque travaille sur la demande (`travailleSurLaPec`, 08/12/2026 : « tout le monde crée, la
+ *   Direction Marketing pré-valide ») ; cochée par la Direction Marketing (ou le Super Admin), la case naît validée ; par un
+ *   autre, elle attend « Valider les cases cochées » et la Direction est prévenue (un avis tant qu'il n'est pas lu) ;
+ *   retirer une case — la Direction Marketing (tant qu'elle n'est pas engagée), chacun la sienne tant qu'elle est à valider ;
  *   valider les cases cochées d'un clic — la Direction Marketing, qui prévient l'assistante ;
  *   joindre une pièce (devis, pro forma, reçu, facture) qui couvre des cases — acceptée d'office si la Direction la joint ;
  *   accepter ou refuser une pièce ; demander les devis ; préparer un BC par agence (billets, hôtel) ; demander le paiement
@@ -219,10 +224,15 @@ const champsAEcrire = (avant: unknown, json: Partial<Record<CleChampJson, string
 
 // ───────────────────────────── Les cases ─────────────────────────────
 
+/** Le refus d'un geste du tableau à qui ne travaille pas sur la demande (un simple lecteur). */
+const REFUS_LECTURE = "Vous suivez cette prise en charge en lecture : seuls ceux qui travaillent sur la demande (le délégué demandeur, l'assistante de direction, la Direction Marketing…) cochent et complètent ses cases.";
+
 /**
- * COCHER UNE CASE — le délégué demandeur ou la Direction Marketing : une case par professionnel et par colonne (plusieurs
+ * COCHER UNE CASE — quiconque travaille sur la demande (08/12/2026) : une case par professionnel et par colonne (plusieurs
  * pour « Activités » et « Autres postes »), sur une ligne proposée ou accordée ; `beneficiaireId` = « GROUPE » ouvre la ligne
- * « Pour le groupe » au premier usage. « Frais de visa » n'existe qu'à l'international.
+ * « Pour le groupe » au premier usage. « Frais de visa » n'existe qu'à l'international. Cochée par la Direction Marketing (ou
+ * le Super Admin), la case naît VALIDÉE (« À chiffrer ») ; par un autre, elle attend « Valider les cases cochées » et la
+ * Direction Marketing est prévenue — un avis tant qu'il n'est pas lu, pas un par case.
  */
 export async function cocherCasePec(_prev: ActionResult | undefined, formData: FormData): Promise<ActionResult> {
   return actionReversible("care-actions:cocherCasePec", "Case cochée dans le tableau de la prise en charge", async () => {
@@ -230,7 +240,8 @@ export async function cocherCasePec(_prev: ActionResult | undefined, formData: F
     const d = await pecDuFormulaire(formData);
     if (!d) return { ok: false, error: REFUS_INTROUVABLE };
     const regard = await regardSurLaPec(user, d.scope, d.requestId, d.req.requesterId);
-    if (regard !== "DIRECTION" && regard !== "DEMANDEUR") return { ok: false, error: "Seuls le délégué demandeur et la Direction Marketing cochent les cases du tableau." };
+    if (!(await travailleSurLaPec(user, d.scope, d.requestId, regard))) return { ok: false, error: REFUS_LECTURE };
+    const direction = regard === "DIRECTION";
     if (CLOSES.includes(d.req.requestStatus)) return { ok: false, error: REFUS_CLOSE };
     const def = COLONNES_PEC.find((c) => c.cle === fdStr(formData, "colonne"));
     if (!def) return { ok: false, error: "Colonne inconnue." };
@@ -262,27 +273,44 @@ export async function cocherCasePec(_prev: ActionResult | undefined, formData: F
           ...(lu.data as Prisma.CareCellUncheckedCreateInput), champs: champsAEcrire(null, lu.json),
           beneficiaryId, kind: "SERVICE", serviceKind: kind, label: String(lu.data.label ?? LIBELLE_PAR_DEFAUT[def.cle]),
           currency: "DZD", requestedById: user.id, position: (dernier?.position ?? 0) + 1,
+          // LA DIRECTION MARKETING PRÉ-VALIDE CE QU'ELLE COCHE : la case naît validée, elle n'attend pas son propre clic.
+          ...(direction ? { caseValideeLe: new Date(), caseValideeParId: user.id } : {}),
         },
         select: { id: true, label: true },
       });
     });
     if (!cree) return { ok: false, error: `La case « ${def.libelle} » est déjà cochée pour cette ligne : ouvrez-la pour la compléter.` };
     const nom = ligne.estGroupe ? "Pour le groupe" : await nameOf(ligne);
-    await audit(user, d.scope, d.requestId, "CREATE", `Tableau — ${nom} : case « ${cree.label} » cochée (${def.libelle}).`);
+    await audit(user, d.scope, d.requestId, "CREATE",
+      `Tableau — ${nom} : case « ${cree.label} » cochée (${def.libelle})${direction ? ", validée d'office par la Direction Marketing" : ", à valider par la Direction Marketing"}.`);
+    if (!direction) {
+      await prevenirLaDirectionAValider(d.scope, d.requestId, {
+        title: "Cases à valider — prise en charge",
+        body: `${d.req.name} : ${user.name} a coché « ${cree.label} » (${nom}). « Valider les cases cochées » dans le tableau.`,
+      }, user.id, true);
+    }
     revalidate(d.scope, d.requestId);
-    return { ok: true, id: cree.id, message: `Case « ${def.libelle} » cochée — ${nom}.` };
+    // Une ligne encore « À décider » : la case validée attend l'acceptation du professionnel (rien ne s'engage avant).
+    const enAttente = !ligne.estGroupe && ligne.status === "PROPOSED" ? " Elle attend l'acceptation du professionnel." : "";
+    return {
+      ok: true, id: cree.id,
+      message: direction
+        ? `Case « ${def.libelle} » cochée et validée — ${nom}.${enAttente}`
+        : `Case « ${def.libelle} » demandée — ${nom} : la Direction Marketing la valide.`,
+    };
   });
 }
 
-/** COMPLÉTER UNE CASE — son détail (dates, villes, transport, hôtel, repas…) : le délégué demandeur, la Direction Marketing,
- *  l'assistante de direction. Une case payée, refusée ou retirée ne change plus. */
+/** COMPLÉTER UNE CASE — son détail (dates, villes, transport, hôtel, repas…) : quiconque travaille sur la demande (le délégué
+ *  demandeur, la Direction Marketing, l'assistante de direction, un lecteur qui peut modifier la demande). Une case payée,
+ *  refusée ou retirée ne change plus. */
 export async function modifierCasePec(_prev: ActionResult | undefined, formData: FormData): Promise<ActionResult> {
   return actionReversible("care-actions:modifierCasePec", "Case du tableau de la prise en charge complétée", async () => {
     const user = await requireUser();
     const x = await caseEtSaPec(fdStr(formData, "id"));
     if (!x) return { ok: false, error: "Case introuvable." };
     const regard = await regardSurLaPec(user, x.scope, x.requestId, x.req.requesterId);
-    if (regard !== "DIRECTION" && regard !== "DEMANDEUR" && regard !== "ASSISTANTE") return { ok: false, error: "Seuls le délégué demandeur, la Direction Marketing et l'assistante de direction complètent une case." };
+    if (!(await travailleSurLaPec(user, x.scope, x.requestId, regard))) return { ok: false, error: REFUS_LECTURE };
     if (CLOSES.includes(x.req.requestStatus)) return { ok: false, error: REFUS_CLOSE };
     const v = await vueDeLaCase(user, x.entite, x.requestId, x.cell.id);
     if (!v) return { ok: false, error: "Case introuvable." };
@@ -308,7 +336,7 @@ export async function modifierCasePec(_prev: ActionResult | undefined, formData:
  * lisent les pièces de la demande et la fiche voyageur — reprise si elle existe (« Copie du passeport » vaut le passeport), créée
  * sinon ; le fichier la rejoint par le dépôt de toujours (`deposerFichiersSurLaPiece`, même porte « UPLOAD » que
  * `deposerPiecePriseEnCharge`). « Remplacer » (`remplacer` = "1") retire ensuite les fichiers d'avant. Ceux qui complètent une
- * case la joignent : le délégué demandeur, la Direction Marketing, l'assistante de direction.
+ * case la joignent : quiconque travaille sur la demande (`travailleSurLaPec`), qui peut aussi déposer sur elle.
  */
 export async function joindrePieceProfessionnelPec(_prev: ActionResult | undefined, formData: FormData): Promise<ActionResult> {
   return actionReversible("care-actions:joindrePieceProfessionnelPec", "Pièce d'un professionnel jointe depuis le tableau", async () => {
@@ -321,7 +349,9 @@ export async function joindrePieceProfessionnelPec(_prev: ActionResult | undefin
     const req = await loadRequest(found.scope, found.requestId);
     if (!req) return { ok: false, error: REFUS_INTROUVABLE };
     const regard = await regardSurLaPec(user, found.scope, found.requestId, req.requesterId);
-    if (regard !== "DIRECTION" && regard !== "DEMANDEUR" && regard !== "ASSISTANTE") return { ok: false, error: "Seuls le délégué demandeur, la Direction Marketing et l'assistante de direction joignent les pièces d'un professionnel." };
+    if (!(await travailleSurLaPec(user, found.scope, found.requestId, regard))) {
+      return { ok: false, error: "Vous suivez cette prise en charge en lecture : seuls ceux qui travaillent sur la demande joignent les pièces d'un professionnel." };
+    }
     if (CLOSES.includes(req.requestStatus)) return { ok: false, error: REFUS_CLOSE };
     const module = SPEC[found.scope].module;
     if (!(await peutDeposerSurLaPec(user, found.scope, found.requestId))) return { ok: false, error: "Vous n'êtes pas autorisé à déposer une pièce sur cette demande." };
@@ -360,9 +390,9 @@ export async function joindrePieceProfessionnelPec(_prev: ActionResult | undefin
 }
 
 /**
- * RETIRER UNE CASE — la Direction Marketing (tant qu'elle n'est ni dans un BC, ni émise, ni payée) ; le délégué demandeur, la
- * sienne, tant qu'elle n'est pas validée. Une case qu'une pièce couvre ne s'efface pas : elle passe « retirée » (la trace
- * reste, son montant ne compte plus) ; les autres s'effacent.
+ * RETIRER UNE CASE — la Direction Marketing (tant qu'elle n'est ni dans un BC, ni émise, ni payée) ; quiconque travaille sur
+ * la demande, la sienne, tant qu'elle attend la validation (08/12/2026). Une case qu'une pièce couvre ne s'efface pas : elle
+ * passe « retirée » (la trace reste, son montant ne compte plus) ; les autres s'effacent.
  */
 export async function retirerCasePec(_prev: ActionResult | undefined, formData: FormData): Promise<ActionResult> {
   return actionReversible("care-actions:retirerCasePec", "Case retirée du tableau de la prise en charge", async () => {
@@ -370,14 +400,15 @@ export async function retirerCasePec(_prev: ActionResult | undefined, formData: 
     const x = await caseEtSaPec(fdStr(formData, "id"));
     if (!x) return { ok: false, error: "Case introuvable." };
     const regard = await regardSurLaPec(user, x.scope, x.requestId, x.req.requesterId);
-    if (regard !== "DIRECTION" && regard !== "DEMANDEUR") return { ok: false, error: "Seuls le délégué demandeur et la Direction Marketing retirent une case." };
+    if (!(await travailleSurLaPec(user, x.scope, x.requestId, regard))) return { ok: false, error: REFUS_LECTURE };
     if (CLOSES.includes(x.req.requestStatus)) return { ok: false, error: REFUS_CLOSE };
     const v = await vueDeLaCase(user, x.entite, x.requestId, x.cell.id);
     if (!v) return { ok: false, error: "Case introuvable." };
     if (!v.c.peut.retirer) {
       if (v.c.etat === "REFUSEE") return { ok: false, error: "Cette case est déjà refusée ou retirée." };
       if (caseEngagee(v.c.etat)) return { ok: false, error: "Cette case est dans un BC, émise ou payée : elle ne se retire plus — retirez le professionnel (sa ligne de BC est barrée)." };
-      if (regard === "DEMANDEUR") return { ok: false, error: "Cette case est validée par la Direction Marketing (ou cochée par elle) : demandez-lui de la retirer." };
+      if (regard !== "DIRECTION" && v.c.etat !== "A_VALIDER") return { ok: false, error: "Cette case est validée par la Direction Marketing (ou cochée par elle) : demandez-lui de la retirer." };
+      if (regard !== "DIRECTION") return { ok: false, error: "Cette case a été demandée par quelqu'un d'autre : seuls son auteur et la Direction Marketing la retirent." };
       return { ok: false, error: "Cette case ne se retire pas." };
     }
     const couverte = (await prisma.careQuoteCell.count({ where: { cellId: x.cell.id, quote: { status: { not: "REJECTED" } } } })) > 0;

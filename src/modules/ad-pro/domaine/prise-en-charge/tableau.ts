@@ -25,6 +25,11 @@
  *   9. « Frais de visa » n'existe qu'à l'international.
  *  10. Les postes (`AdProItem`) d'une prise en charge d'avant le tableau restent lisibles : rangés dans la ligne « Pour le
  *      groupe », sous leur colonne, avec un lien vers le poste.
+ *  11. (08/12/2026) TOUT LE MONDE CRÉE, LA DIRECTION MARKETING PRÉ-VALIDE : quiconque travaille sur la demande (le délégué
+ *      demandeur, l'assistante, un lecteur qui peut modifier la demande) ajoute un professionnel (« À décider ») et coche ou
+ *      complète une case (« À valider ») — la Direction Marketing est prévenue. Ce que la Direction Marketing (ou le Super
+ *      Admin) ajoute est pré-validé d'office : le professionnel est accepté, la case validée (« À chiffrer »). Chacun retire
+ *      la case qu'il a cochée tant qu'elle attend la validation ; les montants restent cachés au délégué (décision 8).
  *
  * CE FICHIER EST LE CONTRAT entre le serveur (`infra/requetes/tableau-pec.ts`, `actions-prise-en-charge-tableau.ts`) et
  * l'écran (`ecrans/prise-en-charge/tableau/`). Ajouter un champ FACULTATIF est permis ; renommer ou retirer, non.
@@ -36,6 +41,7 @@
  *                       — fenêtres complètes (07/12/2026) — heureDebut, heureFin (HH:MM), adresse, classe, preferences,
  *                       typeInscription, statutParticipant, nombreJours, typeVisa, typeDeplacement, detail]
  *                       → `id` de la case créée. Les champs exigés par colonne (`CHAMPS_REQUIS`) se refusent vides.
+ *                       Cochée par la Direction Marketing (ou le Super Admin), la case naît validée (décision 11).
  *   modifierCasePec     id, mêmes champs facultatifs (un champ absent ne change pas ; un champ exigé ne s'efface pas).
  *   joindrePieceProfessionnelPec  beneficiaireId, piece (PieceProfessionnel), fichier (File, répétable), [remplacer = "1" :
  *                       les fichiers d'avant sont retirés] — la pièce du PROFESSIONNEL (passeport, lettre d'invitation), la
@@ -49,7 +55,8 @@
  *   demanderDevisPec    entityType, entityId, cases (JSON string[]), [note] — une demande à l'assistante.
  *   preparerBcPec       entityType, entityId, cases (JSON string[]) — un BC par fournisseur, cases BC acceptées seulement.
  *   demanderPaiementPiecePec  id — le paiement direct d'une pièce acceptée (pro forma, reçu), sans BC.
- * Réutilisées telles quelles : addCareBeneficiary, decideCareBeneficiary, removeCareBeneficiary (actions-prise-en-charge.ts).
+ * Réutilisées telles quelles : addCareBeneficiary, decideCareBeneficiary, removeCareBeneficiary (actions-prise-en-charge.ts) —
+ * ajouté par la Direction Marketing (ou le Super Admin), le professionnel est accepté d'office (décision 11).
  *
  * LA LECTURE : `chargerTableauPec(user, entityType, entityId): Promise<TableauPec | null>` (infra/requetes/tableau-pec.ts,
  * exportée par `api.ts`).
@@ -305,7 +312,8 @@ export interface PieceProfessionnelVue {
   libelle: string;
   etat: EtatPieceProfessionnel;
   fichiers: { documentId: string; nom: string; url: string }[];
-  /** Joindre ou remplacer : ligne ouverte, regard qui complète (Direction, assistante, demandeur), pièce ni validée ni sans objet. */
+  /** Joindre ou remplacer : ligne ouverte, regard qui complète (Direction, assistante, demandeur, lecteur qui peut modifier
+   *  la demande), pièce ni validée ni sans objet. */
   peut: { joindre: boolean };
 }
 
@@ -335,6 +343,8 @@ export interface CaseVue {
   bc: { id: string; numero: number } | null;
   billetDepose: boolean;
   peut: { modifier: boolean; retirer: boolean };
+  /** Qui l'a cochée (son nom) — la fenêtre d'une case « À valider » le dit (08/12/2026). */
+  cocheePar?: string | null;
 }
 
 export interface LigneVue {
@@ -389,7 +399,8 @@ export interface PosteHistorique {
 }
 
 /** DIRECTION : Direction Marketing, Super Admin · ASSISTANTE : l'assistante de direction · DEMANDEUR : le délégué (sans
- *  montants) · LECTURE : les autres lecteurs autorisés (montants visibles, aucun geste). */
+ *  montants) · LECTURE : les autres lecteurs autorisés (montants visibles ; ceux qui peuvent modifier la demande cochent et
+ *  complètent comme l'assistante — décision 11 —, les autres ne font aucun geste). */
 export type RegardTableau = "DIRECTION" | "ASSISTANTE" | "DEMANDEUR" | "LECTURE";
 
 export interface TableauPec {

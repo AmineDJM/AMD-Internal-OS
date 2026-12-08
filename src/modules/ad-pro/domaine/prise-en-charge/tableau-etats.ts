@@ -390,14 +390,17 @@ export function regardDuTableau(f: FaitsRegard): RegardTableau | null {
 /** Le regard voit-il montants, fournisseurs et pièces ? Le délégué demandeur, jamais (décision 8). */
 export const voitLesMontants = (r: RegardTableau): boolean => r !== "DEMANDEUR";
 
-/** Les gestes sur une case : la Direction la modifie et la retire (tant qu'elle n'est pas engagée) ; l'assistante complète
- *  son détail ; le demandeur complète la sienne, et la retire tant qu'elle n'est pas validée. */
-export function gestesDeLaCase(regard: RegardTableau, etat: EtatCase): CaseVue["peut"] {
+/**
+ * Les gestes sur une case : la Direction la modifie et la retire (tant qu'elle n'est pas engagée). « TOUT LE MONDE CRÉE, LA
+ * DIRECTION MARKETING PRÉ-VALIDE » (08/12/2026) : quiconque travaille sur la demande (`editeur` — l'assistante, le demandeur,
+ * un lecteur qui peut modifier la demande) complète une case, et retire celle qui attend encore la validation (la lecture
+ * restreint ce retrait à SES cases). Un simple lecteur ne fait rien.
+ */
+export function gestesDeLaCase(regard: RegardTableau, etat: EtatCase, editeur: boolean = regard !== "LECTURE"): CaseVue["peut"] {
   const close = etat === "REFUSEE" || etat === "PAYEE";
   if (regard === "DIRECTION") return { modifier: !close, retirer: !close && !caseEngagee(etat) };
-  if (regard === "ASSISTANTE") return { modifier: !close, retirer: false };
-  if (regard === "DEMANDEUR") return { modifier: !close, retirer: etat === "A_VALIDER" };
-  return { modifier: false, retirer: false };
+  if (!editeur) return { modifier: false, retirer: false };
+  return { modifier: !close, retirer: etat === "A_VALIDER" };
 }
 
 // ───────────────────────────────────────── Les totaux ─────────────────────────────────────────
