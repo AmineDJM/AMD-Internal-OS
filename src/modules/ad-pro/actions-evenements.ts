@@ -16,7 +16,8 @@ import { moneyEntityOf } from "@/lib/company";
 import { recordAudit } from "@/lib/audit";
 import { adProInit, PRODUCT_MANAGER_ROLES } from "@/lib/workflow/origin";
 import { ouvrirLeCircuit, relancerCycle } from "@/lib/workflow/engine";
-import { referentAInscrire, gammeImposee, businessUnitDuDemandeur, porteurDeCles, relierMedecinsCoches } from "@/modules/ad-pro/api";
+import { referentAInscrire, gammeImposee, businessUnitDuDemandeur, porteurDeCles, relierMedecinsCoches, annulerLesOrdresNonReglesDeLaDemande } from "@/modules/ad-pro/api";
+import { sansBloquer } from "@/lib/journal";
 import { fdStr, fdNum, fdDate, type ActionResult } from "@/lib/actions/types";
 
 const inEnum = <T extends Record<string, string>>(e: T, v: string | null, fallback: T[keyof T]): T[keyof T] =>
@@ -290,17 +291,26 @@ export async function updateEvent(formData: FormData): Promise<ActionResult> {
     }
   }
   const changes = [...champsModifies(avant, data), ...champsModifies(avant, data, CHAMPS_ORGANISATION)];
-  await prisma.event.update({ where: { id }, data });
+  // ANNULÉ, IL EMPORTE SES ORDRES NON RÉGLÉS (Direction, 08/12/2026) — l'écriture est alors CONDITIONNELLE à l'état lu :
+  // deux enregistrements simultanés n'annulent qu'une fois, et celui qui perd la course n'emporte rien.
+  const annule = data.status === "CANCELLED" && avant.status !== "CANCELLED";
+  if (!annule) await prisma.event.update({ where: { id }, data });
+  else if ((await prisma.event.updateMany({ where: { id, status: avant.status }, data })).count === 0) {
+    return { ok: false, error: "Cet événement vient de changer d'état : rouvrez sa fiche." };
+  }
+  const ordres = annule
+    ? await annulerLesOrdresNonReglesDeLaDemande("EVENT", id, { acteurId: user.id, motif: "annulée" }).catch(sansBloquer("events.updateEvent.ordres", null))
+    : null;
   await relierMedecinsCoches("EVENT", id, splitMulti(couple.medecins), user.id);
   // L'audit qui manquait (audit 360°, R16) : qui a changé quoi, et si c'était après la décision.
   if (changes.length > 0) {
     await recordAudit({
       actorId: user.id, action: "UPDATE", module: "Events", entityType: "EVENT", entityId: id,
-      summary: `Événement « ${name} » modifié${portee === "TOUT" && avant.requestStatus && isAdProDecided("EVENT", avant.requestStatus) ? " APRÈS DÉCISION" : ""} — ${changes.join(", ")}`,
+      summary: `Événement « ${name} » modifié${portee === "TOUT" && avant.requestStatus && isAdProDecided("EVENT", avant.requestStatus) ? " APRÈS DÉCISION" : ""} — ${changes.join(", ")}${ordres?.phrase ? ` — ${ordres.phrase}` : ""}`,
     });
   }
   revalidatePath(`/events/${id}`);
-  return { ok: true };
+  return { ok: true, ...(ordres?.phrase ? { message: `Événement annulé — ${ordres.phrase}` } : {}) };
 }
 
 /**

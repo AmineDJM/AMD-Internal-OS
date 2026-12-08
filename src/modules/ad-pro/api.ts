@@ -25,6 +25,8 @@
 
 export * from "./partage";
 
+// UNE DEMANDE QUI MEURT EMPORTE SES ORDRES NON RÉGLÉS (Direction, 08/12/2026) — l'annulation, le refus définitif, l'événement annulé.
+export { annulerLesOrdresNonReglesDeLaDemande, type AnnulationDesOrdres } from "./infra/annulation-ordres";
 export { apercuDuBC, type ApercuDuBC, composerApercuDuBC, genererLesBCsDuPoste, lignesDuBCDuDevis, phraseBilanGeneration, refusPlafondDuPoste, tiersDuDevis, type PosteAGenerer } from "./infra/bc-devis";
 export { annulerBcNonSigne, bcEtablisDuPoste, bcVivantsDesPostes, refusAnnulationBcDuPoste, refusBcEtabli } from "./infra/bc-etablis";
 export { businessUnitDuDemandeur, gammeImposee } from "./infra/business-unit-auto";
