@@ -6,6 +6,7 @@ import type { RegardTableau } from "../../domaine/prise-en-charge/tableau";
 import { type Scope, SPEC, canEdit, parentWhere } from "./actions-commun";
 import { prevenirLaDirectionMarketing } from "./achats";
 import { pilotePriseEnCharge, tientLesMontantsDe } from "../requetes/achats-pec";
+import { refusCategoriePourLaDemande } from "../categorie-budgetaire-serveur";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -77,6 +78,57 @@ export async function prevenirLaDirectionAValider(scope: Scope, requestId: strin
     if (deja > 0) return;
   }
   await prevenirLaDirectionMarketing(pm ?? {}, { ...avis, link }, auteurId);
+}
+
+// ───────────────────────────── Le budget de la prise en charge (Direction, 08/12/2026) ─────────────────────────────
+
+/** « UN budget par demande, choisi une fois par la Direction Marketing, modifiable par colonne si besoin » : sans lui, un BC ou
+ *  un paiement du tableau n'était imputé à aucun budget. Les deux gestes le refusent désormais. */
+export const REFUS_SANS_BUDGET = "Choisissez d'abord le budget de la prise en charge (en tête du tableau) : chaque BC et chaque paiement y est imputé.";
+
+/** La catégorie budgétaire choisie pour la prise en charge (`budgetCategoryId` de la demande) — `null` tant qu'aucune. */
+export async function budgetDeLaPec(scope: Scope, requestId: string): Promise<string | null> {
+  const r = scope === "NATIONAL"
+    ? await prisma.congressNational.findUnique({ where: { id: requestId }, select: { budgetCategoryId: true } })
+    : await prisma.congressInternational.findUnique({ where: { id: requestId }, select: { budgetCategoryId: true } });
+  return r?.budgetCategoryId ?? null;
+}
+
+/** Le chemin d'une catégorie, comme le lisent les menus (« Ad & Pro 2026 › Prise en charge internationale ») — `null` si elle
+ *  n'existe plus (enveloppe mise à la corbeille). */
+export async function libelleDeLaCategorie(id: string): Promise<string | null> {
+  const c = await prisma.budgetCategoryLine.findUnique({
+    where: { id }, select: { name: true, envelope: { select: { name: true } }, parent: { select: { name: true } } },
+  });
+  return c ? [c.envelope.name, c.parent?.name, c.name].filter(Boolean).join(" › ") : null;
+}
+
+/**
+ * LE BUDGET D'UN BC OU D'UN PAIEMENT DU TABLEAU — celui choisi pour CE BC ou CE paiement (`choisi`, la saisie : « modifiable
+ * par colonne si besoin », la Direction Marketing seulement), sinon celui de la prise en charge ; aucun → `REFUS_SANS_BUDGET`.
+ * L'un comme l'autre repasse la règle de la catégorie (nature, exercice, Business Unit, enveloppe active) : un budget choisi
+ * hier dans une enveloppe désactivée depuis est refusé, avec la phrase de la règle.
+ */
+export async function budgetDuBcOuDuPaiement(
+  choisi: string | null, scope: Scope, requestId: string, regard: RegardTableau,
+): Promise<{ ok: true; id: string; libelle: string } | { ok: false; error: string }> {
+  const deLaPec = await budgetDeLaPec(scope, requestId);
+  if (choisi && choisi !== deLaPec && regard !== "DIRECTION") {
+    return { ok: false, error: "Seule la Direction Marketing impute un BC ou un paiement à un autre budget que celui de la prise en charge." };
+  }
+  const id = choisi ?? deLaPec;
+  if (!id) return { ok: false, error: REFUS_SANS_BUDGET };
+  const refus = await refusCategoriePourLaDemande(id, SPEC[scope].module, requestId);
+  if (refus) return { ok: false, error: refus };
+  return { ok: true, id, libelle: (await libelleDeLaCategorie(id)) ?? "catégorie budgétaire" };
+}
+
+/** LE BUDGET DE REPLI D'UN BC NÉ SANS CATÉGORIE (avant le 08/12/2026), à la demande de son paiement — celui de la prise en
+ *  charge si la règle l'accepte encore, sinon `null` (l'attribution d'office du moteur). Jamais un refus : le BC est signé. */
+export async function budgetDeRepliDuBc(scope: Scope, requestId: string): Promise<string | null> {
+  const id = await budgetDeLaPec(scope, requestId);
+  if (!id) return null;
+  return (await refusCategoriePourLaDemande(id, SPEC[scope].module, requestId)) ? null : id;
 }
 
 /** DÉPOSER UNE PIÈCE SUR LA DEMANDE — la porte « UPLOAD » de toujours (celle de `deposerPiecePriseEnCharge`), pour les pièces

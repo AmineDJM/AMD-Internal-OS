@@ -4430,6 +4430,11 @@ model CongressInternational {
   /// LE CIRCUIT D'ACHAT PAR BC NUMÉROTÉS (24/11/2026) : posé à la création des demandes nées après lui. Nul = circuit d'avant
   /// (devis acceptés qui émettent leur ordre), gardé tel quel pour les demandes en cours.
   circuitAchatAt           DateTime?
+  /// LE BUDGET DE LA PRISE EN CHARGE (Direction, 08/12/2026) : la (sous-)catégorie budgétaire choisie une fois par la
+  /// Direction Marketing en tête du tableau (`choisirBudgetPec`). Chaque BC et chaque paiement direct du tableau y est
+  /// imputé, sauf choix contraire pour ce BC ou ce paiement. Référence TEXTE, comme `CarePecBc.budgetCategoryId` : vidée
+  /// puis rétablie avec l'enveloppe mise à la corbeille (`REFERENCES_TEXTE`).
+  budgetCategoryId         String?
 
   createdById String?
   updatedById String?
@@ -4513,6 +4518,8 @@ model CongressNational {
   careReservationDossierId String?
   /// LE CIRCUIT D'ACHAT PAR BC NUMÉROTÉS (24/11/2026) — voir `CongressInternational.circuitAchatAt`.
   circuitAchatAt           DateTime?
+  /// LE BUDGET DE LA PRISE EN CHARGE (08/12/2026) — voir `CongressInternational.budgetCategoryId`.
+  budgetCategoryId         String?
 
   createdById String?
   updatedById String?

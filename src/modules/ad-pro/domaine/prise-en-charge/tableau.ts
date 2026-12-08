@@ -30,6 +30,11 @@
  *      complète une case (« À valider ») — la Direction Marketing est prévenue. Ce que la Direction Marketing (ou le Super
  *      Admin) ajoute est pré-validé d'office : le professionnel est accepté, la case validée (« À chiffrer »). Chacun retire
  *      la case qu'il a cochée tant qu'elle attend la validation ; les montants restent cachés au délégué (décision 8).
+ *  12. (08/12/2026) UN BUDGET PAR DEMANDE, choisi une fois par la Direction Marketing (ou le Super Admin) en tête du tableau,
+ *      « modifiable par colonne si besoin » : chaque BC et chaque paiement direct y est imputé, sauf choix contraire pour ce BC
+ *      ou ce paiement ; sans budget, ni BC ni paiement. Le menu ne propose que les catégories que la règle accepte pour la
+ *      demande (nature, exercice, Business Unit) ; le changer ne touche que les BC et paiements pas encore créés. L'assistante
+ *      et les lecteurs le voient ; le délégué, rien.
  *
  * CE FICHIER EST LE CONTRAT entre le serveur (`infra/requetes/tableau-pec.ts`, `actions-prise-en-charge-tableau.ts`) et
  * l'écran (`ecrans/prise-en-charge/tableau/`). Ajouter un champ FACULTATIF est permis ; renommer ou retirer, non.
@@ -53,13 +58,17 @@
  *                       cases (JSON { id: string; montantDzd: number | null }[]) → `id` de la pièce.
  *   deciderPiecePec     id, decision ("ACCEPTER" | "REFUSER"), [motif — exigé pour refuser].
  *   demanderDevisPec    entityType, entityId, cases (JSON string[]), [note] — une demande à l'assistante.
- *   preparerBcPec       entityType, entityId, cases (JSON string[]) — un BC par fournisseur, cases BC acceptées seulement.
- *   demanderPaiementPiecePec  id — le paiement direct d'une pièce acceptée (pro forma, reçu), sans BC.
+ *   preparerBcPec       entityType, entityId, cases (JSON string[]), [budgetCategoryId] — un BC par fournisseur, cases BC
+ *                       acceptées seulement ; imputé au budget de la prise en charge, ou à `budgetCategoryId` (décision 12).
+ *   demanderPaiementPiecePec  id, [budgetCategoryId] — le paiement direct d'une pièce acceptée (pro forma, reçu), sans BC ;
+ *                       même imputation (décision 12).
+ *   choisirBudgetPec    entityType, entityId, budgetCategoryId — le budget de la prise en charge (décision 12).
  * Réutilisées telles quelles : addCareBeneficiary, decideCareBeneficiary, removeCareBeneficiary (actions-prise-en-charge.ts) —
  * ajouté par la Direction Marketing (ou le Super Admin), le professionnel est accepté d'office (décision 11).
  *
- * LA LECTURE : `chargerTableauPec(user, entityType, entityId): Promise<TableauPec | null>` (infra/requetes/tableau-pec.ts,
- * exportée par `api.ts`).
+ * LA LECTURE : `chargerTableauPec(user, entityType, entityId, [{ optionsBudget }]): Promise<TableauPec | null>`
+ * (infra/requetes/tableau-pec.ts, exportée par `api.ts`) — `optionsBudget` : lire aussi le menu du budget (la fiche ; les
+ * gestes n'en ont pas besoin).
  * ═══════════════════════════════════════════════════════════════════════════════════════════════════════════
  */
 import type { CareBeneficiaryStatus, CareServiceKind } from "@prisma/client";
@@ -398,6 +407,15 @@ export interface PosteHistorique {
   ancre: string;
 }
 
+/** Le budget de la prise en charge tel que l'écran le lit (décision 12). */
+export interface BudgetDuTableau {
+  /** La catégorie choisie — null tant qu'aucune. */
+  categoryId: string | null;
+  /** Son chemin (« Ad & Pro 2026 › Prise en charge internationale ») — null sans catégorie, ou si elle n'existe plus. */
+  libelle: string | null;
+  options: { id: string; libelle: string }[];
+}
+
 /** DIRECTION : Direction Marketing, Super Admin · ASSISTANTE : l'assistante de direction · DEMANDEUR : le délégué (sans
  *  montants) · LECTURE : les autres lecteurs autorisés (montants visibles ; ceux qui peuvent modifier la demande cochent et
  *  complètent comme l'assistante — décision 11 —, les autres ne font aucun geste). */
@@ -416,6 +434,9 @@ export interface TableauPec {
   postesHistoriques: PosteHistorique[];
   /** null en regard sans montants. */
   totaux: { parColonne: Partial<Record<ColonnePec, number>>; total: number } | null;
+  /** LE BUDGET DE LA PRISE EN CHARGE (décision 12) — null pour le délégué (rien sur les budgets). `options` : les catégories
+   *  que la règle accepte pour la demande, pour la Direction qui choisit (vide pour les autres regards). */
+  budget?: BudgetDuTableau | null;
   peut: {
     ajouterProfessionnel: boolean;
     cocher: boolean;
@@ -424,6 +445,8 @@ export interface TableauPec {
     demanderDevis: boolean;
     preparerBc: boolean;
     demanderPaiement: boolean;
+    /** Choisir (ou changer) le budget de la prise en charge — la Direction Marketing, demande ouverte (décision 12). */
+    choisirBudget?: boolean;
   };
   /** Cases cochées pas encore validées (le bouton « Valider les cases cochées (N) »). */
   aValider: number;

@@ -15,6 +15,7 @@ import type { CaseVue, ColonnePec, LigneVue, TableauPec } from "../../../domaine
 import { validerCasesPec } from "../../../actions-prise-en-charge-tableau";
 import { addCareBeneficiary, decideCareBeneficiary, removeCareBeneficiary } from "../../../actions-prise-en-charge";
 import { AddBeneficiaryForm, type EntreeAnnuaire } from "../ajout-professionnel";
+import { BudgetEnTete } from "./budget";
 import { Cellule, PastilleEtat } from "./cellule";
 import { FenetreCase } from "./fenetre-case";
 import { FenetreBcEtPaiements, FenetreDevis, FenetrePiece } from "./fenetres-selection";
@@ -183,6 +184,8 @@ export function TableauPriseEnCharge({ tableau: t, directory }: {
           <h2 id="tableau-pec-titre" className="text-base font-semibold">Prise en charge des professionnels</h2>
           <p className="text-xs text-muted-foreground">{resume}</p>
           <p className="text-xs text-muted-foreground">{consigne}</p>
+          {/* LE BUDGET DE LA PRISE EN CHARGE (08/12/2026) : choisi par la Direction, lu par les autres, jamais montré au délégué. */}
+          {t.budget && <div className="mt-2"><BudgetEnTete t={t} /></div>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {t.peut.validerCases && t.aValider > 0 && (

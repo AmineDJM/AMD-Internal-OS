@@ -17,8 +17,8 @@ import { retirerComptesEtSemis, retirerDocumentsEtContenu, retirerNoeudsDriveEtC
 import { getAccess } from "@/lib/rbac";
 import { addCareBeneficiary, decideCareBeneficiary } from "../actions-prise-en-charge";
 import {
-  cocherCasePec, deciderPiecePec, demanderDevisPec, demanderPaiementPiecePec, joindrePieceProfessionnelPec, joindrePiecePec, modifierCasePec, preparerBcPec,
-  retirerCasePec, validerCasesPec,
+  choisirBudgetPec, cocherCasePec, deciderPiecePec, demanderDevisPec, demanderPaiementPiecePec, joindrePieceProfessionnelPec, joindrePiecePec, modifierCasePec,
+  preparerBcPec, retirerCasePec, validerCasesPec,
 } from "../actions-prise-en-charge-tableau";
 import { chargerTableauPec } from "./requetes/tableau-pec";
 import { totalDeLaDemande } from "./porte-dg";
@@ -56,6 +56,8 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     return ACTOR;
   };
   let companyId = "", pecId = "", catId = "", envId = "", intlId = "";
+  /** Budget (08/12/2026) : une seconde catégorie de la nature (le choix par BC), une catégorie « Événements » (refusée). */
+  let catBisId = "", catEvenementsId = "";
   const P = { a: "", b: "", y: "" };
   const C = { aBillet: "", aHotel: "", aInscr: "", aAct1: "", aAct2: "", bBillet: "", bHotel: "", bInscr: "", navette: "" };
   const PIECE = { devis: "", proForma: "" };
@@ -91,8 +93,16 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
       data: { name: `${RUN} Congrès de cardiologie`, requesterId: u.kam, productManagerId: u.dm, requestStatus: "APPROVED", companyId, city: "Oran", date: new Date("2027-08-26"), endDate: new Date("2027-08-31"), circuitAchatAt: new Date() },
       select: { id: true },
     })).id;
-    envId = (await prisma.budgetEnvelope.create({ data: { name: `${RUN}Enveloppe`, modules: ["CONGRESS_NATIONAL"], totalAmount: 50_000_000, periodStart: new Date("2027-01-01"), periodEnd: new Date("2027-12-31") }, select: { id: true } })).id;
+    // L'exercice de l'enveloppe contient la date de la demande (créée aujourd'hui) : la règle de la catégorie l'exige (08/12/2026).
+    // La Direction Marketing la voit (menu du budget).
+    const an = new Date().getUTCFullYear();
+    envId = (await prisma.budgetEnvelope.create({
+      data: { name: `${RUN}Enveloppe`, modules: ["CONGRESS_NATIONAL"], totalAmount: 50_000_000, periodStart: new Date(`${an}-01-01`), periodEnd: new Date(`${an + 1}-12-31`), accessUserIds: [u.dm] },
+      select: { id: true },
+    })).id;
     catId = (await prisma.budgetCategoryLine.create({ data: { envelopeId: envId, name: `${RUN}Congrès`, module: "CONGRESS_NATIONAL", allocated: 10_000_000 }, select: { id: true } })).id;
+    catBisId = (await prisma.budgetCategoryLine.create({ data: { envelopeId: envId, name: `${RUN}Hébergement`, module: "CONGRESS_NATIONAL", allocated: 5_000_000 }, select: { id: true } })).id;
+    catEvenementsId = (await prisma.budgetCategoryLine.create({ data: { envelopeId: envId, name: `${RUN}Événements`, module: "EVENTS", allocated: 1_000_000 }, select: { id: true } })).id;
   }, 60_000);
 
   afterAll(async () => {
@@ -120,7 +130,7 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     await prisma.legalDocument.deleteMany({ where: { id: { in: legaux } } }).catch(() => {});
     await prisma.adProPorteDg.deleteMany({ where: { entityId: pecId } }).catch(() => {});
     await prisma.congressNational.deleteMany({ where: { id: pecId } }).catch(() => {});
-    await prisma.budgetCategoryLine.deleteMany({ where: { id: catId } }).catch(() => {});
+    await prisma.budgetCategoryLine.deleteMany({ where: { id: { in: [catId, catBisId, catEvenementsId] } } }).catch(() => {});
     await prisma.budgetEnvelope.deleteMany({ where: { id: envId } }).catch(() => {});
     await prisma.fileVersion.deleteMany({ where: { node: { ownerId: { in: ids } } } }).catch(() => {});
     await retirerNoeudsDriveEtContenu({ where: { ownerId: { in: ids }, type: "FILE" } }).catch(() => {});
@@ -259,16 +269,59 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     expect(await totalDeLaDemande("CONGRESS_NATIONAL", pecId)).toBe(1408000);
   });
 
-  it("7. « Préparer le BC » : UN BC de 4 lignes pour l'agence — les cases directes n'y vont pas", async () => {
+  it("6b. LE BUDGET (08/12/2026) : sans lui, ni BC ni paiement ; le délégué n'en voit rien ; la Direction choisit une catégorie que la règle accepte", async () => {
+    const SANS_BUDGET = "Choisissez d'abord le budget de la prise en charge (en tête du tableau) : chaque BC et chaque paiement y est imputé.";
+    await comme("dm");
+    expect(await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aBillet, C.aHotel, C.bBillet, C.bHotel]) }))).toMatchObject({ ok: false, error: SANS_BUDGET });
+    expect(await demanderPaiementPiecePec(undefined, fd({ id: PIECE.proForma }))).toMatchObject({ ok: false, error: SANS_BUDGET });
+    expect(await prisma.carePecBc.count({ where: { congressNationalId: pecId } })).toBe(0);
+    expect(await prisma.expenseOrder.count({ where: { sourceId: pecId } })).toBe(0);
+
+    // Le menu de la Direction : les catégories de la nature, pas « Événements » ; l'assistante voit le budget sans menu ; le délégué, rien.
+    const dir = await chargerTableauPec(await comme("dm"), "CONGRESS_NATIONAL", pecId, { optionsBudget: true });
+    expect(dir!.peut.choisirBudget).toBe(true);
+    expect(dir!.budget).toMatchObject({ categoryId: null, libelle: null });
+    const ids = dir!.budget!.options.map((o) => o.id);
+    expect(ids).toEqual(expect.arrayContaining([catId, catBisId]));
+    expect(ids).not.toContain(catEvenementsId);
+    // Le chemin des menus : « Enveloppe [· Société] › Catégorie ».
+    expect(dir!.budget!.options.find((o) => o.id === catId)!.libelle).toMatch(new RegExp(`^${RUN}Enveloppe.* › ${RUN}Congrès$`));
+    const kam = await chargerTableauPec(await comme("kam"), "CONGRESS_NATIONAL", pecId, { optionsBudget: true });
+    expect(kam!.budget).toBeNull();
+    expect(kam!.peut.choisirBudget).toBe(false);
+    const da = await chargerTableauPec(await comme("da"), "CONGRESS_NATIONAL", pecId, { optionsBudget: true });
+    expect(da!.budget).toEqual({ categoryId: null, libelle: null, options: [] });
+    expect(da!.peut.choisirBudget).toBe(false);
+
+    // Seule la Direction choisit ; une catégorie que la règle refuse est refusée, avec la phrase de la règle.
+    const choix = (id: string) => fd({ ...PEC(), budgetCategoryId: id });
+    expect(await choisirBudgetPec(undefined, choix(catId))).toMatchObject({ ok: false, error: "Seule la Direction Marketing choisit le budget de la prise en charge." });
+    await comme("dm");
+    const refus = await choisirBudgetPec(undefined, choix(catEvenementsId));
+    expect(refus.ok).toBe(false);
+    expect(refus.error).toContain("est réservée aux dépenses « Événements »");
+    const r = await choisirBudgetPec(undefined, choix(catId));
+    expect(r, msg(r)).toMatchObject({ ok: true, message: `Budget choisi : « ${RUN}Enveloppe › ${RUN}Congrès ». Chaque BC et chaque paiement de la prise en charge y sera imputé.` });
+    expect((await prisma.congressNational.findUniqueOrThrow({ where: { id: pecId } })).budgetCategoryId).toBe(catId);
+    const apres = await chargerTableauPec(await comme("da"), "CONGRESS_NATIONAL", pecId);
+    expect(apres!.budget).toMatchObject({ categoryId: catId, libelle: `${RUN}Enveloppe › ${RUN}Congrès` });
+  });
+
+  it("7. « Préparer le BC » : UN BC de 4 lignes pour l'agence — les cases directes n'y vont pas ; ce BC-là sur un autre budget", async () => {
     await comme("dm");
     const seules = await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aInscr]) }));
     expect(seules).toMatchObject({ ok: false, error: "Aucune case choisie ne part en BC : seuls les billets et l'hôtel acceptés, pas encore dans un BC, y partent. 1 case se paie directement : « Demander le paiement » sur leur pièce." });
-    const r = await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aBillet, C.aHotel, C.bBillet, C.bHotel, C.aInscr]), budgetCategoryId: catId }));
+    // Le budget choisi pour CE BC repasse la règle : « Événements » ne porte pas une prise en charge.
+    const horsNature = await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aBillet, C.aHotel, C.bBillet, C.bHotel]), budgetCategoryId: catEvenementsId }));
+    expect(horsNature.ok).toBe(false);
+    expect(horsNature.error).toContain("est réservée aux dépenses « Événements »");
+    const r = await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aBillet, C.aHotel, C.bBillet, C.bHotel, C.aInscr]), budgetCategoryId: catBisId }));
     expect(r.ok, msg(r)).toBe(true);
     expect(n(r.message)).toMatch(/^BC n°1 \(.+\) — Tassili Voyages, 4 cases, 914 000 DZD\. Signez le BC pour l'envoyer au centre Ad & Pro\. 1 case hors BC/);
+    expect(r.message).toContain(`Budget : « ${RUN}Enveloppe › ${RUN}Hébergement ».`);
     const bcs = await prisma.carePecBc.findMany({ where: { congressNationalId: pecId }, include: { lignes: true } });
     expect(bcs).toHaveLength(1);
-    expect(bcs[0]).toMatchObject({ numero: 1, fournisseur: "Tassili Voyages", budgetCategoryId: catId });
+    expect(bcs[0]).toMatchObject({ numero: 1, fournisseur: "Tassili Voyages", budgetCategoryId: catBisId });
     expect(bcs[0]!.lignes.map((l) => [l.cellId, Number(l.montantDzd)]).sort()).toEqual([[C.aBillet, 145000], [C.aHotel, 312000], [C.bBillet, 145000], [C.bHotel, 312000]].sort());
     // Une seconde fois : plus rien ne part.
     expect((await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aBillet]) }))).ok).toBe(false);
@@ -281,11 +334,18 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     expect(await demanderPaiementPiecePec(undefined, fd({ id: PIECE.devis }))).toMatchObject({
       ok: false, error: "Cette pièce couvre des billets ou de l'hôtel : ils se paient par leur bon de commande (« Préparer le BC »), pas directement.",
     });
-    const r = await demanderPaiementPiecePec(undefined, fd({ id: PIECE.proForma, budgetCategoryId: catId }));
+    // L'assistante ne change pas le budget d'un paiement : celui de la prise en charge, ou la Direction.
+    await comme("da");
+    expect(await demanderPaiementPiecePec(undefined, fd({ id: PIECE.proForma, budgetCategoryId: catBisId }))).toMatchObject({
+      ok: false, error: "Seule la Direction Marketing impute un BC ou un paiement à un autre budget que celui de la prise en charge.",
+    });
+    await comme("dm");
+    // Sans choix pour ce paiement : le budget de la prise en charge.
+    const r = await demanderPaiementPiecePec(undefined, fd({ id: PIECE.proForma }));
     expect(r.ok, msg(r)).toBe(true);
     const ordre = await prisma.expenseOrder.findUniqueOrThrow({ where: { id: r.id! } });
     expect([Number(ordre.amount), ordre.beneficiary, ordre.sourceId, ordre.budgetCategoryId]).toEqual([494000, "Comité d'organisation", pecId, catId]);
-    expect(n(r.message)).toBe(`Paiement demandé : ordre de dépense ${ordre.reference} — 494 000 DZD, la pièce pour justificatif. Il passe au centre de paiement, puis aux Finances.`);
+    expect(n(r.message)).toBe(`Paiement demandé : ordre de dépense ${ordre.reference} — 494 000 DZD, la pièce pour justificatif. Il passe au centre de paiement, puis aux Finances. Budget : « ${RUN}Enveloppe › ${RUN}Congrès ».`);
     expect((await prisma.careQuote.findUniqueOrThrow({ where: { id: PIECE.proForma } })).expenseOrderId).toBe(ordre.id);
     expect(await prisma.careCell.count({ where: { id: { in: [C.aInscr, C.bInscr, C.aAct1] }, expenseOrderId: ordre.id } })).toBe(3);
     expect(await demanderPaiementPiecePec(undefined, fd({ id: PIECE.proForma }))).toMatchObject({ ok: false, error: "Le paiement de cette pièce est déjà demandé : un seul ordre de dépense par pièce." });

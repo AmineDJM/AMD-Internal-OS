@@ -49,7 +49,7 @@ suite("K10c — tableau de la prise en charge : paiement direct d'une pièce, ex
     moi = ACTOR;
     return ACTOR;
   };
-  let companyId = "", pecId = "", cellId = "", pieceId = "";
+  let companyId = "", pecId = "", cellId = "", pieceId = "", envId = "", catId = "";
 
   const gesteDe = (r: unknown): string => {
     const g = (r as { annulable?: { gesteId?: string } }).annulable?.gesteId;
@@ -68,8 +68,12 @@ suite("K10c — tableau de la prise en charge : paiement direct d'une pièce, ex
     cles.forEach((k, i) => { u[k] = comptes[i]!.id; });
     companyId = (await prisma.company.create({ data: { name: `${RUN} Pharma`, shortName: RUN.slice(-12), color: "#1B7F79" } })).id;
     await Promise.all(cles.map((k) => prisma.employee.create({ data: { fullName: `${RUN} ${k}`, userId: u[k], companyId } })));
+    // LE BUDGET DE LA PRISE EN CHARGE (08/12/2026) : sans lui, aucun paiement ne se demande — une catégorie de son exercice.
+    const an = new Date().getUTCFullYear();
+    envId = (await prisma.budgetEnvelope.create({ data: { name: `${RUN}Enveloppe`, modules: ["CONGRESS_NATIONAL"], totalAmount: 50_000_000, periodStart: new Date(`${an}-01-01`), periodEnd: new Date(`${an + 1}-12-31`) }, select: { id: true } })).id;
+    catId = (await prisma.budgetCategoryLine.create({ data: { envelopeId: envId, name: `${RUN}Congrès`, module: "CONGRESS_NATIONAL", allocated: 10_000_000 }, select: { id: true } })).id;
     pecId = (await prisma.congressNational.create({
-      data: { name: `${RUN} Congrès`, requesterId: u.kam, productManagerId: u.dm, requestStatus: "APPROVED", companyId, city: "Oran", date: new Date("2027-08-26"), endDate: new Date("2027-08-31"), circuitAchatAt: new Date() },
+      data: { name: `${RUN} Congrès`, requesterId: u.kam, productManagerId: u.dm, requestStatus: "APPROVED", companyId, city: "Oran", date: new Date("2027-08-26"), endDate: new Date("2027-08-31"), circuitAchatAt: new Date(), budgetCategoryId: catId },
       select: { id: true },
     })).id;
     await comme("kam");
@@ -111,6 +115,8 @@ suite("K10c — tableau de la prise en charge : paiement direct d'une pièce, ex
     await prisma.auditLog.deleteMany({ where: { actorId: { in: ids } } }).catch(() => undefined);
     await retirerComptesEtSemis({ where: { id: { in: ids } } }).catch(() => undefined);
     await prisma.company.delete({ where: { id: companyId } }).catch(() => undefined);
+    await prisma.budgetCategoryLine.deleteMany({ where: { id: catId } }).catch(() => undefined);
+    await prisma.budgetEnvelope.deleteMany({ where: { id: envId } }).catch(() => undefined);
   }, 120_000);
 
   it("demanderPaiementPiecePec : l'ordre est compensé, la pièce et sa case ne portent plus d'ordre — et le paiement se redemande", async () => {

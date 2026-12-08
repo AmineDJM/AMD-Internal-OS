@@ -157,8 +157,9 @@ export async function FichePriseEnCharge(p: {
     careDirectoryOptions(),
     envoiAuxFinances(scope, detail.id),
     faitsDuDossierDetaille(scope, detail.id),
-    // LE TABLEAU (07/12/2026) : null tant que la lecture ne répond pas — la fiche reste alors celle d'avant.
-    chargerTableauPec(user, nature, detail.id),
+    // LE TABLEAU (07/12/2026) : null tant que la lecture ne répond pas — la fiche reste alors celle d'avant. Avec le menu de
+    // son budget, pour la Direction qui le choisit (08/12/2026).
+    chargerTableauPec(user, nature, detail.id, { optionsBudget: true }),
   ]);
   // LE DOSSIER DÉTAILLÉ (circuit d'avant) : une prise en charge déjà commencée dans la grille ou le circuit d'achat le garde.
   const dossierActif = dossierDetaille(faits);

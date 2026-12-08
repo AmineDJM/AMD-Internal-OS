@@ -18,6 +18,7 @@ import {
 } from "../../../domaine/prise-en-charge/tableau";
 import { demanderDevisPec, demanderPaiementPiecePec, joindrePiecePec, preparerBcPec } from "../../../actions-prise-en-charge-tableau";
 import { lireMontant, nomDeLaCase, pluriel } from "./regles";
+import { BudgetDuGeste, PHRASE_SANS_BUDGET } from "./budget";
 
 /**
  * LES TROIS FENÊTRES DE LA SÉLECTION (lignes × colonnes) — « Demander un devis » (une demande à l'assistante pour toutes les
@@ -166,10 +167,17 @@ export function FenetreBcEtPaiements({ t, cases, onFermer }: Omit<FenetreSelecti
   const caseDe = (id: string) => t.cases.find((c) => c.id === id);
   const lignes = (ids: string[]) => ids.map(caseDe).filter((c): c is CaseVue => Boolean(c));
 
+  // LE BUDGET DE CHAQUE BC, DE CHAQUE PAIEMENT (08/12/2026) : celui de la prise en charge (« »), sauf choix de la Direction.
+  const [budgets, setBudgets] = React.useState<Record<string, string>>({});
+  const budgetDe = (cle: string) => budgets[cle] ?? "";
+  const avecBudget = (cle: string): Record<string, string> => (budgetDe(cle) ? { budgetCategoryId: budgetDe(cle) } : {});
+  // Sans budget sur la prise en charge, la Direction en choisit un ici pour ce BC, ou d'abord en tête du tableau.
+  const sansBudget = Boolean(t.budget && !t.budget.categoryId && t.peut.choisirBudget);
+
   const preparer = (fournisseur: string, ids: string[]) => run(`bc:${fournisseur}`, () => preparerBcPec(undefined, fd({
-    entityType: t.entite.type, entityId: t.entite.id, cases: JSON.stringify(ids),
+    entityType: t.entite.type, entityId: t.entite.id, cases: JSON.stringify(ids), ...avecBudget(`bc:${fournisseur}`),
   })), { succes: `BC préparé pour ${fournisseur}.` });
-  const payer = (pieceId: string) => run(`paie:${pieceId}`, () => demanderPaiementPiecePec(undefined, fd({ id: pieceId })), {
+  const payer = (pieceId: string) => run(`paie:${pieceId}`, () => demanderPaiementPiecePec(undefined, fd({ id: pieceId, ...avecBudget(`paie:${pieceId}`) })), {
     succes: "Paiement demandé : il part au centre de paiement.",
   });
 
@@ -182,6 +190,8 @@ export function FenetreBcEtPaiements({ t, cases, onFermer }: Omit<FenetreSelecti
           <section key={g.fournisseur} className="space-y-2 rounded-lg border border-border p-3">
             <h3 className="font-semibold [overflow-wrap:anywhere]">BC — {g.fournisseur}</h3>
             <ListeDesCases t={t} cases={lignes(g.casesIds)} />
+            <BudgetDuGeste t={t} valeur={budgetDe(`bc:${g.fournisseur}`)} libelleAria={`Budget du BC ${g.fournisseur}`}
+              onChange={(id) => setBudgets((b) => ({ ...b, [`bc:${g.fournisseur}`]: id }))} />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>Total du BC <span className="font-semibold tabular-nums">{formatCurrency(g.totalDzd)}</span></span>
               {t.peut.preparerBc && (
@@ -203,6 +213,10 @@ export function FenetreBcEtPaiements({ t, cases, onFermer }: Omit<FenetreSelecti
               </h3>
               <ListeDesCases t={t} cases={lignes(g.casesIds)} />
               {autres > 0 && <p className="text-xs text-muted-foreground">La pièce couvre aussi {pluriel(autres, "autre case", "autres cases")} : le paiement porte sur toute la pièce.</p>}
+              {piece && (
+                <BudgetDuGeste t={t} valeur={budgetDe(`paie:${piece.id}`)} libelleAria={`Budget du paiement ${piece.fournisseur}`}
+                  onChange={(id) => setBudgets((b) => ({ ...b, [`paie:${piece.id}`]: id }))} />
+              )}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span>Total <span className="font-semibold tabular-nums">{formatCurrency(g.totalDzd)}</span></span>
                 {piece && t.peut.demanderPaiement && piece.peut.demanderPaiement ? (
@@ -223,6 +237,7 @@ export function FenetreBcEtPaiements({ t, cases, onFermer }: Omit<FenetreSelecti
           </p>
         )}
         {rien && <p className="text-muted-foreground">Aucune case acceptée et pas encore engagée dans cette sélection.</p>}
+        {sansBudget && !rien && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{PHRASE_SANS_BUDGET}</p>}
         <p className="rounded-lg bg-secondary px-3 py-2 text-xs text-muted-foreground">
           Le BC part ensuite comme aujourd&apos;hui : finalisation par l&apos;assistante, visa du DG au-dessus du seuil, signature des Finances. Un paiement direct passe par le centre de paiement.
         </p>

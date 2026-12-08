@@ -33,8 +33,10 @@ import { prevenirLaDirectionMarketing } from "./infra/prise-en-charge/achats";
 import { emettreBcPec, postesDuTableauPourBc, REFUS_SANS_SOCIETE, societeDeLaDemande, type ResultatLancement } from "./infra/prise-en-charge/bc-pec";
 import { demandePrevalidee, prendreLesCasesDuDevis, refusEngagementPriseEnCharge, rendreLaReserveDuDevis, REFUS_NON_PREVALIDEE } from "./infra/prise-en-charge/engagement";
 import {
-  JETON_GROUPE, ligneDuGroupe, lireEntite, peutDeposerSurLaPec, prevenirLaDirectionAValider, regardSurLaPec, scopeDe, travailleSurLaPec, type EntiteTableau,
+  budgetDeLaPec, budgetDuBcOuDuPaiement, JETON_GROUPE, libelleDeLaCategorie, ligneDuGroupe, lireEntite, peutDeposerSurLaPec, prevenirLaDirectionAValider,
+  regardSurLaPec, scopeDe, travailleSurLaPec, type EntiteTableau,
 } from "./infra/prise-en-charge/tableau";
+import { refusCategoriePourLaDemande } from "./infra/categorie-budgetaire-serveur";
 import { refusSiPorteDgFermee, signalerPorteDgSiBesoin } from "./infra/porte-dg";
 import { chargerTableauPec } from "./infra/requetes/tableau-pec";
 
@@ -51,7 +53,8 @@ import { chargerTableauPec } from "./infra/requetes/tableau-pec";
  *   valider les cases cochées d'un clic — la Direction Marketing, qui prévient l'assistante ;
  *   joindre une pièce (devis, pro forma, reçu, facture) qui couvre des cases — acceptée d'office si la Direction la joint ;
  *   accepter ou refuser une pièce ; demander les devis ; préparer un BC par agence (billets, hôtel) ; demander le paiement
- *   direct d'une pièce acceptée (tout le reste).
+ *   direct d'une pièce acceptée (tout le reste) ; choisir le budget de la prise en charge — la Direction Marketing (08/12/2026) :
+ *   sans lui, ni BC ni paiement.
  *
  * Le REGARD de l'écran est la porte des gestes (`regardSurLaPec`) ; ce que la case permet se lit sur le tableau lui-même
  * (`chargerTableauPec`) — l'écran et l'action disent la même chose.
@@ -748,6 +751,39 @@ export async function demanderDevisPec(_prev: ActionResult | undefined, formData
 // ───────────────────────────── Le BC et les paiements ─────────────────────────────
 
 /**
+ * CHOISIR LE BUDGET DE LA PRISE EN CHARGE (décision 12, 08/12/2026) — la Direction Marketing (ou le Super Admin), une fois, en
+ * tête du tableau : chaque BC et chaque paiement direct y est imputé, sauf choix contraire pour ce BC ou ce paiement. Seule une
+ * catégorie que la règle accepte pour la demande (nature, exercice, Business Unit) est prise. Le changer ne touche pas les BC
+ * et paiements déjà créés : ils gardent le leur.
+ */
+export async function choisirBudgetPec(_prev: ActionResult | undefined, formData: FormData): Promise<ActionResult> {
+  return actionReversible("care-actions:choisirBudgetPec", "Budget de la prise en charge choisi", async () => {
+    const user = await requireUser();
+    const d = await pecDuFormulaire(formData);
+    if (!d) return { ok: false, error: REFUS_INTROUVABLE };
+    if ((await regardSurLaPec(user, d.scope, d.requestId, d.req.requesterId)) !== "DIRECTION") return { ok: false, error: "Seule la Direction Marketing choisit le budget de la prise en charge." };
+    if (CLOSES.includes(d.req.requestStatus)) return { ok: false, error: REFUS_CLOSE };
+    const id = fdStr(formData, "budgetCategoryId");
+    if (!id) return { ok: false, error: "Choisissez la catégorie budgétaire de la prise en charge." };
+    const refus = await refusCategoriePourLaDemande(id, d.entite, d.requestId);
+    if (refus) return { ok: false, error: refus };
+    const avant = await budgetDeLaPec(d.scope, d.requestId);
+    const [libelle, libelleAvant] = await Promise.all([libelleDeLaCategorie(id), avant ? libelleDeLaCategorie(avant) : Promise.resolve(null)]);
+    if (avant === id) return { ok: true, message: `« ${libelle} » est déjà le budget de la prise en charge.` };
+    if (d.scope === "NATIONAL") await prisma.congressNational.update({ where: { id: d.requestId }, data: { budgetCategoryId: id } });
+    else await prisma.congressInternational.update({ where: { id: d.requestId }, data: { budgetCategoryId: id } });
+    await audit(user, d.scope, d.requestId, "UPDATE", `Tableau — budget de la prise en charge : « ${libelle} »${avant ? ` (au lieu de « ${libelleAvant ?? "catégorie retirée"} »)` : ""}.`);
+    revalidate(d.scope, d.requestId);
+    return {
+      ok: true,
+      message: avant
+        ? `Budget changé : « ${libelle} ». Les prochains BC et paiements y seront imputés ; ceux déjà créés gardent le leur.`
+        : `Budget choisi : « ${libelle} ». Chaque BC et chaque paiement de la prise en charge y sera imputé.`,
+    };
+  });
+}
+
+/**
  * PRÉPARER LE BC (décisions 2 et 3) — la Direction Marketing : parmi les cases choisies, les billets et l'hôtel ACCEPTÉS,
  * pas encore dans un BC, partent dans UN BC PAR FOURNISSEUR (la pièce acceptée qui les couvre), une ligne par case — la règle
  * de l'écran (`regrouperSelection`), par l'écrivain des BC de prise en charge (`emettreBcPec` : numéro, Word, PDF, retenu
@@ -762,8 +798,6 @@ export async function preparerBcPec(_prev: ActionResult | undefined, formData: F
     if (CLOSES.includes(d.req.requestStatus)) return { ok: false, error: REFUS_CLOSE };
     const ids = lireIds(fdStr(formData, "cases"));
     if (!ids || ids.length === 0) return { ok: false, error: "Choisissez les cases à mettre dans un BC." };
-    const budgetCategoryId = fdStr(formData, "budgetCategoryId");
-    if (budgetCategoryId && (await prisma.budgetCategoryLine.count({ where: { id: budgetCategoryId } })) === 0) return { ok: false, error: "La catégorie budgétaire choisie est introuvable." };
     const t = await chargerTableauPec(user, d.entite, d.requestId);
     if (!t) return { ok: false, error: REFUS_INTROUVABLE };
     if (ids.some((id) => !t.cases.some((c) => c.id === id))) return { ok: false, error: "Certaines cases n'appartiennent pas à cette prise en charge." };
@@ -780,6 +814,10 @@ export async function preparerBcPec(_prev: ActionResult | undefined, formData: F
         ].filter(Boolean).join(" "),
       };
     }
+    // LE BUDGET (décision 12) : celui choisi pour ce BC, sinon celui de la prise en charge — sans lui, pas de BC.
+    const budget = await budgetDuBcOuDuPaiement(fdStr(formData, "budgetCategoryId"), d.scope, d.requestId, "DIRECTION");
+    if (!budget.ok) return { ok: false, error: budget.error };
+    const budgetCategoryId = budget.id;
     const tous = groupes.flatMap((g) => g.casesIds);
     const refusEngagement = await refusEngagementPriseEnCharge(d.scope, d.requestId, tous);
     if (refusEngagement) return { ok: false, error: refusEngagement };
@@ -812,7 +850,7 @@ export async function preparerBcPec(_prev: ActionResult | undefined, formData: F
     const ecartees = sel.ecartees.length + sel.direct.reduce((n, g) => n + g.casesIds.length, 0);
     return {
       ok: true, id: faits[0]!.bcId,
-      message: `${phrases.join(" ; ")}. Signez ${faits.length > 1 ? "chaque BC" : "le BC"} pour l'envoyer au centre Ad & Pro.${ecartees ? ` ${pluriel(ecartees, "case")} hors BC (paiement direct ou pas encore acceptée).` : ""}`,
+      message: `${phrases.join(" ; ")}. Signez ${faits.length > 1 ? "chaque BC" : "le BC"} pour l'envoyer au centre Ad & Pro.${ecartees ? ` ${pluriel(ecartees, "case")} hors BC (paiement direct ou pas encore acceptée).` : ""} Budget : « ${budget.libelle} ».`,
     };
   });
 }
@@ -843,8 +881,6 @@ export async function demanderPaiementPiecePec(_prev: ActionResult | undefined, 
     if (q.status === "PENDING") return { ok: false, error: "Cette pièce n'est pas encore acceptée : la Direction Marketing l'accepte d'abord." };
     if (q.status === "REJECTED") return { ok: false, error: "Cette pièce est refusée : il n'y a rien à payer." };
     if (q.expenseOrderId) return { ok: false, error: "Le paiement de cette pièce est déjà demandé : un seul ordre de dépense par pièce." };
-    const budgetCategoryId = fdStr(formData, "budgetCategoryId");
-    if (budgetCategoryId && (await prisma.budgetCategoryLine.count({ where: { id: budgetCategoryId } })) === 0) return { ok: false, error: "La catégorie budgétaire choisie est introuvable." };
     const cellIds = q.cells.map((c) => c.cellId);
     const cases = await prisma.careCell.findMany({ where: { id: { in: cellIds } }, select: { id: true, serviceKind: true, status: true, montantValideDzd: true, expenseOrderId: true } });
     if (cases.some((c) => voieDeLaColonne(colonneDuKind(c.serviceKind ?? "OTHER")) === "BC")) {
@@ -853,6 +889,10 @@ export async function demanderPaiementPiecePec(_prev: ActionResult | undefined, 
     const aPayer = cases.filter((c) => c.status !== "WAIVED" && c.expenseOrderId == null);
     const montant = Math.round(aPayer.reduce((s, c) => s + Math.round(toNumber(c.montantValideDzd ?? 0) * 100), 0)) / 100;
     if (montant <= 0) return { ok: false, error: "Rien à payer sur cette pièce : ses cases sont retirées, déjà payées ou à 0." };
+    // LE BUDGET (décision 12) : celui choisi pour ce paiement (la Direction), sinon celui de la prise en charge — sans lui, rien.
+    const budget = await budgetDuBcOuDuPaiement(fdStr(formData, "budgetCategoryId"), scope, requestId, regard);
+    if (!budget.ok) return { ok: false, error: budget.error };
+    const budgetCategoryId = budget.id;
     const refusEngagement = await refusEngagementPriseEnCharge(scope, requestId, aPayer.map((c) => c.id));
     if (refusEngagement) return { ok: false, error: refusEngagement };
     const refusDg = await refusSiPorteDgFermee(SPEC[scope].module, requestId);
@@ -883,8 +923,8 @@ export async function demanderPaiementPiecePec(_prev: ActionResult | undefined, 
       // La pièce et ses cases portent l'ordre qui les paie (le rapport budgétaire et l'état des cases le lisent).
       await prisma.careQuote.update({ where: { id }, data: { expenseOrderId: ordre.id } });
       await prisma.careCell.updateMany({ where: { id: { in: aPayer.map((c) => c.id) }, expenseOrderId: null }, data: { expenseOrderId: ordre.id } });
-      await audit(user, scope, requestId, "UPDATE", `Tableau — paiement direct demandé : ${libelleType} « ${q.supplier} », ordre de dépense ${ordre.reference} (${montantLisible(montant)}) au centre de paiement.`);
-      return { ok: true, id: ordre.id, message: `Paiement demandé : ordre de dépense ${ordre.reference} — ${montantLisible(montant)}, la pièce pour justificatif. Il passe au centre de paiement, puis aux Finances.` };
+      await audit(user, scope, requestId, "UPDATE", `Tableau — paiement direct demandé : ${libelleType} « ${q.supplier} », ordre de dépense ${ordre.reference} (${montantLisible(montant)}) au centre de paiement, imputé à « ${budget.libelle} ».`);
+      return { ok: true, id: ordre.id, message: `Paiement demandé : ordre de dépense ${ordre.reference} — ${montantLisible(montant)}, la pièce pour justificatif. Il passe au centre de paiement, puis aux Finances. Budget : « ${budget.libelle} ».` };
     });
     revalidate(scope, requestId);
     revalidatePath("/finances/paiements-a-faire");

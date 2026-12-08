@@ -22,6 +22,7 @@ import { refusAchatDeLaLigne, refusPaiementDuBc, totalAPayer, type LigneAchat } 
 import { type Scope, SPEC, isScope, revalidate, audit, loadRequest, tauxDe } from "./infra/prise-en-charge/actions-commun";
 import { ecrirePrixDuPoste, lignesDesPostes } from "./infra/prise-en-charge/achats";
 import { lancerLesAchats, libererVersLeCentre } from "./infra/prise-en-charge/bc-pec";
+import { budgetDeRepliDuBc } from "./infra/prise-en-charge/tableau";
 import { pilotePriseEnCharge, tientLesMontantsDe } from "./infra/requetes/achats-pec";
 
 /**
@@ -204,12 +205,15 @@ export async function demanderPaiementBcPec(formData: FormData): Promise<ActionR
     if (!depot.ok || !depot.documentId) { await rendre(); return { ok: false, error: `La facture n'a pas pu être enregistrée (${depot.error ?? "erreur"}) : rien n'est demandé, réessayez.` }; }
 
     const req = await loadRequest(c.scope, c.requestId);
+    // Le budget du BC ; un BC né sans (avant le 08/12/2026) prend celui de la prise en charge, s'il est choisi et que la règle
+    // l'accepte encore — sinon rien (l'attribution d'office) : un BC signé ne se bloque pas pour son imputation.
+    const budgetCategoryId = c.bc.budgetCategoryId ?? (await budgetDeRepliDuBc(c.scope, c.requestId));
     let ordre: { id: string; reference: string };
     try {
       ordre = await createExpenseOrder({
         label: `${req?.name ?? "Prise en charge"} — BC n°${c.bc.numero}${doc?.reference ? ` (${doc.reference})` : ""}`,
         amount: montant, category: "EVENEMENT", beneficiary: c.bc.fournisseur,
-        sourceType: SPEC[c.scope].module, sourceId: c.requestId, requestedById: user.id, budgetCategoryId: c.bc.budgetCategoryId,
+        sourceType: SPEC[c.scope].module, sourceId: c.requestId, requestedById: user.id, budgetCategoryId,
         requiresInvoice: true,
         notes: `Paiement du BC n°${c.bc.numero} de la prise en charge — achats réels, remboursements déduits. Facture jointe.`,
       });

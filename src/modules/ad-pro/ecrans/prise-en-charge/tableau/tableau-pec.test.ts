@@ -22,6 +22,7 @@ vi.mock("@/components/shared/use-rafraichir", () => ({ useRafraichir: () => ({ e
 vi.mock("../../../actions-prise-en-charge-tableau", () => ({
   cocherCasePec: vi.fn(), modifierCasePec: vi.fn(), retirerCasePec: vi.fn(), validerCasesPec: vi.fn(), joindrePiecePec: vi.fn(),
   deciderPiecePec: vi.fn(), demanderDevisPec: vi.fn(), preparerBcPec: vi.fn(), demanderPaiementPiecePec: vi.fn(), joindrePieceProfessionnelPec: vi.fn(),
+  choisirBudgetPec: vi.fn(),
 }));
 vi.mock("../../../actions-prise-en-charge", () => ({ addCareBeneficiary: vi.fn(), decideCareBeneficiary: vi.fn(), removeCareBeneficiary: vi.fn() }));
 vi.mock("../../../actions-congres-beneficiaires", () => ({ listBeneficiaryRefs: vi.fn() }));
@@ -399,6 +400,52 @@ const REPAS_VIDE_TEST = {
   PETIT_DEJEUNER: { mode: "NON" as const, nombre: null, dates: null }, DEJEUNER: { mode: "NON" as const, nombre: null, dates: null }, DINER: { mode: "NON" as const, nombre: null, dates: null },
 };
 
+describe("le budget de la prise en charge (08/12/2026) — la Direction le choisit, l'assistante le lit, le délégué n'en voit rien", () => {
+  const OPTIONS = [{ id: "cat-pec", libelle: "Ad & Pro 2026 › Prise en charge internationale" }, { id: "cat-heb", libelle: "Ad & Pro 2026 › Hébergement" }];
+  const AVIS = "Choisissez le budget avant de préparer un BC ou de demander un paiement.";
+  const direction = (categoryId: string | null): TableauPec => ({
+    ...fixture(),
+    budget: { categoryId, libelle: categoryId ? OPTIONS.find((o) => o.id === categoryId)!.libelle : null, options: OPTIONS },
+    peut: { ...fixture().peut, choisirBudget: true },
+  });
+
+  it("la Direction : le menu « Budget » en tête du tableau, avec les catégories que la règle accepte ; l'avis tant qu'aucun n'est choisi", () => {
+    const html = rendre(direction(null));
+    expect(html).toMatch(/<select[^>]*aria-label="Budget de la prise en charge"/);
+    expect(html).toContain(">— Choisir le budget —</option>");
+    expect(html).toContain(enHtml(">Ad & Pro 2026 › Prise en charge internationale</option>"));
+    expect(html).toContain(enHtml(AVIS));
+    // L'avis et le menu sont dans l'en-tête, avant le tableau.
+    expect(html.indexOf(enHtml(AVIS))).toBeLessThan(html.indexOf("<table"));
+  });
+
+  it("le budget choisi : le menu le porte, l'avis disparaît", () => {
+    const html = rendre(direction("cat-pec"));
+    expect(html).toMatch(/<option value="cat-pec" selected="">/);
+    expect(html).not.toContain(enHtml(AVIS));
+  });
+
+  it("l'assistante : le budget en lecture, sans menu ; sans budget, ni BC ni paiement — elle le lit aussi", () => {
+    const assistante = (categoryId: string | null): TableauPec => ({
+      ...fixture(), regard: "ASSISTANTE", budget: { categoryId, libelle: categoryId ? "Ad & Pro 2026 › Prise en charge internationale" : null, options: [] },
+      peut: { ...fixture().peut, validerCases: false, demanderDevis: false, preparerBc: false, choisirBudget: false },
+    });
+    const avec = rendre(assistante("cat-pec"));
+    expect(avec).not.toMatch(/<select[^>]*aria-label="Budget de la prise en charge"/);
+    expect(avec).not.toContain(">— Choisir le budget —</option>");
+    expect(avec).toContain(enHtml("Ad & Pro 2026 › Prise en charge internationale"));
+    const sans = rendre(assistante(null));
+    expect(sans).toContain("pas encore choisi par la Direction Marketing");
+    expect(sans).not.toContain(enHtml(AVIS));
+  });
+
+  it("le délégué : rien sur les budgets, même si la donnée en portait", () => {
+    const html = rendre({ ...vuParLeDelegue(), budget: null });
+    expect(html).not.toContain("Budget");
+    expect(html).not.toContain("budget");
+  });
+});
+
 describe("les règles d'affichage", () => {
   it("la ligne du groupe vient en dernier — représentée quand elle n'existe pas encore et qu'on peut cocher", () => {
     const t = fixture();
@@ -436,7 +483,8 @@ describe("la fiche d'une prise en charge monte le tableau quand la lecture répo
   const dehors = src.slice(0, ouvre) + src.slice(fin);
 
   it("la lecture du tableau est chargée avec la fiche", () => {
-    expect(src).toContain("chargerTableauPec(user, nature, detail.id)");
+    // Avec le menu du budget, pour la Direction qui le choisit (08/12/2026).
+    expect(src).toContain("chargerTableauPec(user, nature, detail.id, { optionsBudget: true })");
     expect(src).toContain('import { TableauPriseEnCharge } from "./tableau/tableau-pec";');
     expect(debut).toBeGreaterThan(src.indexOf("<BlocHistorique "));
   });

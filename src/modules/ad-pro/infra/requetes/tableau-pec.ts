@@ -19,7 +19,8 @@ import { beneficiaryName, beneficiarySubtitle } from "../../domaine/prise-en-cha
 import { phraseCircuitBc } from "../../domaine/prise-en-charge/achats";
 import {
   colonneDuKind, colonnesDe, voieDeLaColonne,
-  type BcVue, type CaseVue, type ChampsCase, type EtatPiece, type LigneVue, type PieceVue, type PosteHistorique, type TableauPec, type TypePiece,
+  type BcVue, type BudgetDuTableau, type CaseVue, type ChampsCase, type EtatPiece, type LigneVue, type PieceVue, type PosteHistorique, type RegardTableau,
+  type TableauPec, type TypePiece,
 } from "../../domaine/prise-en-charge/tableau";
 import {
   attendLaValidation, caseEngagee, colonneDuPosteHistorique, detailsDeLaCase, etatDeLaCase, gestesDeLaCase, libelleDeLaCase, lireChampsJson,
@@ -29,7 +30,8 @@ import { fichiersDeLaCase } from "../../domaine/prise-en-charge/pieces";
 import { type Scope, parentWhere } from "../prise-en-charge/actions-commun";
 import { lignesDesPostes } from "../prise-en-charge/achats";
 import { demandePrevalidee } from "../prise-en-charge/engagement";
-import { regardSurLaPec, scopeDe, travailleSurLaPec, NOM_LIGNE_GROUPE, type EntiteTableau } from "../prise-en-charge/tableau";
+import { libelleDeLaCategorie, regardSurLaPec, scopeDe, travailleSurLaPec, NOM_LIGNE_GROUPE, type EntiteTableau } from "../prise-en-charge/tableau";
+import { adProBudgetOptions } from "./postes";
 
 const num = (v: unknown): number | null => (v == null ? null : toNumber(v as never));
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -47,14 +49,39 @@ const CASE_SELECT = {
 } as const;
 
 async function lireDemande(scope: Scope, id: string) {
-  const sel = { id: true, name: true, requesterId: true, requestStatus: true } as const;
+  const sel = { id: true, name: true, requesterId: true, requestStatus: true, budgetCategoryId: true } as const;
   return scope === "NATIONAL"
     ? prisma.congressNational.findUnique({ where: { id }, select: sel })
     : prisma.congressInternational.findUnique({ where: { id }, select: sel });
 }
 
-/** LE TABLEAU — `null` si la demande n'existe pas ou si sa fiche n'est pas ouverte à cette personne. */
-export async function chargerTableauPec(user: SessionUser, entityType: EntiteTableau, entityId: string): Promise<TableauPec | null> {
+/**
+ * LE BUDGET DE LA PRISE EN CHARGE TEL QUE L'ÉCRAN LE LIT (décision 12, 08/12/2026) — rien pour le délégué ; la catégorie
+ * choisie et son chemin pour les autres ; le menu (les catégories que la règle accepte pour CETTE demande, comme « Choisir le
+ * budget » des postes) seulement pour la Direction qui choisit, et seulement quand on le demande : les gestes relisent le
+ * tableau sans menu.
+ */
+async function budgetDuTableau(
+  user: SessionUser, entityType: EntiteTableau, entityId: string, regard: RegardTableau, categoryId: string | null, menu: boolean,
+): Promise<BudgetDuTableau | null> {
+  if (regard === "DEMANDEUR") return null;
+  const [options, libelle] = await Promise.all([
+    menu ? adProBudgetOptions(user, { nature: entityType, id: entityId }) : Promise.resolve([]),
+    categoryId ? libelleDeLaCategorie(categoryId) : Promise.resolve(null),
+  ]);
+  return {
+    categoryId,
+    // Le chemin du menu quand la catégorie y est (la société s'y lit), sinon celui de la base.
+    libelle: (categoryId ? options.find((o) => o.id === categoryId)?.label : null) ?? libelle,
+    options: options.map((o) => ({ id: o.id, libelle: o.label })),
+  };
+}
+
+/** LE TABLEAU — `null` si la demande n'existe pas ou si sa fiche n'est pas ouverte à cette personne. `optionsBudget` : lire aussi
+ *  le menu du budget (la fiche, pour la Direction). */
+export async function chargerTableauPec(
+  user: SessionUser, entityType: EntiteTableau, entityId: string, lecture: { optionsBudget?: boolean } = {},
+): Promise<TableauPec | null> {
   const scope = scopeDe(entityType);
   const req = await lireDemande(scope, entityId);
   if (!req) return null;
@@ -66,7 +93,8 @@ export async function chargerTableauPec(user: SessionUser, entityType: EntiteTab
   const ouverte = !CLOSES.includes(req.requestStatus);
   const internationale = scope === "INTERNATIONAL";
 
-  const [rows, quotes, bcs, items, prevalidee] = await Promise.all([
+  const choisitLeBudget = regard === "DIRECTION" && ouverte;
+  const [rows, quotes, bcs, items, prevalidee, budget] = await Promise.all([
     prisma.careBeneficiary.findMany({
       where: parentWhere(scope, entityId),
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -85,6 +113,7 @@ export async function chargerTableauPec(user: SessionUser, entityType: EntiteTab
       orderBy: { createdAt: "asc" }, select: { id: true, kind: true, label: true, amountEstimated: true, amountGranted: true, status: true },
     }),
     demandePrevalidee(scope, entityId),
+    budgetDuTableau(user, entityType, entityId, regard, req.budgetCategoryId, choisitLeBudget && lecture.optionsBudget === true),
   ]);
 
   const cellIds = rows.flatMap((r) => r.cells.map((c) => c.id));
@@ -285,6 +314,7 @@ export async function chargerTableauPec(user: SessionUser, entityType: EntiteTab
     bcs: bcsVues,
     postesHistoriques,
     totaux: montants ? totauxDesCases(cases) : null,
+    budget,
     peut: {
       ajouterProfessionnel: cochent,
       cocher: cochent,
@@ -293,6 +323,7 @@ export async function chargerTableauPec(user: SessionUser, entityType: EntiteTab
       demanderDevis: dirige && engage,
       preparerBc: dirige && engage,
       demanderPaiement: ouverte && (dirige || regard === "ASSISTANTE"),
+      choisirBudget: choisitLeBudget,
     },
     aValider,
   };
