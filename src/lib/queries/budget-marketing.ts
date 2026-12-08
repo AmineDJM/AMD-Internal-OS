@@ -18,7 +18,8 @@ import type { PosteVue } from "@/lib/budget-marketing/demandes-vue";
  *     (`budgetDesPostesAccordes`) ;
  *   • « engagé » ne lisait que l'ordre du poste au statut PENDING (ni REVISION_REQUESTED, ni les BC signés imputés, et
  *     un ordre refusé au centre comptait encore) : c'est désormais la part du poste dans l'engagé de l'enveloppe
- *     (`engagementsDesCategories` — BC signés imputés, ordres en circuit, règle d'intégration comprise) ;
+ *     (`engagementsDesCategories` — postes accordés et rangés, engagés d'office depuis le 08/12/2026 (`posteEngage`),
+ *     ordres en circuit, règle d'intégration comprise) ;
  *   • « réglé » : ses ordres payés et ses factures réglées directement (`depensesDesPostes`, comme l'onglet Dépenses) ;
  *   • les postes d'une AUTRE DEMANDE Ad & Pro se rangent sous leur demande (ils sortaient en lignes orphelines).
  */

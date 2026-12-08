@@ -14,7 +14,7 @@ import { CHEMIN_PARENT_AD_PRO } from "@/lib/chemins/ad-pro";
 import { DOMAINES } from "@/lib/budget/domaines";
 import { depensesDesPostes } from "@/lib/queries/budget-sources";
 import {
-  MOTIF_MAX, refusAnnulation, refusConsommation, refusImputation, type GesteImputation,
+  MOTIF_MAX, bcsASigner, refusAnnulation, refusConsommation, refusImputation, type GesteImputation,
 } from "@/lib/budget/depense-poste";
 import { fdNum, fdStr, type ActionResult } from "@/lib/actions/types";
 import { verifierFacturesAvantDepot, marquerDoublonPossible } from "@/lib/factures/connues";
@@ -25,7 +25,9 @@ import { annulable } from "@/lib/effets/ecran";
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  * BUDGET MARKETING — LES GESTES SUR LA DÉPENSE D'UN POSTE AD & PRO (onglet « Dépenses », maquette validée 10/2026).
  *
- *   • IMPUTER — la première fois : le poste, tous ses BC signés, entre au budget (ENGAGÉE, somme des BC signés).
+ *   • IMPUTER — le poste accordé SANS budget, tous ses BC signés, est rangé dans un budget (ENGAGÉE, somme des BC
+ *     signés). Un poste dont le budget est choisi sur la fiche est déjà ENGAGÉ D'OFFICE (08/12/2026, `posteEngage`) : il
+ *     n'a rien à imputer — son budget se change, sa dépense se consomme ou s'annule comme celle d'un poste imputé.
  *   • CHANGER DE BUDGET — à tout moment d'une dépense engagée, consommée ou payée : le poste, ses ordres de dépense et
  *     les écritures de trésorerie qu'ils ont réglées changent de catégorie ENSEMBLE, sans quoi les totaux de la vue
  *     d'ensemble compteraient le payé dans l'ancien budget et l'engagé dans le nouveau. Tracé : ancien → nouveau.
@@ -164,7 +166,9 @@ async function imputation(formData: FormData, geste: GesteImputation): Promise<A
     const prise = await tx.adProItem.updateMany({
       where: {
         id, updatedAt: poste.updatedAt, budgetCategoryId: poste.budgetCategoryId, depenseAnnuleeLe: null,
-        ...(geste === "IMPUTER" ? { depenseImputeeLe: null, expenseOrderId: poste.expenseOrderId, status: "APPROVED" as const } : {}),
+        // « À imputer » ⇔ sans budget (08/12/2026) : la catégorie lue (nulle) garde la prise — un budget choisi entre-temps
+        // sur la fiche l'a déjà engagé, rien ne s'impute par-dessus.
+        ...(geste === "IMPUTER" ? { expenseOrderId: poste.expenseOrderId, status: "APPROVED" as const } : {}),
       },
       data: {
         budgetCategoryId: cible.id,
@@ -227,7 +231,7 @@ export async function consommerDepensePoste(formData: FormData): Promise<ActionR
   const porteDg = await refusSiPorteDgFermee(owner.parent, owner.id);
   if (porteDg) return { ok: false, error: porteDg };
   const montant = fdNum(formData, "montant");
-  const refus = refusConsommation({ etat: lue.depense.etat, montant, montantEngage: lue.depense.montantEngage });
+  const refus = refusConsommation({ etat: lue.depense.etat, montant, montantEngage: lue.depense.montantEngage, bcsASigner: bcsASigner(lue.faits.bcs) });
   if (refus || montant == null) return { ok: false, error: refus ?? "Indiquez le montant consommé." };
   const fichier = formData.getAll("facture").find((v): v is File => v instanceof File && v.size > 0) ?? null;
   if (fichier) {
@@ -244,7 +248,8 @@ export async function consommerDepensePoste(formData: FormData): Promise<ActionR
 
   // LA PRISE : un poste à la fois — deux clics ne demandent pas deux paiements.
   const prise = await prisma.adProItem.updateMany({
-    where: { id, updatedAt: poste.updatedAt, expenseOrderId: poste.expenseOrderId, status: "APPROVED", depenseAnnuleeLe: null, depenseImputeeLe: { not: null } },
+    // Engagée = accordée ET rangée (`posteEngage`, 08/12/2026) — imputée ou non : la catégorie lue garde la prise.
+    where: { id, updatedAt: poste.updatedAt, expenseOrderId: poste.expenseOrderId, status: "APPROVED", depenseAnnuleeLe: null, budgetCategoryId: poste.budgetCategoryId },
     data: { orderStage: "ISSUED", updatedById: user.id },
   });
   if (prise.count === 0) return { ok: false, error: "Cette dépense vient de changer (déjà consommée ?) : rechargez la page." };
@@ -327,7 +332,7 @@ export async function annulerDepensePoste(formData: FormData): Promise<ActionRes
   if (refus) return { ok: false, error: refus };
   const motif = fdStr(formData, "motif")?.slice(0, MOTIF_MAX) ?? null;
   const fait = await prisma.adProItem.updateMany({
-    where: { id, updatedAt: poste.updatedAt, expenseOrderId: poste.expenseOrderId, depenseAnnuleeLe: null, depenseImputeeLe: { not: null } },
+    where: { id, updatedAt: poste.updatedAt, expenseOrderId: poste.expenseOrderId, depenseAnnuleeLe: null, status: "APPROVED", budgetCategoryId: poste.budgetCategoryId },
     data: { depenseAnnuleeLe: new Date(), depenseAnnuleeParId: user.id, depenseAnnulationMotif: motif, updatedById: user.id },
   });
   if (fait.count === 0) return { ok: false, error: CHANGE };

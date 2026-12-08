@@ -22,8 +22,9 @@ import { FenetreConfirmation, type Confirmation } from "./fenetre-confirmation";
 /**
  * BUDGET MARKETING — L'ONGLET « DÉPENSES » (maquette validée par la Direction, 10/2026).
  *
- * Quatre tuiles (budget, engagé, consommé dont payé, disponible), la barre, puis UN tableau des postes Ad & Pro à bon de
- * commande signé — des cartes sous 900 px. Tout geste qui engage le budget (imputer, changer de budget, consommer,
+ * Quatre tuiles (budget, engagé, consommé dont payé, disponible), la barre, puis UN tableau des dépenses des postes Ad & Pro
+ * — des cartes sous 900 px. Un poste accordé dont le budget est choisi sur sa fiche est ENGAGÉ D'OFFICE (08/12/2026) :
+ * il se lit « Engagée (budget choisi sur la fiche) », sans « Imputer ». Tout geste qui engage le budget (imputer, changer de budget, consommer,
  * annuler) passe par une SECONDE CONFIRMATION qui dit, en une phrase, ce qui va se passer. « Consommer » ouvre un
  * panneau : le montant, la facture facultative, et le chemin que suivra la dépense. Règles : `budget/depense-poste.ts`.
  */
@@ -132,7 +133,7 @@ export function DepensesMarketing({ donnees, annee, enveloppe }: { donnees: Donn
       {/* ── Les quatre tuiles ─────────────────────────────────── */}
       <section className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-4" aria-label="Chiffres de l'enveloppe">
         <Tuile k={`Budget ${annee}`} v={dzd(t.budget)} c={enveloppe} />
-        <Tuile k="Engagé" pastille="bg-warning" v={dzd(t.engage)} c={`${pc(t.engage, t.budget)} · BC signés, pas encore consommés`} />
+        <Tuile k="Engagé" pastille="bg-warning" v={dzd(t.engage)} c={`${pc(t.engage, t.budget)} · postes accordés et rangés, pas encore consommés`} />
         <Tuile k="Consommé" pastille="bg-primary" v={dzd(t.consomme)} c={`${pc(t.consomme, t.budget)} · dont ${dzd(t.paye)} payés`} />
         <Tuile k="Disponible" pastille="bg-success" v={dzd(t.disponible)} c="Budget − engagé − consommé" alerte={t.disponible < 0} />
       </section>
@@ -153,7 +154,7 @@ export function DepensesMarketing({ donnees, annee, enveloppe }: { donnees: Donn
       {/* ── Le tableau des dépenses ────────────────────────────── */}
       <section className="surface min-w-0 rounded-xl" aria-label="Les dépenses">
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold">Postes Ad &amp; Pro à bon de commande signé</h2>
+          <h2 className="text-sm font-semibold">Dépenses des postes Ad &amp; Pro</h2>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrer par état">
             {FILTRES_DEPENSE.map((f) => (
               <button
@@ -184,7 +185,7 @@ export function DepensesMarketing({ donnees, annee, enveloppe }: { donnees: Donn
           </thead>
           <tbody className="max-[900px]:block">
             {visibles.length === 0 ? (
-              <tr className="max-[900px]:block"><td colSpan={6} className="px-4 py-6 text-center text-sm text-muted-foreground max-[900px]:block">{lignes.length === 0 ? "Aucun poste Ad & Pro à bon de commande signé pour cette enveloppe." : "Aucune dépense dans cet état."}</td></tr>
+              <tr className="max-[900px]:block"><td colSpan={6} className="px-4 py-6 text-center text-sm text-muted-foreground max-[900px]:block">{lignes.length === 0 ? "Aucune dépense de poste Ad & Pro pour cette enveloppe." : "Aucune dépense dans cet état."}</td></tr>
             ) : visibles.map((l) => (
               <tr key={l.id} className="border-b border-border last:border-b-0 max-[900px]:grid max-[900px]:w-full max-[900px]:gap-2.5 max-[900px]:px-4 max-[900px]:py-3">
                 <td data-l="Poste · demande" className={cn(TD, l.etat === "ANNULEE" && "opacity-60")}>
@@ -219,7 +220,7 @@ export function DepensesMarketing({ donnees, annee, enveloppe }: { donnees: Donn
                 </td>
                 <td data-l="État" className={cn(TD, SEP)}>
                   <span className={cn("inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 text-xs font-semibold leading-tight", PILL[l.etat], l.lieu && PILL_LIEU[l.lieu])}>
-                    {libelleEtat(l.etat, l.lieu)}
+                    {libelleEtat(l.etat, l.lieu, l.budgetDeLaFiche)}
                   </span>
                 </td>
               </tr>
@@ -229,7 +230,7 @@ export function DepensesMarketing({ donnees, annee, enveloppe }: { donnees: Donn
       </section>
 
       <section className="grid grid-cols-1 gap-3 min-[900px]:grid-cols-3" aria-label="Les règles de l'écran">
-        <Regle titre="Engagé = BC signés + imputation">Un poste n&apos;entre au budget qu&apos;une fois ses bons de commande signés et son imputation faite par la Direction Marketing. Le montant est la somme de ses BC.</Regle>
+        <Regle titre="Engagé = poste accordé + budget choisi">Un poste entre au budget dès qu&apos;il est accordé et que son budget est choisi — sur sa fiche, ou ici par « Imputer » s&apos;il n&apos;en a pas : aucun autre geste. Il engage son montant accordé, puis la somme de ses BC une fois tous signés.</Regle>
         <Regle titre="L'imputation se change à tout moment">Engagée, consommée ou payée, une dépense peut être rangée dans un autre budget. Le changement est confirmé, puis tracé au journal.</Regle>
         <Regle titre="Consommer ou annuler, toujours confirmé">« Consommer » envoie la dépense au centre de paiement, où la Direction Générale l&apos;autorise, puis aux Finances qui la règlent. « Annuler » libère l&apos;engagement. Les deux passent par une seconde confirmation.</Regle>
       </section>
@@ -362,8 +363,11 @@ function CelluleAction({ l, peutGerer, occupe, onConsommer, onAnnuler }: {
         : <span className="text-xs text-muted-foreground">Paiement depuis le poste</span>;
     }
     return (
-      <div className="flex flex-wrap gap-1.5">
-        <Button size="sm" variant="outline" onClick={onConsommer} disabled={occupe}>Consommer</Button>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {/* Engagée d'office avant la signature de ses BC : son paiement, lui, attend le BC signé (l'action le refuse aussi). */}
+        {l.bcsASigner
+          ? <span className="text-xs text-muted-foreground">Consommer après la signature des BC</span>
+          : <Button size="sm" variant="outline" onClick={onConsommer} disabled={occupe}>Consommer</Button>}
         <Button size="sm" variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10" onClick={onAnnuler} disabled={occupe}>Annuler</Button>
       </div>
     );

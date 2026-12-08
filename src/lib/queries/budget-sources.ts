@@ -18,8 +18,9 @@ import { ordreEnCircuitPromo } from "@/lib/promo-material/budget";
  *
  * L'ENGAGÉ (promis, pas payé) d'une catégorie, sans compter deux fois le même dinar :
  *   • chaque poste Ad & Pro ACCORDÉ rangé dans la catégorie, selon l'état de SA DÉPENSE (`depenseDuPoste`, Direction
- *     10/2026) : engagé = la somme de ses BC signés une fois la Direction Marketing l'a IMPUTÉ ; consommé en circuit =
- *     ses ordres émis non réglés ; rien tant qu'il est « à imputer », rien une fois annulé ;
+ *     10/2026) : ENGAGÉ D'OFFICE dès qu'il est accordé et rangé ici, sans clic (`posteEngage`, 08/12/2026) — son montant
+ *     accordé, puis la somme de ses BC une fois tous signés ; consommé en circuit = ses ordres émis non réglés, qui
+ *     prennent alors le relais (l'engagé du poste tombe à zéro) ; rien une fois annulé ;
  *   • chaque dossier de MATÉRIEL PROMOTIONNEL imputé par la Direction Marketing (point 21, 27/10) : ses BC signés en
  *     engagé (moins ce que ses ordres paient déjà), ses ordres fournisseur non réglés en circuit (`promo-material/budget.ts`) ;
  *   • chaque ORDRE DE DÉPENSE émis non réglé qui n'appartient à aucun poste : sa catégorie posée, sinon celle où son
@@ -62,6 +63,10 @@ export interface PostePourDepense {
   status: string;
   expenseOrderId: string | null;
   amountGranted: unknown;
+  /** Le budget choisi — accordé et rangé, le poste est engagé (`posteEngage`). */
+  budgetCategoryId: string | null;
+  /** Posé : un poste « Historique 2026 », déjà payé par le fichier — il n'engage jamais. */
+  montantPayeHistorique: unknown;
   depenseImputeeLe: Date | null;
   depenseAnnuleeLe: Date | null;
 }
@@ -145,6 +150,8 @@ export async function depensesDesPostes(postes: readonly PostePourDepense[]): Pr
     const regleesDirectement = sesFactures.filter((f) => !f.expenseOrderId && (f.settlementTxId || f.paidDate));
     const faits: FaitsDepensePoste = {
       accorde: p.status === "APPROVED",
+      budgetChoisi: p.budgetCategoryId != null,
+      historique: p.montantPayeHistorique != null,
       bcs: sesBcs.map((b) => ({ id: b.id, montant: b.amount == null ? null : toNumber(b.amount), signe: b.signedAt !== null, annule: false })),
       montantAccorde: p.amountGranted == null ? null : toNumber(p.amountGranted as Parameters<typeof toNumber>[0]),
       imputeeLe: p.depenseImputeeLe,
@@ -209,7 +216,7 @@ export async function engagementsBruts(catIds: readonly string[], periodEnd: Dat
   // ── 1. Les postes accordés de l'enveloppe : l'état de leur dépense ───────────────────────────────────────
   const postes = await prisma.adProItem.findMany({
     where: { budgetCategoryId: { in: [...catIds] }, status: "APPROVED" },
-    select: { id: true, status: true, budgetCategoryId: true, expenseOrderId: true, amountGranted: true, depenseImputeeLe: true, depenseAnnuleeLe: true },
+    select: { id: true, status: true, budgetCategoryId: true, expenseOrderId: true, amountGranted: true, montantPayeHistorique: true, depenseImputeeLe: true, depenseAnnuleeLe: true },
   });
   const depenses = await depensesDesPostes(postes);
   const rattaches = new Set<string>();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  STATUTS_EN_CIRCUIT, compterParFiltre, depenseDuPoste, gesteImputation, libelleEtat, montantEngageDuPoste, refusAnnulation,
-  refusConsommation, refusImputation, tuilesDepenses, type FaitsDepensePoste,
+  STATUTS_EN_CIRCUIT, bcsASigner, compterParFiltre, depenseDuPoste, gesteImputation, libelleEtat, montantEngageDuPoste, posteEngage,
+  refusAnnulation, refusConsommation, refusImputation, tuilesDepenses, type FaitsDepensePoste,
 } from "./depense-poste";
 import { STATUTS_ORDRE_ENGAGES } from "./engage";
 import { disponible } from "./marketing-vue";
@@ -9,6 +9,7 @@ import { disponible } from "./marketing-vue";
 const bc = (id: string, montant: number | null, signe = true, annule = false) => ({ id, montant, signe, annule });
 const faits = (over: Partial<FaitsDepensePoste> = {}): FaitsDepensePoste => ({
   accorde: true,
+  budgetChoisi: false,
   bcs: [bc("a", 4_200_000), bc("b", 180_000)],
   montantAccorde: 5_000_000,
   imputeeLe: null,
@@ -32,11 +33,65 @@ describe("l'état de la dépense d'un poste", () => {
     expect(depenseDuPoste(faits({ accorde: false })).etat).toBeNull();
   });
 
-  it("imputé → Engagée : engagé = somme des BC signés", () => {
-    const d = depenseDuPoste(faits({ imputeeLe: "2026-10-10" }));
+  it("imputé (« Imputer » range le poste) → Engagée : engagé = somme des BC signés", () => {
+    const d = depenseDuPoste(faits({ imputeeLe: "2026-10-10", budgetChoisi: true }));
     expect(d.etat).toBe("ENGAGEE");
     expect(d.engage).toBe(4_380_000);
     expect(d.consomme).toBe(0);
+    expect(d.budgetDeLaFiche).toBe(false);
+    expect(libelleEtat(d.etat!, d.lieu, d.budgetDeLaFiche)).toBe("Engagée");
+  });
+
+  describe("ENGAGÉE D'OFFICE (08/12/2026) : accordé + budget choisi, dans n'importe quel ordre, sans clic", () => {
+    it("le prédicat : accordé ET budget choisi — ni l'un sans l'autre", () => {
+      expect(posteEngage({ accorde: true, budgetChoisi: true })).toBe(true);
+      expect(posteEngage({ accorde: true, budgetChoisi: false })).toBe(false);
+      expect(posteEngage({ accorde: false, budgetChoisi: true })).toBe(false);
+      // « Historique 2026 » : déjà payé par le fichier, il n'engage jamais (il ne s'imputait pas non plus).
+      expect(posteEngage({ accorde: true, budgetChoisi: true, historique: true })).toBe(false);
+      expect(depenseDuPoste(faits({ budgetChoisi: true, historique: true, bcs: [] })).etat).toBeNull();
+    });
+
+    it("budget choisi sur la fiche, BC tous signés, sans imputation → Engagée (budget choisi sur la fiche), somme des BC", () => {
+      const d = depenseDuPoste(faits({ budgetChoisi: true }));
+      expect(d).toMatchObject({ etat: "ENGAGEE", engage: 4_380_000, budgetDeLaFiche: true });
+      expect(libelleEtat(d.etat!, d.lieu, d.budgetDeLaFiche)).toBe("Engagée (budget choisi sur la fiche)");
+    });
+
+    it("avant la signature de ses BC (ou sans BC), il engage son montant ACCORDÉ — et le suit quand il change", () => {
+      expect(depenseDuPoste(faits({ budgetChoisi: true, bcs: [] }))).toMatchObject({ etat: "ENGAGEE", engage: 5_000_000 });
+      expect(depenseDuPoste(faits({ budgetChoisi: true, bcs: [bc("a", 4_200_000, false)] }))).toMatchObject({ etat: "ENGAGEE", engage: 5_000_000 });
+      expect(depenseDuPoste(faits({ budgetChoisi: true, bcs: [bc("a", 4_200_000), bc("b", 180_000, false)] })).engage).toBe(5_000_000);
+      expect(depenseDuPoste(faits({ budgetChoisi: true, bcs: [], montantAccorde: 5_600_000 })).engage).toBe(5_600_000);
+      expect(bcsASigner([bc("a", 1), bc("b", 2, false)])).toBe(true);
+      expect(bcsASigner([bc("a", 1), bc("b", 2, false, true)])).toBe(false);
+      expect(bcsASigner([])).toBe(false);
+    });
+
+    it("refusé, rendu pour révision (plus accordé) ou sans budget : il n'engage pas ; une demande morte ou une annulation le libère", () => {
+      expect(depenseDuPoste(faits({ budgetChoisi: true, accorde: false })).etat).toBeNull();
+      expect(depenseDuPoste(faits({ budgetChoisi: false })).etat).toBe("A_IMPUTER");
+      expect(depenseDuPoste(faits({ budgetChoisi: true, demandeAnnulee: true }))).toMatchObject({ etat: "ANNULEE", engage: 0 });
+      expect(depenseDuPoste(faits({ budgetChoisi: true, annuleeLe: "x" }))).toMatchObject({ etat: "ANNULEE", engage: 0 });
+    });
+
+    it("le paiement demandé, l'ordre prend le relais — l'engagé du poste tombe à zéro : jamais compté deux fois", () => {
+      const enCircuit = depenseDuPoste(faits({ budgetChoisi: true, ordres: [ordre("PENDING", 4_380_000)] }));
+      expect(enCircuit).toMatchObject({ etat: "CONSOMMEE", engage: 0, enCircuit: 4_380_000 });
+      const payee = depenseDuPoste(faits({ budgetChoisi: true, ordres: [ordre("PAID", 4_380_000, "APPROVED")] }));
+      expect(payee).toMatchObject({ etat: "PAYEE", engage: 0, enCircuit: 0, paye: 4_380_000 });
+    });
+
+    it("consommer attend la signature de tous ses BC", () => {
+      expect(refusConsommation({ etat: "ENGAGEE", montant: 10, montantEngage: 100, bcsASigner: true })).toMatch(/pas tous signés/);
+      expect(refusConsommation({ etat: "ENGAGEE", montant: 10, montantEngage: 100, bcsASigner: false })).toBeNull();
+    });
+
+    it("engagé d'office, le poste n'est plus « à imputer » : « Imputer » le renvoie à « changer de budget »", () => {
+      const d = depenseDuPoste(faits({ budgetChoisi: true }));
+      expect(gesteImputation(d.etat!)).toBe("CHANGER");
+      expect(refusImputation({ etat: d.etat, geste: "IMPUTER", cible: { id: "c1", domaine: "MARKETING" }, actuelleId: "c0" })).toMatch(/déjà imputée/);
+    });
   });
 
   it("consommée : l'état se lit sur l'ordre — centre de paiement, réponse attendue, refus, Finances", () => {
@@ -63,7 +118,7 @@ describe("l'état de la dépense d'un poste", () => {
 
   it("payée quand tous les ordres vivants sont réglés ; un ordre annulé rend l'état Engagée", () => {
     expect(depenseDuPoste(faits({ imputeeLe: "x", ordres: [ordre("PAID", 3_000_000, "APPROVED")] }))).toMatchObject({ etat: "PAYEE", paye: 3_000_000, consomme: 3_000_000, enCircuit: 0 });
-    expect(depenseDuPoste(faits({ imputeeLe: "x", ordres: [ordre("CANCELLED", 3_000_000, "REFUSED")] })).etat).toBe("ENGAGEE");
+    expect(depenseDuPoste(faits({ imputeeLe: "x", budgetChoisi: true, ordres: [ordre("CANCELLED", 3_000_000, "REFUSED")] })).etat).toBe("ENGAGEE");
   });
 
   it("un poste payé par sa fiche, sans imputation, reste payé (l'ordre fait foi)", () => {
@@ -75,10 +130,12 @@ describe("l'état de la dépense d'un poste", () => {
     expect(d).toMatchObject({ etat: "ANNULEE", engage: 0, consomme: 0 });
   });
 
-  it("montant engagé : BC sans montant lisible → l'accordé ; sans BC (versement direct) → l'accordé", () => {
+  it("montant engagé : BC sans montant lisible → l'accordé ; sans BC (versement direct) → l'accordé ; BC pas tous signés → l'accordé", () => {
     expect(montantEngageDuPoste([bc("a", null), bc("b", null)], 900)).toBe(900);
     expect(montantEngageDuPoste([bc("a", null), bc("b", 300)], 900)).toBe(300);
     expect(montantEngageDuPoste([], 900)).toBe(900);
+    expect(montantEngageDuPoste([bc("a", 100), bc("b", 50, false)], 900)).toBe(900);
+    expect(montantEngageDuPoste([bc("a", 100), bc("b", 50, false, true)], 900)).toBe(100);
   });
 
   it("les statuts « en circuit » sont ceux de l'engagé de la vue d'ensemble", () => {

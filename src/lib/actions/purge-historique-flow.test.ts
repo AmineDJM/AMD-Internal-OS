@@ -24,7 +24,7 @@ import { exclusifEntreBancs, PURGE_HISTORIQUE } from "@/lib/actions/internes/ban
 
 describe("le payé d'un poste se lit sur son ordre réglé", () => {
   const faits = (ordres: FaitsDepensePoste["ordres"]): FaitsDepensePoste => ({
-    accorde: true, bcs: [{ id: "bc", montant: 80_000, signe: true, annule: false }], montantAccorde: 80_000,
+    accorde: true, budgetChoisi: true, bcs: [{ id: "bc", montant: 80_000, signe: true, annule: false }], montantAccorde: 80_000,
     imputeeLe: new Date("2026-09-01"), annuleeLe: null, ordres,
   });
   it("TÉMOIN : sans son ordre PAYÉ, un poste payé redevient « Engagé » de tout son montant", () => {

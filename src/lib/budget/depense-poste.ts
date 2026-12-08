@@ -10,12 +10,15 @@ import { arrondirAuCentime } from "@/lib/utils";
  *
  * ── LES ÉTATS, ET OÙ CHACUN SE LIT ───────────────────────────────────────────────────────────
  *
- *   • À IMPUTER — le poste est accordé et TOUS ses bons de commande vivants sont signés (signé ⇔ `signedAt` posé : c'est
- *     la première règle de `etapeBC`, `bons-de-commande/regle.ts`), mais la Direction Marketing ne l'a pas encore imputé
- *     (`AdProItem.depenseImputeeLe` nul). Il ne pèse PAS sur le budget : « un poste n'entre au budget qu'une fois ses
- *     bons de commande signés et son imputation faite ».
- *   • ENGAGÉE — imputé (`depenseImputeeLe` + `budgetCategoryId` sur une catégorie d'une enveloppe MARKETING). Le montant
- *     engagé est la SOMME DE SES BC SIGNÉS.
+ *   • À IMPUTER — le poste est accordé, TOUS ses bons de commande vivants sont signés (signé ⇔ `signedAt` posé : c'est
+ *     la première règle de `etapeBC`, `bons-de-commande/regle.ts`), mais AUCUN budget n'est choisi (`budgetCategoryId`
+ *     nul). Il ne pèse PAS sur le budget ; la Direction Marketing le range depuis l'onglet Dépenses (« Imputer »).
+ *   • ENGAGÉE — D'OFFICE dès que le poste est ACCORDÉ ET que SON BUDGET EST CHOISI, dans n'importe quel ordre (Direction,
+ *     08/12/2026 : « yes make it engaged automatically ») — le budget choisi sur la fiche (« Choisir le budget », avant ou
+ *     après l'accord), ou par « Imputer » ici. Plus de clic : `depenseImputeeLe` ne fait plus que tracer le geste
+ *     « Imputer » (`posteEngage`, LA règle, lue par tous les écrans et tous les totaux). Le montant engagé est le montant
+ *     ACCORDÉ, lu en direct (une correction des lignes du devis le fait suivre), puis la SOMME DE SES BC SIGNÉS une fois
+ *     tous signés : ce qui est promis au fournisseur.
  *   • CONSOMMÉE — un ORDRE DE DÉPENSE vivant existe pour le poste (posé par « Consommer », ou par la demande de paiement
  *     de la fiche du poste) et n'est pas entièrement réglé. Le montant consommé est celui de l'ordre (≤ l'engagé : la
  *     différence est rendue au budget). Rien n'est recopié : l'état se lit sur l'ordre lui-même.
@@ -42,7 +45,9 @@ import { arrondirAuCentime } from "@/lib/utils";
  * La vue d'ensemble parle « payé » et « engagé, pas encore payé » ; l'onglet Dépenses coupe le second en deux :
  *   engagé (imputé, pas encore consommé) + consommé en circuit (ordres émis, pas réglés).
  * Consommé = payé + en circuit ; Disponible = budget − engagé − consommé = budget − payé − non payé : le même chiffre
- * dans les deux écrans (`tuilesDepenses`). Un poste à imputer ne pèse rien ; un poste annulé, rien non plus.
+ * dans les deux écrans (`tuilesDepenses`). Un poste à imputer ne pèse rien ; un poste annulé, refusé ou rendu pour
+ * révision (plus accordé), rien non plus. Dès qu'un ordre vivant existe, l'ordre fait foi et l'engagé du poste tombe à
+ * zéro : le même dinar ne se compte jamais deux fois.
  *
  * Module PUR, sans aucun import : lu par les requêtes, les actions ET l'écran client.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -79,6 +84,13 @@ export interface OrdreDeLaDepense {
 export interface FaitsDepensePoste {
   /** Le poste est accordé (`status = APPROVED`). */
   accorde: boolean;
+  /** Son budget est choisi (`budgetCategoryId` posé — sur la fiche, ou par « Imputer » dans Budget Marketing). */
+  budgetChoisi: boolean;
+  /**
+   * Un poste « Historique 2026 » (`montantPayeHistorique`) : déjà payé, au budget par sa ligne du fichier — il n'engage
+   * jamais (il ne s'imputait pas non plus, `REFUS_HISTORIQUE`).
+   */
+  historique?: boolean;
   bcs: readonly BcDeLaDepense[];
   montantAccorde: number | null;
   imputeeLe: string | Date | null;
@@ -134,6 +146,11 @@ export interface DepensePoste {
   paye: number;
   /** Consommé = en circuit + payé. */
   consomme: number;
+  /**
+   * ENGAGÉE D'OFFICE (08/12/2026) : le budget choisi sur la fiche, sans le geste « Imputer » — l'écran le dit
+   * (« Engagée (budget choisi sur la fiche) »). Faux dans tout autre état.
+   */
+  budgetDeLaFiche: boolean;
 }
 
 const positif = (n: number | null | undefined): number => (typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 0);
@@ -152,18 +169,34 @@ export function tousBcSignes(bcs: readonly BcDeLaDepense[]): boolean {
   return v.length > 0 && v.every((b) => b.signe);
 }
 
+/** Des BC vivants attendent-ils encore leur signature ? (Sans BC — versement direct — rien n'attend.) */
+export function bcsASigner(bcs: readonly BcDeLaDepense[]): boolean {
+  return bcsVivants(bcs).some((b) => !b.signe);
+}
+
 /**
- * LE MONTANT ENGAGÉ = la somme des BC signés. Un BC sans montant lisible ne compte pour rien, sauf quand AUCUN n'en a :
- * le poste vaut alors son montant accordé — une donnée du poste, jamais une estimation (la règle de `budget-sources`).
- * Sans BC vivant (versement direct), le montant accordé.
+ * LE POSTE EST-IL ENGAGÉ ? — LA règle (Direction, 08/12/2026 : « yes make it engaged automatically »), lue par l'état de
+ * la dépense, donc par tous les écrans (onglets Dépenses et « Demandes Ad & Pro » de Budget Marketing) et par tous les
+ * totaux (`engagementsDesCategories`) : le poste est ACCORDÉ et SON BUDGET EST CHOISI — dans n'importe quel ordre, sans
+ * clic. Refusé ou rendu pour révision (il n'est plus accordé), son budget retiré, il n'engage plus ; l'annulation et la
+ * demande morte se jugent avant (`depenseDuPoste`), et un ordre vivant prend le relais. Un poste historique, déjà payé
+ * par le fichier, n'engage jamais.
+ */
+export function posteEngage(f: Pick<FaitsDepensePoste, "accorde" | "budgetChoisi" | "historique">): boolean {
+  return f.accorde && f.budgetChoisi && !f.historique;
+}
+
+/**
+ * LE MONTANT ENGAGÉ. Tant que le poste n'a pas de BC, ou que ses BC ne sont pas TOUS signés, il engage son montant
+ * ACCORDÉ — lu en direct : une correction des lignes du devis (`suivreLeMontantDuPoste`) fait suivre l'engagé. Une fois
+ * tous ses BC signés, la SOMME DE SES BC : ce qui est promis au fournisseur. Un BC sans montant lisible ne compte pour
+ * rien, sauf quand AUCUN n'en a : le poste vaut alors son montant accordé — une donnée du poste, jamais une estimation.
  */
 export function montantEngageDuPoste(bcs: readonly BcDeLaDepense[], montantAccorde: number | null): number {
   const v = bcsVivants(bcs);
-  if (v.length === 0) return positif(montantAccorde);
-  const signes = v.filter((b) => b.signe);
-  if (signes.length === 0) return 0;
-  if (signes.every((b) => b.montant == null)) return positif(montantAccorde);
-  return arrondirAuCentime(signes.reduce((a, b) => a + positif(b.montant), 0));
+  if (v.length === 0 || bcsASigner(v)) return positif(montantAccorde);
+  if (v.every((b) => b.montant == null)) return positif(montantAccorde);
+  return arrondirAuCentime(v.reduce((a, b) => a + positif(b.montant), 0));
 }
 
 export function lieuDeLOrdre(o: Pick<OrdreDeLaDepense, "centralStatus">): LieuConsommation {
@@ -188,7 +221,7 @@ export function depenseDuPoste(f: FaitsDepensePoste): DepensePoste {
   // mais il ne pèse plus : ni en circuit, ni consommé. Il ne paiera jamais.
   const refuses = vivants.filter((o) => o.statut !== "PAID" && o.centralStatus === "REFUSED");
   const enCircuit = arrondirAuCentime(attente.reduce((a, o) => a + positif(o.montant), 0));
-  const base = { montantEngage, engage: 0, enCircuit, paye, consomme: arrondirAuCentime(paye + enCircuit) };
+  const base = { montantEngage, engage: 0, enCircuit, paye, consomme: arrondirAuCentime(paye + enCircuit), budgetDeLaFiche: false };
 
   // L'argent est parti : l'ordre fait foi, quelle que soit l'imputation (un poste payé par sa fiche reste payé).
   if (vivants.length > 0) {
@@ -198,7 +231,8 @@ export function depenseDuPoste(f: FaitsDepensePoste): DepensePoste {
   }
   // Annulée par la Direction Marketing — ou sa DEMANDE annulée / refusée : l'engagement se libère.
   if (f.annuleeLe || f.demandeAnnulee) return { ...base, etat: "ANNULEE", lieu: null };
-  if (f.imputeeLe) return { ...base, etat: "ENGAGEE", lieu: null, engage: montantEngage };
+  // ENGAGÉE D'OFFICE : accordé, budget choisi (`posteEngage`). Sans le geste « Imputer », c'est le budget de la fiche.
+  if (posteEngage(f)) return { ...base, etat: "ENGAGEE", lieu: null, engage: montantEngage, budgetDeLaFiche: !f.imputeeLe };
   if (f.accorde && tousBcSignes(f.bcs)) return { ...base, etat: "A_IMPUTER", lieu: null };
   return { ...base, etat: null, lieu: null };
 }
@@ -213,10 +247,10 @@ export const LIBELLE_LIEU: Record<LieuConsommation, string> = {
   FINANCES: "chez les Finances",
 };
 
-export function libelleEtat(etat: EtatDepense, lieu: LieuConsommation | null): string {
+export function libelleEtat(etat: EtatDepense, lieu: LieuConsommation | null, budgetDeLaFiche = false): string {
   switch (etat) {
     case "A_IMPUTER": return "À imputer";
-    case "ENGAGEE": return "Engagée";
+    case "ENGAGEE": return budgetDeLaFiche ? "Engagée (budget choisi sur la fiche)" : "Engagée";
     case "CONSOMMEE": return `Consommée · ${LIBELLE_LIEU[lieu ?? "CENTRE_PAIEMENT"]}`;
     case "PAYEE": return "Payée";
     case "ANNULEE": return "Annulée";
@@ -289,11 +323,15 @@ export function refusImputation(p: {
 /** Tolérance d'arrondi sur les montants (centimes). */
 export const TOLERANCE = 0.005;
 
-/** CONSOMMER — `null` quand c'est permis : une dépense engagée, un montant > 0 et ≤ l'engagé. */
-export function refusConsommation(p: { etat: EtatDepense | null; montant: number | null | undefined; montantEngage: number }): string | null {
+/**
+ * CONSOMMER — `null` quand c'est permis : une dépense engagée, ses BC tous signés (engagée d'office, une dépense l'est
+ * avant leur signature ; son paiement, lui, attend toujours le BC signé), un montant > 0 et ≤ l'engagé.
+ */
+export function refusConsommation(p: { etat: EtatDepense | null; montant: number | null | undefined; montantEngage: number; bcsASigner?: boolean }): string | null {
   if (p.etat === "CONSOMMEE" || p.etat === "PAYEE") return "Cette dépense est déjà consommée : son paiement est parti.";
   if (p.etat === "ANNULEE") return "Cette dépense est annulée.";
   if (p.etat !== "ENGAGEE") return "Seule une dépense engagée se consomme : imputez-la d'abord.";
+  if (p.bcsASigner) return "Ses bons de commande ne sont pas tous signés : la dépense se consomme après leur signature.";
   if (p.montant == null || !Number.isFinite(p.montant) || p.montant <= 0) return "Indiquez le montant consommé.";
   if (p.montant > p.montantEngage + TOLERANCE) return `Le montant consommé ne dépasse pas l'engagé (${Math.round(p.montantEngage).toLocaleString("fr-FR")} DZD).`;
   return null;

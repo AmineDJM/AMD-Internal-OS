@@ -47,6 +47,7 @@ import { enregistrerLignesDuDevis } from "../actions-postes-lignes";
 import { budgetDesPostesAccordes, REFUS_BUDGET_APRES_PAIEMENT } from "../domaine/budget-demande";
 import { valeurDeLigne } from "../domaine/choix-agences";
 import { adProBudgetOptions, loadAdProItems } from "./requetes/postes";
+import { engagementsDesCategories } from "@/lib/queries/budget-sources";
 import { reprojeterMontantDemande } from "./postes/commun";
 
 /**
@@ -169,6 +170,10 @@ suite("Ad & Pro — le budget d'un poste : choix, paiement, devis de la Directio
   const poste = (id: string) => prisma.adProItem.findUniqueOrThrow({ where: { id }, include: { execution: true } });
   /** « Budget de la demande », tel que la fiche le lit : la somme des postes accordés (`budgetDesPostesAccordes`). */
   const budgetDeLaDemande = async () => budgetDesPostesAccordes(await loadAdProItems("EVENT", eventId)).total;
+  /** Ce que le poste pèse dans l'engagé de l'enveloppe courante — le calcul des tuiles (`engagementsDesCategories`). */
+  const engageDuPoste = async (id: string) =>
+    (await engagementsDesCategories([cat.a, cat.b, cat.sponsoring], new Date(Date.UTC(ANNEE, 11, 31, 23, 59, 59)))).details
+      .filter((d) => d.posteId === id).map((d) => [d.categoryId, d.montant, d.nature]);
   /** La pro forma jointe, le paiement demandé par le délégué — le geste de la fiche. */
   const payer = async (id: string, montant = "50000") => {
     await comme("kam");
@@ -314,7 +319,10 @@ suite("Ad & Pro — le budget d'un poste : choix, paiement, devis de la Directio
     await comme("pm");
     ok(await retenirLignesDesAgences(fd({ id, ligne: lignes.map((l) => valeurDeLigne(doc, l.id)) })));
     expect(Number((await poste(id)).amountGranted), "140 000 HT, TTC").toBe(166_600);
+    expect(await engageDuPoste(id), "accordé, pas encore rangé : rien d'engagé").toEqual([]);
     ok(await setAdProItemBudget(undefined, fd({ id, budgetCategoryId: cat.a })));
+    // LE BUDGET CHOISI, LE POSTE EST ENGAGÉ D'OFFICE (08/12/2026) — à son montant accordé, sans « Imputer ».
+    expect(await engageDuPoste(id)).toEqual([[cat.a, 166_600, "ENGAGE"]]);
     const avant = await budgetDeLaDemande();
 
     // L'ASSISTANTE CORRIGE LA QUANTITÉ D'UNE LIGNE RETENUE (4 → 6) — le formulaire de « Corriger les lignes », toutes les lignes.
@@ -330,6 +338,7 @@ suite("Ad & Pro — le budget d'un poste : choix, paiement, devis de la Directio
     expect(Number(p.amountGranted), "(100 000 + 60 000) HT, TTC").toBe(190_400);
     expect(p.budgetCategoryId, "le budget choisi reste").toBe(cat.a);
     expect(await budgetDeLaDemande(), "« Budget de la demande » suit le montant corrigé").toBe(avant + 23_800);
+    expect(await engageDuPoste(id), "l'engagé suit le montant corrigé").toEqual([[cat.a, 190_400, "ENGAGE"]]);
   });
 
   it("5. UNE AUTRE DEMANDE : la reprojection de son montant n'écrit plus dans la table des événements", async () => {

@@ -178,7 +178,7 @@ suite("l'engagé des postes et des BC de prise en charge — l'onglet Ad & Pro l
   it("4. l'ordre s'engage sur SA catégorie ; 8. la dépense du poste d'une demande annulée se lit « Annulée »", async () => {
     expect(await detailsDe((d) => d.ordreId === o.O7)).toEqual([[cat2, 25_000, "EN_CIRCUIT"]]);
     expect(await detailsDe((d) => d.ordreId === o.O8)).toEqual([[cat, 12_000, "EN_CIRCUIT"]]);
-    const p6 = await prisma.adProItem.findUniqueOrThrow({ where: { id: p.P6! }, select: { id: true, status: true, expenseOrderId: true, amountGranted: true, depenseImputeeLe: true, depenseAnnuleeLe: true } });
+    const p6 = await prisma.adProItem.findUniqueOrThrow({ where: { id: p.P6! }, select: { id: true, status: true, expenseOrderId: true, amountGranted: true, budgetCategoryId: true, montantPayeHistorique: true, depenseImputeeLe: true, depenseAnnuleeLe: true } });
     expect((await depensesDesPostes([p6])).get(p6.id)?.depense).toMatchObject({ etat: "ANNULEE", engage: 0 });
   });
 

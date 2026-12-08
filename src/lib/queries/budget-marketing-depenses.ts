@@ -6,17 +6,18 @@ import { contexteDeLEnveloppe } from "@/lib/queries/budget-integration";
 import { demandeDuPoste, libellesDesDemandes } from "@/lib/queries/budget-marketing-rapport";
 import { lienBonDeCommande } from "@/lib/chemins/bons-de-commande";
 import { ancrePoste } from "@/lib/chemins/ad-pro";
-import { tuilesDepenses, type EtatDepense, type LieuConsommation, type Tuiles } from "@/lib/budget/depense-poste";
+import { bcsASigner, tuilesDepenses, type EtatDepense, type LieuConsommation, type Tuiles } from "@/lib/budget/depense-poste";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
- * BUDGET MARKETING — L'ONGLET « DÉPENSES » : LES POSTES AD & PRO À BON DE COMMANDE SIGNÉ (maquette validée, 10/2026).
+ * BUDGET MARKETING — L'ONGLET « DÉPENSES » : LES DÉPENSES DES POSTES AD & PRO (maquette validée, 10/2026).
  *
  * Les lignes de l'enveloppe affichée :
  *   • les postes accordés RANGÉS dans une de ses catégories, quel que soit l'état de leur dépense (engagée, consommée,
- *     payée, annulée — et « à imputer » quand le budget choisi à l'accord est déjà l'une d'elles) ;
- *   • les postes À IMPUTER qui n'ont pas encore de budget marketing (aucun, ou une catégorie hors Budget Marketing),
- *     dont un BC a été signé pendant la période de l'enveloppe.
+ *     payée, annulée). Accordé et rangé, un poste est ENGAGÉ D'OFFICE (08/12/2026, `posteEngage`) — avant même la
+ *     signature de ses BC : il se lit « Engagée (budget choisi sur la fiche) », sans « Imputer » ;
+ *   • les postes À IMPUTER : accordés SANS budget, dont un BC a été signé pendant la période de l'enveloppe — la
+ *     Direction Marketing les range ici (« Imputer »). Un poste rangé ailleurs est engagé là où il est rangé.
  * L'état de chaque dépense est la règle pure (`budget/depense-poste.ts`) appliquée aux faits lus en lot
  * (`depensesDesPostes`). Les tuiles se lisent sur les totaux de la vue d'ensemble : un seul calcul.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -45,6 +46,10 @@ export interface LigneDepensePoste {
   paye: number;
   etat: EtatDepense;
   lieu: LieuConsommation | null;
+  /** Engagée d'office : le budget choisi sur la fiche, sans « Imputer » (`libelleEtat` le dit). */
+  budgetDeLaFiche: boolean;
+  /** Des BC vivants attendent leur signature : la dépense, engagée, ne se consomme qu'après. */
+  bcsASigner: boolean;
   categorieId: string | null;
   categorie: string | null;
   facture: { nom: string; href: string | null } | null;
@@ -102,10 +107,11 @@ export async function depensesPostesMarketing(user: SessionUser, overview: Budge
     catIds.length
       ? prisma.adProItem.findMany({ where: { status: "APPROVED", budgetCategoryId: { in: catIds }, trainingId: null }, select: SELECT_POSTE, orderBy: { updatedAt: "desc" } })
       : Promise.resolve([]),
+    // À IMPUTER : accordés SANS budget (08/12/2026). Un poste rangé — sur la fiche, ici, ou dans une autre enveloppe — est
+    // engagé là où il est rangé (`posteEngage`) : il n'est plus « à imputer ».
     prisma.adProItem.findMany({
       where: {
-        status: "APPROVED", trainingId: null, depenseImputeeLe: null, depenseAnnuleeLe: null, expenseOrderId: null,
-        OR: [{ budgetCategoryId: null }, { budgetCategory: { envelope: { domaine: { not: "MARKETING" } } } }],
+        status: "APPROVED", trainingId: null, budgetCategoryId: null, depenseAnnuleeLe: null, expenseOrderId: null,
         pieces: { some: { nature: "BON_DE_COMMANDE", legalDocument: { signedAt: { gte: debut, lte: fin }, status: { not: "CANCELLED" } } } },
       },
       select: SELECT_POSTE,
@@ -154,7 +160,7 @@ export async function depensesPostesMarketing(user: SessionUser, overview: Budge
       lignes.push({
         id: p.id, poste: p.label, posteHref: d?.href ? `${d.href}#${ancrePoste(p.id)}` : null,
         demande: d?.libelle ?? "Demande Ad & Pro", typeDemande: d?.type ?? "", demandeHref: d?.href ?? null,
-        bcs: [], montantEngage: montant, consomme: montant, paye: montant, etat: "PAYEE", lieu: null,
+        bcs: [], montantEngage: montant, consomme: montant, paye: montant, etat: "PAYEE", lieu: null, budgetDeLaFiche: false, bcsASigner: false,
         categorieId: p.budgetCategoryId, categorie: libelleCat(p.budgetCategoryId), facture: null, ordre: null, motif: null,
         historique: { ligne: p.historiqueLigne },
       });
@@ -184,6 +190,8 @@ export async function depensesPostesMarketing(user: SessionUser, overview: Budge
       paye: lue.depense.paye,
       etat,
       lieu: lue.depense.lieu,
+      budgetDeLaFiche: lue.depense.budgetDeLaFiche,
+      bcsASigner: bcsASigner(lue.faits.bcs),
       categorieId: dansLEnveloppe || etat !== "A_IMPUTER" ? p.budgetCategoryId : null,
       categorie: dansLEnveloppe ? libelleCat(p.budgetCategoryId) : null,
       facture: lue.facture ? { nom: nomFichier.get(lue.facture.id) ?? lue.facture.reference ?? "Facture", href: lienPiece(lue.facture.id, false) } : null,
