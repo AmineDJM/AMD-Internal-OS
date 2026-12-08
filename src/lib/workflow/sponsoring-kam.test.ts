@@ -63,6 +63,8 @@ suite("le sponsoring d'un délégué traverse le National Sales PUIS le Directeu
         reference: `${TAG}SPO`, institution: `${TAG} CHU`, type: "Journée scientifique",
         // Le statut de départ d'un délégué (`adProInit`).
         requesterId: kamId, status: "AWAITING_PRELIMINARY", amountRequested: 30_000, amountProposed: 30_000,
+        // La nature, exigée à la prévalidation de la Direction Marketing depuis le 07/12/2026.
+        nature: "DIRECT",
       },
     })).id;
     congresId = (await prisma.congressNational.create({

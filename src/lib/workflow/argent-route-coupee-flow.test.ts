@@ -63,6 +63,8 @@ const ROLES: Record<string, UserRole> = {
   ns: "NATIONAL_SALES", gm: "GENERAL_MANAGER", od: "OPERATIONS_DIRECTOR",
 };
 let catId = "";
+/** La catégorie d un sponsoring : la règle de la catégorie (08/12/2026) refuse « Congrès » sur un sponsoring. */
+let catSpoId = "";
 let SEUIL = 1_000_000;
 
 type ET = "CONGRESS_INTERNATIONAL" | "CONGRESS_NATIONAL" | "EVENT" | "SPONSORING";
@@ -164,14 +166,18 @@ suite("La route du rang 2 (27/10/2026) — la Direction Marketing prévalide, au
       prisma.budgetEnvelope.create({
         data: {
           name: `${TAG}Ad&Pro`, periodStart: new Date("2026-01-01"), periodEnd: new Date("2026-12-31"), totalAmount: 10_000_000, isActive: true,
-          modules: ["CONGRESS_INTERNATIONAL", "CONGRESS_NATIONAL", "EVENTS"], accessUserIds: Object.values(ids),
-          categories: { create: [{ name: `${TAG}Congrès`, module: "CONGRESS_INTERNATIONAL", allocated: 5_000_000 }] },
+          modules: ["CONGRESS_INTERNATIONAL", "CONGRESS_NATIONAL", "EVENTS", "SPONSORING"], accessUserIds: Object.values(ids),
+          categories: { create: [
+            { name: `${TAG}Congrès`, module: "CONGRESS_INTERNATIONAL", allocated: 5_000_000 },
+            { name: `${TAG}Sponsoring`, module: "SPONSORING", allocated: 3_000_000 },
+          ] },
         },
         include: { categories: true },
       }),
       getAppSettings(),
     ]);
-    catId = env.categories[0]!.id;
+    catId = env.categories.find((c) => c.module === "CONGRESS_INTERNATIONAL")!.id;
+    catSpoId = env.categories.find((c) => c.module === "SPONSORING")!.id;
     SEUIL = reglages.adProDgThreshold;
   });
 
@@ -324,7 +330,9 @@ suite("La route du rang 2 (27/10/2026) — la Direction Marketing prévalide, au
       const role = ROLES[qui]!;
       const init = adProInit({ role }, "SPONSORING", null);
       return prisma.sponsoringRequest.create({
-        data: { reference: `${TAG}${ref}`, institution: `${TAG}Société ${ref}`, type: "Association", requesterId: ids[qui]!, status: init.status as "PRELIMINARY_APPROVED", amountRequested: Math.round(SEUIL / 2) },
+        data: { reference: `${TAG}${ref}`, institution: `${TAG}Société ${ref}`, type: "Association", requesterId: ids[qui]!, status: init.status as "PRELIMINARY_APPROVED", amountRequested: Math.round(SEUIL / 2),
+          // LA NATURE se choisit par la Direction Marketing à la prévalidation (07/12/2026) : posée ici, la prévalidation conclut.
+          nature: "DIRECT" },
       });
     };
     const spoPm = await creer("pm", "SPO-DM");
@@ -355,14 +363,15 @@ suite("La route du rang 2 (27/10/2026) — la Direction Marketing prévalide, au
       : s));
     const init = adProInit({ role: "MEDICAL_PROMOTION_MANAGER" }, "SPONSORING", null);
     const spo = await prisma.sponsoringRequest.create({
-      data: { reference: `${TAG}SPO2`, institution: `${TAG}Société remodelée`, type: "Association", requesterId: ids.mpm!, status: init.status as "PRELIMINARY_APPROVED", amountRequested: Math.round(SEUIL / 2) },
+      data: { reference: `${TAG}SPO2`, institution: `${TAG}Société remodelée`, type: "Association", requesterId: ids.mpm!, status: init.status as "PRELIMINARY_APPROVED", amountRequested: Math.round(SEUIL / 2),
+        nature: "DIRECT" }, // la nature, exigée à la prévalidation depuis le 07/12/2026
     });
     await lier("SPONSORING", spo.id, retouche);
     expect((await approuver("od", "SPONSORING", spo.id)).ok).toBe(true);
-    const sansMontant = await approuver("pm", "SPONSORING", spo.id, { budgetCategoryId: catId });
+    const sansMontant = await approuver("pm", "SPONSORING", spo.id, { budgetCategoryId: catSpoId });
     expect(sansMontant.ok, "l'argent se fixe ici, donc il s'exige ici").toBe(false);
     const montant = Math.round(SEUIL / 4);
-    const r = await approuver("pm", "SPONSORING", spo.id, { amount: montant, budgetCategoryId: catId });
+    const r = await approuver("pm", "SPONSORING", spo.id, { amount: montant, budgetCategoryId: catSpoId });
     expect(r.ok, r.ok ? "" : r.error).toBe(true);
     const ligne = await prisma.sponsoringRequest.findUniqueOrThrow({ where: { id: spo.id } });
     expect(ligne.status, "l'étape fixe l'argent : elle accorde").toBe("APPROVED");
