@@ -216,6 +216,12 @@ export function WorkflowPanel({ entityType, entityId, view, compact = false, sui
                               <option value="">— Choisir la (sous-)catégorie à imputer —</option>
                               {view.budgetCategories.map((c) => <option key={c.id} value={c.id}>{c.isSub ? " ↳ " : ""}{c.label}</option>)}
                             </Select>
+                            {view.budgetCategories.length === 0 && (
+                              <p className="text-xs text-muted-foreground">
+                                Aucune enveloppe active qui vous est ouverte ne couvre cette dépense : le Super Admin l&apos;ouvre, ou ajoute ce
+                                module à une enveloppe.
+                              </p>
+                            )}
                           </div>
                         )}
                         <Textarea

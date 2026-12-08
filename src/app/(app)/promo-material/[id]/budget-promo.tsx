@@ -26,7 +26,13 @@ export function BudgetPromoCard({ promoMaterialId, actuelle, options, peutImpute
           ? <>Imputé sur <span className="font-medium text-foreground">{actuelle}</span> : les BC signés y comptent en engagé, les ordres fournisseur en consommé.</>
           : "Aucun budget imputé : ce dossier ne pèse encore sur aucune enveloppe."}
       </p>
-      {peutImputer && options && (
+      {peutImputer && options && options.length === 0 && (
+        <p className="text-muted-foreground">
+          Aucune enveloppe active du Budget Marketing qui vous est ouverte ne couvre le matériel promotionnel : son gestionnaire
+          l&apos;ajoute aux modules d&apos;une enveloppe, puis le dossier s&apos;y impute ici.
+        </p>
+      )}
+      {peutImputer && options && options.length > 0 && (
         <form action={envoyer} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="promoMaterialId" value={promoMaterialId} />
           <select name="budgetCategoryId" required defaultValue="" aria-label="Catégorie budgétaire"

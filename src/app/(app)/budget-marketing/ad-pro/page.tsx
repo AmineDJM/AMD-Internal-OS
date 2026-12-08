@@ -34,7 +34,7 @@ export default async function BudgetMarketingAdProPage(
   const lot = overview?.integration ? await vueDuLot(user, overview.envelope.id) : null;
   const tabs = await ongletsBudgetMarketing(user, await contexteIntegration(user, overview?.envelope.id ?? await resolveBudgetEnvelope(searchParams.env), overview ? { envelopeId: overview.envelope.id, lot } : undefined));
 
-  const lignes = overview ? await demandesAdProDeLEnveloppe(overview.categories) : [];
+  const lignes = overview ? await demandesAdProDeLEnveloppe(overview.categories, new Date(overview.envelope.periodEnd)) : [];
   const infoLot: Record<string, InfoLotDemande> = {};
   for (const d of lot?.demandes ?? []) {
     infoLot[`${d.type}:${d.demandeId}`] = { mode: d.mode, lignes: d.lignes.length ? d.lignes : [d.ligne], attendues: d.attendues, manquantes: d.manquantes, demandeurAffiche: d.demandeurAffiche };

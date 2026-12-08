@@ -346,8 +346,8 @@ export interface BudgetCategoryOption { id: string; label: string; isSub: boolea
 
 /**
  * Options de **(sous-)catégories** budgétaires proposées à la Direction pour attribuer
- * une dépense à la validation définitive. Priorité aux enveloppes actives couvrant le
- * module ; sinon toutes les enveloppes actives. Le libellé montre le chemin complet
+ * une dépense à la validation définitive. Avec un module : les seules enveloppes actives qui le
+ * couvrent (aucune → liste vide) ; sans module : toutes les enveloppes actives. Le libellé montre le chemin complet
  * « Enveloppe › Catégorie › Sous-catégorie ».
  *
  * `viewer` (la Direction qui décide) RESTREINT aux enveloppes qui lui sont accessibles
@@ -366,8 +366,10 @@ export async function getBudgetCategoryOptions(module?: string | string[], viewe
   // être imputée à n'importe quelle enveloppe couvrant la famille, pas seulement le
   // module exact d'où vient la demande.
   const wanted = module ? (Array.isArray(module) ? module : [module]) : null;
-  const relevant = wanted ? accessible.filter((e) => wanted.some((m) => e.modules.includes(m) || e.module === m)) : accessible;
-  const list = relevant.length ? relevant : accessible;
+  // PLUS DE REPLI SUR « TOUTES LES ENVELOPPES » (audit budget, 08/12/2026) : quand aucune enveloppe accessible ne couvre le
+  // module, la liste proposait toutes les autres — des catégories que l'action refusera ensuite (nature, exercice,
+  // domaine). Vide, l'écran dit pourquoi (aucune enveloppe ouverte ne couvre ce module) au lieu d'offrir un choix perdu.
+  const list = wanted ? accessible.filter((e) => wanted.some((m) => e.modules.includes(m) || e.module === m)) : accessible;
   const out: BudgetCategoryOption[] = [];
   // Trois « Informatique 2026 », une par société : la société se lit dans le chemin dès qu'il y en a plusieurs.
   const societe = await societesAffichees();
