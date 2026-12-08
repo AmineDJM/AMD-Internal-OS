@@ -25,12 +25,16 @@ intention** — on ne consulte plus son budget en traversant tout ce qui le modi
 > `lib/budget/a-imputer-seulement-budgets.test.ts`.
 
 > **Budget Marketing › Dépenses (10/2026, maquette validée)** — « on sépare une dépense engagée d'une dépense payée ».
-> Un poste Ad & Pro dont **tous les BC sont signés** est **À imputer** ; la Direction Marketing l'**impute** à une
-> catégorie d'une enveloppe MARKETING → **Engagée** (somme des BC signés) ; **Consommer** (montant ≤ engagé, facture
-> facultative) crée l'ordre de dépense du poste, qui naît au **centre de paiement** puis va aux **Finances** →
-> **Consommée** (lue sur l'ordre : centre de paiement / réponse attendue / refusée / chez les Finances) → **Payée** ;
-> **Annuler** libère l'engagement (refusé une fois consommée). Le budget se **change à tout moment** (poste, ordres et
-> écritures suivent, tracé ancien → nouveau). Tout geste passe par une seconde confirmation. Règle pure :
+> La dépense d'un poste Ad & Pro **accordé** dont le budget est choisi — sur la fiche ou par **Imputer** — est **Engagée**
+> sans autre geste (`posteEngage`, 08/12/2026) : au montant accordé, puis à la somme de ses BC une fois tous signés ;
+> **À imputer** ne garde que les postes accordés sans budget dont tous les BC sont signés, que la Direction Marketing
+> **impute** à une catégorie d'une enveloppe MARKETING. **Consommer** (BC tous signés, montant ≤ engagé, facture
+> facultative) crée l'ordre de dépense du poste, qui prend le relais de l'engagé (rien n'est compté deux fois) : il naît
+> au **centre de paiement** puis va aux **Finances** → **Consommée** (lue sur l'ordre : centre de paiement / réponse
+> attendue / refusée / chez les Finances) → **Payée** ; **Annuler** libère l'engagement (refusé une fois consommée), comme
+> une demande annulée ou refusée (`demandeMorte`). Le budget se **change ici à tout moment** (poste, ordres et écritures
+> suivent, tracé ancien → nouveau) ; sur la fiche, « Choisir le budget » est refusé dès qu'un ordre est émis. Tout geste
+> passe par une seconde confirmation. Règle pure :
 > `lib/budget/depense-poste.ts` ; lectures : `queries/budget-sources.ts` (`depensesDesPostes`, engagé ventilé
 > `ENGAGE` / `EN_CIRCUIT`), `queries/budget-marketing-depenses.ts` ; gestes : `actions/budget-depense-poste-actions.ts` ;
 > écran : `budgets/depenses-marketing.tsx`. Colonnes `AdProItem.depenseImputeeLe/…AnnuleeLe/…AnnulationMotif`

@@ -1,5 +1,86 @@
 ## 🧾 Journal des évolutions récentes
 
+### AD & PRO, RETOURS DU 07/12 ET DU 08/12 : TABLEAU DE LA PRISE EN CHARGE, BUDGET, ORDRE DE LA FICHE, LIGNES DE DEVIS, LISTES COMPACTES (2026-12-08)
+
+Retours de la Direction du 07/12/2026 (après-midi) et du 08/12/2026 et audit du budget Ad & Pro, livrés les mêmes jours.
+- **Fiche** : elle s'ouvre sur le circuit (barre d'étapes, « Détails du circuit »), puis « À vous », puis « La demande » ; le
+  bloc « Historique 2026 » se range dessous, dans le cadre des autres cartes (`ecrans/bloc-historique.tsx`) — sous leur frise
+  pour l'information médicale et le matériel promotionnel. « Détails de la demande » quitte « Plus d'informations » et
+  remonte dans « La demande », notes comprises (`CarteLaDemande`, fait `large`). Sur une prise en charge, « Médecins
+  concernés » quitte la fiche : « Professionnels », puis le tableau, disent déjà qui est pris en charge.
+- **Lignes d'un devis d'agence** : elles se corrigent après leur transmission, sans recréer le poste (« Corriger les lignes »
+  sur le devis, « Compléter depuis le devis » sur une ligne lue sans quantité ni prix, « Voir les lignes » sur
+  `/agences/<poste>`) — par l'assistante du poste, la Direction Marketing ou le Super Admin, jamais le délégué
+  (`enregistrerLignesDuDevis`). Une ligne retenue corrigée reste commandée ; le montant du poste suit ses lignes retenues
+  (`montantDesLignesRetenues`), l'aperçu du BC les reprend, le journal garde avant → après. BC émis : refus avec le remède
+  (« Annuler la demande de BC ») ; signé par les Finances ou facturé : figé (`domaine/correction-lignes.ts`).
+- **Postes des délégués, suite** : sur un poste « par une agence » ajouté par le délégué, le geste de la Direction Marketing
+  est « Valider la création du poste » (`creationEnAttente`), et non plus « Demander la prospection d'agences », qui envoyait
+  à la place de l'auteur ; validé, l'auteur a « Envoyer à l'assistante » (cahier des charges repris du poste). Billetterie /
+  hôtellerie : son « Envoyer à l'assistante » envoie ses fiches prêtes et soumet le poste avec elles, au lieu d'ouvrir une
+  demande de devis ; une fiche incomplète dit ce qui lui manque. Le devis de l'agence de sa fiche est accepté par la
+  Direction Marketing (ou le Super Admin), jamais par le délégué, qui ne voit ni agence ni montant
+  (`peutTrancherLeDevisAgence`).
+- **Le devis que la Direction Marketing ajoute est accepté** : seul sur un poste « agence », il est retenu en entier
+  (`deposerDevisDeLaDirection` → `choisirAgencePoste` : poste accordé au total de ses lignes, BC en brouillon chez
+  l'assistante) ; à plusieurs, ils se comparent. Sur une fiche de voyage, le devis qu'elle joint est accepté d'office.
+- **Listes Ad & Pro** : chaque onglet prend la forme de « Toutes les demandes » — en-tête compact (`EnTeteAdPro`), onglets sur
+  une ligne, recherche et compte sur une ligne (`BarreListe`), tableau sur toute la hauteur
+  (`components/shared/liste-compacte.tsx`, `tableau-compact.tsx`).
+- **Tableau de la prise en charge** (nationale et internationale) : la carte « Prise en charge des professionnels »
+  (`ecrans/prise-en-charge/tableau/`) prend, sous « La demande », la place des postes, du dossier détaillé et de
+  « Professionnels ». Une ligne par professionnel, une colonne par nature : Billetterie, Hôtellerie, Repas (petit-déjeuner,
+  déjeuner, dîner : non, compris dans l'hôtel, ou pris en charge à part avec nombre et dates), Inscription, Visa (à
+  l'international seulement), Déplacement, Activités et Autres (plusieurs par personne) ; une dernière ligne « Pour le
+  groupe » (navette, dîner, salle — hors des avantages d'un professionnel), où se lisent aussi les postes d'avant le tableau.
+  Contrat pur `domaine/prise-en-charge/tableau.ts`, lecture `chargerTableauPec` (le délégué sans montant, fournisseur ni
+  pièce), gestes `actions-prise-en-charge-tableau.ts` ; migration `20270249900000_tableau_pec`.
+- **Cases et fenêtres** : la Direction Marketing accepte ou refuse chaque professionnel, puis valide d'un clic toutes les
+  cases cochées (« Valider les cases cochées (N) », `validerCasesPec` ; l'assistante est prévenue). La fenêtre d'une case
+  porte tout ce que sa nature demande, à la création comme à la modification (trajet et horaires du billet, séjour de
+  l'hôtel, inscription, rendez-vous du visa, déplacement, activité…), et les pièces du professionnel (passeport, lettre
+  d'invitation) ; les champs exigés (`CHAMPS_REQUIS`) se refusent vides, à l'écran comme au serveur ; ce qui n'a pas de
+  colonne vit dans `CareCell.champs` (migration `20270250000000_case_champs`).
+- **Pièces et BC** : une pièce (devis, pro forma, reçu, facture) couvre des cases de plusieurs colonnes, un montant par case ;
+  jointe par la Direction Marketing, elle est acceptée d'office ; jointe par l'assistante, la Direction Marketing l'accepte
+  ou la refuse. BC seulement pour la billetterie, l'hôtellerie et les repas compris dans l'hôtel : « Préparer le BC et les
+  paiements » fait un BC par agence, toutes colonnes confondues (`regrouperSelection`, `emettreBcPec`, porte du DG
+  comprise) ; le reste se paie directement sur sa pièce (`demanderPaiementPiecePec`). Les BC nés du tableau gardent leur
+  suite sur la fiche : signature de la Direction Marketing, liste des BC, lien vers les achats
+  (`ecrans/prise-en-charge/achats-tableau.tsx`).
+- **Tout le monde crée, la Direction Marketing pré-valide (08/12)** : qui travaille sur la demande (`travailleSurLaPec` :
+  délégué demandeur, assistante sollicitée, lecteur qui peut la modifier) ajoute un professionnel (« À décider ») et coche ou
+  complète une case (« À valider »), la Direction Marketing prévenue ; ce qu'elle ajoute (ou le Super Admin) est validé
+  d'office — professionnel accepté, case « À chiffrer ». Le délégué ne voit toujours aucun montant.
+- **Le budget du tableau (08/12)** : un par prise en charge, choisi une fois par la Direction Marketing en tête du tableau
+  (`choisirBudgetPec`, `budgetCategoryId` de `CongressNational` / `CongressInternational`, migration
+  `20270250100000_budget_pec`) parmi les catégories que la règle accepte ; chaque BC et chaque paiement direct y est imputé,
+  sauf autre choix pour ce BC ou ce paiement ; sans budget, ni BC ni paiement ; le changer ne touche que ceux à venir.
+  L'assistante le lit, le délégué n'en voit rien.
+- **Budget d'un poste (08/12)** : « Choisir le budget » (`setAdProItemBudget`) est refusé dès qu'un ordre de dépense est émis
+  — le même dinar finissait sur deux budgets — et nomme le remède : « Changer de budget » dans Budget Marketing › Dépenses,
+  qui fait suivre l'ordre et son règlement. La règle de la catégorie (nature, exercice, Business Unit) juge partout : devis
+  et « Lancer les achats » d'une prise en charge, menu du matériel promotionnel, circuit (`refusCategoriePourLaDemande`,
+  `lib/workflow/engine.ts`) ; sans enveloppe qui convienne, le menu est vide et le dit (`getBudgetCategoryOptions`).
+- **Moteur budgétaire (08/12)** : un paiement tombe dans le budget de SA société et de SON exercice, compté une fois
+  (`pickAutoCategory(…, contexte)`) ; ce qui est imputé à une enveloppe et réglé hors de sa période ne disparaît plus
+  (`bornesDeLecture`) ; l'ordre d'un poste s'engage sur sa propre catégorie, là où son règlement le consommera, et un ordre
+  sans catégorie qui paie un poste imputé se règle sur celle du poste (`budgetsDesPostesDesOrdres`) ; une demande annulée
+  ou refusée libère l'engagement de ses postes (`demandeMorte`) ; un BC de prise en charge signé engage ses lignes dès sa
+  signature, puis son ordre compte seul (`queries/budget-sources.ts`). Aussi : la part « retenues à la source » d'une G50
+  n'engage plus rien ; un directeur absent de la liste d'accès réalloue dans son budget.
+- **Budget Marketing › Demandes Ad & Pro** : l'onglet lit le même calcul que la fiche et l'enveloppe — « Accordé » = les
+  postes accordés à leur montant accordé (`budgetDesPostesAccordes`), « Engagé » = la part du poste dans
+  `engagementsDesCategories`, « réglé » = `depensesDesPostes` ; les postes d'une autre demande se rangent sous elle.
+- Bancs : `infra/correction-lignes-agence-flow.test.ts`, `infra/envoi-delegue-flow.test.ts`, `infra/tableau-pec-flow.test.ts`,
+  `ecrans/prise-en-charge/tableau/tableau-pec.test.ts`, `infra/budget-postes-flow.test.ts`,
+  `modules/finances/budget-postes-engage-flow.test.ts`, `modules/finances/budget-exercice-societe-flow.test.ts`.
+- **Engagé automatique** : la dépense d'un poste Ad & Pro est « Engagée » dès que le poste est accordé ET que son budget est
+  choisi — sur la fiche ou par « Imputer » —, sans autre clic ; « À imputer » ne liste plus que les postes accordés sans
+  budget dont tous les BC sont signés. L'engagé vaut le montant accordé, puis la somme de ses BC une fois tous signés ; un
+  ordre de dépense vivant prend le relais, rien n'est compté deux fois ; une dépense ne se consomme qu'une fois ses BC
+  signés. Règle : `posteEngage` (`lib/budget/depense-poste.ts`).
+
 ### AD & PRO ET CAISSE D'AVANCE, RETOURS DU 07/12 : NATURE DU SPONSORING À LA PRÉVALIDATION, POSTES DES DÉLÉGUÉS, RAPPORT RÉCAPITULATIF DU SOLDE (2026-12-07)
 
 Retours de la Direction du 07/12/2026, livrés le jour même.
