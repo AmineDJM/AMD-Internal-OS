@@ -80,6 +80,13 @@ Retours de la Direction du 07/12/2026 (après-midi) et du 08/12/2026 et audit du
   budget dont tous les BC sont signés. L'engagé vaut le montant accordé, puis la somme de ses BC une fois tous signés ; un
   ordre de dépense vivant prend le relais, rien n'est compté deux fois ; une dépense ne se consomme qu'une fois ses BC
   signés. Règle : `posteEngage` (`lib/budget/depense-poste.ts`).
+- **Une demande annulée annule ses ordres non réglés** (Direction, 08/12) : « autre » demande annulée, refus définitif dans le
+  circuit, événement passé à « Annulé » — chaque ordre de dépense non réglé de la demande (ordre global, postes, factures de
+  leurs BC, pièces et BC du tableau de la prise en charge) est annulé par l'écrivain commun, sa facture avec lui ; le poste
+  revient avant l'émission, le BC du tableau à « paiement à demander ». Un ordre réglé reste. Le message et l'audit les
+  nomment, qui avait demandé le paiement est prévenu (`annulerLesOrdresNonReglesDeLaDemande`, `infra/annulation-ordres.ts`).
+  Une prise en charge dont le tableau a émis un BC ou posé un ordre ne se transfère plus (`engagementPriseEnCharge`). Aussi :
+  la ligne vide de « Choisir le budget » ne retire plus le budget d'un poste.
 
 ### AD & PRO ET CAISSE D'AVANCE, RETOURS DU 07/12 : NATURE DU SPONSORING À LA PRÉVALIDATION, POSTES DES DÉLÉGUÉS, RAPPORT RÉCAPITULATIF DU SOLDE (2026-12-07)
 
