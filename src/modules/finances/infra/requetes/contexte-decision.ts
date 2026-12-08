@@ -89,7 +89,7 @@ export interface BriquesContexte {
   /** La marque « doublon possible » (factures déjà connues) — une phrase par ordre marqué. */
   doublons?: (ids: readonly string[]) => Promise<Map<string, string>>;
   /** Le budget : la ligne, le disponible avant et après (`categoryId` nul : la brique tente l'imputation automatique). */
-  budget?: (ordres: readonly { id: string; categoryId: string | null; montant: number; sourceType: string | null }[]) => Promise<Map<string, BudgetDecision>>;
+  budget?: (ordres: readonly { id: string; categoryId: string | null; montant: number; sourceType: string | null; sourceId?: string | null; companyId?: string | null }[]) => Promise<Map<string, BudgetDecision>>;
   /** La fiche d'origine, quand elle existe encore et s'ouvre. */
   liens?: (ordres: readonly OrdrePourBrique[]) => Promise<Map<string, string | null>>;
 }
@@ -298,6 +298,7 @@ export async function contexteDecisionDesOrdres(
     ? await essayer("budget", manques, null as Map<string, BudgetDecision> | null, () => briques.budget!(
         pourBriques.filter((o) => !horsBudget(o.famille)).map((o) => ({
           id: o.id, categoryId: o.budgetCategoryId ?? apportDe(o.id).budgetCategoryId ?? null, montant: o.montant, sourceType: o.sourceType,
+          sourceId: o.sourceId, companyId: o.companyId,
         })),
       ))
     : null;

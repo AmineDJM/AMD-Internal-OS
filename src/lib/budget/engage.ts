@@ -102,6 +102,35 @@ export function dansLaPeriode(d: Date, from: Date, to: Date): Date {
   return d;
 }
 
+/**
+ * LES BORNES DE LECTURE D'UNE ENVELOPPE (08/12/2026) — une dépense IMPUTÉE à une catégorie appartient à l'enveloppe de
+ * cette catégorie, quelle que soit sa date.
+ *
+ * Le défaut corrigé : la vue d'ensemble filtrait les écritures par la période de l'enveloppe. Un ordre imputé au budget
+ * 2026 et réglé le 10 janvier 2027 sortait de l'engagé de 2026 (il est payé)… sans entrer dans son consommé (daté de
+ * 2027) — ni dans celui de 2027 (sa catégorie est celle de 2026). L'argent disparaissait de toutes les vues d'ensemble,
+ * alors que le « Total des enveloppes », lui, le comptait. Même chose pour un BV accepté en décembre, payé en janvier.
+ *
+ * La règle : une borne qui atteint le bord de l'enveloppe s'OUVRE — toute la période (la vue par défaut) lit tout ce
+ * qui est imputé à ses catégories ; une période qui finit au dernier jour lit aussi ce qui a été réglé après, une
+ * période qui commence au premier jour ce qui l'a été avant. Une période intérieure (un trimestre du milieu) reste
+ * bornée. La courbe ramène ces dates au bord (`dansLaPeriode`), pour raconter la même histoire que le compteur.
+ * `null` = pas de borne.
+ */
+export function bornesDeLecture(
+  enveloppe: { periodStart: Date; periodEnd: Date }, from: Date, to: Date,
+): { du: Date | null; au: Date | null } {
+  return {
+    du: from.getTime() <= enveloppe.periodStart.getTime() ? null : from,
+    au: to.getTime() >= enveloppe.periodEnd.getTime() ? null : to,
+  };
+}
+
+/** Le filtre Prisma de ces bornes sur un champ `date` — vide quand rien ne borne. */
+export function filtreDeDate(b: { du: Date | null; au: Date | null }): { date?: { gte?: Date; lte?: Date } } {
+  return b.du || b.au ? { date: { ...(b.du ? { gte: b.du } : {}), ...(b.au ? { lte: b.au } : {}) } } : {};
+}
+
 /** La clé « 2026-03 » d'une date (UTC). */
 export function cleMois(d: Date): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;

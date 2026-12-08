@@ -81,7 +81,7 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
     modulesDesEntites(sourceFilters),
     prisma.budgetEnvelope.findMany({
       where: { isActive: true },
-      select: { id: true, isActive: true, modules: true, module: true, periodStart: true, name: true },
+      select: { id: true, isActive: true, modules: true, module: true, periodStart: true, periodEnd: true, companyId: true, name: true },
     }),
     prisma.budgetCategoryLine.findMany({
       where: { envelope: { isActive: true } },
@@ -115,7 +115,8 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
     o.sourceType
       ? pickAutoCategory(
           (o.sourceId ? modulesSources.get(`${o.sourceType}:${o.sourceId}`) : undefined) ?? ENTITY_MODULE[o.sourceType],
-          envelopes, categoryLines,
+          // La société de l'ordre et l'exercice d'aujourd'hui, comme le serveur au règlement (`ContexteAttribution`).
+          envelopes, categoryLines, { societeId: o.companyId, quand: now },
         )
       : null;
   const libelleBudget = new Map(budgets.map((b) => [b.id, b.label]));

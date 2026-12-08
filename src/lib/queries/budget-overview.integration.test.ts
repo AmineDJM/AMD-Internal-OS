@@ -36,8 +36,10 @@ async function tx(reference: string, amount: number, budgetCategoryId: string | 
 
 describe("getBudgetOverview — le consommé d'une enveloppe ne compte QUE ses catégories", () => {
   beforeAll(async () => {
+    // UN MODULE À LUI : une enveloppe active qui couvrirait « SPONSORING » recevrait, par l'attribution automatique, les
+    // ordres sans catégorie que d'autres bancs laissent en base — l'engagé ne serait plus celui que ce banc pose.
     const envA = await prisma.budgetEnvelope.create({
-      data: { name: `${TAG}-AdPro`, modules: ["SPONSORING"], periodStart: PERIOD_START, periodEnd: PERIOD_END, totalAmount: 1_000_000, isActive: true },
+      data: { name: `${TAG}-AdPro`, modules: [`${TAG}-module`], periodStart: PERIOD_START, periodEnd: PERIOD_END, totalAmount: 1_000_000, isActive: true },
       select: { id: true },
     });
     const envB = await prisma.budgetEnvelope.create({

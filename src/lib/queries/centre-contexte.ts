@@ -6,6 +6,7 @@ import {
   budgetAvantApres, contexteDecisionDesOrdres,
   type ApportContexte, type BriquesContexte, type BudgetDecision, type ContexteDecision, type EtapeChaine,
   type JalonLu, type OrdrePourBrique, type PieceDecision, chargerTresorerie, ENTITE_SANS, apportsChargesFixes,
+  retenuesRegleesParLesOrdres,
 } from "@/modules/finances/api";
 import { estDirectionOperations, lirePorteDg, piecesDesPostes } from "@/modules/ad-pro/api";
 import { parentDuPoste } from "@/lib/chemins/ad-pro";
@@ -18,7 +19,7 @@ import { etatMarketingDesBC } from "@/lib/signature-en-ligne/signer-bc";
 import { marquesDesOrdres } from "@/lib/factures/connues";
 import { existingSources } from "@/lib/entity-exists";
 import { entityHref } from "@/lib/entity-href";
-import { ENTITY_MODULE } from "@/lib/entity-access";
+import { ENTITY_MODULE, modulesDesEntites } from "@/lib/entity-access";
 import { pickAutoCategory } from "@/lib/budget/auto-category";
 import { natureDeLOrdreBv, LIBELLE_NATURE_BV } from "@/lib/regulatory/bv-circuit";
 
@@ -294,18 +295,35 @@ async function apportsRegulatory(ordres: readonly OrdrePourBrique[]): Promise<Ma
  * LE DISPONIBLE DE CHAQUE LIGNE TOUCHÉE — la catégorie de l'ordre (ou de sa source), sinon celle que l'imputation
  * automatique choisirait au règlement. Une enveloppe lue une fois, sur SES catégories touchées seulement.
  */
-async function budgetDesOrdres(ordres: readonly { id: string; categoryId: string | null; montant: number; sourceType: string | null }[]): Promise<Map<string, BudgetDecision>> {
+async function budgetDesOrdres(tousLesOrdres: readonly { id: string; categoryId: string | null; montant: number; sourceType: string | null; sourceId?: string | null; companyId?: string | null }[]): Promise<Map<string, BudgetDecision>> {
   const out = new Map<string, BudgetDecision>();
-  if (ordres.length === 0) return out;
-  let auto: ((m: string | null) => string | null) | null = null;
-  if (ordres.some((o) => !o.categoryId && o.sourceType)) {
-    const [envelopes, categories] = await Promise.all([
-      prisma.budgetEnvelope.findMany({ where: { isActive: true }, select: { id: true, isActive: true, modules: true, module: true, periodStart: true } }),
-      prisma.budgetCategoryLine.findMany({ where: { parentId: null, envelope: { isActive: true } }, select: { id: true, envelopeId: true, module: true, parentId: true, createdAt: true } }),
-    ]);
-    auto = (m) => pickAutoCategory(m, envelopes, categories);
+  if (tousLesOrdres.length === 0) return out;
+  // LA PART « RETENUES À LA SOURCE » D'UNE G50 se règle sans ligne (`settleExpenseOrder`) : le centre le dit, au lieu d'un
+  // disponible « avant → après » sur une ligne que ce paiement ne touchera pas.
+  const partsRetenues = await retenuesRegleesParLesOrdres(tousLesOrdres.map((o) => ({ id: o.id, sourceType: o.sourceType, sourceId: o.sourceId ?? null })));
+  for (const id of partsRetenues.keys()) {
+    out.set(id, { etat: "HORS_ENVELOPPE", phrase: "Hors budget : ces retenues à la source ont déjà consommé la ligne des dépenses qui les ont retenues" });
   }
-  const categorieDe = new Map(ordres.map((o) => [o.id, o.categoryId ?? (auto && o.sourceType ? auto(ENTITY_MODULE[o.sourceType as keyof typeof ENTITY_MODULE] ?? null) : null)]));
+  const ordres = tousLesOrdres.filter((o) => !partsRetenues.has(o.id));
+  // L'ATTERRISSAGE QUE LE RÈGLEMENT FERA (08/12/2026) : le module lu sur la source, la société de l'ordre, l'exercice
+  // d'aujourd'hui — la même réponse que `settleExpenseOrder` et que l'engagé (`budget-sources.ts`).
+  let auto: ((o: (typeof ordres)[number]) => string | null) | null = null;
+  const sansCategorie = ordres.filter((o) => !o.categoryId && o.sourceType);
+  if (sansCategorie.length) {
+    const [envelopes, categories, modules] = await Promise.all([
+      prisma.budgetEnvelope.findMany({ where: { isActive: true }, select: { id: true, isActive: true, modules: true, module: true, periodStart: true, periodEnd: true, companyId: true } }),
+      prisma.budgetCategoryLine.findMany({ where: { parentId: null, envelope: { isActive: true } }, select: { id: true, envelopeId: true, module: true, parentId: true, createdAt: true } }),
+      modulesDesEntites(sansCategorie.filter((o) => o.sourceId).map((o) => ({ entityType: o.sourceType as keyof typeof ENTITY_MODULE, entityId: o.sourceId as string }))),
+    ]);
+    const maintenant = new Date();
+    auto = (o) => o.sourceType
+      ? pickAutoCategory(
+          (o.sourceId ? modules.get(`${o.sourceType}:${o.sourceId}`) : undefined) ?? ENTITY_MODULE[o.sourceType as keyof typeof ENTITY_MODULE] ?? null,
+          envelopes, categories, { societeId: o.companyId ?? null, quand: maintenant },
+        )
+      : null;
+  }
+  const categorieDe = new Map(ordres.map((o) => [o.id, o.categoryId ?? (auto ? auto(o) : null)]));
   const catIds = [...new Set([...categorieDe.values()].filter((c): c is string => Boolean(c)))];
   if (catIds.length === 0) return out;
   const lignes = await prisma.budgetCategoryLine.findMany({

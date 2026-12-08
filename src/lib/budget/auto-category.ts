@@ -28,6 +28,29 @@ export interface EnvelopeCandidate {
   module?: string | null;
   /** Ancienneté : à égalité, l'enveloppe la plus récemment ouverte gagne. */
   periodStart?: Date | string | null;
+  /** Fin de l'exercice — avec `periodStart`, dit si l'enveloppe couvre la date de la dépense (`ContexteAttribution.quand`). */
+  periodEnd?: Date | string | null;
+  /** La société de l'enveloppe (`null` = groupe). Absente : inconnue, l'enveloppe reste candidate. */
+  companyId?: string | null;
+}
+
+/**
+ * CE QU'ON SAIT DE LA DÉPENSE À CLASSER (08/12/2026) — sa société et sa date. Sans eux, la règle d'avant : la première
+ * catégorie qui déclare le module, puis l'enveloppe la plus récente qui le couvre.
+ *
+ * Avec eux, deux fautes ne se font plus :
+ *   • l'AUTRE SOCIÉTÉ — une « Administration 2026 » par société : un ordre de la société B tombait dans la catégorie de
+ *     la société A (la plus ancienne qui déclare le module). Une enveloppe d'une autre société ne reçoit jamais la
+ *     dépense ; celle de SA société passe devant une enveloppe de groupe (la règle de `ligneBudgetaireDeLaNature`) ;
+ *   • le MAUVAIS EXERCICE — en décembre, la campagne ouvre déjà les enveloppes de l'an prochain (actives) : « la plus
+ *     récente » envoyait un paiement de décembre dans le budget de l'année suivante, et une catégorie déclarée de l'an
+ *     passé captait ceux de l'année en cours. L'enveloppe dont la période COUVRE la date passe devant les autres.
+ */
+export interface ContexteAttribution {
+  /** La société de la dépense (`ExpenseOrder.companyId`). */
+  societeId?: string | null;
+  /** La date de la dépense : le règlement, ou aujourd'hui pour ce qui attend encore. */
+  quand?: Date | string | null;
 }
 
 export interface CategoryCandidate {
@@ -60,14 +83,36 @@ export function envelopeCovers(envelope: EnvelopeCandidate, module: string): boo
  * On ne vise que les catégories de 1er niveau : une sous-catégorie est un choix humain (« quel
  * type de bordereau ? »), pas une décision qu'un automatisme peut prendre à la place de la
  * Direction.
+ *
+ * Le `contexte` (société, date de la dépense) range d'abord les enveloppes : la règle ci-dessous joue parmi celles de SA
+ * société qui couvrent SA date, puis les autres rangs (voir `ContexteAttribution`).
  */
 export function pickAutoCategory(
   module: string | null | undefined,
   envelopes: readonly EnvelopeCandidate[],
   categories: readonly CategoryCandidate[],
+  contexte: ContexteAttribution = {},
 ): string | null {
   if (!module) return null;
-  const active = envelopes.filter((e) => e.isActive);
+  const societe = contexte.societeId ?? null;
+  // Une enveloppe d'une AUTRE société ne reçoit jamais la dépense (une enveloppe de groupe, si).
+  const active = envelopes.filter((e) => e.isActive && !(societe !== null && e.companyId != null && e.companyId !== societe));
+  const quand = contexte.quand ? time(contexte.quand) : null;
+  // Le rang d'une enveloppe : sa société d'abord, puis l'exercice qui couvre la date — 0 passe devant 1, 2, 3.
+  const rang = (e: EnvelopeCandidate): number => {
+    const groupe = societe !== null && e.companyId !== societe ? 1 : 0;
+    const horsExercice = quand !== null && !(time(e.periodStart) <= quand && quand <= (e.periodEnd ? time(e.periodEnd) : Infinity)) ? 1 : 0;
+    return groupe * 2 + horsExercice;
+  };
+  for (const r of [...new Set(active.map(rang))].sort((a, b) => a - b)) {
+    const choisie = premiereCategorie(module, active.filter((e) => rang(e) === r), categories);
+    if (choisie) return choisie;
+  }
+  return null;
+}
+
+/** La règle d'avant, parmi des enveloppes de même rang : la catégorie qui déclare le module, puis l'enveloppe qui le couvre. */
+function premiereCategorie(module: string, active: readonly EnvelopeCandidate[], categories: readonly CategoryCandidate[]): string | null {
   const activeIds = new Set(active.map((e) => e.id));
   const tops = categories.filter((c) => c.parentId === null && activeIds.has(c.envelopeId));
 

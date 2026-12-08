@@ -172,14 +172,16 @@ export async function settleExpenseOrder(formData: FormData): Promise<ActionResu
       const [envelopes, categories] = await Promise.all([
         prisma.budgetEnvelope.findMany({
           where: { isActive: true },
-          select: { id: true, isActive: true, modules: true, module: true, periodStart: true },
+          select: { id: true, isActive: true, modules: true, module: true, periodStart: true, periodEnd: true, companyId: true },
         }),
         prisma.budgetCategoryLine.findMany({
           where: { parentId: null, envelope: { isActive: true } },
           select: { id: true, envelopeId: true, module: true, parentId: true, createdAt: true },
         }),
       ]);
-      budgetCategoryId = pickAutoCategory(sourceModule, envelopes, categories);
+      // SA SOCIÉTÉ ET SON EXERCICE (08/12/2026) : jamais l'enveloppe d'une autre société, et celle qui couvre la date
+      // du paiement avant celle de l'an prochain déjà ouverte (`ContexteAttribution`).
+      budgetCategoryId = pickAutoCategory(sourceModule, envelopes, categories, { societeId: order.companyId, quand: saisie.date });
     }
   }
 

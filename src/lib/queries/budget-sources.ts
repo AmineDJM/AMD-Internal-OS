@@ -1,9 +1,10 @@
 import type { EntityType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/utils";
-import { ENTITY_MODULE } from "@/lib/entity-access";
+import { ENTITY_MODULE, modulesDesEntites } from "@/lib/entity-access";
 import { pickAutoCategory } from "@/lib/budget/auto-category";
 import { ordreHorsBudget } from "@/modules/finances/partage";
+import { retenuesRegleesParLesOrdres } from "@/modules/finances/api";
 import { STATUTS_ORDRE_ENGAGES, dateDeLaDepense, ordreEngage } from "@/lib/budget/engage";
 import { depenseDuPoste, ordreEnCircuit, type DepensePoste, type FaitsDepensePoste } from "@/lib/budget/depense-poste";
 import { contextesDesCategories, jugerEngagements } from "@/lib/queries/budget-integration";
@@ -223,7 +224,7 @@ export async function engagementsBruts(catIds: readonly string[], periodEnd: Dat
       ],
     },
     select: {
-      id: true, status: true, centralStatus: true, amount: true, budgetCategoryId: true, sourceType: true, sourceId: true,
+      id: true, status: true, centralStatus: true, amount: true, budgetCategoryId: true, sourceType: true, sourceId: true, companyId: true,
       pettyCashAllotment: { select: { id: true } }, payrollWire: { select: { id: true } },
     },
   });
@@ -232,19 +233,31 @@ export async function engagementsBruts(catIds: readonly string[], periodEnd: Dat
     ? await prisma.adProItem.findMany({ where: { expenseOrderId: { in: ordres.map((o) => o.id) }, status: "APPROVED", budgetCategoryId: { not: null } }, select: { expenseOrderId: true } })
     : [];
   for (const a of autresPostes) if (a.expenseOrderId) rattaches.add(a.expenseOrderId);
+  // LA PART « RETENUES À LA SOURCE » D'UNE G50 (08/12/2026) : ces retenues ont déjà consommé la ligne des dépenses qui les
+  // ont retenues — son ordre se règle SANS ligne budgétaire (`settleExpenseOrder`). En attente au centre, il n'engage donc
+  // rien non plus : l'attribution automatique le posait sur la première ligne d'« Impôts & taxes », engagé pour rien.
+  const partsRetenues = await retenuesRegleesParLesOrdres(ordres);
+  for (const id of partsRetenues.keys()) rattaches.add(id);
   // Une avance sur salaire n'engage aucun budget (trésorerie seulement, `ordreHorsBudget`) : elle n'est pas une charge.
   const sansCategorie = ordres.filter((o) => !rattaches.has(o.id) && ordreEngage(o.status, o.centralStatus) && !o.budgetCategoryId && !o.pettyCashAllotment && !o.payrollWire && !ordreHorsBudget(o));
-  let auto: ((m: string | null) => string | null) | null = null;
+  // L'ATTERRISSAGE QUE LE RÈGLEMENT FERA (08/12/2026) : le module lu sur la source comme au règlement (`moduleDeLEntite` —
+  // un consultant passé aux RH s'engage sur l'enveloppe RH, pas sur Ad & Pro), la société de l'ordre et l'exercice
+  // d'aujourd'hui (`ContexteAttribution`) — sinon l'engagé et le consommé du même ordre se lisaient dans deux budgets.
+  let auto: ((o: (typeof ordres)[number]) => string | null) | null = null;
   if (sansCategorie.length) {
-    const [envelopes, categories] = await Promise.all([
-      prisma.budgetEnvelope.findMany({ where: { isActive: true }, select: { id: true, isActive: true, modules: true, module: true, periodStart: true } }),
+    const [envelopes, categories, modules] = await Promise.all([
+      prisma.budgetEnvelope.findMany({ where: { isActive: true }, select: { id: true, isActive: true, modules: true, module: true, periodStart: true, periodEnd: true, companyId: true } }),
       prisma.budgetCategoryLine.findMany({ where: { parentId: null, envelope: { isActive: true } }, select: { id: true, envelopeId: true, module: true, parentId: true, createdAt: true } }),
+      modulesDesEntites(sansCategorie.filter((o) => o.sourceType && o.sourceId).map((o) => ({ entityType: o.sourceType as EntityType, entityId: o.sourceId as string }))),
     ]);
-    auto = (m) => pickAutoCategory(m, envelopes, categories);
+    const maintenant = new Date();
+    auto = (o) => o.sourceType
+      ? pickAutoCategory((o.sourceId ? modules.get(`${o.sourceType}:${o.sourceId}`) : undefined) ?? ENTITY_MODULE[o.sourceType] ?? null, envelopes, categories, { societeId: o.companyId, quand: maintenant })
+      : null;
   }
   for (const o of ordres) {
     if (rattaches.has(o.id) || !ordreEngage(o.status, o.centralStatus) || o.pettyCashAllotment || o.payrollWire || ordreHorsBudget(o)) continue;
-    const cat = o.budgetCategoryId ?? (auto && o.sourceType ? auto(ENTITY_MODULE[o.sourceType] ?? null) : null);
+    const cat = o.budgetCategoryId ?? (auto ? auto(o) : null);
     if (!cat || !dansLEnveloppe.has(cat)) continue;
     ajouter({ categoryId: cat, montant: toNumber(o.amount), posteId: null, sourceType: o.sourceType, sourceId: o.sourceId, nature: "EN_CIRCUIT", ordreId: o.id });
   }

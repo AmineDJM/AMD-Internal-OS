@@ -14,6 +14,7 @@ import { decidePayment } from "./actions-centre";
 import { settleExpenseOrder } from "./actions-depenses";
 import { paieDuMois } from "./infra/impots";
 import { periodeCourante } from "./domaine/impots";
+import { engagementsDesCategories } from "@/lib/queries/budget-sources";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -124,6 +125,12 @@ suite("G50 — les retenues à la source du mois, reversées sans double compte"
     const ligneRas = (ligne.decomposition as { cle: string; ordreId?: string; retenuesIds?: string[] }[]).find((d) => d.cle === "ras")!;
     expect(ligneRas.ordreId).toBe(ras.id);
     expect([...ligneRas.retenuesIds!].sort()).toEqual([...retenues].sort());
+    // EN ATTENTE, LA PART DES RETENUES N'ENGAGE AUCUNE LIGNE (audit budget, 08/12/2026) — elle se réglera sans budget ;
+    // l'attribution automatique la posait sur la première ligne d'« Impôts & taxes ». La TVA, elle, engage sa ligne.
+    const lignesSociete = (await prisma.budgetCategoryLine.findMany({ where: { envelope: { companyId: soc } }, select: { id: true } })).map((x) => x.id);
+    const engage = await engagementsDesCategories(lignesSociete, new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1)));
+    expect(engage.details.some((x) => x.ordreId === ras.id)).toBe(false);
+    expect(engage.details.filter((x) => x.ordreId === tva.id).map((x) => x.montant)).toEqual([5_000]);
 
     ACTEUR = dg;
     const d = await decidePayment(fd({ id: ras.id, decision: "APPROVE" }));
