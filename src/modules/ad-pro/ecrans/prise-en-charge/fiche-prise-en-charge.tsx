@@ -164,7 +164,8 @@ export async function FichePriseEnCharge(p: {
   // LE DOSSIER DÉTAILLÉ (circuit d'avant) : une prise en charge déjà commencée dans la grille ou le circuit d'achat le garde.
   const dossierActif = dossierDetaille(faits);
   const [budgetPostes, materielStock, personnes, achats, carePromo, peutSupprimer] = await Promise.all([
-    // LES POSTES ne se voient proposer que les catégories que la règle accepte pour CETTE prise en charge (recette 01/12/2026).
+    // LES POSTES ne se voient proposer que les catégories que la règle accepte pour CETTE prise en charge (recette 01/12/2026) —
+    // les devis et « Lancer les achats » du dossier détaillé aussi (audit budget, 08/12/2026 : ils proposaient toute la famille).
     categoriesQuiConviennentALaDemande(budgetOptions, nature, detail.id),
     // LE MAGASIN où un poste « Matériel du stock » pioche, et qui confirme après l'événement (§118.167).
     contexteMaterielStock(user, nature, detail.id, surLesPostes.canAllocate),
@@ -450,7 +451,7 @@ export async function FichePriseEnCharge(p: {
                 canEdit={canEditCare}
                 canDecide={canDecide}
                 peutTeleverser={peutTeleverser}
-                budgetOptions={budgetOptions}
+                budgetOptions={budgetPostes}
                 realisation={{ envoyee: Boolean(envoi), envoyeeLe: envoi ? envoi.toISOString() : null, realisee, peutMarquer }}
                 achats={achats?.circuit ? { vue: achats, peutAjouter: canEditCare } : undefined}
               />

@@ -370,11 +370,12 @@ export async function demanderPaiementPoste(_prev: ActionResult | undefined, for
 
     // LA PRISE (§118.187) : un poste à la fois — deux clics ne déposent pas deux factures.
     const etapeLue = item.orderStage;
+    // Le BUDGET LU aussi (audit budget, 08/12/2026) : l'ordre naît sur la catégorie lue — changée entre-temps, rien ne part.
     const prise = await prisma.adProItem.updateMany({
-      where: { id, expenseOrderId: null, status: "APPROVED", orderStage: etapeLue },
+      where: { id, expenseOrderId: null, status: "APPROVED", orderStage: etapeLue, budgetCategoryId: item.budgetCategoryId },
       data: { orderStage: "ISSUED", updatedById: user.id },
     });
-    if (prise.count === 0) return { ok: false, error: "Ce poste vient de changer (paiement déjà demandé, ou sa décision a été revue) : rouvrez la fiche." };
+    if (prise.count === 0) return { ok: false, error: "Ce poste vient de changer (paiement déjà demandé, budget changé, ou sa décision a été revue) : rouvrez la fiche." };
 
     const piecesCreees: string[] = [];
     let factureId: string | null = null;
@@ -653,11 +654,12 @@ async function payerLesFacturesDuPoste(a: {
   }
   // LA PRISE (§118.187) : un poste à la fois — deux clics ne déposent pas deux factures et ne demandent pas deux paiements.
   const etapeLue = item.orderStage;
+  // Le BUDGET LU aussi (audit budget, 08/12/2026) : l'ordre naît sur la catégorie lue — changée entre-temps, rien ne part.
   const prise = await prisma.adProItem.updateMany({
-    where: { id, expenseOrderId: null, status: "APPROVED", orderStage: etapeLue },
+    where: { id, expenseOrderId: null, status: "APPROVED", orderStage: etapeLue, budgetCategoryId: item.budgetCategoryId },
     data: { orderStage: "ISSUED", updatedById: user.id },
   });
-  if (prise.count === 0) return { ok: false, error: "Ce poste vient de changer (paiement déjà demandé, ou sa décision a été revue) : rouvrez la fiche." };
+  if (prise.count === 0) return { ok: false, error: "Ce poste vient de changer (paiement déjà demandé, budget changé, ou sa décision a été revue) : rouvrez la fiche." };
   // Tout refus qui suit RELÂCHE la prise (la facture déposée, elle, reste : elle s'argumente ensuite).
   const relacher = () => prisma.adProItem.updateMany({ where: { id, expenseOrderId: null, orderStage: "ISSUED" }, data: { orderStage: etapeLue } }).catch(sansBloquer("ad-pro-item-actions.relacher.adProItem"));
   const refuser = async (r: ActionResult): Promise<ActionResult> => { await relacher(); return r; };

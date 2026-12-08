@@ -26,7 +26,7 @@ import { toNumber, formatCurrency, formatDate, formatDateTime } from "@/lib/util
 import { PageHeader } from "@/components/shared/page-header";
 import { AdProEditButton } from "@/modules/ad-pro/ecrans/edit-request-button";
 import { canEditAdProRequest, isAdProDecided, PROMO_MATERIAL_DOC_CATEGORIES, categoriesDuDepotDeLaDemande, natureDeLaCategorie, ETAPE_DEMANDE_DEVIS, canAttachToAdPro, attachHint, siegeAuCentreAdPro, refusSuppressionDefinitive } from "@/modules/ad-pro/partage";
-import { adProEditValues, accesPiecesLiees, contextePiecesLiees, peutSupprimerUneDemandeAdPro } from "@/modules/ad-pro/api";
+import { adProEditValues, accesPiecesLiees, categoriesQuiConviennentALaDemande, contextePiecesLiees, peutSupprimerUneDemandeAdPro } from "@/modules/ad-pro/api";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { InfoBulle } from "@/components/ui/info-bulle";
@@ -436,7 +436,9 @@ export default async function PromoMaterialDetailPage(props: { params: Promise<{
       pm.budgetCategoryId
         ? prisma.budgetCategoryLine.findUnique({ where: { id: pm.budgetCategoryId }, select: { name: true, parent: { select: { name: true } }, envelope: { select: { name: true } } } })
         : Promise.resolve(null),
-      peutImputer ? getBudgetCategoryOptions("PROMO_MATERIAL", user) : Promise.resolve(null),
+      // LE MENU NE PROPOSE QUE CE QUE L'ACTION ACCEPTERA (audit budget, 08/12/2026) : la règle des postes — nature, exercice,
+      // gamme ; sans enveloppe « Matériel promotionnel », la liste offrait toutes les enveloppes, chaque choix refusé.
+      peutImputer ? getBudgetCategoryOptions("PROMO_MATERIAL", user).then((o) => categoriesQuiConviennentALaDemande(o, "PROMO_MATERIAL", pm.id)) : Promise.resolve(null),
     ]);
     const libelleBudget = budgetActuel ? `${budgetActuel.envelope.name} › ${budgetActuel.parent ? `${budgetActuel.parent.name} › ` : ""}${budgetActuel.name}` : null;
     const dateCourte = (d: Date) => d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });

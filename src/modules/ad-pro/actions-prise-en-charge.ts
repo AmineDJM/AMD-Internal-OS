@@ -25,6 +25,7 @@ import { prevenirLaDirectionAValider, regardSurLaPec, travailleSurLaPec } from "
 import { faitsDuDossierDetaille, postesPourLaRealisation } from "./infra/prise-en-charge/dossier-detaille";
 import { dossierDetaille, refusRealisationPec } from "./domaine/prise-en-charge/dossier-detaille";
 import { addDirectoryDoctor } from "@/lib/actions/medical-directory-actions";
+import { refusCategoriePourLaDemande } from "./infra/categorie-budgetaire-serveur";
 
 /**
  * PRISE EN CHARGE — actions serveur (nationale et internationale) : les PERSONNES (ajout, avis,
@@ -601,8 +602,10 @@ export async function decideCareQuote(_prev: ActionResult | undefined, formData:
       }
       budgetCategoryId = fdStr(formData, "budgetCategoryId");
       if (!budgetCategoryId) return { ok: false, error: "Choisissez la catégorie budgétaire du devis : l'ordre de dépense qu'il émet l'impute à son enveloppe." };
-      const cat = await prisma.budgetCategoryLine.count({ where: { id: budgetCategoryId } });
-      if (cat === 0) return { ok: false, error: "La catégorie budgétaire choisie est introuvable." };
+      // LA CATÉGORIE CONVIENT À LA PRISE EN CHARGE (point 9, 27/10 — audit budget, 08/12/2026) : sa nature, son exercice, sa
+      // Business Unit — la règle des postes ; seule son existence était vérifiée, un devis pesait sur « Sponsoring ».
+      const refusCat = await refusCategoriePourLaDemande(budgetCategoryId, SPEC[scope].module, requestId);
+      if (refusCat) return { ok: false, error: refusCat };
     }
 
     if (decision === "ACCEPTED") {

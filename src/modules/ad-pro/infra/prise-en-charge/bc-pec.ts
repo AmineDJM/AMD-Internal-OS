@@ -16,6 +16,7 @@ import { type Scope, SPEC, CELL_FICHE_SELECT, loadRequest, parentWhere, versCell
 import { lignesDesPostes } from "./achats";
 import { refusEngagementPriseEnCharge } from "./engagement";
 import { refusSiPorteDgFermee, signalerPorteDgSiBesoin } from "../porte-dg";
+import { refusCategoriePourLaDemande } from "../categorie-budgetaire-serveur";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -99,9 +100,9 @@ export async function lancerLesAchats(
     }
     const societe = await societeDeLaDemande(req);
     if (!societe) return { ok: false, error: REFUS_SANS_SOCIETE };
-    if (opts.budgetCategoryId && (await prisma.budgetCategoryLine.count({ where: { id: opts.budgetCategoryId } })) === 0) {
-      return { ok: false, error: "La catégorie budgétaire choisie est introuvable." };
-    }
+    // LA CATÉGORIE CONVIENT À LA PRISE EN CHARGE (audit budget, 08/12/2026) : nature, exercice, Business Unit — pas sa seule existence.
+    const refusCat = opts.budgetCategoryId ? await refusCategoriePourLaDemande(opts.budgetCategoryId, SPEC[scope].module, requestId) : null;
+    if (refusCat) return { ok: false, error: refusCat };
 
     const fournisseur = opts.fournisseur?.trim() || `Prestataires de la prise en charge « ${req.name} »`;
     return emettreBcPec(user, scope, requestId, {

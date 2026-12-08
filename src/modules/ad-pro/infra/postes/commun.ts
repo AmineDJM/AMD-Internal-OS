@@ -483,9 +483,11 @@ export async function reprojeterMontantDemande(parent: AdProParent, parentId: st
       await prisma.congressNational.update({ where: { id: parentId }, data: { finalAmount: total } });
     } else if (parent === "CONGRESS_INTERNATIONAL") {
       await prisma.congressInternational.update({ where: { id: parentId }, data: { finalAmount: total } });
-    } else {
+    } else if (parent === "EVENT") {
       await prisma.event.update({ where: { id: parentId }, data: { finalAmount: total } });
     }
+    // Une AUTRE DEMANDE n'a pas de colonne de montant accordé (son `amount` est ce que le demandeur a demandé) : rien à écrire.
+    // Le `else` d'avant l'écrivait dans `event` — avec l'identifiant d'une autre table (audit budget, 08/12/2026).
   } catch (err) {
     console.error("[ad-pro] montant de la demande non reprojeté (non bloquant)", err);
   }

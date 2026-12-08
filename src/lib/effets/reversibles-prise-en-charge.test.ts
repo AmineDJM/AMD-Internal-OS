@@ -128,7 +128,7 @@ suite("K10c — prise en charge v2 : demande de paiement d'un BC et « Rembours�
       data: { name: `${RUN} Congrès de cardiologie`, requesterId: u.kam, productManagerId: u.dm, requestStatus: "APPROVED", companyId, city: "Oran", date: new Date("2026-12-12"), endDate: new Date("2026-12-14"), circuitAchatAt: new Date() },
       select: { id: true },
     })).id;
-    envId = (await prisma.budgetEnvelope.create({ data: { name: `${RUN}Enveloppe`, modules: ["CONGRESS_NATIONAL"], totalAmount: 50_000_000, periodStart: new Date("2026-01-01"), periodEnd: new Date("2026-12-31") }, select: { id: true } })).id;
+    envId = (await prisma.budgetEnvelope.create({ data: { name: `${RUN}Enveloppe`, modules: ["CONGRESS_NATIONAL"], totalAmount: 50_000_000, periodStart: new Date(`${new Date().getUTCFullYear()}-01-01`), periodEnd: new Date(`${new Date().getUTCFullYear()}-12-31`) }, select: { id: true } })).id;
     catId = (await prisma.budgetCategoryLine.create({ data: { envelopeId: envId, name: `${RUN}Congrès`, module: "CONGRESS_NATIONAL", allocated: 10_000_000 }, select: { id: true } })).id;
 
     // Deux professionnels, un billet chacun, chiffrés par l'assistante.

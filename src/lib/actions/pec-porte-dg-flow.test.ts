@@ -63,7 +63,7 @@ suite("Prise en charge — la porte du DG sur le total, devis de personnes compr
     const personne = (await prisma.careBeneficiary.create({ data: { congressNationalId: natId, firstName: "Amel", lastName: `${TAG}Accordée`, status: "APPROVED" } })).id;
     const cellule = (await prisma.careCell.create({ data: { beneficiaryId: personne, kind: "SERVICE", serviceKind: "HOTEL", label: "Hôtellerie", city: "Oran" } })).id;
     envId = (await prisma.budgetEnvelope.create({
-      data: { name: `${TAG}Enveloppe`, modules: ["CONGRESS_NATIONAL"], periodStart: new Date("2026-01-01"), periodEnd: new Date("2026-12-31"), totalAmount: 10_000_000 },
+      data: { name: `${TAG}Enveloppe`, modules: ["CONGRESS_NATIONAL"], periodStart: new Date(`${new Date().getUTCFullYear()}-01-01`), periodEnd: new Date(`${new Date().getUTCFullYear()}-12-31`), totalAmount: 10_000_000 },
     })).id;
     catId = (await prisma.budgetCategoryLine.create({ data: { envelopeId: envId, name: `${TAG}Congrès`, module: "CONGRESS_NATIONAL", allocated: 5_000_000 } })).id;
     devis = (await prisma.careQuote.create({
