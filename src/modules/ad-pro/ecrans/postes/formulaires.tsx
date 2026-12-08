@@ -512,6 +512,9 @@ export function ChoixDuBudget({ itemId, actuel, options, nature, busy, run, fdOf
     );
   }
   const choisir = (id: string) => {
+    // LA LIGNE « Choisir le budget… » NE RETIRE RIEN (08/12/2026) : choisie par mégarde, elle retirait le budget en silence —
+    // et, depuis l'engagé d'office, sortait le poste de l'engagé. Seule une catégorie se choisit ici.
+    if (!id || id === actuel) return;
     setChoix(id);
     setRefus(null);
     // `run` dit la réponse en bas du panneau ; on la garde pour la montrer AUSSI sous le menu.
@@ -541,7 +544,7 @@ export function ChoixDuBudget({ itemId, actuel, options, nature, busy, run, fdOf
           aria-describedby={refus ? `refus-budget-${itemId}` : undefined}
           className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-2 text-base outline-none focus:border-primary/60 disabled:opacity-60 sm:py-1 sm:text-xs"
         >
-          <option value="">Choisir le budget (enveloppe › catégorie)…</option>
+          <option value="" disabled>Choisir le budget (enveloppe › catégorie)…</option>
           {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
         </select>
         {busy === cle && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
