@@ -31,6 +31,7 @@ import { actionReversible } from "@/lib/effets/reversible";
 import { conformiteParDefaut } from "./domaine/parcours-agence";
 import { lancerLePosteAgence } from "./infra/postes/agence-ajout";
 import { alerteDoubleReservation } from "./infra/postes/natures-pec";
+import { REFUS_BUDGET_APRES_PAIEMENT, REFUS_BUDGET_POSTE_CHANGE } from "./domaine/budget-demande";
 
 /**
  * POSTES D'UNE DEMANDE AD & PRO — le poste et ses demandes : ajouter, modifier, retirer, rattacher un matériel
@@ -615,28 +616,27 @@ export async function setAdProItemBudget(_prev: ActionResult | undefined, formDa
   // Direction des opérations quand la demande vient de la Direction Marketing.
   const droits = await peutTrancherSur(user, owner);
   if (!droits.marketing) return { ok: false, error: `Le budget d'un poste se choisit par ${libelleTemps("MARKETING", droits.demandeur)}.` };
-  if (refusStock) return { ok: false, error: refusStock };
   const clos = await refusSiClos(owner.parent, owner.id);
   if (clos) return { ok: false, error: clos };
   if (item.status !== "APPROVED") return { ok: false, error: "Le poste doit d'abord être accordé." };
+  // LE PAIEMENT DEMANDÉ, LE BUDGET NE CHANGE PLUS D'ICI (audit budget, 08/12/2026) : l'ordre et l'écriture gardaient l'ancien.
+  if (item.expenseOrderId || item.orderStage === "ISSUED") return { ok: false, error: REFUS_BUDGET_APRES_PAIEMENT };
 
   const budgetCategoryId = fdStr(formData, "budgetCategoryId");
   // DÉCLARÉ AVANT LE GESTE ? (recette 24/11/2026) — le budget choisi peut rendre le poste PRÊT pour l'information médicale.
   const declareAvant = await posteCompteDansLaDeclaration(id).catch(sansBloquer("ad-pro.setAdProItemBudget.declareAvant", true));
+  let trace = `Poste « ${item.label} » : imputation budgétaire retirée.`;
   if (budgetCategoryId) {
-    const cat = await prisma.budgetCategoryLine.findUnique({
-      where: { id: budgetCategoryId },
-      select: { name: true, envelope: { select: { name: true } } },
-    });
+    const cat = await prisma.budgetCategoryLine.findUnique({ where: { id: budgetCategoryId }, select: { name: true, envelope: { select: { name: true } } } });
     if (!cat) return { ok: false, error: "Catégorie budgétaire introuvable." };
     const refusCat = await refusCategoriePourLaDemande(budgetCategoryId, owner.parent, owner.id);
     if (refusCat) return { ok: false, error: refusCat };
-    await prisma.adProItem.update({ where: { id }, data: { budgetCategoryId, updatedById: user.id } });
-    await audit(user, owner.parent, owner.id, "UPDATE", `Poste « ${item.label} » imputé au budget ${cat.envelope.name} › ${cat.name}.`);
-  } else {
-    await prisma.adProItem.update({ where: { id }, data: { budgetCategoryId: null, updatedById: user.id } });
-    await audit(user, owner.parent, owner.id, "UPDATE", `Poste « ${item.label} » : imputation budgétaire retirée.`);
+    trace = `Poste « ${item.label} » imputé au budget ${cat.envelope.name} › ${cat.name}.`;
   }
+  // CONDITIONNELLE (§118.187) : une demande de paiement passée entre la lecture et l'écriture garde le budget qu'elle a lu.
+  const pris = await prisma.adProItem.updateMany({ where: { id, status: "APPROVED", expenseOrderId: null, orderStage: { not: "ISSUED" } }, data: { budgetCategoryId, updatedById: user.id } });
+  if (pris.count === 0) return { ok: false, error: REFUS_BUDGET_POSTE_CHANGE };
+  await audit(user, owner.parent, owner.id, "UPDATE", trace);
   // LE BUDGET CHOISI OUVRE L'INFORMATION MÉDICALE (recette 24/11/2026) : la déclaration attend que chaque poste soit validé,
   // son devis validé ET son budget choisi — c'est souvent ce geste-ci, le dernier, qui l'ouvre. Déjà ouverte, le poste qui
   // devient prêt la rejoint (son montant, le pharmacien prévenu) ; le budget retiré l'en sort. Rien de bloquant. (Le BC,

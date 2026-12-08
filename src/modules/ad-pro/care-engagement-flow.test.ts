@@ -66,7 +66,7 @@ describe("care-engagement — les règles, sans base", () => {
 suite("Prise en charge — rien ne s'engage avant la prévalidation et l'accord ; catégorie ; devise du devis d'agence", () => {
   let dirId = "", demId = "", daId = "";
   let DIR: CurrentUser, DEM: CurrentUser, DA: CurrentUser;
-  let natId = "", intId = "", envId = "", catId = "";
+  let natId = "", intId = "", envId = "", catId = "", catSponsoring = "";
   let accordee = "", proposee = "";
   let cellAccordee = "", cellProposee = "", hotelInt = "";
   let instanceId = "";
@@ -94,10 +94,12 @@ suite("Prise en charge — rien ne s'engage avant la prévalidation et l'accord 
     cellProposee = (await prisma.careCell.create({ data: { beneficiaryId: proposee, kind: "SERVICE", serviceKind: "HOTEL", label: "Hôtellerie", city: "Oran" } })).id;
 
     const env = await prisma.budgetEnvelope.create({
-      data: { name: `${TAG}Enveloppe`, modules: ["CONGRESS_NATIONAL"], periodStart: new Date("2026-01-01"), periodEnd: new Date("2026-12-31"), totalAmount: 10_000_000 },
+      // L'EXERCICE EN COURS (audit budget, 08/12/2026) : le devis accepté passe désormais la règle de la catégorie — exercice compris.
+      data: { name: `${TAG}Enveloppe`, modules: ["CONGRESS_NATIONAL"], periodStart: new Date(`${new Date().getUTCFullYear()}-01-01`), periodEnd: new Date(`${new Date().getUTCFullYear()}-12-31`), totalAmount: 10_000_000 },
     });
     envId = env.id;
     catId = (await prisma.budgetCategoryLine.create({ data: { envelopeId: envId, name: `${TAG}Congrès`, module: "CONGRESS_NATIONAL", allocated: 5_000_000 } })).id;
+    catSponsoring = (await prisma.budgetCategoryLine.create({ data: { envelopeId: envId, name: `${TAG}Sponsoring`, module: "SPONSORING", allocated: 1_000_000 } })).id;
 
     // Une demande internationale PRÉVALIDÉE (statut d'origine, sans instance) : un hôtel, poste en dollars.
     intId = (await prisma.congressInternational.create({ data: { name: `${TAG}Int`, requestStatus: "APPROVED", requesterId: demId, usdDzdRate: 240 }, select: { id: true } })).id;
@@ -195,6 +197,9 @@ suite("Prise en charge — rien ne s'engage avant la prévalidation et l'accord 
     expect(sans.ok === false && sans.error).toMatch(/catégorie budgétaire/);
     const inconnue = await decideCareQuote(undefined, fdOf({ id: q.id, decision: "ACCEPTED", budgetCategoryId: "inexistante" }));
     expect(inconnue.ok === false && inconnue.error).toMatch(/introuvable/);
+    // LA RÈGLE DE LA CATÉGORIE (audit budget, 08/12/2026) : seule son existence était vérifiée — un devis de PEC pesait sur « Sponsoring ».
+    const autreNature = await decideCareQuote(undefined, fdOf({ id: q.id, decision: "ACCEPTED", budgetCategoryId: catSponsoring }));
+    expect(autreNature.ok === false && autreNature.error).toMatch(/réservée aux dépenses « Sponsoring »/);
     expect((await prisma.careQuote.findUniqueOrThrow({ where: { id: q.id } })).status).toBe("PENDING");
   });
 

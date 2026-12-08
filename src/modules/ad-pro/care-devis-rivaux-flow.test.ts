@@ -41,7 +41,7 @@ suite("decideCareQuote — deux devis rivaux acceptés ensemble, un seul ordre",
     const personne = (await prisma.careBeneficiary.create({ data: { congressInternationalId: intId, firstName: "Nora", lastName: `${TAG}Voyageuse`, status: "APPROVED" } })).id;
     hotel = (await prisma.careCell.create({ data: { beneficiaryId: personne, kind: "SERVICE", serviceKind: "HOTEL", label: "Hôtellerie", city: "Paris", currency: "USD" } })).id;
     envId = (await prisma.budgetEnvelope.create({
-      data: { name: `${TAG}Enveloppe`, modules: ["CONGRESS_INTERNATIONAL"], periodStart: new Date("2026-01-01"), periodEnd: new Date("2026-12-31"), totalAmount: 10_000_000 },
+      data: { name: `${TAG}Enveloppe`, modules: ["CONGRESS_INTERNATIONAL"], periodStart: new Date(`${new Date().getUTCFullYear()}-01-01`), periodEnd: new Date(`${new Date().getUTCFullYear()}-12-31`), totalAmount: 10_000_000 },
     })).id;
     catId = (await prisma.budgetCategoryLine.create({ data: { envelopeId: envId, name: `${TAG}Congrès`, module: "CONGRESS_INTERNATIONAL", allocated: 5_000_000 } })).id;
     const devis = (fournisseur: string, montant: number) => prisma.careQuote.create({
