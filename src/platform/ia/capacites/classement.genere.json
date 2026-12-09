@@ -6454,6 +6454,33 @@
   "annulation": "retour",
   "appelable": false
  },
+ "impersonation-actions:cloreLaRecette": {
+  "risque": "R1",
+  "familles": [
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": false
+ },
+ "impersonation-actions:purgerLaRecette": {
+  "risque": "R4",
+  "familles": [
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "compensation",
+  "appelable": false
+ },
+ "impersonation-actions:retablirLaPurge": {
+  "risque": "R4",
+  "familles": [
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "compensation",
+  "appelable": false
+ },
  "impersonation-actions:startActingAs": {
   "risque": "R1",
   "familles": [

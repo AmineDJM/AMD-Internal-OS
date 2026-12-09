@@ -89,6 +89,14 @@ export type Client = Record<string, unknown>;
  */
 const ecrivain = (): typeof prismaBrut => (etatDuGeste()?.client as typeof prismaBrut | null | undefined) ?? prismaBrut;
 
+/**
+ * CE QU'UNE ANNULATION LAISSE TEL QUEL (purge de recette, 09/12/2026) — rend la raison à dire, ou `null` : l'effet passe par
+ * l'annulation ordinaire. Un effet laissé est « sans objet » et rien n'y est écrit ; le tout-ou-rien ne porte que sur les autres.
+ * Sert la clôture des gestes de recette après la purge (`purge-de-recette.ts`) : le travail du système, les écritures SQL et
+ * les fiches de la recette restent comme la purge les a laissées, seules les fiches RÉELLES sont remises.
+ */
+export type Laisser = (e: EffetLu) => string | null;
+
 export interface EffetLu {
   id: string; ordre: number; type: string; modele: string | null; operation: string | null; enregistrementId: string | null;
   avant: unknown; apres: unknown; champs: string[]; cascade: number | null; nombre: number | null; imbriquee: boolean;
@@ -586,7 +594,7 @@ export function enfantsDAbord<E extends { operation: string | null; enregistreme
 
 async function derouler(
   g: { id: string; libelle: string; creeLe: Date; effets: EffetLu[] }, appliquer: boolean,
-  opts: { politique?: PolitiqueAnnulation | null; user: CurrentUser },
+  opts: { politique?: PolitiqueAnnulation | null; user: CurrentUser; laisser?: Laisser },
 ): Promise<CompteRenduAnnulation> {
   // Les lignes créées par ce geste et RETIRÉES (ou à retirer) : elles ne comptent pas comme rattachement de leur parent.
   const retirees = new Set<string>();
@@ -610,8 +618,13 @@ async function derouler(
   // DU PLUS RÉCENT AU PLUS ANCIEN (`plan.ts`) : l'enfant créé après son parent est défait avant lui. Le SQL brut, lui,
   // se juge en DERNIER : il suit ce qu'est devenue la ligne dont sa table dépend.
   const sql = g.effets.filter((e) => e.type === "ECRITURE" && e.operation === "SQL");
+  // Ce que l'appelant LAISSE (`Laisser`) : dit « sans objet » avec sa raison, et rien n'y est écrit.
+  const laisse = (e: EffetLu): DetailEffet | null => {
+    const pourquoi = e.type === "ECRITURE" ? opts.laisser?.(e) ?? null : null;
+    return pourquoi ? { effetId: e.id, issue: "SANS_OBJET", quoi: phraseEcriture(e), pourquoi } : null;
+  };
   for (const e of enfantsDAbord(g.effets.filter((x) => !sql.includes(x)))) {
-    const d = await issueEffet(e, ctx).catch((err): DetailEffet => ({
+    const d = laisse(e) ?? await issueEffet(e, ctx).catch((err): DetailEffet => ({
       effetId: e.id, issue: "IMPOSSIBLE", quoi: e.type === "EXTERNE" ? e.cible ?? "effet" : phraseEcriture(e),
       pourquoi: `l'annulation a échoué sur cet effet (${err instanceof Error ? err.message.slice(0, 160) : String(err)}) — rien n'y a été écrit`, aLaPlace: null,
     }));
@@ -623,9 +636,9 @@ async function derouler(
   const parentsRetires = new Set(g.effets.filter((e) => e.operation === "CREATE" && e.enregistrementId && retirees.has(e.enregistrementId)).map((e) => e.modele ?? ""));
   for (const e of sql) {
     const suit = [...parentsRetires].some((p) => infoModele(p)?.cascades.some((c) => c.modele === e.modele));
-    details.push(suit
+    details.push(laisse(e) ?? (suit
       ? { effetId: e.id, issue: "SANS_OBJET", quoi: phraseEcriture(e), pourquoi: `écriture SQL sur ${natureDe(e.modele ?? "")}, qui suit en cascade une ligne née de ce geste et retirée` }
-      : await issueEffet(e, ctx));
+      : await issueEffet(e, ctx)));
   }
   return conclure(g.id, g.libelle, details, !appliquer);
 }
@@ -657,8 +670,11 @@ function horsGesteParent<T>(fn: () => Promise<T>): Promise<T> {
   return parent ? sousGeste({ ...parent, capture: null, client: null }, fn) : fn();
 }
 
-/** ANNULER un geste de l'assistant — détail par effet, jamais un « annulé » de façade. */
-export async function annulerGeste(gesteId: string, user: CurrentUser): Promise<CompteRenduAnnulation | RefusAnnulation> {
+/**
+ * ANNULER un geste de l'assistant — détail par effet, jamais un « annulé » de façade. `laisser` (clôture de la recette après
+ * sa purge) : les effets qu'il désigne restent tels quels, dits « sans objet » avec sa raison.
+ */
+export async function annulerGeste(gesteId: string, user: CurrentUser, opts: { laisser?: Laisser } = {}): Promise<CompteRenduAnnulation | RefusAnnulation> {
   // Une SIMULATION n'annule rien : elle montre le plan (aucune réclamation, aucune écriture hors de sa transaction).
   if (etatDuGeste()?.mode === "SIMULATION") return planDAnnulation(gesteId, user);
   const r = await charger(gesteId, user);
@@ -671,8 +687,10 @@ export async function annulerGeste(gesteId: string, user: CurrentUser): Promise<
   // affichée) ne bloque pas : il est dit, la base reste juste.
   const politique = await politiqueDe(r.g.capaciteId);
   // « Agir comme » (16/11/2026) : un geste du Super Admin dans la peau d'une personne se défait aussi en entier, ou pas du tout.
-  if (politique?.toutOuRien || r.g.origine === "ecran" || r.g.origine === "vue-exacte") {
-    const bloquants = bloquantsDe(r.g, await derouler(r.g, false, { politique, user }));
+  // Une tranche de « Purger toute la recette » (09/12/2026) aussi : rétablie à moitié, elle laisserait des branches sans leur
+  // fiche — et, marquée « annulée », elle ne se rétablirait plus.
+  if (politique?.toutOuRien || r.g.origine === "ecran" || r.g.origine === "vue-exacte" || r.g.origine === "purge-recette") {
+    const bloquants = bloquantsDe(r.g, await derouler(r.g, false, { politique, user, laisser: opts.laisser }));
     if (bloquants.length) {
       return {
         refus: `Rien n'est annulé : ${bloquants.length} effet(s) ne se défont pas, et défaire le reste laisserait un état incohérent — ${bloquants.map((d) => `${d.quoi} : ${d.pourquoi}`).join(" ; ")}`.slice(0, 1500),
@@ -686,7 +704,7 @@ export async function annulerGeste(gesteId: string, user: CurrentUser): Promise<
   // L'ANNULATION SOUS SON PROPRE JOURNAL (K10c) : ce qu'elle écrit est au journal des effets — « rétablir » le défait.
   const { resultat: compte, gesteId: gesteAnnulationId } = await horsGesteParent(() => journaliserGeste(
     user, { origine: "annulation", capaciteId: `annulation:${gesteId}`, libelle: `Annulation — ${r.g.libelle}`.slice(0, 300) },
-    () => derouler(r.g, true, { politique, user }),
+    () => derouler(r.g, true, { politique, user, laisser: opts.laisser }),
   ));
   const garde: CompteRenduAnnulation = { ...compte, gesteAnnulationId };
   await prismaBrut.assistantGesteJournal.update({ where: { id: gesteId }, data: { annulation: garde as unknown as Prisma.InputJsonValue } });

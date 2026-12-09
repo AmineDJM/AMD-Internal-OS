@@ -105,9 +105,30 @@ describe("Suppression définitive — seule cette porte détruit un ordre PAYÉ"
     expect(faitIrreversible("ExpenseOrder", { reference: "OD-1", status: "PENDING", transactionId: "fin" })).toMatch(/réglé/);
   });
 
-  it("le réglage qui passe outre (`faitsBloquent: false`) n'est écrit que dans la destruction — et dans la purge de recette", () => {
+  it("le réglage qui passe outre (`faitsBloquent: false`) n'est écrit que dans la destruction — et dans les deux purges de recette", () => {
     const ecrivent = tous.filter((f) => /faitsBloquent:\s*false/.test(lire(f))).map(rel).sort();
-    expect(ecrivent).toEqual(["src/lib/actions/admin-delete-actions.ts", "src/lib/suppression/destruction.ts"]);
+    expect(ecrivent).toEqual(["src/lib/actions/admin-delete-actions.ts", "src/lib/effets/purge-de-recette.ts", "src/lib/suppression/destruction.ts"]);
+  });
+
+  it("« Purger toute la recette » passe outre UNE fois, dans le plan d'une fiche née de la recette — et seul le Super Admin réel y arrive", () => {
+    // La purge de TOUTE la recette (09/12/2026) : un ordre réglé NÉ de la recette s'en va aussi — mais chaque ligne est
+    // recopiée au journal (rétablissable), et l'on n'y arrive que par l'action du Super Admin réel, hors de toute vue.
+    const purge = lire(path.join(RACINE, "src/lib/effets/purge-de-recette.ts"));
+    expect(purge.match(/faitsBloquent:\s*false/g)?.length, "une seule écriture du réglage dans le fichier").toBe(1);
+    const plan = purge.indexOf("export async function planifier(");
+    const finPlan = purge.indexOf("\nexport ", plan + 1);
+    const ici = purge.search(/faitsBloquent:\s*false/);
+    expect(plan, "le plan d'une fiche existe").toBeGreaterThan(-1);
+    expect(ici > plan && (finPlan < 0 || ici < finPlan), "le réglage est écrit dans le plan d'une fiche, nulle part ailleurs").toBe(true);
+    const tranche = purge.slice(purge.indexOf("export async function purgerUneTranche("));
+    expect(tranche.indexOf("lireLaRecette("), "la tranche relit d'abord ce qui est NÉ de la recette").toBeGreaterThan(-1);
+    expect(tranche.indexOf("lireLaRecette("), "… AVANT de planifier").toBeLessThan(tranche.indexOf("planifier("));
+    const importent = tous.filter((f) => /from "@\/lib\/effets\/purge-de-recette"/.test(lire(f))).map(rel).sort();
+    expect(importent, "une seule porte : les actions « Agir comme »").toEqual(["src/lib/actions/impersonation-actions.ts"]);
+    const actions = lire(path.join(RACINE, "src/lib/actions/impersonation-actions.ts"));
+    const action = actions.slice(actions.indexOf("export async function purgerLaRecette("));
+    expect(action.indexOf("superAdminReel()"), "le Super Admin réel est vérifié").toBeGreaterThan(-1);
+    expect(action.indexOf("superAdminReel()"), "… AVANT la purge").toBeLessThan(action.indexOf("purgerUneTranche("));
   });
 
   it("la purge de recette passe outre UNE fois, après avoir vérifié le Super Admin réel ET relu la naissance de la demande", () => {

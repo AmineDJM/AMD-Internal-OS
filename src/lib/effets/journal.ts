@@ -29,8 +29,8 @@ import { vueExacteDeRequete } from "@/lib/vue-exacte-requete";
  */
 
 export interface MetaGesteAgent {
-  /** `ecran` (K10b, décision 0044) : le geste d'une personne à l'écran, rendu réversible (`gesteReversible`) ; `annulation` (K10c, décision 0044) : une annulation, journalisée pour être rétablie. */
-  origine: Extract<OrigineGeste, "carte" | "travail" | "mandat"> | "carte" | "travail" | "mandat" | "ecran" | "annulation" | "vue-exacte";
+  /** `ecran` (K10b, décision 0044) : le geste d'une personne à l'écran, rendu réversible (`gesteReversible`) ; `annulation` (K10c, décision 0044) : une annulation, journalisée pour être rétablie ; `purge-recette` (09/12/2026) : une tranche de « Purger toute la recette », journalisée pour être rétablie. */
+  origine: Extract<OrigineGeste, "carte" | "travail" | "mandat"> | "carte" | "travail" | "mandat" | "ecran" | "annulation" | "vue-exacte" | "purge-recette";
   capaciteId?: string | null;
   libelle: string;
   travailId?: string | null;

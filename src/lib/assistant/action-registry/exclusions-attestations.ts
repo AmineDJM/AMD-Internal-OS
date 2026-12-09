@@ -235,6 +235,8 @@ export function classerExclusionsAttestations(): void {
     "impersonation-actions:annulerGesteAgirComme", "impersonation-actions:annulerToutAgirComme",
     // « Défaire la recette » (06/12/2026) : le même geste, en lot sur les seuls gestes de test — un bouton de la console.
     "impersonation-actions:annulerGestesDeRecette",
+    // « Purger toute la recette » (09/12/2026) : retirer tout ce qui est né en « Agir comme », le rétablir — un bouton de la console.
+    "impersonation-actions:purgerLaRecette", "impersonation-actions:cloreLaRecette", "impersonation-actions:retablirLaPurge",
     "supplier-portal-actions:supplierLogin", "supplier-portal-actions:supplierLogout",
     "mail-actions:connectMailbox", "mail-actions:disconnectMailbox", "microsoft-mail-actions:disconnectMicrosoftMail",
     // Même raison pour l'identité Google d'Adam : brancher ou débrancher une boîte passe par un

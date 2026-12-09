@@ -1,6 +1,14 @@
 import type { Prisma } from "@prisma/client";
 import { prismaBrut } from "@/lib/prisma";
-import { gestesADefaire, naissanceDeRecette, type CreationLue, type GesteLu, type NaissanceDeRecette } from "./recette-a-defaire";
+import {
+  gestesADefaire, gesteDeRecette, naissanceDeRecette, ORIGINE_PURGE, plusRecentDAbord, type CreationLue, type GesteLu, type NaissanceDeRecette,
+} from "./recette-a-defaire";
+
+/**
+ * Ce qui n'est jamais « à défaire » : une annulation (elle se rétablit, elle ne se défait pas), et une tranche de PURGE de
+ * recette (09/12/2026) — la défaire recréerait toute la recette qu'elle a retirée ; elle se rétablit par son propre bouton.
+ */
+const JAMAIS_A_DEFAIRE = ["annulation", ORIGINE_PURGE];
 
 /**
  * LES GESTES FAITS EN « AGIR COMME » (Direction, 16/11/2026) — ce que le Super Admin a fait dans la peau d'une personne, du
@@ -40,10 +48,10 @@ export async function gestesAgirComme(limite = 300): Promise<GesteAgirComme[]> {
   }));
 }
 
-/** Les gestes du journal encore à défaire — ni annulés, ni eux-mêmes une annulation —, du plus récent au plus ancien. */
+/** Les gestes du journal encore à défaire — ni annulés, ni une annulation, ni une purge —, du plus récent au plus ancien. */
 async function lireGestes(where: Prisma.AssistantGesteJournalWhereInput, auteurId: string): Promise<GesteLu[]> {
   return (await prismaBrut.assistantGesteJournal.findMany({
-    where: { ...where, annuleLe: null, origine: { not: "annulation" } },
+    where: { ...where, annuleLe: null, origine: { notIn: JAMAIS_A_DEFAIRE } },
     orderBy: { creeLe: "desc" },
     select: { id: true, creeLe: true, libelle: true, effets: { where: { type: "ECRITURE" }, select: { modele: true, enregistrementId: true, operation: true } } },
   })).map((g) => ({ id: g.id, creeLe: g.creeLe, libelle: g.libelle, ecritures: g.effets, auteurId }));
@@ -86,7 +94,7 @@ export interface AuteurDeRecette {
  */
 export async function auteursDeRecette(): Promise<{ auteurs: AuteurDeRecette[]; ensemble: number }> {
   const marques = await prismaBrut.assistantGesteJournal.findMany({
-    where: { parVueExacteId: { not: null }, annuleLe: null, origine: { not: "annulation" } },
+    where: { parVueExacteId: { not: null }, annuleLe: null, origine: { notIn: JAMAIS_A_DEFAIRE } },
     distinct: ["parVueExacteId"], select: { parVueExacteId: true },
   });
   const ids = marques.map((m) => m.parVueExacteId).filter((id): id is string => Boolean(id));
@@ -99,6 +107,34 @@ export async function auteursDeRecette(): Promise<{ auteurs: AuteurDeRecette[]; 
     auteurs: retenus.map((l) => ({ id: l.c.id, nom: l.c.name, restants: l.restants })),
     ensemble: retenus.length > 1 ? ensemble(retenus.map((l) => l.j)).length : retenus[0]?.restants ?? 0,
   };
+}
+
+/** Un geste encore ouvert après la purge, et s'il n'est que du travail de fond (rien de métier : tout y reste tel quel). */
+export type GesteAClore = GesteLu & { travailDeFond: boolean };
+
+/**
+ * LES GESTES À CLORE APRÈS LA PURGE DE RECETTE (09/12/2026) — TOUS ceux encore ouverts faits en « Agir comme », quel que soit
+ * le Super Admin, travail de fond compris, et ceux de son compte qui ont touché une fiche née de la recette
+ * (`gestesADefaire`) ; ensemble, du plus récent au plus ancien. Jamais une annulation ni une purge.
+ */
+export async function gestesACloreApresPurge(): Promise<GesteAClore[]> {
+  const marques = await prismaBrut.assistantGesteJournal.findMany({
+    where: { parVueExacteId: { not: null }, annuleLe: null, origine: { notIn: JAMAIS_A_DEFAIRE } },
+    distinct: ["parVueExacteId"], select: { parVueExacteId: true },
+  });
+  const lus = await Promise.all(marques.map((m) => m.parVueExacteId).filter((id): id is string => Boolean(id)).map(journalDeRecette));
+  const recette = ensemble(lus);
+  const pris = new Set(recette.map((g) => g.id));
+  const fond = lus.flatMap((l) => l.agirComme).filter((g) => !pris.has(g.id));
+  return [
+    ...recette.map((g) => ({ ...g, travailDeFond: false })),
+    ...fond.map((g) => ({ ...g, travailDeFond: !gesteDeRecette(g) })),
+  ].sort(plusRecentDAbord);
+}
+
+/** Les tranches de purge de recette encore en place (non rétablies) — le bouton « Rétablir la purge » en dit le nombre. */
+export async function purgesARetablir(): Promise<number> {
+  return prismaBrut.assistantGesteJournal.count({ where: { origine: ORIGINE_PURGE, annuleLe: null } });
 }
 
 /**

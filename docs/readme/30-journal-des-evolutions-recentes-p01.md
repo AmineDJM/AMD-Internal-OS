@@ -1,5 +1,30 @@
 ## 🧾 Journal des évolutions récentes
 
+### « AGIR COMME » : PURGER TOUTE LA RECETTE (2026-12-09)
+
+Demande de la Direction du 09/12/2026 : « supprime toutes les actions d'Agir comme, ne garde rien : on repart à zéro ».
+- **« Purger toute la recette »** (page « Agir comme — vos gestes », Super Admin réel, hors de toute vue) : retire chaque
+  fiche métier née en « Agir comme » encore là — même modifiée depuis —, avec ses branches (cascade, couples
+  type/identifiant, pièces jointes, commentaires), et ce que les annulations passées ont laissé : rectificatifs, écritures
+  « à récupérer », entrées de corbeille, notifications qui ne mènent plus qu'à une fiche de test disparue. Est aussi née de
+  la recette ce qu'un geste du compte d'un Super Admin a créé quand il ne touchait QUE la recette. L'aperçu d'abord (rien
+  n'est écrit), puis par vagues : une fiche qu'une autre fiche de la recette désigne attend la suivante ; un simple lien
+  entre deux fiches de test se vide par le journal.
+- **Ce qui reste, et l'écran dit pourquoi** : une fiche dont une fiche réelle dépend, qui emporterait une ligne d'avant la
+  recette, une trace ou un fichier que le journal ne recopie pas, un dossier RÉEL qu'elle désigne (l'ordre de dépense
+  réel d'une demande de paiement de test — nommé par son numéro), ou un dossier réel rangé dedans (un classeur « 2026 »
+  créé en test qui range depuis le dossier d'un vrai sponsoring). Jamais une cible : comptes, système, compteurs (un
+  numéro reste consommé), index dérivés, octets des fichiers (partagés par empreinte : la purge des fichiers orphelins les
+  retire dès que plus rien n'y renvoie).
+- **Puis la clôture** : chaque geste « Agir comme » encore ouvert est annulé en laissant ce que la purge a réglé et ce que
+  le système tient — seules les fiches réelles que le test avait touchées sont remises, jamais écrasées si elles ont changé
+  depuis (le geste reste ouvert ; « Refermer aussi ces gestes » le referme, la fiche réelle telle quelle).
+- **Tout se rétablit** : chaque ligne retirée est recopiée au journal (geste `purge-recette`, rétabli tout ou rien) ;
+  « Rétablir la purge » la recrée, parents d'abord, avec son identifiant. Les index dérivés (texte du Drive, bibliothèque,
+  connaissances) partent hors journal et ne reviennent pas avec elle. Le journal « Agir comme » et l'audit restent ;
+  « Défaire la recette » ne reprend jamais une purge. Moteur : `lib/effets/purge-de-recette.ts` (règles pures :
+  `recette-a-defaire.ts`).
+
 ### AD & PRO, RETOURS DU 07/12 ET DU 08/12 : TABLEAU DE LA PRISE EN CHARGE, BUDGET, ORDRE DE LA FICHE, LIGNES DE DEVIS, LISTES COMPACTES (2026-12-08)
 
 Retours de la Direction du 07/12/2026 (après-midi) et du 08/12/2026 et audit du budget Ad & Pro, livrés les mêmes jours.

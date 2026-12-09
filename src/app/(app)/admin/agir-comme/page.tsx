@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getUtilisateurReel } from "@/lib/session";
-import { auteursDeRecette, gestesAgirComme } from "@/lib/effets/agir-comme-liste";
+import { auteursDeRecette, gestesAgirComme, purgesARetablir } from "@/lib/effets/agir-comme-liste";
 import { demandesNeesDeLaRecette } from "@/lib/actions/internes/demandes-de-recette";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -9,6 +9,7 @@ import { BackLink } from "@/components/shared/back-link";
 import { ListeAgirComme } from "./liste-agir-comme";
 import { DefaireRecette } from "./defaire-recette";
 import { DemandesDeRecette } from "./demandes-de-recette";
+import { PurgerLaRecette } from "./purger-la-recette";
 
 export const dynamic = "force-dynamic";
 
@@ -25,9 +26,10 @@ export default async function AgirCommePage() {
   if (u.role !== "SUPER_ADMIN") redirect("/mon-espace");
   const gestes = await gestesAgirComme();
   const lireLaRecette = !u.visualise && gestes.length > 0;
-  const [recette, demandes] = await Promise.all([
+  const [recette, demandes, tranches] = await Promise.all([
     lireLaRecette ? auteursDeRecette() : null,
     lireLaRecette ? demandesNeesDeLaRecette() : [],
+    u.visualise ? 0 : purgesARetablir(),
   ]);
   return (
     <div className="space-y-5">
@@ -45,6 +47,7 @@ export default async function AgirCommePage() {
       )}
       {recette && recette.auteurs.length > 0 && <DefaireRecette moiId={u.id} auteurs={recette.auteurs} ensemble={recette.ensemble} />}
       {demandes.length > 0 && <DemandesDeRecette demandes={demandes} />}
+      {(lireLaRecette || tranches > 0) && <PurgerLaRecette tranches={tranches} />}
       {gestes.length === 0 ? (
         <EmptyState title="Aucun geste en « Agir comme »" description="Ouvrez la fiche d’un utilisateur dans l’administration et cliquez « Agir comme cet utilisateur » : chaque geste fait dans sa peau apparaîtra ici." />
       ) : (

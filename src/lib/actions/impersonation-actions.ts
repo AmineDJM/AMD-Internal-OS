@@ -11,6 +11,12 @@ import { revalidatePath } from "next/cache";
 import { annulerGeste } from "@/lib/effets/annulation";
 import { gestesDeRecette } from "@/lib/effets/agir-comme-liste";
 import { aTenterApres, auteursDeLaDemande, curseurDe, derivesAPurger, type GesteLu } from "@/lib/effets/recette-a-defaire";
+import {
+  cloreUneTranche, purgerUneTranche, retablirUneTranche, type BilanDeCloture, type BilanDePurge, type BilanDeRetablissement,
+} from "@/lib/effets/purge-de-recette";
+
+/** Une tranche d'action longue : l'écran la rappelle avec `suite` (la requête ne dépasse jamais ce temps de beaucoup). */
+const TRANCHE_MS = 40_000;
 
 /**
  * Démarre la « Vue exacte » : le Super Admin visualise l'OS comme l'utilisateur
@@ -169,4 +175,67 @@ export async function annulerGestesDeRecette(formData: FormData = new FormData()
   }
   revalidatePath("/admin/agir-comme");
   return { ok: true, faits, restants: liste.length - faits, refus: refus.slice(0, 40), suite, message: `${faits} geste(s) défait(s), ${liste.length - faits} restant(s).` };
+}
+
+/**
+ * PURGER TOUTE LA RECETTE (Direction, 09/12/2026 : « supprime toutes les actions d'Agir comme, ne garde rien : on repart à
+ * zéro ») — chaque fiche née en « Agir comme » encore là, avec ses branches, même changée depuis, et ce que les annulations
+ * passées ont laissé (`purge-de-recette.ts`). `mode=apercu` : RIEN n'est écrit, l'écran dit ce qui partirait et ce qui
+ * resterait (et pourquoi) ; `mode=purger` : chaque ligne retirée est recopiée au journal — « Rétablir la purge » la recrée.
+ * Le Super Admin RÉEL seulement, hors de toute vue. Par tranches : l'écran rappelle avec `suite` jusqu'au bout de la vague.
+ */
+export async function purgerLaRecette(formData: FormData = new FormData()): Promise<ActionResult & { bilan?: BilanDePurge }> {
+  const r = await superAdminReel();
+  if ("error" in r) return { ok: false, error: r.error };
+  const appliquer = fdStr(formData, "mode") === "purger";
+  const bilan = await purgerUneTranche(r.u, { appliquer, suite: fdStr(formData, "suite"), fin: Date.now() + TRANCHE_MS });
+  if (appliquer && (bilan.purgees || bilan.echecs.length)) {
+    await recordAudit({
+      actorId: r.u.id, action: "DELETE", module: "Administration",
+      summary: `Purge de la recette « Agir comme » par ${r.u.name} : ${bilan.purgees} fiche(s), ${bilan.lignes} ligne(s) retirée(s) — recopiées au journal, rétablissables ; ${bilan.gardees.length} gardée(s), ${bilan.echecs.length} échec(s).`.slice(0, 500),
+    });
+    revalidatePath("/admin/agir-comme");
+  }
+  return {
+    ok: true,
+    bilan: { ...bilan, attente: bilan.attente.slice(0, 80), gardees: bilan.gardees.slice(0, 80), echecs: bilan.echecs.slice(0, 40) },
+    message: `${bilan.purgees} fiche(s) ${appliquer ? "purgée(s)" : "purgeable(s)"}, ${bilan.lignes} ligne(s).`,
+  };
+}
+
+/**
+ * CLORE LA RECETTE APRÈS LA PURGE (09/12/2026) — chaque geste « Agir comme » encore ouvert (et ceux du compte d'un Super Admin
+ * sur les fiches de la recette) est annulé en LAISSANT ce que la purge a réglé ou que le système tient : seules les fiches
+ * RÉELLES que le test avait touchées sont remises, jamais écrasées si quelqu'un les a changées depuis (le geste reste alors
+ * ouvert, et la réponse dit pourquoi). `forcer=1` : le Super Admin a lu ces refus et referme quand même — ces fiches réelles
+ * restent telles quelles. Le journal et l'audit restent.
+ */
+export async function cloreLaRecette(formData: FormData = new FormData()): Promise<ActionResult & { bilan?: BilanDeCloture }> {
+  const r = await superAdminReel();
+  if ("error" in r) return { ok: false, error: r.error };
+  const forcer = fdStr(formData, "forcer") === "1";
+  const bilan = await cloreUneTranche(r.u, { forcer, suite: fdStr(formData, "suite"), fin: Date.now() + TRANCHE_MS });
+  if (bilan.clos || bilan.refus.length) {
+    await recordAudit({
+      actorId: r.u.id, action: "UPDATE", module: "Administration",
+      summary: `Clôture de la recette « Agir comme » par ${r.u.name}${forcer ? " (fiches réelles changées depuis laissées telles quelles)" : ""} : ${bilan.clos} geste(s) clos, ${bilan.refus.length} refusé(s), ${bilan.restants} restant(s).`.slice(0, 500),
+    });
+  }
+  revalidatePath("/admin/agir-comme");
+  return { ok: true, bilan: { ...bilan, refus: bilan.refus.slice(0, 40) }, message: `${bilan.clos} geste(s) clos, ${bilan.restants} restant(s).` };
+}
+
+/** RÉTABLIR LA PURGE — chaque tranche de purge, de la plus récente à la plus ancienne, recrée ses lignes par le journal. */
+export async function retablirLaPurge(): Promise<ActionResult & { bilan?: BilanDeRetablissement }> {
+  const r = await superAdminReel();
+  if ("error" in r) return { ok: false, error: r.error };
+  const bilan = await retablirUneTranche(r.u, { fin: Date.now() + TRANCHE_MS });
+  if (bilan.retablies || bilan.refus.length) {
+    await recordAudit({
+      actorId: r.u.id, action: "UPDATE", module: "Administration",
+      summary: `Rétablissement de la purge de recette par ${r.u.name} : ${bilan.retablies} tranche(s) rétablie(s), ${bilan.refus.length} refusée(s), ${bilan.restantes} restante(s).`.slice(0, 500),
+    });
+  }
+  revalidatePath("/admin/agir-comme");
+  return { ok: true, bilan: { ...bilan, refus: bilan.refus.slice(0, 20) }, message: `${bilan.retablies} tranche(s) rétablie(s).` };
 }

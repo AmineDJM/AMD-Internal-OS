@@ -104,7 +104,7 @@ export function derivesAPurger(g: Pick<GesteLu, "ecritures">): { noeuds: string[
 }
 
 /** L'ordre du passage : du plus récent au plus ancien, l'identifiant départageant deux gestes du même instant. */
-const plusRecentDAbord = (a: GesteLu, b: GesteLu): number =>
+export const plusRecentDAbord = (a: Pick<GesteLu, "id" | "creeLe">, b: Pick<GesteLu, "id" | "creeLe">): number =>
   b.creeLe.getTime() - a.creeLe.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
 
 /**
@@ -132,7 +132,7 @@ export const curseurDe = (g: Pick<GesteLu, "id" | "creeLe">): string => `${g.cre
  * de 45 s mangeait la tranche : passé quelques dizaines de refus, plus aucune n'avançait, et l'écran s'arrêtait avant
  * d'avoir atteint les gestes plus anciens. Un nouveau clic les retente (un geste de l'autre auteur a pu les libérer).
  */
-export function aTenterApres(liste: readonly GesteLu[], curseur: string | null): GesteLu[] {
+export function aTenterApres<G extends Pick<GesteLu, "id" | "creeLe">>(liste: readonly G[], curseur: string | null): G[] {
   const [iso, id] = (curseur ?? "").split("|");
   const t = iso ? Date.parse(iso) : Number.NaN;
   if (!id || Number.isNaN(t)) return [...liste];
@@ -192,4 +192,134 @@ export function refusPurgeDeRecette(u: { role: string; visualise?: unknown; impe
   if (u?.visualise || u?.impersonatedBy) return REFUS_PURGE_SOUS_VUE;
   if (u?.role !== "SUPER_ADMIN") return REFUS_PURGE_RESERVEE;
   return null;
+}
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ * PURGER TOUTE LA RECETTE (Direction, 09/12/2026 : « supprime toutes les actions d'Agir comme, ne garde rien : on repart à
+ * zéro »). « Défaire la recette » refuse une fiche de test qu'un geste direct d'un Super Admin a changée depuis ; la purge
+ * retire CHAQUE fiche née en « Agir comme » encore là, avec ses branches, même changée depuis — et ce que les annulations
+ * passées ont laissé (rectificatifs, écritures « à récupérer »), les entrées de corbeille des fiches de la recette, et les
+ * notifications qui ne pointent plus que vers une fiche de la recette disparue. Chaque ligne retirée est RECOPIÉE au journal
+ * (origine `purge-recette`) : la purge se rétablit. Elle GARDE, en disant pourquoi, une fiche dont une fiche réelle dépend,
+ * une branche antérieure à la recette, et ce que le journal ne sait pas rendre (octets, clé composée, trace d'audit).
+ * Le journal « Agir comme » et l'audit restent : la CLÔTURE referme ensuite chaque geste, en ne remettant que les fiches
+ * réelles qu'ils avaient touchées (`raisonDeLaisser`).
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ */
+
+/** L'origine au journal d'une tranche de purge — jamais reprise par « Défaire la recette » (elle la déferait). */
+export const ORIGINE_PURGE = "purge-recette";
+
+/** Ce qui fait d'une ligne une cible de la purge. */
+export type NatureCible = "RECTIFICATIF" | "NOTIFICATION" | "COMPENSATION" | "CORBEILLE" | "NEE";
+
+export interface CibleDePurge {
+  modele: string;
+  id: string;
+  nature: NatureCible;
+  /** Sa naissance (au journal, ou sur la ligne) : la plus récente part la première. */
+  creeLe: Date;
+}
+
+/** Les traces d'abord (elles renvoient vers les fiches nées), puis les fiches nées. */
+const RANG: Readonly<Record<NatureCible, number>> = { RECTIFICATIF: 0, NOTIFICATION: 1, COMPENSATION: 2, CORBEILLE: 3, NEE: 4 };
+
+/** `Modele:id` — la clé d'une ligne, celle du journal (`naissancesDeRecette`) comme celle de la purge. */
+export const cleCible = (modele: string, id: string): string => `${modele}:${id}`;
+
+type CleDOrdre = [number, number, string];
+const cleDOrdre = (c: CibleDePurge): CleDOrdre => [RANG[c.nature], -c.creeLe.getTime(), cleCible(c.modele, c.id)];
+const comparer = (a: CleDOrdre, b: CleDOrdre): number => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
+
+/**
+ * L'ORDRE DE LA PURGE — les traces, puis les fiches nées de la plus récente à la plus ancienne : l'enfant, créé après son
+ * parent, part avant lui. Une ligne désignée deux fois (une notification née ET orpheline) n'est tentée qu'une fois.
+ */
+export function ordreDePurge(cibles: readonly CibleDePurge[]): CibleDePurge[] {
+  const uniques = new Map<string, CibleDePurge>();
+  for (const c of cibles) {
+    const k = cleCible(c.modele, c.id);
+    const deja = uniques.get(k);
+    if (!deja || RANG[c.nature] < RANG[deja.nature]) uniques.set(k, c);
+  }
+  return [...uniques.values()].sort((a, b) => comparer(cleDOrdre(a), cleDOrdre(b)));
+}
+
+/** Le curseur d'une tranche : la suivante reprend APRÈS cette fiche (`apresLeCurseur`). */
+export const curseurDePurge = (c: CibleDePurge): string => `${RANG[c.nature]}|${c.creeLe.getTime()}|${cleCible(c.modele, c.id)}`;
+
+/**
+ * CE QUI RESTE À TENTER DANS CETTE VAGUE — les fiches qui viennent APRÈS le curseur, dans l'ordre de la purge. Celles d'avant
+ * ont été tentées : purgées, elles ont quitté la liste ; gardées ou en attente, la vague suivante les reprend. Un curseur
+ * illisible reprend au début.
+ */
+export function apresLeCurseur(liste: readonly CibleDePurge[], curseur: string | null | undefined): CibleDePurge[] {
+  const m = /^(\d+)\|(-?\d+)\|(.+)$/.exec(curseur ?? "");
+  if (!m) return [...liste];
+  const borne: CleDOrdre = [Number(m[1]), -Number(m[2]), m[3]!];
+  return liste.filter((c) => comparer(cleDOrdre(c), borne) > 0);
+}
+
+/** Un lien vers une ligne du lot, depuis une ligne qui n'en est pas — et la phrase qui la nomme. */
+export interface Dependant {
+  cle: string;
+  quoi: string;
+}
+
+/**
+ * CE QUI RETIENT UNE FICHE — un lien depuis une AUTRE fiche de la recette : elle ATTEND que celle-ci parte (la vague suivante
+ * la reprend) ; depuis une fiche qui n'en est pas : elle est GARDÉE, et la phrase dit laquelle. La purge ne modifie jamais une
+ * fiche réelle pour en retirer une de la recette.
+ */
+export function issueDesDependants(dependants: readonly Dependant[], cibles: ReadonlySet<string>): { attend: string[]; garde: string[] } {
+  const attend = new Set<string>();
+  const garde = new Set<string>();
+  for (const d of dependants) (cibles.has(d.cle) ? attend : garde).add(d.quoi);
+  return { attend: [...attend], garde: [...garde] };
+}
+
+/**
+ * Les tables qu'une clôture laisse telles quelles : le système, les caches de lecture, les compteurs, les octets — et les
+ * index de la bibliothèque, qui se recalculent depuis leur pièce (les défaire retirerait l'index d'une pièce réelle).
+ * Les octets, `StoredFile` compris (09/12/2026 : 116 fichiers nés de la recette, 2 Mo) : partagés par empreinte, la purge
+ * des fichiers orphelins les retire dès que plus rien n'y renvoie — comme l'annulation (`OCTETS`). Ce ne sont pas des
+ * cibles de la purge : leur clé n'est pas un identifiant, chacun aurait été « gardé » dans l'aperçu sans raison utile.
+ */
+export const MODELES_LAISSES: ReadonlySet<string> = new Set([
+  ...MODELES_DU_SYSTEME, "LecturePiece", "FileBlob", "FileBlobChunk", "StoredFile", "DocumentSequence", "DocumentReference", "SerieReference",
+  "BibliothequeFiche", "BibliothequePassage",
+]);
+
+/** Un effet du journal, tel que la clôture le juge. */
+export interface EffetALaisser {
+  type: string;
+  operation: string | null;
+  modele: string | null;
+  enregistrementId: string | null;
+}
+
+/**
+ * LA CLÔTURE APRÈS LA PURGE — ce qu'elle LAISSE d'un geste de recette, et pourquoi : tout, pour le travail de fond ; sinon le
+ * travail du système, les écritures SQL et en lot (non détaillées au journal), et les fiches nées de la recette (retirées par
+ * la purge, ou gardées par elle en disant pourquoi). Le reste — une fiche RÉELLE que le test a touchée — passe par l'annulation
+ * ordinaire : remise, jamais écrasée si quelqu'un l'a changée depuis. `forcer` laisse aussi celles-là : le Super Admin l'a
+ * demandé après avoir lu pourquoi elles ne se remettaient pas. `null` : l'effet est défait.
+ */
+export function raisonDeLaisser(e: EffetALaisser, opts: { travailDeFond: boolean; nees: ReadonlySet<string>; forcer?: boolean }): string | null {
+  if (e.type !== "ECRITURE") return null;
+  if (opts.travailDeFond) return "travail de fond du système, capté sous « Agir comme » : laissé tel quel";
+  if (e.operation === "SQL") return "écriture SQL directe, non détaillée au journal : laissée telle quelle";
+  if (e.modele && MODELES_LAISSES.has(e.modele)) return "travail du système (index, indicateurs, caches, compteurs) : laissé tel quel";
+  if (!e.enregistrementId) return "écriture en lot sans identifiants : ses lignes de la recette sont parties avec leur fiche";
+  if (e.modele && opts.nees.has(cleCible(e.modele, e.enregistrementId))) return "fiche née de la recette : retirée par la purge, ou gardée par elle (la purge dit pourquoi)";
+  if (opts.forcer) return "fiche réelle laissée telle quelle à la demande du Super Admin : elle a changé depuis le test";
+  return null;
+}
+
+/** Une ligne de bilan, sans répétition : « 12 × attend qu'une autre fiche parte ». */
+export function regrouper(phrases: readonly string[], max = 60): string[] {
+  const n = new Map<string, number>();
+  for (const p of phrases) n.set(p, (n.get(p) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).slice(0, max).map(([p, k]) => (k > 1 ? `${k} × ${p}` : p));
 }
