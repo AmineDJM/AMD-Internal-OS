@@ -1,5 +1,20 @@
 ## 🧾 Journal des évolutions récentes
 
+### LEGAL : LE DOCUMENT INTERNE S'ENREGISTRE SANS PARTIE (2026-12-10)
+
+Recette du 10/12/2026 (« Demande RH ») : une pièce propre à la société, déclarée dans Legal, ne s'enregistrait pas —
+« Choisissez au moins une partie dans l'annuaire de l'entreprise » — faute de partie extérieure à choisir ; et la
+personne des RH n'a pas toujours le droit de créer un contact.
+- **La case « Document interne — aucune partie extérieure »** (« Déclarer un document légal », et la fiche Legal en
+  correction) : cochée, la pièce s'enregistre sans partie. Jamais pour un bon de commande ni pour une facture, qui
+  gardent leur fournisseur (ou leur client) ; absente d'une pièce émise par la plateforme.
+- **Rouverte pour correction**, une pièce enregistrée sans partie retrouve la case cochée : la corriger n'oblige pas à
+  inventer une partie.
+- **Le refus nomme le remède** : case décochée et sans partie, il invite à la cocher ; un formulaire qui ne l'offre pas
+  (« Pièces liées » d'une fiche) garde la phrase d'avant.
+- Règle pure `lib/legal/partie-exigee.ts` (`refusSansPartie`), lue par `createLegalDocument` et `updateLegalDocument` ;
+  tests `partie-exigee.test.ts` (6) et `legal-document-interne-flow.test.ts` (4, base réelle).
+
 ### « AGIR COMME » : NETTOYER L'INDEX D'ADAM APRÈS LA PURGE (2026-12-10)
 
 Demande de la Direction du 10/12/2026 (« nettoie-les ») : après la purge, l'index de recherche d'Adam gardait la trace de

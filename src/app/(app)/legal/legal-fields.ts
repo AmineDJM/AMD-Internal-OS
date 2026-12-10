@@ -3,6 +3,7 @@ import { optionsFromMap } from "@/components/shared/form-fields";
 import { LEGAL_DOC_KIND } from "@/lib/labels";
 import type { PartyOption } from "@/lib/contacts/parties";
 import { LIBELLE_CHAMP_DU_FICHIER } from "@/lib/legal/piece-emise";
+import { CASE_DOCUMENT_INTERNE, LIBELLE_DOCUMENT_INTERNE, peutEtreInterne } from "@/lib/legal/partie-exigee";
 import { CHAMP_TVA_AUTRES, CHAMP_TVA_ENVOYEE, CHAMPS_TVA, champHt, champTva, TAUX_TVA } from "@/modules/finances/partage";
 
 /**
@@ -94,6 +95,14 @@ export function legalFields(
         ? `Partie enregistrée en texte : « ${v("counterparty")} ». Choisissez-la dans l\u2019annuaire pour qu\u2019on puisse la joindre.`
         : "Choisissez-la dans l\u2019annuaire de l\u2019entreprise. Absente ? « Créer un contact » l\u2019y ajoute sans quitter cette saisie.",
     },
+    // LE DOCUMENT INTERNE (recette du 10/12/2026, « Demande RH ») : une pièce propre à la société n'a pas de partie
+    // extérieure à choisir — la case le dit, et le serveur l'enregistre sans partie (`refusSansPartie`). Pas sur une
+    // facture ni sur une pièce émise. Rouverte pour correction, une pièce enregistrée sans partie la retrouve cochée.
+    ...(facture || pieceEmise ? [] : ([{
+      type: "checkbox", name: CASE_DOCUMENT_INTERNE, label: LIBELLE_DOCUMENT_INTERNE, full: true, temoin: true,
+      defaultChecked: mode === "edit" && !(parties.selected ?? []).length && !v("counterparty") && v("kind") !== "QUOTE" && peutEtreInterne(v("kind") ?? ""),
+      hint: "Une pièce propre à la société — document RH, note interne, procès-verbal : elle s’enregistre sans partie. Un bon de commande et une facture gardent toujours la leur.",
+    }] as FieldDef[])),
     { type: "date", name: "startDate", label: facture ? LIBELLES_FACTURE.startDate : "Date de début (facultative)", defaultValue: v("startDate") },
     { type: "date", name: "endDate", label: facture ? LIBELLES_FACTURE.endDate : "Date de fin — vide = sans échéance", defaultValue: v("endDate") },
     { type: "number", name: "amount", label: facture ? "Montant TTC (DZD)" : "Montant (DZD)", defaultValue: v("amount") },

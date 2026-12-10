@@ -16,7 +16,8 @@ import {
 } from "@/lib/legal/lifecycle";
 import { canAccessEntity } from "@/lib/entity-access";
 import { lecteursDeLaSuite, normalizeReaderIds, canManageLegalReaders } from "@/lib/lecteurs/legal";
-import { fdStr, fdDate, type ActionResult } from "@/lib/actions/types";
+import { fdStr, fdDate, fdCase, type ActionResult } from "@/lib/actions/types";
+import { refusSansPartie } from "@/lib/legal/partie-exigee";
 import { attachFormFiles } from "@/lib/documents";
 import { verifierFacturesAvantDepot, marquerDoublonPossible, refusFactureDejaEnregistree } from "@/lib/factures/connues";
 import { createExpenseOrder, syncInvoiceSettlement, annulerOrdreNonRegle, lireTvaDeLaPiece, appliquerTvaDuFormulaire } from "@/modules/finances/api";
@@ -144,8 +145,8 @@ export async function createLegalDocument(
 
     // AU MOINS UNE PARTIE, CHOISIE DANS L'ANNUAIRE. Un engagement sans partie identifiée est un
     // engagement qu'on ne peut ni rattacher au contrat précédent, ni relancer : c'est le défaut
-    // qu'on ferme ici. Le sélecteur permet de créer le contact sans quitter la saisie — l'exigence
-    // n'enferme donc personne.
+    // qu'on ferme ici. Le sélecteur permet de créer le contact sans quitter la saisie ; une pièce propre à la société
+    // (« Document interne », 10/12/2026) s'en passe — la règle et ses exceptions : `refusSansPartie`.
     const { counterpartyIds, ...reste } = f;
     const demandees = await avecPartieNommee(user.id, formData, counterpartyIds);
     if (!demandees.ok) return { ok: false, error: demandees.error };
@@ -157,9 +158,8 @@ export async function createLegalDocument(
     // hâte pour un devis qu'on comparait à deux autres. Ce que la pièce jointe, elle, ne remplace pas :
     // un devis sans son PDF n'est qu'un titre, que personne ne peut vérifier.
     const devis = f.kind === "QUOTE";
-    if (parties.ids.length === 0 && !devis) {
-      return { ok: false, error: "Choisissez au moins une partie dans l'annuaire de l'entreprise (« Créer un contact » l'y ajoute si elle en est absente)." };
-    }
+    const sansPartie = refusSansPartie({ kind: f.kind, parties: parties.ids.length, documentInterne: fdCase(formData, "documentInterne") });
+    if (sansPartie) return { ok: false, error: sansPartie };
     if (devis && !aUnePieceJointe(formData)) {
       return { ok: false, error: "Un devis s'enregistre avec sa pièce jointe : joignez le PDF du devis (ou choisissez le fichier dans le Drive)." };
     }
@@ -361,11 +361,10 @@ export async function updateLegalDocument(formData: FormData): Promise<ActionRes
     const parties = emise ? { ok: true as const, ids: avant.counterpartyIds, text: avant.counterparty ?? "" } : await resolveParties(user.id, demandees.ids);
     if (!parties.ok) return { ok: false, error: parties.error };
     const heritage = avant.counterpartyIds.length === 0 && Boolean(avant.counterparty?.trim());
-    // Un DEVIS s'enregistre sans partie (§118.175) : le corriger ensuite ne doit pas en exiger une —
-    // sinon on ne pourrait plus rectifier sa date sans inventer un fournisseur.
-    if (parties.ids.length === 0 && !heritage && kind !== "QUOTE") {
-      return { ok: false, error: "Choisissez au moins une partie dans l'annuaire de l'entreprise (« Créer un contact » l'y ajoute si elle en est absente)." };
-    }
+    // Un DEVIS (§118.175) et un DOCUMENT INTERNE (case cochée, 10/12/2026) s'enregistrent sans partie : les corriger
+    // ensuite ne doit pas en exiger une — sinon on ne rectifierait plus une date sans inventer un fournisseur.
+    const sansPartie = refusSansPartie({ kind, parties: parties.ids.length, heritage, documentInterne: fdCase(formData, "documentInterne") });
+    if (sansPartie) return { ok: false, error: sansPartie };
     // LE NUMÉRO D'UN BC DÉPOSÉ, MODIFIÉ (Direction, 14/10/2026) : unique parmi les BC de la société (et au registre), tracé.
     // (Celui d'un BC ÉMIS se modifie par sa révision, qui réécrit le Word et le PDF avec lui.)
     const numeroChange = !emise && kind === "PURCHASE_ORDER" && formData.has("reference") && nettoyerNumero(f.reference) !== nettoyerNumero(avant.reference) && !memeNumero(f.reference, avant.reference);

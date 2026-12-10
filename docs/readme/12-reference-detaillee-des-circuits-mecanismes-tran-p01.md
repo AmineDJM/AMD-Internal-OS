@@ -391,6 +391,13 @@ refusait après le clic, `update_legal_document` refusait toute pièce déjà ra
 partie donnée par son NOM est maintenant résolue contre l'annuaire (`counterpartyName`), jamais écrite
 telle quelle.
 
+**La partie exigée, et ses trois exceptions** (`lib/legal/partie-exigee.ts`, `refusSansPartie`). Toute pièce Legal créée
+ou corrigée porte au moins une partie de l'annuaire, sauf : le devis (§118.175) ; la pièce d'avant l'annuaire, qui porte
+déjà un nom en texte ; le **document interne** (10/12/2026) — la case « Document interne — aucune partie extérieure » du
+formulaire de Legal (document RH, note interne, procès-verbal), jamais pour un bon de commande ni pour une facture.
+Rouverte, une pièce sans partie retrouve la case cochée. Un formulaire qui n'offre pas la case (« Pièces liées ») garde
+la phrase d'avant : le refus ne nomme pas une case absente.
+
 Un devis à **deux** bons de commande (deux lots) : chaque BC remonte au même devis, et l'on lit
 toujours **le fil de la pièce qu'on regarde** — jamais un graphe qui mélangerait deux commandes.
 Module pur `lib/legal/chain.ts` (10 tests) ; chargement borné `lib/queries/legal-chain.ts` ;
