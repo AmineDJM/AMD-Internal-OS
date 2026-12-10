@@ -78,6 +78,12 @@ export interface EtatDeLaRecette {
   debut: Date | null;
 }
 
+/** Le DÉBUT de la recette : le premier geste fait en « Agir comme » — rien d'antérieur n'en est. `null` : aucune recette. */
+export async function debutDeLaRecette(): Promise<Date | null> {
+  const premier = await prismaBrut.assistantGesteJournal.findFirst({ where: { parVueExacteId: { not: null } }, orderBy: { creeLe: "asc" }, select: { creeLe: true } });
+  return premier?.creeLe ?? null;
+}
+
 /**
  * LES FICHES NÉES DE LA RECETTE (`Modele:id` → leur naissance) — celles dont la première création au journal est un geste
  * « Agir comme » ; et celles CRÉÉES par un geste journalisé que l'un de ces Super Admins a fait DE SON COMPTE pendant la
@@ -88,9 +94,8 @@ export interface EtatDeLaRecette {
  * après la pièce juridique la désigne.
  */
 export async function neesDeLaRecette(): Promise<{ nees: Map<string, Date>; debut: Date | null }> {
-  const premier = await prismaBrut.assistantGesteJournal.findFirst({ where: { parVueExacteId: { not: null } }, orderBy: { creeLe: "asc" }, select: { creeLe: true } });
-  if (!premier) return { nees: new Map(), debut: null };
-  const debut = premier.creeLe;
+  const debut = await debutDeLaRecette();
+  if (!debut) return { nees: new Map(), debut: null };
   const modeles = (await prismaBrut.assistantEffet.findMany({
     where: {
       type: "ECRITURE", operation: "CREATE", enregistrementId: { not: null }, modele: { notIn: JAMAIS_CIBLE },

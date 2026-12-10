@@ -1,5 +1,22 @@
 ## 🧾 Journal des évolutions récentes
 
+### « AGIR COMME » : NETTOYER L'INDEX D'ADAM APRÈS LA PURGE (2026-12-10)
+
+Demande de la Direction du 10/12/2026 (« nettoie-les ») : après la purge, l'index de recherche d'Adam gardait la trace de
+la recette — le texte de 48 fichiers purgés (devis, factures, « RECETTE 06 12 »…), que la recherche du Super Admin (vue
+globale) retrouvait, et 34 noms de contacts de test, toujours actifs, qu'Adam reconnaissait.
+- **« Nettoyer l'index d'Adam »** (page « Agir comme — vos gestes », sous la purge ; Super Admin réel, hors de toute vue) :
+  l'aperçu d'abord (rien n'est écrit), puis le nettoyage. Ne partent que les entrées posées DEPUIS le début de la recette
+  (premier geste « Agir comme », `debutDeLaRecette`) dont la source n'existe plus : documents d'un fichier du Drive ou d'un
+  courriel disparu, versions archivées comprises (`<id>#v<n>`), avec leurs passages, travaux et liens ; travaux d'analyse
+  restés dans la file pour ces sources (sauf celui en cours) ; noms d'une fiche disparue (contact, utilisateur, employé,
+  société, fournisseur, produit), avec leurs alias et les liens « mentionne » vers eux.
+- **Rien d'autre** : une source encore là — même à la corbeille — garde ses entrées ; ce qui précède la recette reste.
+- **Se recalcule** : index dérivés, hors journal. Si la source revient (« Rétablir la purge »), le rattrapage réindexe le
+  fichier (le travail d'analyse est retiré AVEC le document : sa clé de dédoublonnage aurait bloqué la réindexation) et la
+  projection recrée le nom d'une fiche active. Le cache de la recherche (20 s) est vidé. Une ligne d'audit par nettoyage.
+  Moteur : `lib/knowledge/orphelins.ts` ; écran : `admin/agir-comme/nettoyer-l-index.tsx`.
+
 ### « AGIR COMME » : PURGER TOUTE LA RECETTE (2026-12-09)
 
 Demande de la Direction du 09/12/2026 : « supprime toutes les actions d'Agir comme, ne garde rien : on repart à zéro ».

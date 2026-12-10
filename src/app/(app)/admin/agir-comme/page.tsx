@@ -10,6 +10,7 @@ import { ListeAgirComme } from "./liste-agir-comme";
 import { DefaireRecette } from "./defaire-recette";
 import { DemandesDeRecette } from "./demandes-de-recette";
 import { PurgerLaRecette } from "./purger-la-recette";
+import { NettoyerLIndex } from "./nettoyer-l-index";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,7 @@ export default async function AgirCommePage() {
       {recette && recette.auteurs.length > 0 && <DefaireRecette moiId={u.id} auteurs={recette.auteurs} ensemble={recette.ensemble} />}
       {demandes.length > 0 && <DemandesDeRecette demandes={demandes} />}
       {(lireLaRecette || tranches > 0) && <PurgerLaRecette tranches={tranches} />}
+      {(lireLaRecette || tranches > 0) && <NettoyerLIndex />}
       {gestes.length === 0 ? (
         <EmptyState title="Aucun geste en « Agir comme »" description="Ouvrez la fiche d’un utilisateur dans l’administration et cliquez « Agir comme cet utilisateur » : chaque geste fait dans sa peau apparaîtra ici." />
       ) : (

@@ -125,7 +125,7 @@ suite("purger toute la recette — ce qui est né en « Agir comme » part, et r
     });
 
     // LE JOURNAL, tel que les gestes l'écrivent : le Super Admin dans la peau de Leila crée, et modifie le sponsoring RÉEL.
-    const cree = (ordre: number, modele: string, enregistrementId: string, apres?: Record<string, unknown>) =>
+    const cree = (ordre: number, modele: string, enregistrementId: string, apres?: Record<string, string>) =>
       ({ ordre, type: "ECRITURE", modele, operation: "CREATE", enregistrementId, ...(apres ? { apres } : {}) });
     const g = await prisma.assistantGesteJournal.create({
       data: {

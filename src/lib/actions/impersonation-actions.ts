@@ -12,8 +12,11 @@ import { annulerGeste } from "@/lib/effets/annulation";
 import { gestesDeRecette } from "@/lib/effets/agir-comme-liste";
 import { aTenterApres, auteursDeLaDemande, curseurDe, derivesAPurger, type GesteLu } from "@/lib/effets/recette-a-defaire";
 import {
-  cloreUneTranche, purgerUneTranche, retablirUneTranche, type BilanDeCloture, type BilanDePurge, type BilanDeRetablissement,
+  cloreUneTranche, debutDeLaRecette, purgerUneTranche, retablirUneTranche, type BilanDeCloture, type BilanDePurge, type BilanDeRetablissement,
 } from "@/lib/effets/purge-de-recette";
+import {
+  bilanDuNettoyage, ceQuiPartAvec, lireLesOrphelinsDeLIndex, retirerLesOrphelinsDeLIndex, type BilanDuNettoyage,
+} from "@/lib/knowledge/orphelins";
 
 /** Une tranche d'action longue : l'écran la rappelle avec `suite` (la requête ne dépasse jamais ce temps de beaucoup). */
 const TRANCHE_MS = 40_000;
@@ -238,4 +241,32 @@ export async function retablirLaPurge(): Promise<ActionResult & { bilan?: BilanD
   }
   revalidatePath("/admin/agir-comme");
   return { ok: true, bilan: { ...bilan, refus: bilan.refus.slice(0, 20) }, message: `${bilan.retablies} tranche(s) rétablie(s).` };
+}
+
+/**
+ * NETTOYER L'INDEX D'ADAM APRÈS LA PURGE (Direction, 10/12/2026 : « nettoie-les ») — retire de la couche de connaissance
+ * les entrées posées depuis le début de la recette « Agir comme » dont la source n'existe plus : documents des fichiers
+ * purgés, travaux d'analyse, noms des contacts de test (`knowledge/orphelins.ts`). `mode=apercu` : RIEN n'est écrit ;
+ * `mode=nettoyer` : la liste est relue ici, puis retirée — index dérivés, hors journal, recalculés si la source revient.
+ * Le Super Admin RÉEL seulement, hors de toute vue.
+ */
+export async function nettoyerLIndexDeLaRecette(formData: FormData = new FormData()): Promise<ActionResult & { bilan?: BilanDuNettoyage }> {
+  const r = await superAdminReel();
+  if ("error" in r) return { ok: false, error: r.error };
+  const depuis = await debutDeLaRecette();
+  if (!depuis) return { ok: false, error: "Aucun geste « Agir comme » au journal : il n'y a pas de recette à nettoyer." };
+  const appliquer = fdStr(formData, "mode") === "nettoyer";
+  const orphelins = await lireLesOrphelinsDeLIndex({ depuis });
+  const avec = await ceQuiPartAvec(orphelins);
+  const retrait = appliquer ? await retirerLesOrphelinsDeLIndex(orphelins) : null;
+  if (retrait && (retrait.documents || retrait.travaux || retrait.noms)) {
+    await recordAudit({
+      actorId: r.u.id, action: "DELETE", module: "Administration",
+      summary: `Nettoyage de l'index d'Adam après la recette « Agir comme », par ${r.u.name} : ${retrait.documents} document(s) (${avec.passages} passage(s)), ${retrait.travaux + avec.travauxDesDocuments} travail(aux) d'analyse, ${retrait.noms} nom(s) dont la source n'existe plus — index dérivés, recalculés si la source revient.`.slice(0, 500),
+    });
+    revalidatePath("/admin/agir-comme");
+  }
+  const bilan = bilanDuNettoyage(depuis, orphelins, avec, retrait);
+  const t = bilan.totaux;
+  return { ok: true, bilan, message: `${t.documents} document(s) et ${t.noms} nom(s) ${appliquer ? "retirés" : "à retirer"} de l'index.` };
 }
