@@ -789,6 +789,10 @@ lorsque les trois le sont ; c'est `allTracksDone` qui le dit, pas quelqu'un qui 
 marketing** ; le **Super Admin** peut tout gérer, modifier et supprimer ; le **délégué confirme la
 réception** de ce qu'on lui envoie ; le **directeur des opérations** a la **vue globale** du stock et la
 **gestion du matériel de ses équipes** (les superviseurs sous lui et leurs KAM).
+**Décision du 13/12/2026** : « C'est la Direction Marketing qui gère » — sa cheffe gère aussi le matériel de **chaque
+délégué** (transférer d'un délégué à l'autre, reprendre, faire compter) ; ses faits lui donnent pour équipe chaque
+personne qui a le module (`faitsStock`), la règle passe par `gereSonEquipe` (`promo/stock-acces.ts`). Le directeur des
+opérations garde la gestion de ses équipes, à côté d'elle.
 
 **Le catalogue** (`/stock-promotionnel/catalogue`, module `PROMO_CATALOG`) — ce qu'on PEUT commander : **les supports**,
 posés par la migration `20261215090000_catalogue_supports` (§118.173), chacun sous une référence **fixe** `CAT-0001` (quatre chiffres AU MOINS, jamais au plus). Le Super Admin
@@ -829,7 +833,7 @@ Nivolex » et « — Trastuzex » sont deux stocks.
 | Qui | Ce qu'il voit | Ce qu'il fait |
 |---|---|---|
 | **Super Admin** | Tout | Tout — entrée manuelle, inventaire d'ouverture, annulation de mouvement, corbeille, comptages à tout le monde, refontes — sauf confirmer une réception ou saisir un comptage à la place de quelqu'un |
-| **Directrice de la Direction Marketing** (la cheffe, lue sur l'organigramme) | Vue globale + **tableau de bord** | Le **magasin** : doter, servir et refuser les demandes, confirmer les retours, corriger l'inventaire du magasin, **saisir le comptage du magasin**, fiches, lots et supports numériques ; **retenir ou écarter les refontes** proposées |
+| **Directrice de la Direction Marketing** (la cheffe, lue sur l'organigramme) | Vue globale + **tableau de bord** | Le **magasin** : doter, servir et refuser les demandes, confirmer les retours, corriger l'inventaire du magasin, **saisir le comptage du magasin**, fiches, lots et supports numériques ; **retenir ou écarter les refontes** proposées. **Le matériel de chaque délégué** (13/12/2026) : le **transférer d'un délégué à un autre**, le **reprendre** au magasin, déclarer une perte, le **faire compter** (une personne, tous, ou le magasin) — vue « Délégués », la personne touchée est prévenue « à la demande de la Direction Marketing » |
 | **Directeur des opérations** (rôles « Directeur des Opérations » et « Direction des opérations », lus comme la même fonction — §118.157) | Vue globale + **tableau de bord** | Déplacer le matériel **de ses équipes, à l'intérieur de ses équipes** (ou le rendre au magasin) — la personne touchée est prévenue ; **faire compter** une personne de ses équipes, toute son équipe ou le magasin, **une fois ou régulièrement** (par famille) |
 | **Superviseur** (National Sales) | Son stock et celui de son équipe (organigramme + KAM des gammes qu'il supervise) | Son propre stock — il **voit** celui de ses KAM, il n'en dispose pas |
 | **Délégué / KAM** | Son stock | Confirmer ses réceptions, transférer à un collègue, rendre au magasin, déclarer une perte, demander du matériel ; **remettre en visite** (bloc « Matériel remis ») ; **saisir ses comptages** ; **proposer la refonte** d'un support durable |
@@ -839,6 +843,15 @@ Nivolex » et « — Trastuzex » sont deux stocks.
 l'ouvre, et l'écran arrive d'abord sur ce qui attend la personne (une réception à confirmer passe avant
 tout). Ce qu'une personne ne peut pas voir n'est pas **chargé**, pas seulement masqué. L'écran ne calcule
 aucun droit : il appelle les **mêmes** prédicats que les actions (`promo/stock-acces.ts`).
+
+**Entrées et sorties** (onglet `/stock-promotionnel/fiche`, 13/12/2026) — la fiche d'un détenteur (une personne ou
+le magasin) sur une période (`?personne=…&du=…&au=…`, par défaut du 1er du mois à aujourd'hui) : par article, le
+solde au début, les entrées (dotations du magasin, reçu de collègues, ouverture…), les sorties (remis aux médecins,
+transféré, rendu, pertes, événements), les corrections et le solde à la fin — toujours *début + entrées − sorties ±
+corrections = fin*. Un transfert refusé ou une annulation se range dans la colonne de ce qu'il défait (zéro, pas
+« 10 sortis, 10 entrés »). Même portée que l'écran (`peutVoirStockDe`) ; export Excel par la même lecture
+(`/api/stock-promotionnel/fiche/export`). Règle pure `lib/promo/bilan.ts`, chargeur `lib/queries/promo-fiche.ts`,
+export `lib/exports/fiche-stock.ts` ; liens depuis *Mon stock* et chaque carte de *Mon équipe / Délégués*.
 
 **La reprise de l'historique** : chaque article de l'ancien écran reçoit **son** article du catalogue (aucune
 fusion sur la ressemblance des noms), et ses mouvements entrent dans un lot « historique repris » au

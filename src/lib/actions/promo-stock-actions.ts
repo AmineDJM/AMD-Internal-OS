@@ -419,7 +419,7 @@ export async function repartirArticle(formData: FormData): Promise<ActionResult>
 
 /**
  * TRANSFÉRER à un collègue, ou RENDRE au magasin (`versId` vide). Depuis son propre stock — ou,
- * pour le directeur des opérations, depuis le stock d'un membre de ses équipes, qui est prévenu.
+ * pour le directeur des opérations ou la Direction Marketing, depuis le stock d'un membre de leur équipe (pour la Direction Marketing : tout délégué), qui est prévenu.
  */
 export async function transferer(formData: FormData): Promise<ActionResult> {
   const user = await requireUser();
@@ -456,7 +456,10 @@ export async function transferer(formData: FormData): Promise<ActionResult> {
     await prevenir(await gestionnairesDuMagasin(), "Retour de matériel au magasin", `${nombre(quantite)} × ${libelle} reviennent au magasin central. Confirmez la réception à leur arrivée.`, user.id);
   }
   if (deId !== user.id) {
-    await prevenir([deId], "Matériel retiré de votre stock", `${nombre(quantite)} × ${libelle} partent de votre stock vers ${nomDest}, à la demande de la direction des opérations. Remettez-les au destinataire.`, user.id);
+    // Qui l'a décidé, dit par sa fonction : le délégué sait à qui s'adresser s'il conteste.
+    const parQui = f.superAdmin ? "l'administration de la plateforme"
+      : f.directeurDesOperations ? "la direction des opérations" : "la Direction Marketing";
+    await prevenir([deId], "Matériel retiré de votre stock", `${nombre(quantite)} × ${libelle} partent de votre stock vers ${nomDest}, à la demande de ${parQui}. Remettez-les au destinataire.`, user.id);
   }
   return reussi(r.transfertId, `${nombre(quantite)} en route vers ${nomDest}.`);
 }

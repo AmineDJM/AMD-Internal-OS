@@ -5,7 +5,7 @@
 
 import type { AnnuaireAccordable } from "../annuaires/acces";
 import type { Module } from "../rbac/modules";
-import { CHEMIN_CATALOGUE_PROMO, CHEMIN_STOCK_PROMO } from "../chemins/stock-promo";
+import { CHEMIN_CATALOGUE_PROMO, CHEMIN_FICHE_STOCK_PROMO, CHEMIN_STOCK_PROMO } from "../chemins/stock-promo";
 import { CHEMIN_PV_KAM, CHEMIN_RAPPORTS_TERRAIN } from "../chemins/rapports-terrain";
 
 /** Un onglet d'une entrée fusionnée (sous-module + route). */
@@ -198,6 +198,8 @@ export const EVENTS_TABS: NavTab[] = [
 export const STOCK_PROMO_TABS: NavTab[] = [
   { module: "PROMO_STOCK", label: "Stock", href: CHEMIN_STOCK_PROMO },
   { module: "PROMO_CATALOG", label: "Catalogue", href: CHEMIN_CATALOGUE_PROMO },
+  // LES FICHES (13/12/2026) : les entrées et sorties de chaque détenteur — la même porte que le stock.
+  { module: "PROMO_STOCK", label: "Entrées et sorties", href: CHEMIN_FICHE_STOCK_PROMO },
 ];
 /**
  * MARKETING COCKPIT — le tableau de la Direction Marketing (Direction, 07/10 — maquette validée). UNE page,

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
-  CHEMIN_CATALOGUE_PROMO, CHEMIN_STOCK_PROMO, MENU_CATALOGUE_PROMO, MENU_STOCK_PROMO,
+  CHEMIN_CATALOGUE_PROMO, CHEMIN_FICHE_STOCK_PROMO, CHEMIN_STOCK_PROMO, MENU_CATALOGUE_PROMO, MENU_STOCK_PROMO,
   VUES_STOCK_PROMO, lienStockPromo, vueStockPromo,
 } from "./stock-promo";
 import { EVENTS_TABS, NAVIGATION, STOCK_PROMO_TABS } from "@/lib/labels";
@@ -113,7 +113,7 @@ describe("le menu porte le stock À PART", () => {
     const entree = NAVIGATION.find((n) => n.href === CHEMIN_STOCK_PROMO)!;
     expect(entree.pole).toBe("MARKETING");
     expect(entree.tabs).toBe(STOCK_PROMO_TABS);
-    expect(STOCK_PROMO_TABS.map((t) => [t.module, t.href])).toEqual([["PROMO_STOCK", CHEMIN_STOCK_PROMO], ["PROMO_CATALOG", CHEMIN_CATALOGUE_PROMO]]);
+    expect(STOCK_PROMO_TABS.map((t) => [t.module, t.href])).toEqual([["PROMO_STOCK", CHEMIN_STOCK_PROMO], ["PROMO_CATALOG", CHEMIN_CATALOGUE_PROMO], ["PROMO_STOCK", CHEMIN_FICHE_STOCK_PROMO]]);
   });
 
   it("plus un onglet d'Ad & Pro — ni sous son adresse, ni dans son périmètre de surlignage", () => {

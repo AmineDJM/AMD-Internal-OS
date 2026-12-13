@@ -54,6 +54,16 @@ describe("qui demande un comptage", () => {
     expect(peutDemanderAEquipe({ ...ops, equipe: new Set() })).toBe(false);
     expect(peutDemanderDesComptages({ ...ops, equipe: new Set(), vueGlobale: false }), "personne à qui demander").toBe(false);
   });
+
+  it("la cheffe de la Direction Marketing (13/12/2026) : chaque délégué, et le magasin qu'elle tient, même sans vue globale", () => {
+    const dm = faits({ userId: "dm", gereLeMagasin: true, equipe: new Set(["k1", "k2", "k3"]) });
+    expect(peutDemanderComptage(dm, "k3")).toBe(true);
+    expect(peutDemanderComptage(dm, null)).toBe(true);
+    expect(peutDemanderAEquipe(dm)).toBe(true);
+    expect(peutDemanderComptage(dm, "sans-module"), "hors de la liste de qui a le module").toBe(false);
+    expect(peutDemanderComptage({ ...dm, module: { voir: true, creer: true, modifier: false } }, "k1")).toBe(false);
+    expect(peutDemanderComptage(faits({ userId: "pm2", vueGlobale: true, equipe: new Set(["k1"]) }), "k1"), "un autre membre de la Direction Marketing, non").toBe(false);
+  });
 });
 
 describe("qui saisit un comptage — c'est une attestation", () => {

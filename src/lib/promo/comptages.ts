@@ -1,6 +1,6 @@
 import { lienStockPromo } from "@/lib/chemins/stock-promo";
 import { etatValidite, parseQuantity } from "@/lib/promo/stock";
-import { peutVoirStockDe, tientLeMagasin, type FaitsStock } from "@/lib/promo/stock-acces";
+import { gereSonEquipe, peutVoirStockDe, tientLeMagasin, type FaitsStock } from "@/lib/promo/stock-acces";
 import type { PromoFamille } from "@/lib/promo/catalogue";
 
 /**
@@ -40,7 +40,7 @@ export const FREQUENCES_COMPTAGE: readonly FrequenceComptage[] = ["HEBDOMADAIRE"
 
 export const CIBLE_COMPTAGE_LABEL: Record<CibleComptage, string> = {
   PERSONNE: "Une personne",
-  EQUIPE: "Toute mon équipe",
+  EQUIPE: "Toutes les personnes que je gère",
   MAGASIN: "Le magasin central",
 };
 
@@ -86,18 +86,20 @@ export function familleComptable(famille: string | null | undefined): famille is
  * équipes » ; pour le magasin, s'il a la VUE GLOBALE (sans elle il ne voit pas le magasin, et le
  * résultat du comptage lui montrerait ses soldes). Le Super Admin, pour tout le monde. Un
  * superviseur voit le stock de ses KAM ; il ne le fait pas compter — la Direction a confié cette
- * gestion au directeur des opérations, pas à chaque échelon.
+ * gestion au directeur des opérations, pas à chaque échelon. Depuis le 13/12/2026, la cheffe de la
+ * Direction Marketing fait compter, elle aussi, chaque délégué et le magasin qu'elle tient
+ * (`gereSonEquipe`).
  */
 export function peutDemanderComptage(f: FaitsStock, detenteur: string | null): boolean {
   if (f.superAdmin) return true;
-  if (!f.directeurDesOperations || !f.module.modifier) return false;
-  if (detenteur === null) return f.vueGlobale;
+  if (!gereSonEquipe(f) || !f.module.modifier) return false;
+  if (detenteur === null) return f.vueGlobale || tientLeMagasin(f);
   return f.equipe.has(detenteur);
 }
 
 /** Demander à TOUTE son équipe d'un coup — il faut en avoir une. */
 export function peutDemanderAEquipe(f: FaitsStock): boolean {
-  return (f.superAdmin || (f.directeurDesOperations && f.module.modifier)) && f.equipe.size > 0;
+  return (f.superAdmin || (gereSonEquipe(f) && f.module.modifier)) && f.equipe.size > 0;
 }
 
 /** La personne a-t-elle quelqu'un à qui demander un comptage ? (bouton « Demander un comptage ») */
@@ -149,7 +151,7 @@ export function peutVoirTableauDeBord(f: FaitsStock): boolean {
 }
 
 export const REFUS_COMPTAGE = {
-  demander: "Un comptage se demande par le directeur des opérations, pour les personnes de ses équipes (et pour le magasin s'il a la vue globale du stock) — ou par le Super Admin.",
+  demander: "Un comptage se demande par la directrice de la Direction Marketing (à tout délégué, ou au magasin), par le directeur des opérations pour les personnes de ses équipes (et pour le magasin s'il a la vue globale du stock) — ou par le Super Admin.",
   saisir: "Seul celui qui détient le matériel le compte : c'est son attestation. Le magasin se compte par sa gestionnaire (la Direction Marketing).",
   annuler: "Seul celui qui a demandé ce comptage (ou le Super Admin) peut l'annuler.",
   recurrence: "Seul l'auteur de cette récurrence (ou le Super Admin) peut la suspendre, la reprendre ou la supprimer.",

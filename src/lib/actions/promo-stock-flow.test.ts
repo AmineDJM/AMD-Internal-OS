@@ -21,6 +21,8 @@ import { relancerReceptionsStock, JOURS_AVANT_RAPPEL } from "@/lib/promo-stock-r
 import { REFUS } from "@/lib/promo/stock-acces";
 import { MOTIF_ANNULATION_MOUVEMENT } from "@/lib/promo/stock-ecriture";
 import { DELETE_REGISTRY } from "@/lib/admin-delete-registry";
+import { chargerFicheStock, PARAM_MAGASIN } from "@/lib/queries/promo-fiche";
+import { GET as routeFiche } from "@/app/api/stock-promotionnel/fiche/export/route";
 
 let dbOk = false;
 try { await prisma.$queryRaw`SELECT 1`; dbOk = true; } catch { dbOk = false; }
@@ -655,5 +657,78 @@ suite("Stock promotionnel — magasin, dotations confirmées, équipes, attestat
     await comme("k2");
     expect((await confirmerReception(form({ transfertId: parties.find((t) => t.versId === ids.k2)!.id }))).ok).toBe(true);
     expect(await solde(ids.k2!, item)).toBe(12);
+  });
+  it("LA DIRECTION MARKETING GÈRE (13/12/2026) : la directrice transfère d'un délégué à un autre, hors de toute équipe, et reprend au magasin", async () => {
+    const fDm = await faitsStock(await actorFor(ids.dm!));
+    for (const k of ["k1", "k2", "k3"]) expect(fDm.equipe.has(ids[k]!), `${k} est dans le périmètre de la directrice`).toBe(true);
+    expect(fDm.equipe.has(ids.reg!), "reg n'a pas le module : il ne pourrait pas confirmer").toBe(false);
+    expect((await chargerPageStock(await actorFor(ids.dm!))).equipe.map((m) => m.id)).toContain(ids.k3);
+
+    const k1Avant = await solde(ids.k1!);
+    const k3Avant = await solde(ids.k3!);
+    const magasinAvant = await solde(null);
+    expect(k1Avant, "prémisse : k1 a du matériel à déplacer").toBeGreaterThanOrEqual(2);
+
+    await comme("pm2");
+    expect(await transferer(form({ itemId: article, deId: ids.k1!, versId: ids.k3!, quantite: "2" })), "un membre de la Direction Marketing qui n'en est pas la cheffe, non").toEqual({ ok: false, error: REFUS.sortie });
+
+    // k1 (équipe de ops) → k3 (hors de l'équipe de ops) : ce que le directeur des opérations ne peut pas faire.
+    await comme("dm");
+    const r = await transferer(form({ itemId: article, deId: ids.k1!, versId: ids.k3!, quantite: "2" }));
+    expect(r.ok, r.error).toBe(true);
+    expect(await solde(ids.k1!)).toBe(k1Avant - 2);
+    expect(await prisma.notification.count({ where: { userId: ids.k1!, title: { contains: "retiré de votre stock" }, body: { contains: "la Direction Marketing" } } }), "k1 sait qui a décidé").toBe(1);
+    expect((await confirmerReception(form({ transfertId: r.id! }))).ok, "la directrice ne confirme pas à la place de k3").toBe(false);
+    await comme("k3");
+    expect((await confirmerReception(form({ transfertId: r.id! }))).ok).toBe(true);
+    expect(await solde(ids.k3!)).toBe(k3Avant + 2);
+
+    await comme("dm");
+    const retour = await transferer(form({ itemId: article, deId: ids.k3!, versId: "", quantite: "2" }));
+    expect(retour.ok, retour.error).toBe(true);
+    expect((await confirmerReception(form({ transfertId: retour.id! }))).ok, "le retour au magasin se confirme par qui le tient").toBe(true);
+    expect(await solde(ids.k3!)).toBe(k3Avant);
+    expect(await solde(null)).toBe(magasinAvant + 2);
+
+    expect(await transferer(form({ itemId: article, deId: ids.k1!, versId: ids.reg!, quantite: "1" })), "vers quelqu'un sans le module : refusé").toMatchObject({ ok: false });
+  });
+
+  it("LA FICHE D'UN DÉTENTEUR (13/12/2026) : entrées et sorties sur la période, soldes du registre — à la portée de l'écran du stock", async () => {
+    const au = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const fiche = async (qui: string, detenteur: string | null) =>
+      chargerFicheStock(await actorFor(ids[qui]!), { detenteur, du: "2000-01-01", au });
+
+    // Le délégué lit la sienne ; le solde à la fin est celui du registre, au mouvement près.
+    const k1 = await fiche("k1", ids.k1!);
+    expect(k1.ok).toBe(true);
+    if (!k1.ok) return;
+    const ligne = k1.fiche.lignes.find((l) => l.itemId === article)!;
+    expect(ligne.soldeFin).toBe(await solde(ids.k1!));
+    expect(ligne.soldeDebut, "depuis l'an 2000 : tout est mouvement").toBe(0);
+    expect(ligne.colonnes.dotations, "k1 a reçu des dotations du magasin").toBeGreaterThan(0);
+    expect(ligne.colonnes.transferes ?? 0, "la directrice a déplacé du matériel de k1 vers k3 : c'est une sortie de k1").toBeLessThan(0);
+    const somme = Object.values(ligne.colonnes).reduce((t, v) => t + (v ?? 0), 0);
+    expect(ligne.soldeFin).toBe(ligne.soldeDebut + somme);
+
+    // La portée : un délégué ne lit pas un collègue, ni le magasin ; un superviseur lit son équipe ; la directrice lit tous.
+    expect((await fiche("k1", ids.k2!)).ok).toBe(false);
+    expect((await fiche("k1", PARAM_MAGASIN)).ok).toBe(false);
+    expect((await fiche("sup", ids.k1!)).ok).toBe(true);
+    expect((await fiche("sup", ids.k3!)).ok, "k3 est KAM de la gamme de sup").toBe(true);
+    const dmK3 = await fiche("dm", ids.k3!);
+    expect(dmK3.ok).toBe(true);
+    if (dmK3.ok) expect(dmK3.fiche.personnes.map((p) => p.id), "la directrice choisit parmi tous les délégués").toEqual(expect.arrayContaining([ids.k1, ids.k2, ids.k3]));
+    const magasin = await fiche("dm", PARAM_MAGASIN);
+    expect(magasin.ok).toBe(true);
+    if (magasin.ok) expect(magasin.fiche.lignes.find((l) => l.itemId === article)!.soldeFin).toBe(await solde(null));
+
+    // L'export lit le même chargeur : un classeur pour qui voit, un refus pour qui ne voit pas.
+    await comme("dm");
+    const ok = await routeFiche(new Request(`http://x/api/stock-promotionnel/fiche/export?personne=${ids.k3}&du=2000-01-01&au=${au}`));
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("Content-Type")).toContain("spreadsheetml");
+    await comme("k1");
+    const non = await routeFiche(new Request(`http://x/api/stock-promotionnel/fiche/export?personne=${ids.k2}`));
+    expect(non.status).toBe(403);
   });
 });

@@ -25,6 +25,14 @@
 
 export const CHEMIN_STOCK_PROMO = "/stock-promotionnel";
 export const CHEMIN_CATALOGUE_PROMO = "/stock-promotionnel/catalogue";
+/** La fiche d'un détenteur : ses entrées et ses sorties sur une période (Direction, 13/12/2026). */
+export const CHEMIN_FICHE_STOCK_PROMO = "/stock-promotionnel/fiche";
+
+/** Le lien vers la fiche d'une personne (`null` = le magasin), sur la période par défaut. */
+export function lienFicheStockPromo(personne?: string | null): string {
+  if (personne === undefined) return CHEMIN_FICHE_STOCK_PROMO;
+  return `${CHEMIN_FICHE_STOCK_PROMO}?personne=${personne === null ? "magasin" : encodeURIComponent(personne)}`;
+}
 
 /** Les vues de l'écran du stock que les notifications et les liens désignent. */
 export type VueStockPromo = "moi" | "equipe" | "magasin" | "general" | "comptages" | "tableau" | "medecins";

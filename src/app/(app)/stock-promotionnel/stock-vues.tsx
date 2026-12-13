@@ -8,11 +8,13 @@ import { Input, Select } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SuperAdminDeleteButton } from "@/components/shared/super-admin-delete";
 import { cn } from "@/lib/utils";
+import { lienFicheStockPromo } from "@/lib/chemins/stock-promo";
 import { FAMILLES, FAMILLE_LABEL, type PromoFamille } from "@/lib/promo/catalogue";
 import { MOVEMENT_LABEL, NATURE_TRANSFERT_LABEL, stockLevel } from "@/lib/promo/stock";
 import {
   peutAnnulerDemande, peutAnnulerTransfert, peutConfirmerReception, peutCorriger, peutDeclarerPerte, peutDemander, peutDoter,
   peutEntrerAlaMain, peutGererArticles, peutPoserOuverture, peutServirDemande, peutSortirDe, type FaitsStock,
+  gereSonEquipe,
 } from "@/lib/promo/stock-acces";
 import { STATUT_REFONTE_LABEL, peutProposerRefonte } from "@/lib/promo/comptages";
 import type { ActionResult } from "@/lib/actions/types";
@@ -400,6 +402,11 @@ export function VueMoi({ ctx }: { ctx: Ctx }) {
         </Section>
       )}
 
+      <p className="text-sm">
+        <a href={lienFicheStockPromo(moi)} className="font-medium text-primary underline-offset-2 hover:underline">Mes entrées et sorties, article par article</a>
+        <span className="text-muted-foreground"> — sur la période de votre choix, avec l&apos;export Excel.</span>
+      </p>
+
       {historique.length > 0 && (
         <Section titre="Mes derniers mouvements">
           <ul className="divide-y divide-border text-sm">
@@ -420,15 +427,20 @@ export function VueMoi({ ctx }: { ctx: Ctx }) {
 
 export function VueEquipe({ ctx }: { ctx: Ctx }) {
   const { page, f } = ctx;
-  const gere = f.directeurDesOperations && (f.superAdmin || f.module.modifier);
+  // La MÊME règle que l'action `transferer` (`peutSortirDe` → `gereSonEquipe`) : le texte ne promet
+  // pas un geste que l'action refuserait.
+  const gere = gereSonEquipe(f) && (f.superAdmin || f.module.modifier);
+  const marketing = f.gereLeMagasin && !f.directeurDesOperations && !f.superAdmin;
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        {gere
-          ? "Vous gérez le matériel de vos équipes : le déplacer d'une personne à l'autre, le prendre, ou le rendre au magasin. Celui qui reçoit confirme toujours la réception, et celui dont le stock est touché en est prévenu."
-          : "Vous voyez le stock des personnes sous vous. Sa gestion revient au directeur des opérations ; chacun gère son propre matériel."}
+        {marketing && gere
+          ? "La Direction Marketing gère le matériel de chaque délégué : le transférer d'un délégué à l'autre, le reprendre au magasin, le faire compter. Celui qui reçoit confirme toujours la réception, et celui dont le stock est touché en est prévenu."
+          : gere
+            ? "Vous gérez le matériel de vos équipes : le déplacer d'une personne à l'autre, le prendre, ou le rendre au magasin. Celui qui reçoit confirme toujours la réception, et celui dont le stock est touché en est prévenu."
+            : "Vous voyez le stock des personnes sous vous. Sa gestion revient à la Direction Marketing et au directeur des opérations ; chacun gère son propre matériel."}
       </p>
-      {page.equipe.length === 0 ? <Vide>Personne sous vous.</Vide> : page.equipe.map((m) => <CarteMembre key={m.id} membre={m} ctx={ctx} />)}
+      {page.equipe.length === 0 ? <Vide>{marketing ? "Aucun délégué n'a encore accès au stock promotionnel." : "Personne sous vous."}</Vide> : page.equipe.map((m) => <CarteMembre key={m.id} membre={m} ctx={ctx} />)}
     </div>
   );
 }
@@ -458,6 +470,9 @@ function CarteMembre({ membre, ctx }: { membre: { id: string; nom: string }; ctx
       </button>
       {ouvert && (
         <div className="space-y-3 border-t border-border px-3 py-3 sm:px-4">
+          <a href={lienFicheStockPromo(membre.id)} className="text-sm font-medium text-primary underline-offset-2 hover:underline">
+            Entrées et sorties de {membre.nom}
+          </a>
           {articles.length === 0 ? <Vide>Aucun matériel en main.</Vide> : (
             <ul className="space-y-2">
               {articles.map((a) => (

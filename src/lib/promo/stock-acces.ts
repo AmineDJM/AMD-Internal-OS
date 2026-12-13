@@ -9,6 +9,10 @@
  *   • « Le directeur des opérations, on lui donne la vue globale du stock promotionnel, mais aussi
  *     la gestion du matériel promotionnel de ses équipes — les superviseurs en dessous de lui et
  *     les KAM. »
+ *   • (13/12/2026) « C'est la Direction Marketing qui gère. Elle doit pouvoir donner et transférer
+ *     du matériel promotionnel depuis la plateforme. » — celle qui tient le magasin gère AUSSI le
+ *     matériel de chaque délégué : le déplacer d'un délégué à l'autre, le reprendre au magasin, le
+ *     faire compter. Le directeur des opérations garde la gestion de ses équipes, à côté d'elle.
  *
  * ── LES FAITS, PUIS LA RÈGLE ───────────────────────────────────────────────────────────────
  *
@@ -50,7 +54,11 @@ export interface FaitsStock {
   gereLeMagasin: boolean;
   /** Directeur des opérations (`DIRECTION` / `OPERATIONS_DIRECTOR`, principal ou secondaire). */
   directeurDesOperations: boolean;
-  /** Les personnes SOUS elle : l'arbre de l'organigramme ET les KAM des gammes qu'elle supervise. */
+  /**
+   * Les personnes SOUS elle : l'arbre de l'organigramme ET les KAM des gammes qu'elle supervise. Pour
+   * la cheffe de la Direction Marketing, qui gère le matériel de tous les délégués (13/12/2026) : en
+   * plus, chaque personne qui a le module, donc qui peut détenir du matériel (`queries/promo-stock.ts`).
+   */
   equipe: ReadonlySet<string>;
 }
 
@@ -60,6 +68,16 @@ type Detenteur = string | null;
 /** Le magasin se tient par sa gestionnaire ou le Super Admin — et personne d'autre. */
 export function tientLeMagasin(f: FaitsStock): boolean {
   return f.superAdmin || (f.gereLeMagasin && f.module.voir);
+}
+
+/**
+ * GÉRER LE MATÉRIEL DE SON ÉQUIPE — le déplacer, le reprendre, le faire compter : le directeur des
+ * opérations pour ses équipes (01/10) ; la cheffe de la Direction Marketing pour tous les délégués
+ * (13/12), dont les faits lui donnent pour équipe chaque personne qui a le module. Un superviseur
+ * VOIT le stock de ses KAM ; il n'en dispose pas.
+ */
+export function gereSonEquipe(f: FaitsStock): boolean {
+  return f.directeurDesOperations || f.gereLeMagasin;
 }
 
 /** VOIR le stock d'un détenteur. */
@@ -79,24 +97,24 @@ export function aUneEquipe(f: FaitsStock): boolean {
 /**
  * FAIRE SORTIR du stock d'un détenteur (transfert, retour, perte) — l'initiative du mouvement.
  *
- * Le détenteur lui-même ; le Super Admin ; le directeur des opérations pour les personnes SOUS
- * lui (« la gestion du matériel de ses équipes ») ; la gestionnaire du magasin pour le magasin.
- * Un superviseur VOIT le stock de ses KAM, il n'en dispose pas : la Direction a donné la gestion
- * des équipes au directeur des opérations, pas à chaque échelon.
+ * Le détenteur lui-même ; le Super Admin ; qui gère son équipe (`gereSonEquipe`) pour les
+ * personnes de cette équipe ; la gestionnaire du magasin pour le magasin. Un superviseur VOIT le
+ * stock de ses KAM, il n'en dispose pas : la Direction a donné la gestion des équipes au directeur
+ * des opérations et à la Direction Marketing, pas à chaque échelon.
  */
 export function peutSortirDe(f: FaitsStock, detenteur: Detenteur): boolean {
   if (f.superAdmin) return true;
   if (!f.module.modifier) return false;
   if (detenteur === null) return f.gereLeMagasin;
   if (detenteur === f.userId) return true;
-  return f.directeurDesOperations && f.equipe.has(detenteur);
+  return gereSonEquipe(f) && f.equipe.has(detenteur);
 }
 
 /**
  * VERS QUI peut aller ce qui sort. Le détenteur (et le Super Admin) l'envoie où il veut — un
- * collègue, le magasin. Le directeur des opérations qui dispose du stock d'un membre de ses équipes
- * le déplace DANS ses équipes, vers lui-même, ou le rend au magasin : « la gestion du matériel de
- * SES équipes », pas le droit de le faire sortir de son périmètre.
+ * collègue, le magasin. Qui dispose du stock d'un membre de son équipe le déplace DANS son équipe,
+ * vers lui-même, ou le rend au magasin : « la gestion du matériel de SES équipes », pas le droit de
+ * le faire sortir de son périmètre. Pour la Direction Marketing, ce périmètre est chaque délégué.
  */
 export function peutTransfererVers(f: FaitsStock, deId: Detenteur, versId: Detenteur): boolean {
   if (!peutSortirDe(f, deId)) return false;
@@ -186,11 +204,11 @@ export function peutGererArticles(f: FaitsStock): boolean {
 export const REFUS = {
   module: "Le stock promotionnel ne vous est pas ouvert — un Super Admin l'ouvre dans Administration › Accès (module « Stock promotionnel »).",
   magasin: "Le magasin central est tenu par la directrice de la Direction Marketing (et le Super Admin) : c'est elle qui dote, sert les demandes et corrige l'inventaire du magasin.",
-  sortie: "Seul celui qui détient ce matériel le transfère ou le rend — ou le directeur des opérations pour les personnes de ses équipes, ou le Super Admin.",
+  sortie: "Seul celui qui détient ce matériel le transfère ou le rend — ou la directrice de la Direction Marketing, le directeur des opérations pour les personnes de ses équipes, ou le Super Admin.",
   confirmation: "Seul celui qui reçoit confirme la réception : c'est lui qui atteste l'avoir entre les mains. Celui qui a lancé le transfert peut l'annuler.",
   superAdmin: "Ce geste crée ou efface du stock sans facture ni transfert : il est réservé au Super Admin.",
   entree: "Entrer du matériel à la main (ou poser l'inventaire d'ouverture) crée du stock sans facture ni transfert : c'est la directrice de la Direction Marketing, qui tient le magasin, qui le fait — ou le Super Admin.",
   correction: "Corriger le solde d'une personne est réservé au Super Admin à cette étape ; la gestionnaire du magasin corrige l'inventaire du magasin.",
   voir: "Ce stock n'est pas dans votre périmètre : vous voyez le vôtre, celui de votre équipe, et le reste si la vue globale vous est ouverte.",
-  hors_equipe: "Le directeur des opérations déplace le matériel de ses équipes à l'intérieur de ses équipes, ou le rend au magasin — pas vers une personne hors de son périmètre.",
+  hors_equipe: "Le directeur des opérations déplace le matériel de ses équipes à l'intérieur de ses équipes, ou le rend au magasin — pas vers une personne hors de son périmètre. La directrice de la Direction Marketing, elle, le transfère à tout délégué qui a accès au stock.",
 } as const;

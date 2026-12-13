@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  aUneEquipe, peutAnnulerDemande, peutAnnulerMouvement, peutAnnulerTransfert, peutConfirmerReception, peutCorriger, peutDemander, peutDoter,
+  aUneEquipe, gereSonEquipe, peutAnnulerDemande, peutDeclarerPerte, peutAnnulerMouvement, peutAnnulerTransfert, peutConfirmerReception, peutCorriger, peutDemander, peutDoter,
   peutEntrerAlaMain, peutGererArticles, peutPoserOuverture, peutServirDemande, peutSortirDe, peutTransfererVers,
   peutVoirStockDe, tientLeMagasin, type FaitsStock,
 } from "./stock-acces";
@@ -143,5 +143,39 @@ describe("Ce qui crée ou efface du stock sans facture ni transfert", () => {
     expect(peutCorriger(OPS, "k1"), "gérer les équipes n'est pas réécrire leurs soldes à la main").toBe(false);
     expect(peutCorriger(K1, "k1"), "laisser chacun réécrire son solde ferait du stock une déclaration").toBe(false);
     expect(peutCorriger(SA, "k1")).toBe(true);
+  });
+});
+
+describe("La Direction Marketing gère le matériel de chaque délégué (Direction, 13/12/2026)", () => {
+  // Les faits de la cheffe lui donnent pour équipe chaque personne qui a le module (`faitsStock`).
+  const DMG = faits({ userId: "dm", vueGlobale: true, gereLeMagasin: true, equipe: new Set(["sup", "k1", "k2", "k3"]) });
+
+  it("elle reprend le matériel d'un délégué, et le transfère à un autre délégué, à elle ou au magasin", () => {
+    expect(gereSonEquipe(DMG)).toBe(true);
+    expect(peutSortirDe(DMG, "k1")).toBe(true);
+    expect(peutTransfererVers(DMG, "k1", "k3"), "d'un délégué à un autre, hors de toute équipe d'organigramme").toBe(true);
+    expect(peutTransfererVers(DMG, "k1", null)).toBe(true);
+    expect(peutTransfererVers(DMG, "k1", "dm")).toBe(true);
+    expect(peutDeclarerPerte(DMG, "k1")).toBe(true);
+  });
+
+  it("…mais pas vers quelqu'un qui n'a pas le module, ni sans le droit « Modifier »", () => {
+    expect(peutTransfererVers(DMG, "k1", "sans-module"), "personne hors de la liste : il ne pourrait pas confirmer").toBe(false);
+    expect(peutSortirDe({ ...DMG, module: { voir: true, creer: true, modifier: false } }, "k1")).toBe(false);
+  });
+
+  it("un membre de la Direction Marketing qui n'en est pas la cheffe ne gère rien de plus", () => {
+    expect(gereSonEquipe(PM2)).toBe(false);
+    expect(peutSortirDe(faits({ userId: "pm2", vueGlobale: true, equipe: new Set(["k1"]) }), "k1")).toBe(false);
+  });
+
+  it("la réception reste l'attestation du délégué, et le solde d'une personne ne se réécrit pas à la main", () => {
+    expect(peutConfirmerReception(DMG, "k3")).toBe(false);
+    expect(peutCorriger(DMG, "k1")).toBe(false);
+  });
+
+  it("le directeur des opérations garde la gestion de ses équipes, à côté d'elle", () => {
+    expect(peutTransfererVers(OPS, "k1", "k2")).toBe(true);
+    expect(peutTransfererVers(OPS, "k1", "k3")).toBe(false);
   });
 });

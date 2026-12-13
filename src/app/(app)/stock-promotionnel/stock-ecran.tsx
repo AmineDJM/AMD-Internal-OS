@@ -126,7 +126,7 @@ export function StockEcran({ page, vueDemandee, seulement }: {
                   vue === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
               >
-                {LIBELLE_VUE[v]}
+                {v === "equipe" && f.gereLeMagasin && !f.directeurDesOperations && !f.superAdmin ? "Délégués" : LIBELLE_VUE[v]}
                 {compte > 0 && <Badge tone={vue === v ? "neutral" : "info"}>{compte}</Badge>}
               </button>
             );

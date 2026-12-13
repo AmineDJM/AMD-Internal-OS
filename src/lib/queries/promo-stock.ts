@@ -61,6 +61,13 @@ export async function faitsStock(user: SessionUser): Promise<FaitsStock> {
   const superAdmin = user.role === "SUPER_ADMIN";
   const roles = [user.role, user.secondaryRole ?? null];
   const [cheffes, equipe] = await Promise.all([cheffesMarketingActuelles(), equipeDe(user.id)]);
+  // LA DIRECTION MARKETING GÈRE LE MATÉRIEL DE CHAQUE DÉLÉGUÉ (13/12/2026) : l'équipe de sa cheffe,
+  // c'est, en plus de l'organigramme, chaque personne qui a le module — donc qui peut détenir du
+  // matériel et confirmer une réception. La règle pure (`gereSonEquipe`) ne connaît que cette liste :
+  // l'écran, les actions et le comptage récurrent (relu au déclenchement) la lisent tous ici.
+  if (!superAdmin && cheffes.includes(user.id)) {
+    for (const d of await destinatairesPossibles()) if (d.id !== user.id) equipe.add(d.id);
+  }
   return {
     userId: user.id,
     superAdmin,
