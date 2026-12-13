@@ -8,7 +8,8 @@ import { Input, Select } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SuperAdminDeleteButton } from "@/components/shared/super-admin-delete";
 import { cn } from "@/lib/utils";
-import { lienFicheStockPromo } from "@/lib/chemins/stock-promo";
+import { lienConformiteSupport, lienFicheStockPromo } from "@/lib/chemins/stock-promo";
+import { BadgeConformite } from "./badge-conformite";
 import { FAMILLES, FAMILLE_LABEL, type PromoFamille } from "@/lib/promo/catalogue";
 import { MOVEMENT_LABEL, NATURE_TRANSFERT_LABEL, stockLevel } from "@/lib/promo/stock";
 import {
@@ -197,6 +198,22 @@ function BoutonRefonte({ a, ctx }: { a: ArticleVue; ctx: Ctx }) {
   return <Button size="sm" variant="ghost" onClick={() => ctx.ouvrir({ type: "proposerRefonte", article: a })}>Proposer une refonte</Button>;
 }
 
+/**
+ * LA CONFORMITÉ DU SUPPORT (visa et BAT, 13/12/2026) : l'état, le visa, et le lien vers la file de contrôle où la
+ * Direction Marketing transmet le BAT. Un support sans produit, jamais soumis, n'en dit rien (aucun visa attendu).
+ */
+function LigneConformite({ id, c }: { id: string; c: ArticleVue["conformite"] }) {
+  if (c.etat === "NON_SOUMIS" && !c.attendue) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      <BadgeConformite etat={c.etat} />
+      {c.visa && <span>Visa {c.visa}{c.valableJusquau ? ` — jusqu'au ${new Date(c.valableJusquau).toLocaleDateString("fr-FR", { timeZone: "UTC" })}` : ""}</span>}
+      {c.etat === "NON_CONFORME" && c.note && <span className="text-destructive [overflow-wrap:anywhere]">À corriger : « {c.note} »</span>}
+      <a href={lienConformiteSupport(id)} className="font-medium text-primary hover:underline">Contrôle de conformité</a>
+    </p>
+  );
+}
+
 function ListeSupports({ supports, ctx }: { supports: SupportVue[]; ctx: Ctx }) {
   const { f } = ctx;
   if (!supports.length) return <Vide>Aucun support numérique déclaré.</Vide>;
@@ -211,6 +228,7 @@ function ListeSupports({ supports, ctx }: { supports: SupportVue[]; ctx: Ctx }) 
               {!s.isActive && <Badge>Archivé</Badge>}
               <BadgeValidite etat={s.etat} fin={s.valableJusquau} />
             </p>
+            <LigneConformite id={s.id} c={s.conformite} />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {s.lien ? (
@@ -654,6 +672,7 @@ function DetailArticle({ a, ctx, detenteurId }: { a: ArticleVue; ctx: Ctx; deten
   return (
     <div className="space-y-4 border-t border-border px-3 py-3">
       {a.produits.length > 0 && <p className="text-xs text-muted-foreground">Produit(s) : {a.produits.map((p) => p.nom).join(", ")}</p>}
+      <LigneConformite id={a.id} c={a.conformite} />
       {a.notes && <p className="whitespace-pre-wrap text-sm text-foreground">{a.notes}</p>}
       <div className="space-y-1.5">
         <p className="text-xs font-medium text-muted-foreground">Lots</p>

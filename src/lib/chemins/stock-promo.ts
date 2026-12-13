@@ -60,3 +60,11 @@ export function lienStockPromo(vue?: VueStockPromo): string {
 export const MENU_STOCK_PROMO = "Sales & Marketing › Stock promotionnel";
 export const MENU_CATALOGUE_PROMO = "Sales & Marketing › Stock promotionnel › Catalogue";
 
+
+/** La file de conformité de l'information médicale, où se contrôlent aussi les BAT des supports du stock (13/12/2026). */
+export const CHEMIN_CONFORMITE_SUPPORTS = "/information-medicale/conformite";
+
+/** La ligne d'un support dans cette file. */
+export function lienConformiteSupport(itemId: string): string {
+  return `${CHEMIN_CONFORMITE_SUPPORTS}#support-${itemId}`;
+}

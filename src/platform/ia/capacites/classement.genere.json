@@ -10285,6 +10285,26 @@
   "annulation": "retour",
   "appelable": true
  },
+ "promo-conformite-actions:deciderConformiteSupport": {
+  "risque": "R4",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
+ "promo-conformite-actions:transmettreBatSupport": {
+  "risque": "R2",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
  "promo-demande-actions:enregistrerArticleDemandePromo": {
   "risque": "R1",
   "familles": [

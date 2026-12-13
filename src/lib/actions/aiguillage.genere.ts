@@ -1,7 +1,7 @@
 // ⚠️  FICHIER GÉNÉRÉ — ne pas éditer à la main. Voir `npm run actions:contrat`.
 //
 // Chaque entrée est un spécificateur LITTÉRAL : l'empaqueteur les voit tous, et rien n'est
-// chargé avant l'appel. `executer.test.ts` résout les 1444 actions et échoue en
+// chargé avant l'appel. `executer.test.ts` résout les 1446 actions et échoue en
 // nommant celle qui a disparu — c'est le contrôle d'appelant que le compilateur ne fait pas ici.
 
 /** Les exports des morceaux d'une clé découpée, réunis (exports nommés et objet `default` de l'interop CommonJS). */
@@ -190,6 +190,7 @@ export const MODULES_ACTIONS: Readonly<Record<string, () => Promise<Record<strin
   "promo-catalogue-actions": () => import("./promo-catalogue-actions") as unknown as Promise<Record<string, unknown>>,
   "promo-circuit-actions": () => import("./promo-circuit-actions") as unknown as Promise<Record<string, unknown>>,
   "promo-comptage-actions": () => import("./promo-comptage-actions") as unknown as Promise<Record<string, unknown>>,
+  "promo-conformite-actions": () => import("./promo-conformite-actions") as unknown as Promise<Record<string, unknown>>,
   "promo-demande-actions": () => import("./promo-demande-actions") as unknown as Promise<Record<string, unknown>>,
   "promo-devis-actions": () => import("./promo-devis-actions") as unknown as Promise<Record<string, unknown>>,
   "promo-execution-actions": () => import("./promo-execution-actions") as unknown as Promise<Record<string, unknown>>,

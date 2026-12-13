@@ -137,6 +137,7 @@ export const ENTITY_TYPE_LABELS: Record<string, string> = {
   SUPPORT_REQUEST: "Demande de support",
   DOSSIER: "Sujet",
   PROMO_MATERIAL: "Matériel promotionnel",
+  PROMO_STOCK_ITEM: "Support du stock promotionnel",
   HR_REQUEST: "Demande RH",
   EVENT: "Événement",
   MISSION_ASSIGNMENT: "Ordre de mission",

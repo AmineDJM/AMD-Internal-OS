@@ -47,6 +47,9 @@ export const ENTITY_MODULE: Record<EntityType, Module> = {
   SUPPORT_REQUEST: "SUPPORT",
   DOSSIER: "DOSSIERS",
   PROMO_MATERIAL: "PROMO_MATERIAL",
+  // Le BAT d'un support du stock promotionnel (13/12/2026) : le module du stock ; le pharmacien le lit par
+  // `conformite-bat.ts` dès qu'un BAT lui a été transmis.
+  PROMO_STOCK_ITEM: "PROMO_STOCK",
   CONSULTING_CONTRACT: "CONSULTING",
   PCH_ORDER: "PCH",
   AD_PRO_OTHER: "AD_PRO_OTHER",

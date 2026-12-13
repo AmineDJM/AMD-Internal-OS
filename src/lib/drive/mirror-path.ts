@@ -49,7 +49,7 @@ export const COPIE_AU_DRIVE: Record<EntityType, "copie" | "miroir-propre" | "jam
   REGULATORY_STEP: "copie", SPONSORING: "copie", BUDGET: "copie", SALE: "copie", LOGISTICS: "copie", DELEGATE_PLAN: "copie",
   BD_OPPORTUNITY: "copie", BD_PROJECT: "copie", FINANCE_TRANSACTION: "copie", TASK: "copie", EXPENSE_ORDER: "copie",
   FEEDBACK: "copie", VALIDATION_REQUEST: "copie", SUPPLIER: "copie", DIRECTIVE: "copie", SUPPORT_REQUEST: "copie",
-  DOSSIER: "copie", PROMO_MATERIAL: "copie", EVENT: "copie", OFFICE_SUPPLY_ARTICLE: "copie", PCH_TENDER: "copie",
+  DOSSIER: "copie", PROMO_MATERIAL: "copie", PROMO_STOCK_ITEM: "copie", EVENT: "copie", OFFICE_SUPPLY_ARTICLE: "copie", PCH_TENDER: "copie",
   DEPARTMENT_EXPENSE: "copie", CONSULTING_CONTRACT: "copie", AD_PRO_OTHER: "copie", DOCUMENT_REQUEST: "copie",
   PAYMENT_REQUEST: "copie", MAIL_ENTRY: "copie", LEGAL_DOCUMENT: "copie", COMPANY: "copie", PCH_ORDER: "copie",
   INVOICE: "copie", PRODUCT: "copie", BUSINESS_UNIT: "copie", TOUR_PLAN: "copie", SALES_SECTOR: "copie",

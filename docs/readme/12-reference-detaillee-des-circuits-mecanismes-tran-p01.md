@@ -853,6 +853,19 @@ corrections = fin*. Un transfert refusé ou une annulation se range dans la colo
 (`/api/stock-promotionnel/fiche/export`). Règle pure `lib/promo/bilan.ts`, chargeur `lib/queries/promo-fiche.ts`,
 export `lib/exports/fiche-stock.ts` ; liens depuis *Mon stock* et chaque carte de *Mon équipe / Délégués*.
 
+**Conformité de chaque support — visa et BAT** (13/12/2026). Chaque article de stock (support + produits + société) porte
+sa conformité (`PromoStockItem.conformite*`) : la Direction Marketing (la personne qui tient le magasin) **transmet le
+BAT** (pièce `PROMO_STOCK_ITEM`) ; le pharmacien de l'information médicale (ou le Super Admin) le déclare **conforme**
+(référence du visa publicitaire exigée, fin de validité facultative) ou **non conforme** (motif exigé — un BAT corrigé
+relance le contrôle). Un visa dont la fin est passée se lit *visa expiré* et se resoumet ; un visa valable ne se
+resoumet pas. La file vit dans *Information médicale › Contrôles de conformité*, sous les BAT d'Ad & Pro et derrière la
+même clé `CONTROLES_CONFORMITE` : à contrôler, non conformes, visas expirés ou qui expirent sous 30 jours, supports d'un
+produit sans BAT, derniers conformes. Le stock affiche l'état dans le détail de chaque article et de chaque support
+numérique (un support sans produit, jamais soumis, n'en dit rien). Le pharmacien lit le BAT par la porte étroite
+`entity-access/conformite-bat.ts`. Règle pure `lib/promo/conformite.ts`, actions `lib/actions/promo-conformite-actions.ts`,
+file `lib/queries/promo-conformite.ts`, migration `20270250200000_conformite_supports_promo`. Le blocage du matériel non
+conforme (dotation, remise) n'est pas encore appliqué.
+
 **La reprise de l'historique** : chaque article de l'ancien écran reçoit **son** article du catalogue (aucune
 fusion sur la ressemblance des noms), et ses mouvements entrent dans un lot « historique repris » au
 magasin — le solde après migration est le solde d'avant, au mouvement près.

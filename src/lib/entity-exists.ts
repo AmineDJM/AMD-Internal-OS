@@ -41,6 +41,7 @@ const TABLE: Partial<Record<EntityType, Lookup>> = {
   EVENT: (i) => ids(prisma.event.findMany({ where: { id: { in: i } }, select: { id: true } })),
   MEDICAL_INFO_DECLARATION: (i) => ids(prisma.medicalInfoDeclaration.findMany({ where: { id: { in: i } }, select: { id: true } })),
   PROMO_MATERIAL: (i) => ids(prisma.promoMaterial.findMany({ where: { id: { in: i } }, select: { id: true } })),
+  PROMO_STOCK_ITEM: (i) => ids(prisma.promoStockItem.findMany({ where: { id: { in: i } }, select: { id: true } })),
   AD_PRO_ITEM: (i) => ids(prisma.adProItem.findMany({ where: { id: { in: i } }, select: { id: true } })),
   CONSULTING_CONTRACT: (i) => ids(prisma.consultingContract.findMany({ where: { id: { in: i } }, select: { id: true } })),
   RECRUITMENT_REQUEST: (i) => ids(prisma.recruitmentRequest.findMany({ where: { id: { in: i } }, select: { id: true } })),

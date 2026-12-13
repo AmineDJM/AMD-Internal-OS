@@ -85,6 +85,8 @@ export const REGISTRE_PROMOTION_AD_PRO = {
     module: "Stock promotionnel",
     redirect: CHEMIN_STOCK_PROMO,
     model: "promoStockItem",
+    // Ses BAT de conformité (13/12/2026) partent avec lui, et reviennent à la restauration.
+    entityType: "PROMO_STOCK_ITEM",
     searchFields: ["name"],
     async describe(id) {
       const r = await prisma.promoStockItem.findUnique({ where: { id }, select: { name: true } });

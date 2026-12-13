@@ -7,6 +7,7 @@ import { companyScopedWhere, getMyCompanies, companyOptions } from "@/lib/compan
 import { cheffesMarketingActuelles } from "@/lib/queries/promo-circuit";
 import { ROLES_DIRECTEUR_DES_OPERATIONS } from "@/lib/promo-material/validateurs";
 import { familleQuantifiee, type PromoFamille } from "@/lib/promo/catalogue";
+import { conformiteAttendue, etatConformite, type EtatConformite } from "@/lib/promo/conformite";
 import {
   cleDetenteur, etatValidite, libelleArticleStock, KINDS_ANNULABLES, MAGASIN, type EtatValidite, type MovementKind, type NatureTransfert,
 } from "@/lib/promo/stock";
@@ -170,8 +171,12 @@ export interface MouvementVue {
   annulable: boolean;
 }
 
+/** La conformité d'un support (visa et BAT, 13/12/2026) — `promo/conformite.ts`. */
+export interface ConformiteVue { etat: EtatConformite; attendue: boolean; visa: string | null; valableJusquau: string | null; note: string | null }
+
 export interface ArticleVue {
   id: string;
+  conformite: ConformiteVue;
   companyId: string | null;
   societe: string | null;
   catalogue: { id: string; reference: string; nom: string; famille: PromoFamille; unite: string };
@@ -195,6 +200,7 @@ export interface ArticleVue {
 
 export interface SupportVue {
   id: string;
+  conformite: ConformiteVue;
   companyId: string | null;
   catalogue: { reference: string; nom: string };
   produits: string[];
@@ -432,7 +438,7 @@ export async function chargerPageStock(user: SessionUser, maintenant = new Date(
     where: await companyScopedWhere(user.id, {}),
     select: {
       id: true, companyId: true, company: { select: { name: true } }, location: true, alertThreshold: true, notes: true,
-      isActive: true, lien: true, valableJusquau: true,
+      isActive: true, lien: true, valableJusquau: true, conformiteStatut: true, conformiteVisa: true, conformiteValableJusquau: true, conformiteNote: true,
       catalogue: { select: { id: true, reference: true, nom: true, famille: true, unite: true } },
       produits: { select: { product: { select: { id: true, canonicalName: true } } } },
       lots: { select: { id: true, numero: true, origine: true, recuLe: true, coutUnitaire: true, valableJusquau: true, libelle: true }, orderBy: { numero: "asc" } },
@@ -540,9 +546,14 @@ export async function chargerPageStock(user: SessionUser, maintenant = new Date(
   for (const it of items) {
     const produits = it.produits.map((p) => ({ id: p.product.id, nom: p.product.canonicalName }));
     const libelle = libelleArticleStock(it.catalogue.nom, produits.map((p) => p.nom));
+    const conformite: ConformiteVue = {
+      etat: etatConformite({ statut: it.conformiteStatut, valableJusquau: it.conformiteValableJusquau }, maintenant),
+      attendue: conformiteAttendue({ famille: it.catalogue.famille, nbProduits: produits.length }),
+      visa: it.conformiteVisa, valableJusquau: it.conformiteValableJusquau?.toISOString() ?? null, note: it.conformiteNote,
+    };
     if (!familleQuantifiee(it.catalogue.famille)) {
       supports.push({
-        id: it.id, companyId: it.companyId, catalogue: { reference: it.catalogue.reference, nom: it.catalogue.nom },
+        id: it.id, conformite, companyId: it.companyId, catalogue: { reference: it.catalogue.reference, nom: it.catalogue.nom },
         produits: produits.map((p) => p.nom), libelle, lien: it.lien,
         valableJusquau: it.valableJusquau?.toISOString() ?? null, etat: etatValidite(it.valableJusquau, maintenant), isActive: it.isActive,
         notes: it.notes,
@@ -553,7 +564,7 @@ export async function chargerPageStock(user: SessionUser, maintenant = new Date(
     const visible = arrondirAuMillieme(soldes.reduce((a, s) => a + s.quantite, 0));
     const journal = journalParArticle.get(it.id) ?? [];
     articles.push({
-      id: it.id, companyId: it.companyId, societe: it.company?.name ?? null,
+      id: it.id, conformite, companyId: it.companyId, societe: it.company?.name ?? null,
       catalogue: it.catalogue, produits, libelle,
       location: it.location, alertThreshold: it.alertThreshold == null ? null : num(it.alertThreshold), notes: it.notes,
       isActive: it.isActive,

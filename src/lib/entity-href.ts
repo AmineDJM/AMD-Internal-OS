@@ -24,6 +24,8 @@
  * des routes. La page d'arrivée garde sa propre garde, et c'est elle qui fait foi.
  */
 
+import { lienConformiteSupport } from "@/lib/chemins/stock-promo";
+
 /** La route d'un objet, ou `null` quand il n'a pas d'écran propre. */
 export function entityHref(type: string | null | undefined, id: string | null | undefined): string | null {
   if (!type || !id) return null;
@@ -53,6 +55,8 @@ export function entityHref(type: string | null | undefined, id: string | null | 
     case "EVENT": return `/events/${id}`;
     case "MEDICAL_INFO_DECLARATION": return `/information-medicale/${id}`;
     case "PROMO_MATERIAL": return `/promo-material/${id}`;
+    // Le BAT d'un support du stock : il se contrôle dans la file de conformité de l'information médicale.
+    case "PROMO_STOCK_ITEM": return lienConformiteSupport(id);
     // Un POSTE de dépense n'a pas d'écran à lui : il se lit sur la fiche de la demande qui le
     // porte (sponsoring, congrès, événement), et cette table est pure — elle ne peut pas aller
     // chercher le parent. `/ad-pro/<id>` n'a JAMAIS existé : chaque clic finissait en 404.

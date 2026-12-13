@@ -18,6 +18,8 @@ export async function lecturePourConformite(user: SessionUser, entityType: Entit
   if (action !== "VIEW" || !hasRole(user, "MEDICAL_INFO_PHARMACIST")) return false;
   const batEnvoye = { conformiteRequise: true, execution: { conformiteStatut: { not: null } } };
   if (entityType === "AD_PRO_ITEM") return (await prisma.adProItem.count({ where: { id: entityId, ...batEnvoye } })) > 0;
+  // LE BAT D'UN SUPPORT DU STOCK PROMOTIONNEL (13/12/2026) — même porte étroite : lecture, et un BAT transmis.
+  if (entityType === "PROMO_STOCK_ITEM") return (await prisma.promoStockItem.count({ where: { id: entityId, conformiteStatut: { not: null } } })) > 0;
   if (!(entityType in PARENT_COLONNE)) return false;
   return (await prisma.adProItem.count({ where: { [PARENT_COLONNE[entityType as AdProParent]]: entityId, ...batEnvoye } })) > 0;
 }

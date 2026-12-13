@@ -62,6 +62,13 @@ export function classerExclusionsAttestations(): void {
     "ad-pro-execution-actions:choisirVoiePoste", "ad-pro-execution-actions:marquerBcEnvoye", "ad-pro-execution-actions:envoyerBatConformite",
     "ad-pro-execution-actions:deciderConformitePoste", "ad-pro-execution-actions:signerReceptionPoste",
   ]);
+  X("LA CONFORMITÉ D'UN SUPPORT DU STOCK PROMOTIONNEL (Direction, 13/12/2026 — « Visa et BAT du support ») : transmettre "
+    + "le BAT engage la Direction Marketing sur le fichier qu'elle a lu ; déclarer un support conforme ou non conforme est "
+    + "l'attestation réglementaire du pharmacien, avec la référence du visa qu'il a vérifiée. Les mêmes raisons que le BAT "
+    + "d'un poste Ad & Pro : un modèle n'atteste pas une conformité, et Adam est en pause de développement. Un clic sur "
+    + "Information médicale › Contrôles de conformité › Supports du stock promotionnel.", [
+    "promo-conformite-actions:transmettreBatSupport", "promo-conformite-actions:deciderConformiteSupport",
+  ]);
   X("RENVOYER UN BON DE COMMANDE À SON ÉMETTEUR (audit 360°, R09) se décide en LISANT la pièce, depuis la même file que la signature et par le même siège : c'est l'autre issue du geste de signer. Le fichier entier est une surface humaine (le chemin générique le refuse, `actions/generique.ts`), et Adam est en pause : aucune op n'en double le chemin. Un clic sur /bons-de-commande ou sur la fiche Legal du BC, motif exigé.", [
     "bc-signature-actions:renvoyerBonDeCommande",
   ]);

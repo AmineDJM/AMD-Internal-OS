@@ -399,6 +399,8 @@ enum EntityType {
   SUPPORT_REQUEST
   DOSSIER
   PROMO_MATERIAL
+  /// Le BAT d'un support du stock promotionnel, transmis à l'information médicale (13/12/2026).
+  PROMO_STOCK_ITEM
   HR_REQUEST
   EVENT
   MISSION_ASSIGNMENT
@@ -9106,6 +9108,18 @@ model PromoStockItem {
   /// numérique n'a ni lot ni mouvement — il n'y a rien à compter.
   lien            String?
   valableJusquau  DateTime?
+  /// LA CONFORMITÉ DU SUPPORT (Direction, 13/12/2026 — « le contrôle de conformité de chaque matériel ») : la
+  /// Direction Marketing transmet le BAT à l'information médicale, qui le déclare conforme (référence du visa
+  /// publicitaire, fin de validité) ou non conforme (ce qu'il faut corriger). `EN_CONTROLE` → `CONFORME` |
+  /// `NON_CONFORME` ; `null` = jamais soumis. Le BAT : pièce `PROMO_STOCK_ITEM`. Règle : `lib/promo/conformite.ts`.
+  conformiteStatut         String?
+  conformiteVisa           String?
+  conformiteValableJusquau DateTime?
+  conformiteNote           String?
+  conformiteDemandeeAt     DateTime?
+  conformiteDemandeeParId  String?
+  conformiteDecideeAt      DateTime?
+  conformiteParId          String?
   isActive        Boolean                        @default(true)
   lots            PromoStockLot[]
   movements       PromoStockMovement[]
@@ -9130,6 +9144,7 @@ model PromoStockItem {
   @@index([isActive])
   @@index([promoMaterialId])
   @@index([catalogueId])
+  @@index([conformiteStatut])
 }
 
 /// LES PRODUITS d'un article de stock — les produits CANONIQUES, ceux que la visite coche (§118.115).
