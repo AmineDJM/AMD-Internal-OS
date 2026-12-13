@@ -132,24 +132,37 @@ export function CarteAVous({ gestes }: { gestes: GesteAVous[] }) {
  * un fait `large` prend toute la ligne (un motif, un lien). Le reste est dans « Plus d'informations ».
  */
 export function CarteLaDemande({ faits, description, children }: {
-  faits: { label: string; valeur: React.ReactNode; large?: boolean }[];
+  faits: FaitDeLaDemande[];
   description?: string | null;
   children?: React.ReactNode;
 }) {
   return (
     <section aria-labelledby="la-demande" className="space-y-3.5 rounded-[var(--radius)] border border-border bg-card px-4 py-4 shadow-sm sm:px-5">
       <h2 id="la-demande" className="text-base font-semibold">La demande</h2>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm lg:grid-cols-4">
-        {faits.map((f) => (
-          <div key={f.label} className={cn("min-w-0", f.large && "col-span-full")}>
-            <dt className="text-xs text-muted-foreground">{f.label}</dt>
-            <dd className="font-medium [overflow-wrap:anywhere]">{f.valeur || "—"}</dd>
-          </div>
-        ))}
-      </dl>
+      <FaitsDeLaDemande faits={faits} />
       {description && <p className="max-w-prose whitespace-pre-line text-sm text-muted-foreground [overflow-wrap:anywhere]">{description}</p>}
       {children}
     </section>
+  );
+}
+
+/** Un fait de « La demande » : son libellé, sa valeur (« — » si vide) ; `large` prend toute la ligne (un motif, un lien). */
+export type FaitDeLaDemande = { label: string; valeur: React.ReactNode; large?: boolean };
+
+/**
+ * LA GRILLE DES FAITS DE « LA DEMANDE » — dans sa carte (quatre colonnes sur grand écran), ou dans un panneau plus étroit
+ * (`etroit`, trois au plus) : « Information sur l'événement », où la prise en charge range sa demande (Direction, 13/12/2026).
+ */
+export function FaitsDeLaDemande({ faits, etroit = false }: { faits: FaitDeLaDemande[]; etroit?: boolean }) {
+  return (
+    <dl className={cn("grid grid-cols-2 gap-x-4 gap-y-3 text-sm", etroit ? "sm:grid-cols-3" : "lg:grid-cols-4")}>
+      {faits.map((f) => (
+        <div key={f.label} className={cn("min-w-0", f.large && "col-span-full")}>
+          <dt className="text-xs text-muted-foreground">{f.label}</dt>
+          <dd className="font-medium [overflow-wrap:anywhere]">{f.valeur || "—"}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

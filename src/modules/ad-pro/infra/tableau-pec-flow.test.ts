@@ -138,6 +138,8 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     await prisma.documentSequence.deleteMany({ where: { companyId } }).catch(() => {});
     await prisma.employee.deleteMany({ where: { fullName: { startsWith: RUN } } }).catch(() => {});
     await prisma.notification.deleteMany({ where: { userId: { in: ids } } }).catch(() => {});
+    // Les avis partis à chaque assistante active (sujet sans responsable) : ceux de cette fiche seulement.
+    await prisma.notification.deleteMany({ where: { link: `/congress-national/${pecId}` } }).catch(() => {});
     await prisma.auditLog.deleteMany({ where: { actorId: { in: ids } } }).catch(() => {});
     await retirerComptesEtSemis({ where: { id: { in: ids } } }).catch(() => {});
     await prisma.companyLegalIdentity.deleteMany({ where: { companyId } }).catch(() => {});
@@ -554,6 +556,16 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     expect(m2.message).toMatch(/cochée et validée — .+\. Elle attend l'acceptation du professionnel\.$/);
     // UN seul avis « Cases à valider » pour la fiche, toujours (non lu : les nouvelles cases ne le doublent pas).
     expect(await prisma.notification.count({ where: { userId: u.dm, title: "Cases à valider — prise en charge", link: `/congress-national/${pecId}` } })).toBe(1);
+    // LA DIRECTION COCHE QUAND L'ASSISTANTE EST DÉJÀ SOLLICITÉE (13/12/2026) : la suite de la case, c'est elle — prévenue, mais
+    // pas deux fois tant que l'avis de « Valider les cases cochées » (même titre, même fiche) n'est pas lu ; lu, la case suivante
+    // en refait un. La case d'une ligne « À décider » (m2) ne part pas au chiffrage : rien.
+    const avisDa = () => prisma.notification.count({ where: { userId: u.da, title: "Cases à chiffrer — prise en charge", link: `/congress-national/${pecId}` } });
+    expect(await avisDa()).toBe(1);
+    await prisma.notification.updateMany({ where: { title: "Cases à chiffrer — prise en charge", link: `/congress-national/${pecId}` }, data: { isRead: true } });
+    const m3 = await cocherCasePec(undefined, fd({ ...PEC(), beneficiaireId: P.a, colonne: "AUTRES", libelle: "Visa" }));
+    expect(m3.ok, msg(m3)).toBe(true);
+    expect(await avisDa()).toBe(2);
+    expect((await prisma.notification.findFirstOrThrow({ where: { userId: u.da, isRead: false, title: "Cases à chiffrer — prise en charge" } })).body).toMatch(/la Direction Marketing a coché « [^»]+ » \(Dr .+\)\. Joignez le devis/);
 
     const t = (await chargerTableauPec(ACTOR!, "CONGRESS_NATIONAL", pecId))!;
     const vue = (id: string) => t.cases.find((c) => c.id === id)!;

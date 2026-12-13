@@ -53,7 +53,7 @@ export function PucesRepas({ repas }: { repas: RepasDeLaCase }) {
   );
 }
 
-/** La pastille d'un état, telle que dans la case (légende, frise, listes). */
+/** La pastille d'un état, telle que dans la case (frise, listes). */
 export function PastilleEtat({ etat, className }: { etat: EtatCase; className?: string }) {
   return (
     <span className={cn("inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold", STYLE_ETAT[etat], etat === "REFUSEE" && "line-through", className)}>

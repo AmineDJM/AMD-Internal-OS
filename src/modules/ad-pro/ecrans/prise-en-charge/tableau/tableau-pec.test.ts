@@ -124,6 +124,16 @@ describe("le tableau vu par la Direction Marketing", () => {
     expect(html).toContain("Ajouter un professionnel");
   });
 
+  it("« Ajouter un professionnel » : une ligne du tableau, sous le dernier professionnel et avant le groupe — plus en haut à droite (10/12/2026)", () => {
+    expect(rangee(html, "Ajouter un professionnel")).toContain("<button");
+    const ajout = html.indexOf("Ajouter un professionnel");
+    expect(ajout).toBeGreaterThan(html.indexOf("<tbody"));
+    expect(ajout).toBeGreaterThan(html.indexOf(">Dr Test REFUS-TEST<"));
+    expect(ajout).toBeLessThan(html.indexOf('aria-label="Sélectionner Pour le groupe"'));
+    // Sans le droit d'ajouter, pas de ligne d'ajout.
+    expect(rendre({ ...fixture(), peut: { ...fixture().peut, ajouterProfessionnel: false } })).not.toContain("Ajouter un professionnel");
+  });
+
   it("une colonne par nature (Frais de visa compris, à l'international), chacune avec sa voie de paiement", () => {
     for (const c of colonnesDe(true)) expect(html, c.court).toContain(`>${c.court}</span>`);
     expect(html).toContain(">BC</span>");
@@ -186,11 +196,12 @@ describe("le tableau vu par la Direction Marketing", () => {
     expect(html).toContain("aria-pressed=\"false\"");
   });
 
-  it("la légende des états sous le tableau", () => {
-    for (const e of ["À valider", "À chiffrer", "Pièce à accepter", "Acceptée", "Dans un BC", "Émise / réservée", "Paiement demandé", "Payée", "Refusée"]) {
-      expect(html, e).toContain(`>${e}</span>`);
-    }
-    expect(html).toContain(enHtml("compris dans l'hôtel"));
+  it("plus de légende sous le tableau — « ça surcharge l'écran » (Direction, 13/12/2026) : chaque case écrit son état", () => {
+    expect(html).not.toContain("Légende des cases");
+    // Un état qu'aucune case de ce tableau ne porte ne s'affiche plus nulle part…
+    for (const e of ["Pièce à accepter", "Paiement demandé"]) expect(html, e).not.toContain(`>${e}</span>`);
+    // … celui d'une case, oui : dans sa case.
+    for (const e of ["Émise / réservée", "Dans un BC", "Payée"]) expect(html, e).toContain(`>${e}</span>`);
   });
 });
 
@@ -409,14 +420,19 @@ describe("le budget de la prise en charge (08/12/2026) — la Direction le chois
     peut: { ...fixture().peut, choisirBudget: true },
   });
 
-  it("la Direction : le menu « Budget » en tête du tableau, avec les catégories que la règle accepte ; l'avis tant qu'aucun n'est choisi", () => {
+  it("la Direction : le menu « Budget » EN DERNIER, sous le tableau et ses pièces, avec les catégories que la règle accepte ; l'avis tant qu'aucun n'est choisi", () => {
     const html = rendre(direction(null));
     expect(html).toMatch(/<select[^>]*aria-label="Budget de la prise en charge"/);
     expect(html).toContain(">— Choisir le budget —</option>");
     expect(html).toContain(enHtml(">Ad & Pro 2026 › Prise en charge internationale</option>"));
     expect(html).toContain(enHtml(AVIS));
-    // L'avis et le menu sont dans l'en-tête, avant le tableau.
-    expect(html.indexOf(enHtml(AVIS))).toBeLessThan(html.indexOf("<table"));
+    // « Le budget ne doit pas être au début — à la fin, on choisit le budget » (Direction, 10/12/2026) : son titre, le menu et
+    // l'avis viennent APRÈS le tableau et ses pièces, plus dans l'en-tête.
+    const pieces = html.indexOf("Pièces de la prise en charge");
+    expect(pieces).toBeGreaterThan(html.indexOf("</table>"));
+    for (const x of ["Budget de la prise en charge</h3>", 'aria-label="Budget de la prise en charge"', enHtml(AVIS)]) {
+      expect(html.indexOf(x), x).toBeGreaterThan(pieces);
+    }
   });
 
   it("le budget choisi : le menu le porte, l'avis disparaît", () => {

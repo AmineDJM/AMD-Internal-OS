@@ -19,7 +19,7 @@ import { adProBudgetOptions, contexteMaterielStock, contextePostes, loadAdProIte
 import { categoriesQuiConviennentALaDemande } from "../../infra/categorie-budgetaire-serveur";
 import { droitsSurLesPostes } from "../../infra/postes/commun";
 import { getCareDossier } from "../../infra/requetes/prise-en-charge";
-import { vueAchatsPec } from "../../infra/requetes/achats-pec";
+import { pageAchat, vueAchatsPec } from "../../infra/requetes/achats-pec";
 import { adProEditValues } from "../../infra/requetes/edition";
 import { envoiAuxFinances } from "../../infra/prise-en-charge/realisation";
 import { faitsDuDossierDetaille } from "../../infra/prise-en-charge/dossier-detaille";
@@ -34,6 +34,7 @@ import { MODE_LIBELLE, peutMarquerRealisee, peutTeleverserBillet, resumeDesFiche
 import { careProgress, financeReadiness } from "../../domaine/prise-en-charge/regles";
 import { dossierDetaille, refusRealisationPec, resumeDuDossierDetaille } from "../../domaine/prise-en-charge/dossier-detaille";
 import { couvertureDesProfessionnels } from "../../domaine/prise-en-charge/couverture";
+import { etapesDuTableau, laSuite, phraseDeLaSuite } from "../../domaine/prise-en-charge/prochaine-etape";
 import { BlocHistorique } from "../bloc-historique";
 import { DiscussionEnBulle } from "../discussion-en-bulle";
 import { SupprimerDemandeAdPro } from "../supprimer-demande";
@@ -43,7 +44,7 @@ import { AdProTransferButton } from "../transfer-button";
 import { AdProEditButton } from "../edit-request-button";
 import { AdProItemsPanel } from "../items-panel";
 import { BoutonVersAncre } from "../lien-vers-poste";
-import { BarreEtapes, CarteAVous, CarteLaDemande, CartePostes, PlusDInformations, SectionDeclaration, SectionPieces, ligneDeLaDemande, type GesteAVous } from "../fiche";
+import { BarreEtapes, CarteAVous, CartePostes, FaitsDeLaDemande, PlusDInformations, SectionDeclaration, SectionPieces, ligneDeLaDemande, type GesteAVous } from "../fiche";
 import { droitsDesPostes, gesteDeLaDeclaration, gesteDuCircuit, gestesDesPostes } from "../fiche-gestes";
 import { BandeauArgent, Chiffre, SectionTracabilite } from "../carte-demande";
 import { CarePanel } from "./care-panel";
@@ -52,7 +53,9 @@ import { BoutonMarquerRealisee } from "./marquer-realisee";
 import { Professionnels, type ProfessionnelVue } from "./professionnels";
 import { TableauPriseEnCharge } from "./tableau/tableau-pec";
 import { BonsDeCommandePec } from "./achats-tableau";
+import { BoutonAchatBc, type AchatOuvert } from "./achat-en-panneau";
 import { OuvrirSurAncre } from "./tableau/ouvrir-sur-ancre";
+import { BoutonInformationEvenement } from "./information-evenement";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -60,8 +63,9 @@ import { OuvrirSurAncre } from "./tableau/ouvrir-sur-ancre";
  * ressemble davantage aux prises en charge des sponsorings ».
  *
  *   1. l'en-tête et « ⋯ » ; 2. la barre (Demande · Validation · Postes · Déclaration), le circuit détaillé dans « Détails » ;
- *   3. « À vous » ; 4. « La demande » — type, lieu, dates, professionnels, origine, et UN chiffre : le budget de la demande,
- *   somme des postes accordés — puis, pour une prise en charge « Historique 2026 », son bloc (`BlocHistorique`, 07/12/2026) ;
+ *   3. « À vous » ; 4. pour une prise en charge « Historique 2026 », son bloc (`BlocHistorique`, 07/12/2026). « La demande »
+ *   — type, lieu, dates, professionnels, origine, et UN chiffre : le budget de la demande, somme des postes accordés — n'est
+ *   plus dans le corps de la fiche : « ⋯ » › « Information sur l'événement » l'ouvre dans un panneau (Direction, 13/12/2026) ;
  *   5. « Postes » — CE QUI est pris en charge, poste par nature (billetterie, hôtellerie,
  *   déplacement, repas, inscription au congrès, frais de visa, per diem…), chacun validé par la Direction Marketing ;
  *   6. le « Dossier détaillé (circuit d'avant) » d'une prise en charge déjà commencée dans la grille par professionnel ou le
@@ -70,8 +74,8 @@ import { OuvrirSurAncre } from "./tableau/ouvrir-sur-ancre";
  *   d'informations » ; la discussion en bulle.
  *
  * LE TABLEAU (Direction, 07/12/2026) : quand la lecture du tableau répond (`chargerTableauPec`), la carte « Prise en charge
- * des professionnels » (`tableau/tableau-pec.tsx` — une ligne par professionnel, une colonne par nature) prend, sous « La
- * demande », la place des postes, du dossier détaillé et de « Professionnels ». Les postes d'avant le tableau restent
+ * des professionnels » (`tableau/tableau-pec.tsx` — une ligne par professionnel, une colonne par nature) prend, sous « À
+ * vous », la place des postes, du dossier détaillé et de « Professionnels ». Les postes d'avant le tableau restent
  * lisibles et opérables dans « Plus d'informations » (« Postes d'avant le tableau »), où mènent leurs liens. Quand elle
  * ne répond pas (`null`), la fiche est celle d'avant, à l'identique.
  *
@@ -176,6 +180,16 @@ export async function FichePriseEnCharge(p: {
     peutSupprimerUneDemandeAdPro(user, nature, detail.id),
   ]);
 
+  // L'ACHAT DES BC EN PANNEAU (13/12/2026) : pour qui achète — la garde de la page d'achat (`tientLesMontantsDe` : la Direction
+  // Marketing, l'assistante sollicitée) —, chaque BC signé par les Finances s'ouvre sur la fiche, de sa ligne ou de la fenêtre
+  // d'une case : acheter, déposer, joindre la facture finale de l'agence, demander le paiement.
+  const achatsOuverts: AchatOuvert[] = tableau && achats?.peut.montants
+    ? (await Promise.all(achats.bcs.filter((b) => b.etape === "ACHAT" || b.etape === "PAIEMENT").map(async (b) => {
+      const vue = await pageAchat(scope, detail.id, b.numero);
+      return vue ? { vue, lien: b.lienAchat } : null;
+    }))).filter((a): a is AchatOuvert => a !== null)
+    : [];
+
   const requestStatus = fiche.demande?.requestStatus ?? detail.requestStatus;
   const enveloppe = fiche.demande?.enveloppe ?? null;
   const realisee = requestStatus === "COMPLETED";
@@ -243,6 +257,23 @@ export async function FichePriseEnCharge(p: {
     contenu: <BoutonVersAncre ancre="tableau-pec">Voir les cases à valider</BoutonVersAncre>,
   } : null;
 
+  // LA SUITE DU TABLEAU (Direction, 13/12/2026 : « rien ne m'indique la prochaine étape ») : les gestes de la personne qui
+  // regarde, comptés (`prochaine-etape.ts`) — hors ceux qu'« À vous » dit déjà (professionnels à décider, cases à valider).
+  const maSuite = tableau ? laSuite(etapesDuTableau(tableau).values(), tableau.regard).find((l) => l.aVous) : undefined;
+  const elementsSuite = maSuite?.elements.filter((e) => e.geste !== "DECIDER_PRO" && e.geste !== "VALIDER_CASE") ?? [];
+  const achete = elementsSuite.some((e) => e.geste === "ACHETER" || e.geste === "PAYER_BC");
+  const gesteDeLaSuite: GesteAVous | null = elementsSuite.length > 0 ? {
+    cle: "suite-du-tableau", titre: phraseDeLaSuite({ elements: elementsSuite }),
+    phrase: "Chaque case dit, dans sa fenêtre, qui agit ensuite et quoi faire.",
+    contenu: (
+      <div className="flex flex-wrap items-center gap-2">
+        {achete && achatsOuverts.map((a) => <BoutonAchatBc key={a.vue.bcId} achat={a} variant="primary" />)}
+        {elementsSuite.some((e) => e.geste === "SIGNER_BC_DM") && <BoutonVersAncre ancre="circuit-achat">Voir le BC à signer</BoutonVersAncre>}
+        <BoutonVersAncre ancre="tableau-pec">Voir le tableau</BoutonVersAncre>
+      </div>
+    ),
+  } : null;
+
   const readiness = financeReadiness(
     care.beneficiaries.map((b) => ({ status: b.status, name: b.name, progress: careProgress(b.cells) })),
     care.quotes.map((q) => ({ id: q.id, status: q.status, amountDzd: q.amountDzd, cellIds: q.cellIds })),
@@ -278,6 +309,7 @@ export async function FichePriseEnCharge(p: {
     ...postes.gestes,
     gesteDesProfessionnels,
     gesteDesCases,
+    gesteDeLaSuite,
     gesteDuDossier,
     gesteRealisee,
     gesteDeLaDeclaration(declaration, panneauDeclaration),
@@ -305,6 +337,49 @@ export async function FichePriseEnCharge(p: {
     ["Note de la décision", detail.finalNote],
     ["Motif du refus", detail.rejectionReason],
   ] as const).filter(([, texte]) => Boolean(texte));
+
+  // « INFORMATION SUR L'ÉVÉNEMENT » (Direction, 13/12/2026 : « La demande » quitte le corps de la fiche pour « ⋯ ») — les mêmes
+  // faits, notes et chiffres qu'avant, aux mêmes conditions, dans le panneau qu'ouvre le premier geste du menu.
+  const informationSurLEvenement = (
+    <BoutonInformationEvenement evenement={detail.name}>
+      <FaitsDeLaDemande
+        etroit
+        faits={[
+          { label: "Type", valeur: detail.eventType ? NATIONAL_EVENT_TYPE[detail.eventType] ?? detail.eventType : null },
+          { label: "Lieu", valeur: lieu || null },
+          { label: "Dates de l'événement", valeur: dates },
+          { label: "Professionnels", valeur: nbPros ? `${nbPros} · ${pluriel(nbAcceptes, "accepté")}` : "aucun pour l'instant" },
+          ...(origine ? [{ label: "Origine", valeur: origine }] : []),
+          // LES DÉTAILS DE LA DEMANDE, REMONTÉS DE « PLUS D'INFORMATIONS » (recette 07/12/2026) — les mêmes faits, aux mêmes conditions.
+          { label: "Demandeur", valeur: detail.requester },
+          { label: "Référent Direction Marketing", valeur: detail.productManager },
+          ...(detail.finalBy ? [{ label: "Validée par", valeur: [detail.finalBy, detail.finalAt ? `le ${formatDate(detail.finalAt)}` : null].filter(Boolean).join(", ") }] : []),
+          ...(dossierActif ? [{ label: "Mode (dossier détaillé)", valeur: MODE_LIBELLE[care.reglages.mode] }] : []),
+        ]}
+      />
+      {notes.map(([titre, texte]) => (
+        <p key={titre} className="max-w-prose whitespace-pre-line text-sm [overflow-wrap:anywhere]"><span className="font-medium">{titre} : </span>{texte}</p>
+      ))}
+      {/* LE BUDGET, SEUL (Direction, 06/12/2026) : la SOMME DES POSTES ACCORDÉS. L'enveloppe d'un accord à montant global
+          d'avant les postes ne s'affiche que si elle a été posée. Le délégué médical suit sans les montants (15/11/2026). */}
+      {/* AVEC LE TABLEAU, le budget est la somme de ses cases acceptées (`totaux`) — aucun chiffre en regard sans montants ;
+          les postes d'avant le tableau gardent le leur, à côté. */}
+      {tableau ? (
+        tableau.totaux && !suiviSimple && (
+          <BandeauArgent etroit>
+            <Chiffre label="Budget de la demande" valeur={formatCurrency(tableau.totaux.total)} note="somme des cases acceptées du tableau" />
+            {items.length > 0 && <Chiffre label="Postes d'avant le tableau" valeur={formatCurrency(budget.total)} note={noteBudgetDesPostes(budget.postes)} />}
+            {enveloppe != null && <Chiffre label="Enveloppe accordée" valeur={formatCurrency(enveloppe)} note="accord d'avant les postes" />}
+          </BandeauArgent>
+        )
+      ) : !suiviSimple && (
+        <BandeauArgent etroit>
+          <Chiffre label="Budget de la demande" valeur={formatCurrency(budget.total)} note={noteBudgetDesPostes(budget.postes)} />
+          {enveloppe != null && <Chiffre label="Enveloppe accordée" valeur={formatCurrency(enveloppe)} note="accord d'avant les postes" />}
+        </BandeauArgent>
+      )}
+    </BoutonInformationEvenement>
+  );
 
   // LE PANNEAU DES POSTES — la carte « Postes » de la fiche d'avant ; avec le tableau, les postes d'avant, repliés dans « Plus
   // d'informations », où l'on n'en ajoute plus : la prise en charge se coche dans le tableau.
@@ -344,6 +419,7 @@ export async function FichePriseEnCharge(p: {
       >
         <StatusBadge map={CONGRESS_REQUEST_STATUS} value={detail.requestStatus} />
         <MenuDossier>
+          {informationSurLEvenement}
           {dossierActif && peutTeleverser && <BoutonLivret scope={scope} requestId={detail.id} libelle="Livret général" />}
           {canEditRequest && editValues && <AdProEditButton kind={nature} id={detail.id} decided={requestDecided} values={editValues} />}
           {canInvolveThirdParty && <ThirdPartyInvolveButton type={detail.type} id={detail.id} people={fiche.personnes} />}
@@ -368,55 +444,19 @@ export async function FichePriseEnCharge(p: {
       <CarteAVous gestes={aVous} />
       {p.reouverture}
 
-      <CarteLaDemande
-        faits={[
-          { label: "Type", valeur: detail.eventType ? NATIONAL_EVENT_TYPE[detail.eventType] ?? detail.eventType : null },
-          { label: "Lieu", valeur: lieu || null },
-          { label: "Dates de l'événement", valeur: dates },
-          { label: "Professionnels", valeur: nbPros ? `${nbPros} · ${pluriel(nbAcceptes, "accepté")}` : "aucun pour l'instant" },
-          ...(origine ? [{ label: "Origine", valeur: origine }] : []),
-          // LES DÉTAILS DE LA DEMANDE, REMONTÉS DE « PLUS D'INFORMATIONS » (recette 07/12/2026) — les mêmes faits, aux mêmes conditions.
-          { label: "Demandeur", valeur: detail.requester },
-          { label: "Référent Direction Marketing", valeur: detail.productManager },
-          ...(detail.finalBy ? [{ label: "Validée par", valeur: [detail.finalBy, detail.finalAt ? `le ${formatDate(detail.finalAt)}` : null].filter(Boolean).join(", ") }] : []),
-          ...(dossierActif ? [{ label: "Mode (dossier détaillé)", valeur: MODE_LIBELLE[care.reglages.mode] }] : []),
-        ]}
-      >
-        {notes.map(([titre, texte]) => (
-          <p key={titre} className="max-w-prose whitespace-pre-line text-sm [overflow-wrap:anywhere]"><span className="font-medium">{titre} : </span>{texte}</p>
-        ))}
-        {/* LE BUDGET, SEUL (Direction, 06/12/2026) : la SOMME DES POSTES ACCORDÉS. L'enveloppe d'un accord à montant global
-            d'avant les postes ne s'affiche que si elle a été posée. Le délégué médical suit sans les montants (15/11/2026). */}
-        {/* AVEC LE TABLEAU, le budget est la somme de ses cases acceptées (`totaux`) — aucun chiffre en regard sans montants ;
-            les postes d'avant le tableau gardent le leur, à côté. */}
-        {tableau ? (
-          tableau.totaux && !suiviSimple && (
-            <BandeauArgent>
-              <Chiffre label="Budget de la demande" valeur={formatCurrency(tableau.totaux.total)} note="somme des cases acceptées du tableau" />
-              {items.length > 0 && <Chiffre label="Postes d'avant le tableau" valeur={formatCurrency(budget.total)} note={noteBudgetDesPostes(budget.postes)} />}
-              {enveloppe != null && <Chiffre label="Enveloppe accordée" valeur={formatCurrency(enveloppe)} note="accord d'avant les postes" />}
-            </BandeauArgent>
-          )
-        ) : !suiviSimple && (
-          <BandeauArgent>
-            <Chiffre label="Budget de la demande" valeur={formatCurrency(budget.total)} note={noteBudgetDesPostes(budget.postes)} />
-            {enveloppe != null && <Chiffre label="Enveloppe accordée" valeur={formatCurrency(enveloppe)} note="accord d'avant les postes" />}
-          </BandeauArgent>
-        )}
-      </CarteLaDemande>
-
-      {/* UNE PRISE EN CHARGE « HISTORIQUE 2026 » (intégration des dépenses réelles) : son bloc SOUS « La demande », plus en tête —
-          la barre et le circuit d'abord, comme sur toute fiche (recette 07/12/2026). Rien pour une autre demande. */}
+      {/* UNE PRISE EN CHARGE « HISTORIQUE 2026 » (intégration des dépenses réelles) : son bloc SOUS « À vous » (« La demande »,
+          au-dessus jusqu'au 13/12/2026, est dans « ⋯ »), plus en tête — la barre et le circuit d'abord, comme sur toute fiche
+          (recette 07/12/2026). Rien pour une autre demande. */}
       <BlocHistorique user={user} type={nature} id={detail.id} />
 
       {/* LE TABLEAU (07/12/2026) — « Prise en charge des professionnels » : une ligne par professionnel, une colonne par
           nature. Il remplace les postes, le dossier détaillé et « Professionnels » ; sans lui, la fiche d'avant, à l'identique. */}
       {tableau ? (
         <>
-          <TableauPriseEnCharge tableau={tableau} directory={directory} />
+          <TableauPriseEnCharge tableau={tableau} directory={directory} achats={achatsOuverts} />
           {/* LES BC NÉS DU TABLEAU (« Préparer le BC ») : la signature de la Direction Marketing, puis le circuit d'achat
               d'avant (visa, Finances, achats de l'assistante, facture, paiement) — sans le chiffrage d'avant. */}
-          {achats && achats.bcs.length > 0 && <BonsDeCommandePec vue={achats} />}
+          {achats && achats.bcs.length > 0 && <BonsDeCommandePec vue={achats} achats={achatsOuverts} />}
         </>
       ) : (
         <>

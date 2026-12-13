@@ -15,6 +15,7 @@ import { addCareBeneficiary } from "../../actions-prise-en-charge";
 import { chercherMedecinsAnnuaire } from "../../actions-medecins";
 import { demanderChiffragePec, homonymesAnnuairePec, repondreRemboursementPec, retirerProfessionnelPec, validerProfessionnelsPec } from "../../actions-prise-en-charge-chiffrage";
 import { lancerAchatsPec, signerBcPec } from "../../actions-prise-en-charge-achats";
+import { BoutonAchatBc, type AchatOuvert } from "./achat-en-panneau";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -251,8 +252,10 @@ type Geste = (cle: string, fn: () => Promise<ActionResult>) => Promise<boolean>;
  * (« Préparer le BC ») ; la suite reste le circuit d'achat d'avant : la signature de la Direction Marketing ici, puis le visa,
  * les Finances, les achats de l'assistante (« Achats »), la facture et le paiement. Sans le chiffrage d'avant (« Valider et
  * lancer les achats », professionnels chiffrés) : le tableau le remplace.
+ * L'ACHAT EN PANNEAU (13/12/2026) : « Acheter — BC n°k » s'ouvre sur la fiche (`BoutonAchatBc`) — acheter, déposer, joindre la
+ * facture finale de l'agence, demander le paiement — sans quitter la demande ; la page entière reste au bout du lien.
  */
-export function BonsDeCommandePec({ vue }: { vue: VueAchatsPec }) {
+export function BonsDeCommandePec({ vue, achats = [] }: { vue: VueAchatsPec; achats?: readonly AchatOuvert[] }) {
   const { busy, error, setError, run } = useKeyedAction();
   const [info, setInfo] = React.useState<string | null>(null);
   const geste: Geste = (cle, fn) => run(cle, async () => {
@@ -284,9 +287,12 @@ export function BonsDeCommandePec({ vue }: { vue: VueAchatsPec }) {
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center justify-end gap-3">
                       {b.pdf && <a href={b.pdf} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"><FileText className="h-4 w-4" /> Voir le PDF</a>}
-                      {vue.peut.montants && (b.etape === "ACHAT" || b.etape === "PAIEMENT") && (
-                        <a href={b.lienAchat} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"><ShoppingCart className="h-4 w-4" /> Achats</a>
-                      )}
+                      {vue.peut.montants && (b.etape === "ACHAT" || b.etape === "PAIEMENT") && (() => {
+                        const achat = achats.find((a) => a.vue.bcId === b.id);
+                        return achat
+                          ? <BoutonAchatBc achat={achat} />
+                          : <a href={b.lienAchat} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"><ShoppingCart className="h-4 w-4" /> Achats</a>;
+                      })()}
                     </div>
                   </td>
                 </tr>

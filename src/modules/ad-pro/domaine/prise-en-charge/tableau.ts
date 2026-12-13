@@ -72,6 +72,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════════════════════════════════
  */
 import type { CareBeneficiaryStatus, CareServiceKind } from "@prisma/client";
+import type { EtapeCircuitBc } from "./achats";
 
 // ───────────────────────────────────────── Les colonnes ─────────────────────────────────────────
 
@@ -350,6 +351,9 @@ export interface CaseVue {
   /** Les pièces qui couvrent la case (vide en regard sans montants). */
   piecesIds: string[];
   bc: { id: string; numero: number } | null;
+  /** L'étape de son BC (signature de la Direction Marketing, centre, Finances, achat, paiement) — sans montant ni fournisseur :
+   *  le délégué la lit aussi, la prochaine étape de la case la nomme (`prochaine-etape.ts`). Absente sans BC. */
+  etapeBc?: EtapeCircuitBc | null;
   billetDepose: boolean;
   peut: { modifier: boolean; retirer: boolean };
   /** Qui l'a cochée (son nom) — la fenêtre d'une case « À valider » le dit (08/12/2026). */
@@ -421,6 +425,16 @@ export interface BudgetDuTableau {
  *  complètent comme l'assistante — décision 11 —, les autres ne font aucun geste). */
 export type RegardTableau = "DIRECTION" | "ASSISTANTE" | "DEMANDEUR" | "LECTURE";
 
+/** LES PERSONNES DE LA DEMANDE, nommées quand on les connaît : la prochaine étape de chaque case dit QUI agit (13/12/2026). */
+export interface ActeursDeLaPec {
+  /** La Direction Marketing référente de la demande — null : « la Direction Marketing ». */
+  direction: string | null;
+  /** L'assistante de direction responsable du sujet de la prise en charge — null : « l'assistante de direction ». */
+  assistante: string | null;
+  /** L'assistante est déjà sollicitée pour cette prise en charge (son sujet existe) : les devis lui reviennent. */
+  assistanteSollicitee: boolean;
+}
+
 export interface TableauPec {
   entite: { type: "CONGRESS_NATIONAL" | "CONGRESS_INTERNATIONAL"; id: string };
   internationale: boolean;
@@ -450,7 +464,18 @@ export interface TableauPec {
   };
   /** Cases cochées pas encore validées (le bouton « Valider les cases cochées (N) »). */
   aValider: number;
+  /** Qui agit dans cette prise en charge — absent : la Direction Marketing et l'assistante, sans leur nom. */
+  acteurs?: ActeursDeLaPec;
+  /** La demande est prévalidée (N+1 → Directeur des opérations → Direction Marketing) : avant, rien ne s'engage et la prochaine
+   *  étape des cases cochées est le circuit. Absent : prévalidée (lecture d'avant). */
+  prevalidee?: boolean;
+  /** LES ÉCRANS DES SERVICES que la personne qui regarde peut ouvrir — le visa du centre Ad & Pro, la signature des Finances,
+   *  le règlement : la prochaine étape d'une case y renvoie (13/12/2026). Absent ou vide : aucun lien. */
+  ecrans?: Partial<Record<EcranDeService, { href: string; libelle: string }>>;
 }
+
+/** Les étapes qui se font depuis l'écran d'un service, pas depuis la fiche. */
+export type EcranDeService = "VISER_BC" | "SIGNER_BC_FINANCES" | "REGLER";
 
 // ───────────────────────────────────────── La sélection ─────────────────────────────────────────
 

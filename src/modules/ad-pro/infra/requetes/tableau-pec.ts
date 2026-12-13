@@ -9,17 +9,21 @@
  */
 import type { CareBeneficiaryStatus, CongressRequestStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { SessionUser } from "@/lib/rbac";
+import { userCan, type SessionUser } from "@/lib/rbac";
 import { toNumber } from "@/lib/utils";
-import { ancrePoste } from "@/lib/chemins/ad-pro";
+import { ancrePoste, CHEMIN_CENTRE_AD_PRO } from "@/lib/chemins/ad-pro";
+import { CHEMIN_BONS_DE_COMMANDE } from "@/lib/chemins/bons-de-commande";
+import { CHEMIN_CENTRE_DE_PAIEMENT, CHEMIN_PAIEMENTS_A_FAIRE } from "@/lib/chemins/finances";
+import { sitsOnPaymentCentre } from "@/modules/finances/partage";
 import { etatsDesBC } from "@/lib/bons-de-commande/etat";
 import { lienFichierEmis } from "@/lib/lecteurs/fichiers-emis";
+import { siegeAuCentreAdPro } from "../../domaine/centre";
 import { ITEM_STATUS_LABELS } from "../../domaine/postes";
 import { beneficiaryName, beneficiarySubtitle } from "../../domaine/prise-en-charge/regles";
-import { phraseCircuitBc } from "../../domaine/prise-en-charge/achats";
+import { etapeDuCircuitBc, phraseCircuitBc, type EtapeCircuitBc, type FaitsCircuitBc } from "../../domaine/prise-en-charge/achats";
 import {
   colonneDuKind, colonnesDe, voieDeLaColonne,
-  type BcVue, type BudgetDuTableau, type CaseVue, type ChampsCase, type EtatPiece, type LigneVue, type PieceVue, type PosteHistorique, type RegardTableau,
+  type ActeursDeLaPec, type BcVue, type BudgetDuTableau, type CaseVue, type ChampsCase, type EtatPiece, type LigneVue, type PieceVue, type PosteHistorique, type RegardTableau,
   type TableauPec, type TypePiece,
 } from "../../domaine/prise-en-charge/tableau";
 import {
@@ -49,7 +53,7 @@ const CASE_SELECT = {
 } as const;
 
 async function lireDemande(scope: Scope, id: string) {
-  const sel = { id: true, name: true, requesterId: true, requestStatus: true, budgetCategoryId: true } as const;
+  const sel = { id: true, name: true, requesterId: true, requestStatus: true, budgetCategoryId: true, productManagerId: true, careReservationDossierId: true } as const;
   return scope === "NATIONAL"
     ? prisma.congressNational.findUnique({ where: { id }, select: sel })
     : prisma.congressInternational.findUnique({ where: { id }, select: sel });
@@ -77,6 +81,35 @@ async function budgetDuTableau(
   };
 }
 
+/**
+ * QUI AGIT (13/12/2026) — la Direction Marketing référente de la demande et l'assistante responsable du sujet de la prise en
+ * charge, par leur nom : la prochaine étape de chaque case les nomme. « Sollicitée » dès que ce sujet existe — le lien que lit
+ * la porte des devis (`solliciteePourLesDevis`).
+ */
+async function acteursDeLaPec(req: { productManagerId: string | null; careReservationDossierId: string | null }): Promise<ActeursDeLaPec> {
+  const [pm, sujet] = await Promise.all([
+    req.productManagerId ? prisma.user.findUnique({ where: { id: req.productManagerId }, select: { name: true } }) : Promise.resolve(null),
+    req.careReservationDossierId
+      ? prisma.dossier.findUnique({ where: { id: req.careReservationDossierId }, select: { assignedTo: { select: { name: true } } } })
+      : Promise.resolve(null),
+  ]);
+  return { direction: pm?.name ?? null, assistante: sujet?.assignedTo?.name ?? null, assistanteSollicitee: sujet != null };
+}
+
+/**
+ * LES ÉCRANS DES SERVICES (13/12/2026) — le centre Ad & Pro (visa d'un BC au-dessus du seuil), les bons de commande (signature
+ * des Finances), le centre de paiement puis les paiements à faire (règlement) : la prochaine étape d'une case y renvoie,
+ * seulement pour qui peut les ouvrir (les gardes de leurs pages).
+ */
+function ecransDesServices(user: SessionUser): NonNullable<TableauPec["ecrans"]> {
+  const out: NonNullable<TableauPec["ecrans"]> = {};
+  if (userCan(user, "AD_PRO_CENTRE", "VIEW") && siegeAuCentreAdPro(user)) out.VISER_BC = { href: CHEMIN_CENTRE_AD_PRO, libelle: "Ouvrir le centre Ad & Pro" };
+  if (userCan(user, "PURCHASE_ORDERS", "VIEW")) out.SIGNER_BC_FINANCES = { href: CHEMIN_BONS_DE_COMMANDE, libelle: "Ouvrir les bons de commande" };
+  if (sitsOnPaymentCentre(user)) out.REGLER = { href: CHEMIN_CENTRE_DE_PAIEMENT, libelle: "Ouvrir le centre de paiement" };
+  else if (userCan(user, "FINANCES_BANQUE", "VIEW")) out.REGLER = { href: CHEMIN_PAIEMENTS_A_FAIRE, libelle: "Ouvrir les paiements à faire" };
+  return out;
+}
+
 /** LE TABLEAU — `null` si la demande n'existe pas ou si sa fiche n'est pas ouverte à cette personne. `optionsBudget` : lire aussi
  *  le menu du budget (la fiche, pour la Direction). */
 export async function chargerTableauPec(
@@ -94,7 +127,7 @@ export async function chargerTableauPec(
   const internationale = scope === "INTERNATIONAL";
 
   const choisitLeBudget = regard === "DIRECTION" && ouverte;
-  const [rows, quotes, bcs, items, prevalidee, budget] = await Promise.all([
+  const [rows, quotes, bcs, items, prevalidee, budget, acteurs] = await Promise.all([
     prisma.careBeneficiary.findMany({
       where: parentWhere(scope, entityId),
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -114,6 +147,7 @@ export async function chargerTableauPec(
     }),
     demandePrevalidee(scope, entityId),
     budgetDuTableau(user, entityType, entityId, regard, req.budgetCategoryId, choisitLeBudget && lecture.optionsBudget === true),
+    acteursDeLaPec(req),
   ]);
 
   const cellIds = rows.flatMap((r) => r.cells.map((c) => c.id));
@@ -156,6 +190,19 @@ export async function chargerTableauPec(
   const nomDe = new Map(docs.map((d) => [d.id, d.name]));
   const fichierDe = new Map(fichiers.map((f) => [f.id, f.name]));
   const bcDe = new Map(bcs.map((b) => [b.id, b]));
+  // L'ÉTAPE DE CHAQUE BC (circuit des BC), lue avant les cases : chacune porte celle de son BC — sans montant, le délégué la
+  // lit aussi (la prochaine étape de la case la nomme, 13/12/2026).
+  const dmSigne = new Set(sigsDm.map((s) => s.legalDocumentId));
+  const lignesParBc = new Map<string, { cellId: string; statut: string; montant: number }[]>();
+  for (const ls of lignes.values()) for (const l of ls) lignesParBc.set(l.bcId, [...(lignesParBc.get(l.bcId) ?? []), { cellId: l.cellId, statut: l.statut, montant: l.montantAchatDzd ?? l.montantDzd }]);
+  const faitsDuBc = new Map<string, FaitsCircuitBc>(bcs.map((b) => {
+    const e = b.legalDocumentId ? etats.get(b.legalDocumentId) : undefined;
+    return [b.id, {
+      annule: Boolean(e?.annule), signeDm: Boolean(b.legalDocumentId && dmSigne.has(b.legalDocumentId)), etapeBc: e?.etape ?? "HORS_CIRCUIT",
+      lignesActives: (lignesParBc.get(b.id) ?? []).filter((l) => l.statut === "ACTIVE").length, paiementDemande: b.expenseOrderId != null, paye: ordrePaye(b.expenseOrderId),
+    }];
+  }));
+  const etapeDuBc = (id: string): EtapeCircuitBc | null => { const f = faitsDuBc.get(id); return f ? etapeDuCircuitBc(f) : null; };
   const piecesDeLaCase = new Map<string, typeof quotes>();
   for (const q of quotes) for (const { cellId } of q.cells) piecesDeLaCase.set(cellId, [...(piecesDeLaCase.get(cellId) ?? []), q]);
 
@@ -204,6 +251,7 @@ export async function chargerTableauPec(
         details: detailsDeLaCase(colonne, champs, repasCompris, repas), champs, repasCompris, repas,
         piecesIds: montants ? pieces.filter((q) => q.status !== "REJECTED").map((q) => q.id) : [],
         bc: bc ? { id: bc.id, numero: bc.numero } : null,
+        etapeBc: bc ? etapeDuBc(bc.id) : null,
         billetDepose: c.issuedDocumentId != null,
         peut: gestesDeLaCase(regard, etat, editeur),
         cocheePar: c.requestedById ? nomAuteur.get(c.requestedById) ?? null : null,
@@ -274,18 +322,11 @@ export async function chargerTableauPec(
     };
   }) : [];
 
-  // ── Les bons de commande : leur étape (circuit des BC), leur PDF ──
-  const dmSigne = new Set(sigsDm.map((s) => s.legalDocumentId));
+  // ── Les bons de commande : leur étape (circuit des BC, lue plus haut), leur PDF ──
   const aPdf = new Set(docsBc.filter((d) => Boolean((d.custom as { fabrique?: { pdf?: { nodeId?: string } } } | null)?.fabrique?.pdf?.nodeId)).map((d) => d.id));
-  const lignesParBc = new Map<string, { cellId: string; statut: string; montant: number }[]>();
-  for (const ls of lignes.values()) for (const l of ls) lignesParBc.set(l.bcId, [...(lignesParBc.get(l.bcId) ?? []), { cellId: l.cellId, statut: l.statut, montant: l.montantAchatDzd ?? l.montantDzd }]);
   const bcsVues: BcVue[] = montants ? bcs.map((b) => {
     const ls = lignesParBc.get(b.id) ?? [];
-    const e = b.legalDocumentId ? etats.get(b.legalDocumentId) : undefined;
-    const faits = {
-      annule: Boolean(e?.annule), signeDm: Boolean(b.legalDocumentId && dmSigne.has(b.legalDocumentId)), etapeBc: e?.etape ?? "HORS_CIRCUIT",
-      lignesActives: ls.filter((l) => l.statut === "ACTIVE").length, paiementDemande: b.expenseOrderId != null, paye: ordrePaye(b.expenseOrderId),
-    };
+    const faits = faitsDuBc.get(b.id)!;
     const vivantes = ls.filter((l) => l.statut !== "RETIREE_AVANT_ACHAT");
     return {
       id: b.id, numero: b.numero, fournisseur: b.fournisseur,
@@ -326,5 +367,8 @@ export async function chargerTableauPec(
       choisirBudget: choisitLeBudget,
     },
     aValider,
+    acteurs,
+    prevalidee,
+    ecrans: ecransDesServices(user),
   };
 }

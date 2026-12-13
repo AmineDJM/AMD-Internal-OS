@@ -96,7 +96,7 @@ export const STYLE_VOIE: Record<VoieColonne, string> = {
 };
 export const PAIEMENT: Record<VoiePaiement, string> = { BC: "par bon de commande", DIRECT: "direct, sur pro forma ou reçu (sans BC)" };
 
-/** La couleur d'une case, état par état — la même dans la case, la légende et la frise. */
+/** La couleur d'une case, état par état — la même dans la case et la frise. */
 export const STYLE_ETAT: Record<EtatCase, string> = {
   A_VALIDER: "border border-dashed border-warning/60 bg-card text-warning",
   A_CHIFFRER: "bg-secondary text-muted-foreground",
@@ -109,8 +109,8 @@ export const STYLE_ETAT: Record<EtatCase, string> = {
   REFUSEE: "bg-destructive/10 text-destructive",
 };
 
-/** L'ordre des états — la légende, la frise, et la case « la moins avancée » d'une cellule à plusieurs cases. */
-export const ORDRE_ETATS: readonly EtatCase[] = [
+/** L'ordre des états — la frise, et la case « la moins avancée » d'une cellule à plusieurs cases. */
+const ORDRE_ETATS: readonly EtatCase[] = [
   "A_VALIDER", "A_CHIFFRER", "PIECE_A_ACCEPTER", "ACCEPTEE", "DANS_UN_BC", "EMISE", "PAIEMENT_DEMANDE", "PAYEE", "REFUSEE",
 ];
 

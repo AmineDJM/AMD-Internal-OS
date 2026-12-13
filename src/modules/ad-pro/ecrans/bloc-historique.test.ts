@@ -115,11 +115,23 @@ describe("sur une demande historique, la fiche s'ouvre sur le circuit — le blo
   it.each([
     "src/app/(app)/sponsoring/[id]/page.tsx",
     "src/app/(app)/events/[id]/page.tsx",
-    "src/modules/ad-pro/ecrans/prise-en-charge/fiche-prise-en-charge.tsx",
   ])("%s : en-tête → barre et « Détails du circuit » → « À vous » → « La demande » → bloc historique → postes", (fichier) => {
     const src = lire(fichier);
     expect(src.split("<BlocHistorique ").length - 1, "le bloc est monté une fois").toBe(1);
     dansLOrdre(src, fichier, ["<PageHeader", "<BarreEtapes", "details={(", "<CarteAVous", "<CarteLaDemande", "</CarteLaDemande>", "<BlocHistorique ", "<CartePostes>"]);
+  });
+
+  it("prise en charge : « La demande » est dans « ⋯ » › « Information sur l'événement » (Direction, 13/12/2026) — le bloc vient sous « À vous »", () => {
+    const f = "src/modules/ad-pro/ecrans/prise-en-charge/fiche-prise-en-charge.tsx";
+    const src = lire(f);
+    expect(src.split("<BlocHistorique ").length - 1, "le bloc est monté une fois").toBe(1);
+    expect(src, "plus de carte « La demande » dans le corps de la fiche").not.toContain("<CarteLaDemande");
+    expect(src.split("{informationSurLEvenement}").length - 1, "le panneau est monté une fois").toBe(1);
+    dansLOrdre(src, f, [
+      "<BoutonInformationEvenement", "</BoutonInformationEvenement>",
+      "<PageHeader", "<MenuDossier>", "{informationSurLEvenement}", "</MenuDossier>",
+      "<BarreEtapes", "details={(", "<CarteAVous", "<BlocHistorique ", "<CartePostes>",
+    ]);
   });
 
   it("information médicale : la frise et « ce qu'il reste à faire » d'abord, puis le bloc, puis le détail", () => {
@@ -145,10 +157,16 @@ describe("sur une demande historique, la fiche s'ouvre sur le circuit — le blo
  * suivent ; la section repliée disparaît de « Plus d'informations », qui garde le reste (médecins, pièces, équipe…).
  */
 describe("« Détails de la demande » remonte dans « La demande »", () => {
-  /** Le JSX de la carte « La demande » : de son ouverture à sa fermeture (ou aux postes, quand elle se ferme seule). */
+  /**
+   * Le JSX de la carte « La demande » : de son ouverture à sa fermeture (ou aux postes, quand elle se ferme seule) — sur une
+   * prise en charge, le panneau « Information sur l'événement » du menu « ⋯ », qui la remplace (Direction, 13/12/2026).
+   */
   const carte = (src: string) => {
-    const debut = src.indexOf("<CarteLaDemande");
-    const fin = src.indexOf("</CarteLaDemande>", debut);
+    const [ouverture, fermeture] = src.includes("<BoutonInformationEvenement")
+      ? ["<BoutonInformationEvenement", "</BoutonInformationEvenement>"]
+      : ["<CarteLaDemande", "</CarteLaDemande>"];
+    const debut = src.indexOf(ouverture);
+    const fin = src.indexOf(fermeture, debut);
     return src.slice(debut, fin > -1 ? fin : src.indexOf("<CartePostes", debut));
   };
   const FICHES: [string, string[], string[]][] = [

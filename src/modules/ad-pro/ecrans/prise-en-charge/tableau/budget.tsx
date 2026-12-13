@@ -10,7 +10,8 @@ import { choisirBudgetPec } from "../../../actions-prise-en-charge-tableau";
 
 /**
  * LE BUDGET DE LA PRISE EN CHARGE (décision 12, 08/12/2026) — « un budget par demande, choisi une fois par la Direction
- * Marketing, modifiable par colonne si besoin ». En tête du tableau : le menu de la Direction (les seules catégories que la règle
+ * Marketing, modifiable par colonne si besoin ». EN DERNIER, sous le tableau et ses pièces (Direction, 10/12/2026 : « le budget
+ * ne doit pas être au début — à la fin, on choisit le budget ») : le menu de la Direction (les seules catégories que la règle
  * accepte pour la demande), l'avis tant qu'aucun n'est choisi ; le budget en lecture pour l'assistante et les lecteurs ; rien
  * pour le délégué (`t.budget` nul). Dans « Préparer le BC et les paiements », chaque BC et chaque paiement dit le sien.
  */
@@ -26,7 +27,7 @@ function optionsDuMenu(b: BudgetDuTableau): { id: string; libelle: string }[] {
   return [{ id: b.categoryId, libelle: b.libelle ?? "Catégorie retirée de son enveloppe" }, ...b.options];
 }
 
-export function BudgetEnTete({ t }: { t: TableauPec }) {
+export function BudgetDeLaPriseEnCharge({ t }: { t: TableauPec }) {
   const { busy, error, setError, run } = useKeyedAction();
   // Le choix en cours d'enregistrement reste affiché tant que le budget du serveur est celui d'où il part (sinon le menu
   // reviendrait en arrière jusqu'au retour de la page) ; refusé, il s'efface.
@@ -44,22 +45,28 @@ export function BudgetEnTete({ t }: { t: TableauPec }) {
   };
   return (
     <div className="space-y-1.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 className="text-sm font-semibold">Budget de la prise en charge</h3>
+        <span className="text-xs text-muted-foreground">
+          {t.peut.choisirBudget
+            ? "Choisi en dernier, une fois le tableau rempli : chaque BC et chaque paiement y est imputé."
+            : "Choisi par la Direction Marketing : chaque BC et chaque paiement y est imputé."}
+        </span>
+      </div>
       {t.peut.choisirBudget ? (
-        <label className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-xs font-medium text-muted-foreground">Budget</span>
+        <div className="flex flex-wrap items-center gap-2">
           <Select aria-label="Budget de la prise en charge" value={valeur} disabled={busy !== null} onChange={(e) => void choisir(e.target.value)}
             className="h-9 min-w-0 max-w-full sm:max-w-[26rem]">
             <option value="" disabled>— Choisir le budget —</option>
             {optionsDuMenu(b).map((o) => <option key={o.id} value={o.id}>{o.libelle}</option>)}
           </Select>
           {busy === "budget" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-        </label>
+        </div>
       ) : (
         <p className="text-sm">
-          <span className="text-xs font-medium text-muted-foreground">Budget </span>
           {b.categoryId
-            ? <span className="font-medium [overflow-wrap:anywhere]">{b.libelle ?? "catégorie retirée de son enveloppe"}</span>
-            : <span className="text-muted-foreground">pas encore choisi par la Direction Marketing</span>}
+            ? <span className="font-medium [overflow-wrap:anywhere]">{b.libelle ?? "Catégorie retirée de son enveloppe"}</span>
+            : <span className="text-muted-foreground">Budget pas encore choisi par la Direction Marketing.</span>}
         </p>
       )}
       {!b.categoryId && (

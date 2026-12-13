@@ -18,10 +18,13 @@ import {
   type LigneVue,
   type TableauPec,
 } from "../../../domaine/prise-en-charge/tableau";
+import { ACTEURS_SANS_NOM, etapeSuivanteDeLaCase } from "../../../domaine/prise-en-charge/prochaine-etape";
 import { cocherCasePec, modifierCasePec, retirerCasePec } from "../../../actions-prise-en-charge-tableau";
+import { BoutonAchatBc, type AchatOuvert } from "../achat-en-panneau";
 import { PastilleEtat, PucesRepas } from "./cellule";
 import { FormulaireCase } from "./formulaire-case";
 import { PiecesDuProfessionnel } from "./pieces-professionnel";
+import { ProchaineEtape } from "./prochaine-etape";
 import { friseDeLaCase, PAIEMENT, sansMontants, STYLE_ETAT } from "./regles";
 
 /**
@@ -34,6 +37,9 @@ import { friseDeLaCase, PAIEMENT, sansMontants, STYLE_ETAT } from "./regles";
  * comme en saisie. Sur un téléphone, les champs vont sur une colonne ; le pied (Annuler, Enregistrer) reste visible.
  * TOUT LE MONDE CRÉE (08/12/2026) : la Direction Marketing « coche la case » (validée d'office) ; les autres la « demandent »
  * (à valider) — la fenêtre d'une case « À valider » dit qui l'a demandée.
+ * LA PROCHAINE ÉTAPE (13/12/2026) : sous la frise, qui agit — nommé, « À vous » quand c'est la personne qui regarde — et quoi
+ * faire, jusqu'à la facture finale et au paiement (`prochaine-etape.ts`) ; l'achat du BC s'ouvre d'ici, en panneau, pour qui
+ * achète ; l'écran du service (centre, Finances) au bout d'un lien, pour qui peut l'ouvrir.
  */
 
 const fd = (o: Record<string, string>, base = new FormData()) => { for (const [k, v] of Object.entries(o)) base.set(k, v); return base; };
@@ -47,12 +53,19 @@ function Ligne({ libelle, children }: { libelle: string; children: React.ReactNo
   );
 }
 
-function VueDeLaCase({ t, c, ligne, colonne, hotel }: { t: TableauPec; c: CaseVue; ligne: LigneVue; colonne: DefinitionColonne; hotel: CaseVue | null }) {
+function VueDeLaCase({ t, c, ligne, colonne, hotel, achats, onAcheter }: {
+  t: TableauPec; c: CaseVue; ligne: LigneVue; colonne: DefinitionColonne; hotel: CaseVue | null; achats: readonly AchatOuvert[];
+  onAcheter?: (bcId: string) => void;
+}) {
   const montants = !sansMontants(t);
   // DÉFENSIF : en regard sans montants, aucun détail chiffré ne passe, même si la donnée en portait un.
   const details = montants ? c.details : c.details.filter((d) => !/DZD/.test(d.valeur));
   const bc = c.bc ? t.bcs.find((b) => b.id === c.bc!.id) ?? null : null;
   const pieces = montants ? t.pieces.filter((p) => c.piecesIds.includes(p.id)) : [];
+  const etape = etapeSuivanteDeLaCase(c, { ligne, pieces, acteurs: t.acteurs ?? ACTEURS_SANS_NOM, montants, prevalidee: t.prevalidee ?? true });
+  // L'achat du BC de la case, quand la personne qui regarde l'achète (la fiche ne l'a lu que pour elle).
+  const achat = c.bc && etape && (etape.geste === "ACHETER" || etape.geste === "FINIR_ACHATS" || etape.geste === "PAYER_BC")
+    ? achats.find((a) => a.vue.bcId === c.bc!.id) ?? null : null;
   return (
     <div className="space-y-4 text-sm">
       <ol className="flex flex-wrap gap-1" aria-label="Où en est la case">
@@ -64,6 +77,7 @@ function VueDeLaCase({ t, c, ligne, colonne, hotel }: { t: TableauPec; c: CaseVu
           </li>
         ))}
       </ol>
+      {etape && <ProchaineEtape t={t} etape={etape}>{achat && <BoutonAchatBc achat={achat} variant="primary" onOuvrir={onAcheter ? () => onAcheter(achat.vue.bcId) : undefined} />}</ProchaineEtape>}
       {colonne.cle === "REPAS" && <PucesRepas repas={repasAffiches(c.repas, hotel?.repasCompris ?? [])} />}
       <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-[10rem_1fr]">
         {colonne.plusieursParPersonne && c.libelle && <Ligne libelle="Libellé">{c.libelle}</Ligne>}
@@ -102,11 +116,6 @@ function VueDeLaCase({ t, c, ligne, colonne, hotel }: { t: TableauPec; c: CaseVu
           </ul>
         </div>
       )}
-      {!ligne.estGroupe && ligne.statut === "PROPOSED" && (
-        <p className="rounded-lg bg-secondary px-3 py-2 text-xs text-muted-foreground">
-          La ligne attend l&apos;acceptation de la Direction Marketing : la case ne part pas chez l&apos;assistante avant.
-        </p>
-      )}
       {!montants && (
         <p className="rounded-lg bg-secondary px-3 py-2 text-xs text-muted-foreground">
           Vous suivez l&apos;état de la case ; la Direction Marketing décide des montants.
@@ -116,7 +125,7 @@ function VueDeLaCase({ t, c, ligne, colonne, hotel }: { t: TableauPec; c: CaseVu
   );
 }
 
-export function FenetreCase({ t, ligne, colonne, cases, caseInitiale, hotel, onFermer }: {
+export function FenetreCase({ t, ligne, colonne, cases, caseInitiale, hotel, achats = [], onAcheter, onFermer }: {
   t: TableauPec;
   ligne: LigneVue;
   colonne: DefinitionColonne;
@@ -125,6 +134,10 @@ export function FenetreCase({ t, ligne, colonne, cases, caseInitiale, hotel, onF
   /** La case ouverte ; null : une case nouvelle. */
   caseInitiale: string | null;
   hotel: CaseVue | null;
+  /** Les achats de BC que la personne qui regarde fait depuis la fiche (`pageAchat`) — vide pour les autres. */
+  achats?: readonly AchatOuvert[];
+  /** Ouvrir l'achat d'un BC : le tableau referme la fenêtre et ouvre le panneau (jamais une feuille dans une feuille). */
+  onAcheter?: (bcId: string) => void;
   onFermer: () => void;
 }) {
   const { busy, error, setError, run } = useKeyedAction();
@@ -223,7 +236,7 @@ export function FenetreCase({ t, ligne, colonne, cases, caseInitiale, hotel, onF
           </div>
         )}
 
-        {courante && !edition && <VueDeLaCase t={t} c={courante} ligne={ligne} colonne={colonne} hotel={hotel} />}
+        {courante && !edition && <VueDeLaCase t={t} c={courante} ligne={ligne} colonne={colonne} hotel={hotel} achats={achats} onAcheter={onAcheter} />}
 
         {edition && (
           <>

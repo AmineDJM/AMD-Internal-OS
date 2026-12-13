@@ -1,5 +1,61 @@
 ## 🧾 Journal des évolutions récentes
 
+### PRISE EN CHARGE : LA PROCHAINE ÉTAPE, NOMMÉE, SUR CHAQUE CASE ; L'ACHAT DU BC EN PANNEAU ; L'ASSISTANTE PRÉVENUE (2026-12-13)
+
+Retour de la Direction du 13/12/2026 : « quand j'ai essayé de réserver un billet pour un professionnel, rien ne m'indique la
+prochaine étape » ; « il faut qu'on arrive jusqu'à la facture finale… intégrer tous les acteurs : même les demandes de paiement
+partent depuis là ».
+- **Une seule règle dit la suite de chaque case** (`domaine/prise-en-charge/prochaine-etape.ts`, pure, testée) : qui agit —
+  nommé quand on le connaît (« Prénom Nom (assistante de direction) », la Direction Marketing référente de la demande), sinon
+  le rôle ; le centre Ad & Pro (Direction générale) ; les Finances — et quoi faire, de l'acceptation du professionnel au
+  règlement : valider la case, demander ou obtenir le devis, accepter la pièce, préparer le BC, le signer, le viser (au-dessus
+  du seuil), la signature des Finances, acheter le billet ou réserver l'hôtel et déposer la preuve, joindre la facture finale
+  de l'agence et demander le paiement, régler l'ordre de dépense. Avant la prévalidation de la demande (N+1 → Directeur des
+  opérations → Direction Marketing), les cases cochées attendent le circuit. Sans assistante sollicitée, c'est la Direction
+  Marketing qui achète et demande le paiement (elle seule tient alors les montants). Le délégué voit qui et quoi, jamais un
+  montant ni un fournisseur.
+- **Trois endroits la disent** : la fenêtre d'une case (« Prochaine étape », « À vous » quand c'est la personne qui regarde) ;
+  une ligne « La suite » sous le titre du tableau, comptée par acteur (« À vous : 2 cases à valider · Prénom Nom (assistante
+  de direction) : 3 devis à obtenir ») ; et « À vous » sur la fiche pour ses propres gestes (hors professionnels à décider et
+  cases à valider, déjà là).
+- **Les écrans des services** : quand l'étape est au centre (« Viser le BC »), aux Finances (« Signer le BC ») ou au règlement,
+  un lien mène à leur écran — seulement pour qui peut l'ouvrir (`ecransDesServices` : centre Ad & Pro, bons de commande,
+  centre de paiement ou paiements à faire).
+- **L'achat du BC en panneau** (`prise-en-charge/achat-en-panneau.tsx`) : pour qui tient les montants (la Direction Marketing,
+  l'assistante sollicitée), « Acheter — BC n°k » ouvre sur la fiche la page d'achat entière — acheter, déposer billet ou
+  voucher, « Remboursé ? », joindre la facture finale et demander le paiement — depuis la ligne du BC, la fenêtre d'une case
+  et « À vous » ; la page reste au bout du lien. Ouvert depuis la fenêtre d'une case, le panneau la remplace (la fenêtre se
+  referme) : jamais une feuille dans une feuille, qu'Échap fermerait d'un coup.
+- **L'assistante prévenue quand la Direction coche** (`prevenirLAssistanteDUneCase`) : une case cochée par la Direction
+  Marketing (validée d'office) sur une ligne acceptée ou celle du groupe part au chiffrage ; si l'assistante est déjà
+  sollicitée pour la demande, elle reçoit « Cases à chiffrer — prise en charge » — pas un second avis tant que le premier (même
+  titre, même fiche) n'est pas lu. Les autres passages de main avaient déjà leur avis.
+- Lecture du tableau (`infra/requetes/tableau-pec.ts`) : l'étape du circuit du BC sur chaque case (`etapeBc`), les personnes
+  (`acteurs`), la prévalidation (`prevalidee`) et les écrans des services (`ecrans`).
+
+### PRISE EN CHARGE : LE BUDGET EN DERNIER, « AJOUTER UN PROFESSIONNEL » EN LIGNE DU TABLEAU, PLUS DE LÉGENDE, « INFORMATION SUR L'ÉVÉNEMENT » DANS « ⋯ » (2026-12-13)
+
+Retours de la Direction des 10 et 13/12/2026 sur la fiche d'une prise en charge et son tableau « Prise en charge des
+professionnels » (`tableau/tableau-pec.tsx`).
+- **Le budget en dernier** (« le budget ne doit pas être au début — à la fin, on choisit le budget ») : le bloc « Budget de
+  la prise en charge » (menu de la Direction Marketing, avis tant qu'aucun n'est choisi ; lecture seule pour l'assistante,
+  rien pour le délégué) quitte l'en-tête de la carte et vient sous le tableau et ses pièces (`tableau/budget.tsx`,
+  `BudgetDeLaPriseEnCharge`). Le chiffre « Budget de la demande » de la fiche (somme des cases acceptées) ne bouge pas.
+- **« Ajouter un professionnel » devient une ligne du tableau** (« une case pour ajouter une ligne d'un professionnel, pas en
+  haut à droite ») : sous le dernier professionnel, avant « Pour le groupe », là où la ligne du nouveau venu apparaîtra. Un clic
+  l'ouvre sur place sur le formulaire d'ajout (annuaire, nouveau médecin, profil libre), qui reste à l'écran quand le tableau
+  défile de côté (jamais plus large que la partie visible du cadre) ; une erreur s'y lit. Le bouton de l'en-tête disparaît ;
+  sans le droit d'ajouter, pas de ligne.
+- **Plus de légende sous le tableau** (13/12 : « supprime ça car ça surcharge l'écran ») : la rangée de pastilles des états
+  (À valider … Refusée) et des repas (Pdj, Déj, Dîner) s'en va. Chaque case écrit déjà son état en toutes lettres ; une
+  pastille de repas dit son mode au survol (et aux lecteurs d'écran) ; la fenêtre d'une case garde sa frise.
+- **« La demande » passe dans « ⋯ » › « Information sur l'événement »** (13/12) : la carte (type, lieu, dates,
+  professionnels, origine, demandeur, référent Direction Marketing, validée par, notes, budget de la demande) quitte le corps
+  de la fiche d'une prise en charge, nationale ou internationale ; le premier geste du menu l'ouvre dans un panneau, avec les
+  mêmes faits aux mêmes conditions (le délégué n'y voit toujours aucun montant). La fiche passe de « À vous » au tableau
+  (`prise-en-charge/information-evenement.tsx`, `FaitsDeLaDemande`, `BandeauArgent etroit`). Les autres fiches Ad & Pro
+  gardent leur carte.
+
 ### LEGAL : LE DOCUMENT INTERNE S'ENREGISTRE SANS PARTIE (2026-12-10)
 
 Recette du 10/12/2026 (« Demande RH ») : une pièce propre à la société, déclarée dans Legal, ne s'enregistrait pas —

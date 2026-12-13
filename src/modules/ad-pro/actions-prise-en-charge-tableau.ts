@@ -291,6 +291,13 @@ export async function cocherCasePec(_prev: ActionResult | undefined, formData: F
         title: "Cases à valider — prise en charge",
         body: `${d.req.name} : ${user.name} a coché « ${cree.label} » (${nom}). « Valider les cases cochées » dans le tableau.`,
       }, user.id, true);
+    } else if (ligne.estGroupe || ligne.status === "APPROVED") {
+      // LA DIRECTION COCHE (validée d'office) une case qui part tout de suite au chiffrage : l'assistante déjà sollicitée pour
+      // cette prise en charge en est prévenue — c'est elle, la prochaine étape (13/12/2026). Sans sujet, rien.
+      await prevenirLAssistanteDUneCase(d.scope, d.requestId, {
+        title: "Cases à chiffrer — prise en charge",
+        body: `${d.req.name} : la Direction Marketing a coché « ${cree.label} » (${nom}). Joignez le devis dans le tableau de la prise en charge.`,
+      }, user.id).catch(sansBloquer("pec-tableau.cocherCasePec.prevenirLAssistanteDUneCase"));
     }
     revalidate(d.scope, d.requestId);
     // Une ligne encore « À décider » : la case validée attend l'acceptation du professionnel (rien ne s'engage avant).
@@ -442,6 +449,28 @@ async function solliciterAssistante(
     type: "VALIDATION_REQUIRED", title: `${titre.replace(/\.$/, "")} — prise en charge`, body: `${d.req.name} : ${avis}`, link: lien(d.scope, d.requestId),
   }, user.id).catch(sansBloquer("pec-tableau.solliciterAssistante.prevenirLeSecretariat", 0));
   return sujet;
+}
+
+/**
+ * PRÉVENIR L'ASSISTANTE DÉJÀ SOLLICITÉE D'UNE CASE DE PLUS À CHIFFRER (13/12/2026) — la Direction Marketing coche une case
+ * (validée d'office) sur une prise en charge dont le sujet d'assistante existe : la prochaine étape de la case est l'assistante
+ * (`prochaine-etape.ts`), elle doit le savoir. La responsable du sujet, sinon chaque assistante active (`prevenirLeSecretariat`).
+ * Pas de second avis tant que le premier (même titre, même fiche) n'est pas lu — mêmes index que `prevenirLaDirectionAValider`
+ * (`[userId, isRead, createdAt]`, sinon `[createdAt]`). Sans sujet, rien : la Direction demande alors les devis.
+ */
+async function prevenirLAssistanteDUneCase(scope: Scope, requestId: string, avis: { title: string; body: string }, auteurId: string): Promise<void> {
+  const link = lien(scope, requestId);
+  const demande = scope === "NATIONAL"
+    ? await prisma.congressNational.findUnique({ where: { id: requestId }, select: { careReservationDossierId: true } })
+    : await prisma.congressInternational.findUnique({ where: { id: requestId }, select: { careReservationDossierId: true } });
+  if (!demande?.careReservationDossierId) return;
+  const sujet = await prisma.dossier.findUnique({ where: { id: demande.careReservationDossierId }, select: { assignedToId: true } });
+  if (!sujet) return;
+  const deja = await prisma.notification.count({
+    where: { ...(sujet.assignedToId ? { userId: sujet.assignedToId } : { createdAt: { gte: new Date(Date.now() - 24 * 3_600_000) } }), isRead: false, title: avis.title, link },
+  });
+  if (deja > 0) return;
+  await prevenirLeSecretariat(sujet.assignedToId, { type: "VALIDATION_REQUIRED", ...avis, link }, auteurId);
 }
 
 /**

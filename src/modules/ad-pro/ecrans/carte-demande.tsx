@@ -28,9 +28,10 @@ export function Fait({ label, valeur, large = false }: { label: string; valeur: 
   );
 }
 
-/** L'argent, en un bandeau de quatre chiffres (deux par ligne au téléphone). */
-export function BandeauArgent({ children }: { children: React.ReactNode }) {
-  return <div aria-label="Montants" className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">{children}</div>;
+/** L'argent, en un bandeau de quatre chiffres (deux par ligne au téléphone) — deux par ligne partout dans un panneau étroit
+ *  (« Information sur l'événement » d'une prise en charge), où quatre tronqueraient leur note. */
+export function BandeauArgent({ children, etroit = false }: { children: React.ReactNode; etroit?: boolean }) {
+  return <div aria-label="Montants" className={cn("grid grid-cols-2 gap-2 sm:gap-3", !etroit && "lg:grid-cols-4")}>{children}</div>;
 }
 
 export function Chiffre({ label, valeur, note, ton, discret = false }: {
