@@ -10,6 +10,7 @@ import { SuperAdminDeleteButton } from "@/components/shared/super-admin-delete";
 import { cn } from "@/lib/utils";
 import { lienConformiteSupport, lienFicheStockPromo } from "@/lib/chemins/stock-promo";
 import { BadgeConformite } from "./badge-conformite";
+import { refusSortieConformite } from "@/lib/promo/conformite";
 import { FAMILLES, FAMILLE_LABEL, type PromoFamille } from "@/lib/promo/catalogue";
 import { MOVEMENT_LABEL, NATURE_TRANSFERT_LABEL, stockLevel } from "@/lib/promo/stock";
 import {
@@ -209,6 +210,7 @@ function LigneConformite({ id, c }: { id: string; c: ArticleVue["conformite"] })
       <BadgeConformite etat={c.etat} />
       {c.visa && <span>Visa {c.visa}{c.valableJusquau ? ` — jusqu'au ${new Date(c.valableJusquau).toLocaleDateString("fr-FR", { timeZone: "UTC" })}` : ""}</span>}
       {c.etat === "NON_CONFORME" && c.note && <span className="text-destructive [overflow-wrap:anywhere]">À corriger : « {c.note} »</span>}
+      {refusSortieConformite(c.etat) && <span className="font-medium text-destructive">Sorties bloquées (retour au magasin possible)</span>}
       <a href={lienConformiteSupport(id)} className="font-medium text-primary hover:underline">Contrôle de conformité</a>
     </p>
   );
@@ -361,6 +363,10 @@ export function VueMoi({ ctx }: { ctx: Ctx }) {
                   <div className="min-w-0">
                     <TitreArticle a={a} />
                     <LotsDuDetenteur a={a} detenteurId={moi} />
+                    {/* LOT 4 (13/12/2026) : un support non conforme ou au visa expiré ne se remet plus — il se rend. */}
+                    {refusSortieConformite(a.conformite.etat) && (
+                      <p className="mt-1 text-xs text-destructive">{a.conformite.etat === "EXPIREE" ? "Visa expiré" : "Non conforme"} : ne se remet plus aux médecins ni ne se transfère — rendez-le au magasin.</p>
+                    )}
                     {perime > 0 && (
                       <p className="mt-1 text-xs text-destructive">{nombre(perime)} dans un lot périmé : elles ne se remettent plus — déclarez-les détruites (Perte).</p>
                     )}

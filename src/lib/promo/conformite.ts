@@ -111,3 +111,17 @@ export function validerDecisionConformite(e: { decision: string; visa: string; v
   }
   return { ok: true, statut: "CONFORME", visa: visa.slice(0, 120), valableJusquau: fin, note: note || null };
 }
+
+/**
+ * LE BLOCAGE DU MATÉRIEL NON CONFORME (Direction, 13/12/2026, lot 4) — un support déclaré non conforme,
+ * ou dont le visa a expiré, ne sort plus vers un médecin ni vers une autre personne : ni dotation, ni
+ * transfert, ni remise en visite, ni réservation pour un événement. Il peut toujours REVENIR au magasin,
+ * être déclaré perdu ou recompté — sans quoi un délégué resterait avec du matériel qu'il ne peut ni
+ * remettre ni rendre. « Jamais soumis » et « en contrôle » ne bloquent pas : le stock d'avant ce
+ * contrôle continue de circuler pendant que la Direction Marketing transmet ses BAT.
+ */
+export function refusSortieConformite(etat: EtatConformite): string | null {
+  if (etat === "NON_CONFORME") return "Ce support est déclaré non conforme par l'information médicale : il ne sort plus (ni dotation, ni transfert, ni remise) tant qu'un BAT corrigé n'est pas déclaré conforme. Il peut revenir au magasin.";
+  if (etat === "EXPIREE") return "Le visa publicitaire de ce support a expiré : il ne sort plus (ni dotation, ni transfert, ni remise) tant que le visa n'est pas renouvelé. Il peut revenir au magasin.";
+  return null;
+}

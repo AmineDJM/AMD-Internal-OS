@@ -863,8 +863,15 @@ même clé `CONTROLES_CONFORMITE` : à contrôler, non conformes, visas expirés
 produit sans BAT, derniers conformes. Le stock affiche l'état dans le détail de chaque article et de chaque support
 numérique (un support sans produit, jamais soumis, n'en dit rien). Le pharmacien lit le BAT par la porte étroite
 `entity-access/conformite-bat.ts`. Règle pure `lib/promo/conformite.ts`, actions `lib/actions/promo-conformite-actions.ts`,
-file `lib/queries/promo-conformite.ts`, migration `20270250200000_conformite_supports_promo`. Le blocage du matériel non
-conforme (dotation, remise) n'est pas encore appliqué.
+file `lib/queries/promo-conformite.ts`, migration `20270250200000_conformite_supports_promo`.
+
+**Le matériel non conforme ne sort plus** (lot 4, 13/12/2026). Un support *non conforme* ou au *visa expiré* ne part plus
+vers personne : ni dotation, ni répartition, ni service d'une demande, ni transfert entre personnes, ni remise en visite
+ou en compte rendu, ni réservation pour un événement Ad & Pro. Le retour au magasin, la perte et le recomptage restent
+ouverts. *Jamais soumis* et *en contrôle* ne bloquent pas : le stock d'avant le contrôle continue de circuler. La garde
+est lue sous le verrou de l'article, dans l'écrivain du stock (`promo/stock-ecriture.ts` : `fairePartir` hors retour,
+`remettreAuMedecin`, `reserverPourEvenement`), donc par tous les chemins ; la règle est `refusSortieConformite`. Le stock
+le signale (« Sorties bloquées », et dans *Mon stock* : « rendez-le au magasin »).
 
 **La reprise de l'historique** : chaque article de l'ancien écran reçoit **son** article du catalogue (aucune
 fusion sur la ressemblance des noms), et ses mouvements entrent dans un lot « historique repris » au

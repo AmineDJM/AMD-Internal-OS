@@ -692,7 +692,7 @@ async function deciderMaterielStock(
         for (const l of actuelles.filter((x) => x.statut === "DEMANDEE")) {
           const q = toNumber(l.quantite);
           const r = await reserverPourEvenement(tx, l.stockItemId, { ligneId: l.id, quantite: q, motif, auteurId, maintenant: new Date() });
-          if (!r.ok) throw new Refus(refusReservation(libelles.get(l.stockItemId)?.libelle ?? "Article", q, r.refus));
+          if (!r.ok) throw new Refus(r.conformite ? `« ${libelles.get(l.stockItemId)?.libelle ?? "Article"} » : ${r.refus} Rien n'est accordé.` : refusReservation(libelles.get(l.stockItemId)?.libelle ?? "Article", q, r.refus));
           await tx.adProStockLine.update({ where: { id: l.id }, data: { statut: "RESERVEE", reserveeLe: new Date(), reserveeParId: auteurId } });
         }
       } else {

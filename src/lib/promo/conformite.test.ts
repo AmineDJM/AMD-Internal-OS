@@ -48,3 +48,12 @@ describe("La conformité d'un support : visa et BAT (Direction, 13/12/2026)", ()
     expect(validerDecisionConformite({ decision: "PEUT-ETRE", visa: "", valableJusquau: "", note: "" })).toEqual({ ok: false, erreur: REFUS_CONFORMITE.decision });
   });
 });
+
+describe("Le matériel non conforme ne sort plus (lot 4, 13/12/2026)", () => {
+  it("non conforme et visa expiré bloquent ; jamais soumis, en contrôle et conforme laissent sortir", async () => {
+    const { refusSortieConformite } = await import("./conformite");
+    expect(refusSortieConformite("NON_CONFORME")).toMatch(/non conforme/);
+    expect(refusSortieConformite("EXPIREE")).toMatch(/visa publicitaire de ce support a expiré/);
+    for (const e of ["NON_SOUMIS", "EN_CONTROLE", "CONFORME"] as const) expect(refusSortieConformite(e)).toBeNull();
+  });
+});

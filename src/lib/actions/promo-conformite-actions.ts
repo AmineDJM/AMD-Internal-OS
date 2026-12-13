@@ -50,6 +50,8 @@ export async function transmettreBatSupport(formData: FormData): Promise<ActionR
   const f = await faitsStock(user);
   if (!f.gereLeMagasin) return { ok: false, error: REFUS_CONFORMITE.transmettre };
   const id = fdStr(formData, "id");
+  // porte d'écriture : l'article est relu dans la portée de sociétés de la personne (`articleDansMonPerimetre`), et le
+  // geste est à qui tient le magasin (`gereLeMagasin`).
   const art = id ? await articleDansMonPerimetre(user.id, id) : null;
   if (!art) return { ok: false, error: "Support introuvable." };
   const etat = await prisma.promoStockItem.findUnique({ where: { id: art.id }, select: { conformiteStatut: true, conformiteValableJusquau: true } });
@@ -96,7 +98,8 @@ export async function deciderConformiteSupport(formData: FormData): Promise<Acti
     valableJusquau: fdStr(formData, "valableJusquau") ?? "", note: fdStr(formData, "note") ?? "",
   });
   if (!v.ok) return { ok: false, error: v.erreur };
-  // La porte étroite du pharmacien (`entity-access/conformite-bat.ts`) : un BAT transmis, rien d'autre du stock.
+  // porte d'écriture : la porte étroite du pharmacien (`entity-access/conformite-bat.ts`) — son rôle, et un support dont
+  // un BAT lui a été transmis ; rien d'autre du stock ne s'écrit par ici.
   const art = id ? await prisma.promoStockItem.findFirst({
     where: { id, conformiteStatut: { not: null } },
     select: {

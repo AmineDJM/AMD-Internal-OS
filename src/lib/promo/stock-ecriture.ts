@@ -6,6 +6,7 @@ import {
   type LotDisponible, type MovementKind, type Tranche,
 } from "@/lib/promo/stock";
 import { repartirRetour } from "@/lib/promo/reservations";
+import { etatConformite, refusSortieConformite } from "@/lib/promo/conformite";
 import { arrondirAuMillieme } from "@/lib/utils";
 
 /**
@@ -90,6 +91,18 @@ export async function sousVerrous<T>(
       : [];
     return fn(tx, new Map(rows.map((r) => [r.id, r])));
   }, { timeout: 15_000, maxWait: 15_000 });
+}
+
+/**
+ * LE MATÉRIEL NON CONFORME NE SORT PLUS (Direction, 13/12/2026, lot 4) — lu ICI, sous le verrou de l'article,
+ * par les trois écritures qui font sortir du matériel vers quelqu'un (`fairePartir` hors retour,
+ * `remettreAuMedecin`, `reserverPourEvenement`) : la visite, le rapport terrain, Ad & Pro et l'écran du stock
+ * passent tous par elles. La règle est pure (`promo/conformite.ts`).
+ */
+async function refusConformite(tx: Tx, itemId: string, maintenant: Date): Promise<string | null> {
+  const c = await tx.promoStockItem.findUnique({ where: { id: itemId }, select: { conformiteStatut: true, conformiteValableJusquau: true } });
+  if (!c) return null;
+  return refusSortieConformite(etatConformite({ statut: c.conformiteStatut, valableJusquau: c.conformiteValableJusquau }, maintenant));
 }
 
 /** Les lots d'un article chez UN détenteur (`null` = le magasin), avec leur solde. */
@@ -252,7 +265,11 @@ export async function fairePartir(tx: Tx, itemId: string, t: {
   initiateurId: string;
   demandeId?: string | null;
   maintenant: Date;
-}): Promise<{ ok: true; transfertId: string; tranches: Tranche[] } | { ok: false; refus: string }> {
+}): Promise<{ ok: true; transfertId: string; tranches: Tranche[] } | { ok: false; refus: string; conformite?: true }> {
+  if (t.nature !== "RETOUR") {
+    const refus = await refusConformite(tx, itemId, t.maintenant);
+    if (refus) return { ok: false, refus, conformite: true };
+  }
   const lots = await lotsDe(tx, itemId, t.deId);
   const a = allouer(lots, t.quantite, { maintenant: t.maintenant, inclurePerimes: false });
   if (!a.ok) return { ok: false, refus: a.raison };
@@ -367,7 +384,9 @@ export async function remettreAuMedecin(tx: Tx, itemId: string, r: {
   motif: string | null;
   auteurId: string;
   maintenant: Date;
-}): Promise<{ ok: true; tranches: Tranche[] } | { ok: false; refus: string }> {
+}): Promise<{ ok: true; tranches: Tranche[] } | { ok: false; refus: string; conformite?: true }> {
+  const refus = await refusConformite(tx, itemId, r.maintenant);
+  if (refus) return { ok: false, refus, conformite: true };
   const lots = await lotsDe(tx, itemId, r.holderId);
   const a = allouer(lots, r.quantite, { maintenant: r.maintenant, inclurePerimes: false });
   if (!a.ok) return { ok: false, refus: a.raison };
@@ -422,7 +441,9 @@ export async function reserverPourEvenement(tx: Tx, itemId: string, r: {
   motif: string | null;
   auteurId: string;
   maintenant: Date;
-}): Promise<{ ok: true; tranches: Tranche[] } | { ok: false; refus: string }> {
+}): Promise<{ ok: true; tranches: Tranche[] } | { ok: false; refus: string; conformite?: true }> {
+  const refus = await refusConformite(tx, itemId, r.maintenant);
+  if (refus) return { ok: false, refus, conformite: true };
   const lots = await lotsDe(tx, itemId, null);
   const a = allouer(lots, r.quantite, { maintenant: r.maintenant, inclurePerimes: false });
   if (!a.ok) return { ok: false, refus: a.raison };

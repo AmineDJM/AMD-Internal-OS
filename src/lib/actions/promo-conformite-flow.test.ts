@@ -13,7 +13,9 @@ import { canAccessEntity } from "@/lib/entity-access";
 import { deciderConformiteSupport, transmettreBatSupport } from "./promo-conformite-actions";
 import { fileConformiteSupports } from "@/lib/queries/promo-conformite";
 import { chargerPageStock } from "@/lib/queries/promo-stock";
-import { REFUS_CONFORMITE } from "@/lib/promo/conformite";
+import { REFUS_CONFORMITE, refusSortieConformite } from "@/lib/promo/conformite";
+import { doter, transferer } from "./promo-stock-actions";
+import { remettreAuMedecin, reserverPourEvenement, sousVerrou } from "@/lib/promo/stock-ecriture";
 
 let dbOk = false;
 try { await prisma.$queryRaw`SELECT 1`; dbOk = true; } catch { dbOk = false; }
@@ -56,7 +58,8 @@ suite("Stock promotionnel — la conformité de chaque support (visa et BAT)", (
     const [dm, pm2, pha, k1] = await Promise.all([
       faire("dm", "PRODUCT_MANAGER"), faire("pm2", "PRODUCT_MANAGER"), faire("pha", "MEDICAL_INFO_PHARMACIST"), faire("k1", "MEDICAL_DELEGATE"),
     ]);
-    Object.assign(ids, { dm: dm.id, pm2: pm2.id, pha: pha.id, k1: k1.id });
+    const k2 = await faire("k2", "MEDICAL_DELEGATE");
+    Object.assign(ids, { dm: dm.id, pm2: pm2.id, pha: pha.id, k1: k1.id, k2: k2.id });
     const eDm = await prisma.employee.create({ data: { fullName: `${TAG}dm`, userId: dm.id }, select: { id: true } });
     await prisma.employee.create({ data: { fullName: `${TAG}pm2`, userId: pm2.id, managerId: eDm.id } });
     const p = await prisma.product.create({
@@ -168,5 +171,39 @@ suite("Stock promotionnel — la conformité de chaque support (visa et BAT)", (
     expect(apres?.aRenouveler.find((l) => l.id === article)?.etat).toBe("EXPIREE");
     expect((await transmettreBatSupport(form({ id: article, bat: bat("bat-v3.pdf") }))).ok).toBe(true);
     expect(await notifs("pha", "Visa d'un support à renouveler")).toBe(1);
+  });
+
+  it("LOT 4 — LE MATÉRIEL NON CONFORME NE SORT PLUS : ni dotation, ni transfert, ni remise, ni réservation ; il revient au magasin", async () => {
+    // Du stock au magasin et chez k1 (inventaire d'ouverture).
+    const lot = await prisma.promoStockLot.create({ data: { itemId: article, numero: 1, origine: "OUVERTURE" }, select: { id: true } });
+    await prisma.promoStockMovement.createMany({ data: [
+      { itemId: article, lotId: lot.id, holderId: null, kind: "OPENING", delta: 50 },
+      { itemId: article, lotId: lot.id, holderId: ids.k1!, kind: "OPENING", delta: 10 },
+    ] });
+    const bloque = refusSortieConformite("NON_CONFORME");
+    await prisma.promoStockItem.update({ where: { id: article }, data: { conformiteStatut: "NON_CONFORME", conformiteNote: "Mentions absentes" } });
+
+    await comme("dm");
+    expect(await doter(form({ itemId: article, versId: ids.k1!, quantite: "5" }))).toEqual({ ok: false, error: `Le magasin ne peut pas doter : ${bloque}` });
+    await comme("k1");
+    expect(await transferer(form({ itemId: article, versId: ids.k2!, quantite: "2" }))).toEqual({ ok: false, error: bloque });
+    const remise = await sousVerrou(article, (tx) => remettreAuMedecin(tx, article, {
+      holderId: ids.k1!, quantite: 1, ancre: { visitId: "aucune" }, doctorId: null, motif: null, auteurId: ids.k1!, maintenant: new Date(),
+    }));
+    expect(remise).toEqual({ ok: false, refus: bloque, conformite: true });
+    const reservation = await sousVerrou(article, (tx) => reserverPourEvenement(tx, article, { ligneId: "aucune", quantite: 1, motif: null, auteurId: ids.dm!, maintenant: new Date() }));
+    expect(reservation).toEqual({ ok: false, refus: bloque, conformite: true });
+
+    // Le retour au magasin reste ouvert : le délégué ne garde pas un matériel qu'il ne peut ni remettre ni rendre.
+    const retour = await transferer(form({ itemId: article, quantite: "3" }));
+    expect(retour.ok, JSON.stringify(retour)).toBe(true);
+
+    // Visa expiré : même blocage ; visa valable : la dotation repart.
+    await prisma.promoStockItem.update({ where: { id: article }, data: { conformiteStatut: "CONFORME", conformiteVisa: "VP-9", conformiteValableJusquau: new Date(Date.now() - 2 * 86_400_000) } });
+    await comme("dm");
+    expect(await doter(form({ itemId: article, versId: ids.k1!, quantite: "5" }))).toEqual({ ok: false, error: `Le magasin ne peut pas doter : ${refusSortieConformite("EXPIREE")}` });
+    await prisma.promoStockItem.update({ where: { id: article }, data: { conformiteValableJusquau: new Date(Date.now() + 30 * 86_400_000) } });
+    const ok = await doter(form({ itemId: article, versId: ids.k1!, quantite: "5" }));
+    expect(ok.ok, JSON.stringify(ok)).toBe(true);
   });
 });

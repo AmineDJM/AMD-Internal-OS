@@ -153,7 +153,8 @@ export async function ecrireRemises(tx: Tx, m: MaterielLu, verrouilles: Readonly
         holderId: c.detenteurId, quantite: g.apres, ancre: c.ancre, doctorId: c.doctorId,
         motif: c.motif, auteurId: c.auteurId, maintenant: c.maintenant,
       });
-      if (!r.ok) throw new RefusRemise(refusRemise(m.libelles.get(g.itemId) ?? "Article", g.apres, r.refus));
+      // UN SUPPORT NON CONFORME (lot 4, 13/12/2026) : le refus dit la conformité, pas un stock insuffisant.
+      if (!r.ok) throw new RefusRemise(r.conformite ? `« ${m.libelles.get(g.itemId) ?? "Article"} » : ${r.refus} Rien n'est enregistré — ni la visite, ni la remise.` : refusRemise(m.libelles.get(g.itemId) ?? "Article", g.apres, r.refus));
     }
   }
   // LES PRÉSENTATIONS NUMÉRIQUES sont un ensemble par visite : remplacées, jamais cumulées. Un
