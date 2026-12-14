@@ -845,6 +845,21 @@ model UserInvite {
   @@index([userId])
 }
 
+/// « MOT DE PASSE OUBLIÉ » — lien de réinitialisation à usage unique (30 min). Le jeton n'est JAMAIS stocké en clair :
+/// `tokenHash` est son empreinte SHA-256. Lu et écrit par SQL brut (`src/lib/reinitialisation-mot-de-passe.ts`).
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation("PasswordResetTokens", fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  ipAddress String?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
 model AssistantActionIntent {
   id             String    @id @default(cuid())
   userId         String
@@ -1713,6 +1728,7 @@ model User {
   artifactSessions            ArtifactSession[]               @relation("ArtifactSessions")
   assistantActionIntents      AssistantActionIntent[]         @relation("AssistantActionIntents")
   userInvites                 UserInvite[]                    @relation("UserInvites")
+  passwordResetTokens         PasswordResetToken[]            @relation("PasswordResetTokens")
   adProItemDecisions          AdProItemDecision[]             @relation("AdProItemDecider")
   apiClients                  ApiClient[]                     @relation("ApiClientActAs")
   docRequestsAsked            DocumentRequest[]               @relation("DocRequestAsker")

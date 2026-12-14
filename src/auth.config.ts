@@ -37,6 +37,10 @@ export const authConfig = {
       if (nextUrl.pathname.startsWith("/inscription")) return true;
       if (nextUrl.pathname.startsWith("/api/events/qr")) return true;
 
+      // « Mot de passe oublié » : la demande et la page du lien à usage unique se font, par définition, sans session.
+      if (nextUrl.pathname.startsWith("/mot-de-passe-oublie")) return true;
+      if (nextUrl.pathname.startsWith("/reinitialiser/")) return true;
+
       // Sonde de santé de l'hébergeur (Render n'a pas de session) — ne révèle que « ok » / « 503 ».
       if (nextUrl.pathname === "/api/health") return true;
 

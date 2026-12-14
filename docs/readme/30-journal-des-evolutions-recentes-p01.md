@@ -26,6 +26,19 @@ fiche ne monte plus quand le tableau répond. La fiche, elle, ne proposait le ge
   COMPLETED avec trace d'audit, sans envoi aux Finances) ; `dossier-detaille.test.ts` (la règle pure) ;
   `fiche-gestes-porte-dg.test.ts` (le geste du DG, et son point d'appel sur la fiche).
 
+### CONNEXION : « MOT DE PASSE OUBLIÉ ? » (2026-12-14)
+
+Sur `/login`, le lien « Mot de passe oublié ? » ouvre `/mot-de-passe-oublie` : la personne saisit son adresse, et le
+message est **toujours le même**, que le compte existe ou non. Le traitement se fait après la réponse (`after()`), donc
+le temps de réponse ne trahit rien non plus. **Deux voies, choisies par la configuration** (`src/lib/reinitialisation-mot-de-passe.ts`) :
+(1) courrier « smart » configuré (`MAIL_PROVIDER`, `MAIL_API_KEY`, `MAIL_FROM`) et `APP_URL` posé : un e-mail porte un
+lien **à usage unique, valable 30 min** (`/reinitialiser/[jeton]`, jeton gardé **haché** en SHA-256 dans
+`PasswordResetToken`). La personne choisit son nouveau mot de passe (8 caractères minimum, avec confirmation) ; toutes ses sessions sont fermées et le
+geste est inscrit au journal d'audit ; (2) sinon, ou si l'envoi échoue : la **demande arrive chez les Super Admins**
+(notification vers la fiche du compte), qui réinitialisent avec changement imposé à la connexion suivante. Limite : 3
+demandes par adresse et 10 par IP (clés `reinit:` du compteur `LoginAttempt`, sans effet sur la connexion). Comptes
+inconnus, désactivés ou système : rien. Migration `20270250600000_reinitialisation_mot_de_passe` (idempotente).
+
 ### PRISE EN CHARGE : LA PROCHAINE ÉTAPE, NOMMÉE, SUR CHAQUE CASE ; L'ACHAT DU BC EN PANNEAU ; L'ASSISTANTE PRÉVENUE (2026-12-13)
 
 Retour de la Direction du 13/12/2026 : « quand j'ai essayé de réserver un billet pour un professionnel, rien ne m'indique la

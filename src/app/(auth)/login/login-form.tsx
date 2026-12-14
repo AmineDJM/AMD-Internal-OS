@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { AlertCircle, Loader2 } from "lucide-react";
@@ -63,9 +64,12 @@ export function LoginForm() {
         <SubmitButton />
       </form>
 
-      <p className="text-center text-xs text-muted-foreground">
-        Accès créés par votre administrateur. Mot de passe oublié&nbsp;? Contactez-le.
-      </p>
+      <div className="space-y-2 text-center">
+        <Link href="/mot-de-passe-oublie" className="text-sm font-medium text-primary hover:underline">
+          Mot de passe oublié&nbsp;?
+        </Link>
+        <p className="text-xs text-muted-foreground">Accès créés par votre administrateur.</p>
+      </div>
     </div>
   );
 }
