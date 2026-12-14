@@ -6463,6 +6463,15 @@
   "annulation": "retour",
   "appelable": false
  },
+ "impersonation-actions:nettoyerLIndexDeLaRecette": {
+  "risque": "R1",
+  "familles": [
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": false
+ },
  "impersonation-actions:purgerLaRecette": {
   "risque": "R4",
   "familles": [
@@ -11747,6 +11756,15 @@
  },
  "relecture-visite-actions:relireRapportVisite": {
   "risque": "R2",
+  "familles": [
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
+ "relecture-visite-actions:trancherCoordonneesEtablissement": {
+  "risque": "R4",
   "familles": [
    "ECRITURES"
   ],

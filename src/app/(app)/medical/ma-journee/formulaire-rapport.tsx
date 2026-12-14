@@ -8,6 +8,7 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { InfoBulle } from "@/components/ui/info-bulle";
 import type { StockPourVisite } from "@/lib/queries/promo-remises";
 import { manqueAuRapport } from "@/modules/visite-medicale/partage";
+import { usePositionDuRapport } from "./pointage-client";
 import { BlocMaterielRemis, type RemisesInitiales } from "./materiel-remis";
 
 /** Le service du décideur, l'an annoncé et les produits classés, avec ce qui est déjà saisi. */
@@ -143,6 +144,8 @@ export function FormulaireRapport({
   // CE QUI MANQUE, DIT AVANT D'ENREGISTRER (lot 3, 03/12/2026) : la phrase même du serveur. Sans réseau, le rapport part
   // en brouillon et n'atteint le serveur qu'au retour — un refus arriverait alors trop tard pour le compléter.
   const [manque, setManque] = React.useState<string | null>(null);
+  // LE POINTAGE (lot 6, 12/2026) : cherché dès l'ouverture, pris à l'envoi — sans étape de plus pour le délégué.
+  const pointage = usePositionDuRapport();
   const envoyer = async (fd: FormData) => {
     const m = manqueAuRapport(
       { produits: fd.getAll("productId").length, messages: fd.getAll("messageId").length },
@@ -150,6 +153,8 @@ export function FormulaireRapport({
     );
     setManque(m);
     if (m) return;
+    const position = await pointage.prendre();
+    if (position) for (const [cle, valeur] of Object.entries(position)) fd.set(cle, valeur);
     await action(fd);
   };
 

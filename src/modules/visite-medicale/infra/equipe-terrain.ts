@@ -1,3 +1,4 @@
+import { lirePointage, phrasePointage } from "../domaine/pointage";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/rbac";
 import type { RepScope } from "@/lib/sfe";
@@ -109,7 +110,9 @@ export async function chargerRapportARelire(user: SessionUser, scope: RepScope, 
       id: true, date: true, status: true, delegateId: true, report: true, doctorFeedback: true, followUpActions: true,
       pvIa: true, pvIaRaison: true, pvIaExtrait: true, prioriteIa: true, reluLe: true, reluParId: true, reluCommentaire: true,
       pvEcarteLe: true,
-      doctor: { select: { name: true, specialty: true } }, delegate: { select: { name: true } },
+      positionLat: true, positionLng: true,
+      doctor: { select: { name: true, specialty: true, institutionRef: { select: { id: true, name: true, latitude: true, longitude: true, propositionVisitId: true } } } },
+      delegate: { select: { name: true } },
       productLinks: { select: { product: { select: { canonicalName: true } } } },
       messageLinks: { select: { message: { select: { title: true } } } },
       casPharmacovigilance: { select: { id: true, reference: true } },
@@ -121,9 +124,18 @@ export async function chargerRapportARelire(user: SessionUser, scope: RepScope, 
     equipeDuDelegue(v.delegateId),
     v.reluParId ? prisma.user.findUnique({ where: { id: v.reluParId }, select: { name: true } }) : Promise.resolve(null),
   ]);
+  // LE POINTAGE (lot 6, 12/2026) : le superviseur n'en voit que la DISTANCE — les coordonnées ne quittent pas le serveur.
+  const { positionLat, positionLng, doctor, ...reste } = v;
+  const etablissement = doctor?.institutionRef ?? null;
+  const pointage = phrasePointage(lirePointage({ lat: positionLat, lng: positionLng }, etablissement ? { lat: etablissement.latitude, lng: etablissement.longitude } : null));
+  const estDeLEquipe = peutRelireRapport({ userId: user.id, repId: v.delegateId, ...equipe });
   return {
-    visite: v,
+    visite: { ...reste, doctor: doctor ? { name: doctor.name, specialty: doctor.specialty } : null },
     relecteur: relecteur?.name ?? null,
-    peutRelire: v.status === "COMPLETED" && !!v.report && !v.reluLe && peutRelireRapport({ userId: user.id, repId: v.delegateId, ...equipe }),
+    peutRelire: v.status === "COMPLETED" && !!v.report && !v.reluLe && estDeLEquipe,
+    pointage,
+    etablissement: etablissement?.name ?? null,
+    /** Cette visite a proposé la position de son établissement, et c'est au relecteur de trancher. */
+    propositionAValider: !!etablissement && etablissement.latitude === null && etablissement.propositionVisitId === v.id && estDeLEquipe,
   };
 }

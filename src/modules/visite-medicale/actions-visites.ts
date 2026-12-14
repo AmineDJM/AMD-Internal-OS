@@ -1,7 +1,7 @@
 "use server";
 
 import { CHEMIN_STOCK_PROMO } from "@/lib/chemins/stock-promo";
-import { REFUS_SANS_MESSAGE, REFUS_SANS_PRODUIT, exigencesDuRapport } from "@/modules/visite-medicale/partage";
+import { REFUS_SANS_MESSAGE, REFUS_SANS_PRODUIT, exigencesDuRapport, lirePosition } from "@/modules/visite-medicale/partage";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
 import { userCan, hasGlobalView } from "@/lib/rbac";
@@ -10,8 +10,9 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser } from "@/lib/notify";
 import { fdStr, fdDate, type ActionResult } from "@/lib/actions/types";
+import { sansBloquer } from "@/lib/journal";
 import { fenetreRapport, refusVisiteHorsDelai } from "@/modules/visite-medicale/partage";
-import { produitsDeLaBu, refusProduitsHorsBu } from "@/modules/visite-medicale/api";
+import { donneesPosition, produitsDeLaBu, proposerCoordonneesSiPremier, refusProduitsHorsBu } from "@/modules/visite-medicale/api";
 import { sousVerrous } from "@/lib/promo/stock-ecriture";
 import { lirePotentielDuRapport } from "@/lib/segmentation/potentiel-rapport";
 import { lireBesoinsDuRapport } from "@/lib/besoins-services/regles";
@@ -73,6 +74,11 @@ async function peutRapporter(
  * Le CONTENU (écrit ou vocal) est obligatoire aussi : une visite « rapportée » sans un mot est
  * une case cochée, pas un compte rendu — et l'emploi du temps passerait au vert sur du vide.
  */
+/** Les champs de position qu'envoie « Ma journée » (absents : « sans position »). */
+function champsPosition(formData: FormData) {
+  return { lat: fdStr(formData, "positionLat"), lng: fdStr(formData, "positionLng"), precision: fdStr(formData, "positionPrecision"), le: fdStr(formData, "positionLe") };
+}
+
 export async function rapporterVisite(formData: FormData): Promise<ActionResult> {
   const user = await requireUser();
   if (!userCan(user, MODULE, "CREATE")) return { ok: false, error: "Non autorisé." };
@@ -82,6 +88,7 @@ export async function rapporterVisite(formData: FormData): Promise<ActionResult>
     where: { id: visitId },
     select: {
       id: true, date: true, status: true, delegateId: true, doctorId: true, tourPlanId: true, origin: true, report: true,
+      positionLat: true,
       doctor: { select: { name: true } },
       _count: { select: { productLinks: true, messageLinks: true } },
     },
@@ -153,6 +160,9 @@ export async function rapporterVisite(formData: FormData): Promise<ActionResult>
 
   // ── LE MATÉRIEL REMIS (§118.166) — déduit du stock du DÉLÉGUÉ de la visite ───────────────────
   const maintenant = new Date();
+  // LE POINTAGE (lot 6, 12/2026) : la position prise au PREMIER envoi du rapport. Une correction (parfois des heures plus
+  // tard, ailleurs) ne la prend ni ne la change : elle dirait où le délégué corrige, pas où il a vu le médecin.
+  const position = visite.status !== "COMPLETED" && visite.positionLat === null ? lirePosition(champsPosition(formData), maintenant) : null;
   const deja = await dejaDansLaVisite(visite.id);
   const lu = await lireMaterielRemis(formData, deja, maintenant);
   if (!lu.ok) return { ok: false, error: lu.error };
@@ -169,8 +179,7 @@ export async function rapporterVisite(formData: FormData): Promise<ActionResult>
           report: contenu,
           doctorFeedback: fdStr(formData, "doctorFeedback"),
           followUpActions: fdStr(formData, "followUpActions"),
-          // Le texte hérité reste renseigné pour les écrans qui le lisent encore ; la VÉRITÉ
-          // exploitable est dans les liens.
+          ...donneesPosition(position),
           updatedById: user.id,
           // UN COMPTE RENDU RÉÉCRIT SE RELIT (Visite médicale 11/2026) : la lecture de l'IA et la relecture du superviseur
           // portaient sur l'ancien texte. La tâche de fond `terrain.pv-visites` le reprend ; rien ne part d'ici.
@@ -239,6 +248,7 @@ export async function rapporterVisite(formData: FormData): Promise<ActionResult>
     throw e;
   }
 
+  if (position && visite.doctorId) await proposerCoordonneesSiPremier(visite.id, visite.doctorId, position).catch(sansBloquer("actions-visites.rapporterVisite.proposerCoordonnees"));
   await recordAudit({
     actorId: user.id, action: "UPDATE", module: MODULE_AUDIT_VISITE,
     entityType: "VISIT", entityId: visite.id,
@@ -277,6 +287,8 @@ export async function ajouterVisiteImprevue(formData: FormData): Promise<ActionR
   // verrou en la datant d'il y a trois semaines.
   const maintenant = new Date();
   const saisie = fdDate(formData, "date");
+  // LE POINTAGE (lot 6, 12/2026) : la position prise à l'envoi (ou à la saisie, pour un brouillon hors ligne).
+  const position = lirePosition(champsPosition(formData), maintenant);
   const date = saisie && saisie <= maintenant ? saisie : maintenant;
   if (!fenetreRapport(date, maintenant).ouvert) return { ok: false, error: refusVisiteHorsDelai(date) };
 
@@ -318,6 +330,7 @@ export async function ajouterVisiteImprevue(formData: FormData): Promise<ActionR
           date, doctorId, delegateId: user.id,
           status: "COMPLETED", origin: "UNPLANNED", tourPlanId: null,
           report: contenu,
+          ...donneesPosition(position),
           // « Objections du médecin » : le même champ que le rapport d'une visite planifiée (`rapporterVisite`).
           doctorFeedback: fdStr(formData, "doctorFeedback"),
           followUpActions: fdStr(formData, "followUpActions"),
@@ -347,6 +360,7 @@ export async function ajouterVisiteImprevue(formData: FormData): Promise<ActionR
     throw e;
   }
 
+  if (position) await proposerCoordonneesSiPremier(cree, doctorId, position).catch(sansBloquer("actions-visites.ajouterVisiteImprevue.proposerCoordonnees"));
   await recordAudit({
     actorId: user.id, action: "CREATE", module: MODULE_AUDIT_VISITE,
     entityType: "VISIT", entityId: cree,

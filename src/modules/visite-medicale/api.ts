@@ -19,3 +19,4 @@ export { DOSSIERS_PROPOSABLES_BU, produitsDeLaBu, refusProduitsHorsBu } from "./
 export { clePaire, diagnostiquerPanelVide, loadEmploiDuTemps, loadJourneeDuDelegue, loadPanelPlanifiable, loadPlanTournee, loadTourneeDirection, loadVisitesDuPlan } from "./infra/tour-schedule";
 export { lireReglageTournee } from "./infra/tournee-reglage";
 export { analyserComptesRendusEnAttente, type DependancesPvVisite, etatDetectionPv, faitsDetectionPv } from "./infra/visite-pv-ia";
+export { donneesPosition, effacerPositionsAnciennes, proposerCoordonneesSiPremier, trancherPropositionCoordonnees } from "./infra/pointage";

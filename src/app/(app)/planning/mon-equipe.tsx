@@ -8,6 +8,7 @@ import { LIBELLE_PV, appelleUnHumain, estNiveauPv } from "@/modules/visite-medic
 import { lienCasPvKam } from "@/lib/chemins/rapports-terrain";
 import { RangeeLien } from "./pilotage-client";
 import { RelectureForm } from "./relecture-form";
+import { PositionEtablissement } from "./position-etablissement";
 
 /**
  * « MON ÉQUIPE TERRAIN » — l'écran du SUPERVISEUR dans Force de vente › Pilotage (Visite médicale, Super Admin 11/2026 :
@@ -190,6 +191,12 @@ export function RapportEnRelecture({ r }: { r: RapportARelire }) {
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Produits · messages</p>
         <p>{v.productLinks.map((l) => l.product.canonicalName).join(" · ") || "—"}</p>
         {v.messageLinks.length > 0 && <p className="text-muted-foreground">{v.messageLinks.map((l) => l.message.title).join(" · ")}</p>}
+      </div>
+      {/* LE POINTAGE (lot 6, 12/2026) : la distance à l'établissement, jamais les coordonnées ; une information, jamais un blocage. */}
+      <div className="space-y-1" data-testid="pointage-visite">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pointage</p>
+        <p>{r.pointage}</p>
+        {r.propositionAValider && r.etablissement && <PositionEtablissement visitId={v.id} etablissement={r.etablissement} />}
       </div>
       {bloc("Compte rendu", v.report)}
       {bloc("Retour du médecin", v.doctorFeedback)}

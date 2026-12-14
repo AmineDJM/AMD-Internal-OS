@@ -14,6 +14,7 @@ export { aEnvoyer, apresEnvoi, type BrouillonVisite, champsDuFormulaire, CLE_BRO
 export { alertePvOuverte, comptesRendusEnRetard, etatLectureIa, etatRelecture, type LectureDuCompteRendu, refusEcarterAlertePv, tonDuDelai } from "./domaine/compte-rendu-envoye";
 export { deplacerCellule, ETAT_CELLULE_LABELS, etatCellule, type EtatCellule, gesteCellule, grilleModifiable, jourIso, lireCellule, planDejaValide, praticiensParJour, retirerCellule, semaineInitiale, semainesDuPlan, tonEtatCellule } from "./domaine/grille-tournee";
 export { type CarteVisite, cibleDuPraticien, type CibleVisite, etatDuPlanPourJournee, fusionnerJournee, jourLocal, ligneDeChiffres, prochaineVisite } from "./domaine/journee-visite";
+export { DELAI_POSITION_MS, distanceMetres, limiteConservation, lirePointage, lirePosition, type LecturePointage, NOTICE_POINTAGE, phrasePointage, type Position, POSITION_CONSERVATION_MOIS, PRECISION_MAX_PROPOSITION_M, proposeCoordonnees } from "./domaine/pointage";
 export { CACHE_JOURNEE_HORS_LIGNE, COPIE_HORS_LIGNE_MAX_JOURS, copieEncoreValable, phraseCopieHorsLigne } from "./domaine/hors-ligne";
 export { estModuleVisite, MODULE_AUDIT_VISITE } from "./domaine/module-visite";
 export { type CausePanelVide, diagnosticPanelVide } from "./domaine/panel-diagnostic";

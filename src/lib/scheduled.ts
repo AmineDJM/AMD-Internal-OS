@@ -380,6 +380,9 @@ export const TACHES_PLANIFIEES: readonly TachePlanifiee[] = [
   // pharmacovigilance, priorité de relecture pour le superviseur — et prévient le délégué et son superviseur. Hors du
   // chemin de l'enregistrement : le rapport est déjà en base quand elle le lit. Bascule coupée : elle s'abstient.
   { cle: "terrain.pv-visites", executer: async () => (await import("@/modules/visite-medicale/api")).analyserComptesRendusEnAttente() },
+  // LE POINTAGE À LA VISITE (lot 6 du plan CRM & délégués, décision du Super Admin du 14/12/2026) : une position de visite
+  // est gardée 12 mois, puis effacée — la visite reste. Une requête indexée par passage : rien à faire la plupart du temps.
+  { cle: "terrain.positions-retention", executer: async () => (await import("@/modules/visite-medicale/api")).effacerPositionsAnciennes() },
   // Rappels du Chief of Staff : « rappelle-moi mardi à 10 h », « tous les dimanches relance
   // Regulatory » — pop-up au propriétaire, relance du rôle cible s'il y en a un.
   { cle: "assistant.rappels", executer: runAssistantReminders },

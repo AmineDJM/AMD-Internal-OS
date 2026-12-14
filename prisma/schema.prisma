@@ -5860,6 +5860,20 @@ model MedicalInstitution {
   email          String?
   notes          String?
   isActive       Boolean           @default(true)
+  /// LES COORDONNÉES DE L'ÉTABLISSEMENT (lot 6 du plan CRM & délégués, 12/2026) — ce à quoi se compare un pointage.
+  /// Posées par le superviseur qui VALIDE la position proposée par un premier pointage, ou saisies par un administrateur
+  /// (`coordonneesOrigine` : POINTAGE_VALIDE | SAISIE).
+  latitude                 Float?
+  longitude                Float?
+  coordonneesOrigine       String?
+  coordonneesValideesLe    DateTime?
+  coordonneesValideesParId String?
+  /// LA PROPOSITION en attente : la position du premier pointage d'un délégué dans cet établissement, à valider.
+  propositionLat           Float?
+  propositionLng           Float?
+  propositionPrecisionM    Float?
+  propositionLe            DateTime?
+  propositionVisitId       String?
   createdById    String?
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
@@ -5983,6 +5997,15 @@ model MedicalVisit {
   /// LES SUPPORTS NUMÉRIQUES présentés pendant la visite — une utilisation, sans quantité.
   supportsNumeriques MedicalVisitSupportNumerique[]
 
+  /// LE POINTAGE (lot 6 du plan CRM & délégués, 12/2026) : la position du téléphone prise À L'ENVOI du compte rendu —
+  /// jamais en continu —, après la notice de « Ma journée » et l'accord du téléphone. Nulle : « sans position » (refus,
+  /// échec, ancien rapport). Effacée au bout de 12 mois par la tâche `terrain.positions-retention` ; la visite reste.
+  /// Le superviseur n'en voit que la DISTANCE à l'établissement — jamais les coordonnées.
+  positionLat        Float?
+  positionLng        Float?
+  positionPrecisionM Float?
+  positionLe         DateTime?
+
   /// POURQUOI LA VISITE N'A PAS EU LIEU (§118.193 — audit 360°, M5 du KAM) : posé avec `POSTPONED` / `CANCELLED`
   /// par `direVisiteNonTenue`, dans la fenêtre de 48 h. Identifiant sans relation, comme les marques de renvoi.
   notHeldReason String?
@@ -6015,6 +6038,7 @@ model MedicalVisit {
   @@index([delegateId])
   @@index([doctorId])
   @@index([status])
+  @@index([positionLe])
   @@index([date])
 }
 

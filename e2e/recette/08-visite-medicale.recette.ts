@@ -148,6 +148,36 @@ test("Délégué — TÉLÉPHONE, mode avion : « Ma journée » s'ouvre depuis 
   }, { page: tel });
 });
 
+test("Délégué — TÉLÉPHONE, position : une notice, « D'accord », puis la visite part avec sa position ; le superviseur lit le pointage", async ({ recette: r, page }) => {
+  // LOT 6 DU PLAN CRM & DÉLÉGUÉS (12/2026) — la position prise à l'envoi, sans étape de plus pour le délégué.
+  const tel = await r.telephone("delegue");
+  await tel.context().grantPermissions(["geolocation"]);
+  await tel.context().setGeolocation({ latitude: 36.7605, longitude: 3.0525, accuracy: 20 });
+  // Un médecin pas encore vu aujourd'hui : le parcours « sans réseau », juste avant, a déjà rapporté une visite chez le Dr Haddad.
+  const medecin = `${P} Dr Amina Belkacem (delegue)`;
+  const texte = `${P} Visite avec position — RAS.`;
+  await r.etape("Ouvrir « Ma journée » : la notice de la position, une fois ; « D'accord »", "Trois phrases simples et un bouton ; elle disparaît", async () => {
+    await r.aller("/medical/ma-journee", tel);
+    const notice = tel.getByTestId("notice-pointage");
+    await expect(notice).toBeVisible();
+    await notice.getByRole("button", { name: "D'accord" }).click();
+    await expect(notice).toHaveCount(0);
+  }, { page: tel });
+  await r.etape("Enregistrer une visite comme d'habitude", "La visite part avec sa position — aucune étape de plus", async () => {
+    await saisirRapport(tel, medecin, texte);
+    await expect.poll(async () => (await db().medicalVisit.findFirst({ where: { report: texte }, select: { positionLat: true } }))?.positionLat ?? null, { timeout: 20_000 }).toBeCloseTo(36.7605, 3);
+  }, { page: tel });
+  await r.controle("Le superviseur ouvre ce rapport", "Une ligne « Pointage » : la distance, ou que l'établissement n'a pas encore de position — jamais les coordonnées", async () => {
+    const v = await db().medicalVisit.findFirstOrThrow({ where: { report: texte }, select: { id: true } });
+    await r.connecter("superviseur");
+    await r.aller(`/planning?relire=${v.id}`);
+    const ligne = page.getByTestId("pointage-visite");
+    await expect(ligne).toContainText(/à \d+[ ,\d]* (m|km) de l'établissement|l'établissement n'a pas encore de coordonnées/);
+    await expect(ligne).not.toContainText("36.76");
+    return (await ligne.innerText()).replace(/\s+/g, " ");
+  }, { cible: page.getByTestId("pointage-visite") });
+});
+
 test("Superviseur — relire les rapports et suivre les retards", async ({ recette: r, page }) => {
   await r.controle("Le Directeur général (ni superviseur de cette BU, ni son N+1) ouvre le rapport du KAM", "Pas de « Marquer relu » : « Seul le superviseur de la BU de ce délégué, ou son N+1, marque ce rapport relu. »", async () => {
     await r.connecter("dg");

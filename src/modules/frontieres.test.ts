@@ -92,6 +92,7 @@ const DETTE_HERITEE: Record<string, string[]> = {
     "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/comms/untrusted",
     "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/models/contract",
     "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/models/gateway",
+    "src/modules/visite-medicale/infra/pointage.ts → src/lib/taches-de-fond/executer",
     "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/taches-de-fond/executer",
   ],
   "ad-pro": [

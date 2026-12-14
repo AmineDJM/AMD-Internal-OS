@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { notifyUser } from "@/lib/notify";
-import { equipeDuDelegue } from "@/modules/visite-medicale/api";
+import { equipeDuDelegue, trancherPropositionCoordonnees } from "@/modules/visite-medicale/api";
 import { fdStr, type ActionResult } from "@/lib/actions/types";
 import { COMMENTAIRE_RELECTURE_MAX, peutRelireRapport } from "@/modules/visite-medicale/partage";
 import { CHEMIN_RAPPORTS_TERRAIN } from "@/lib/chemins/rapports-terrain";
@@ -76,4 +76,45 @@ export async function relireRapportVisite(formData: FormData): Promise<ActionRes
   revalidatePath(PATH_EQUIPE);
   revalidatePath(CHEMIN_RAPPORTS_TERRAIN);
   return { ok: true, id: visite.id, message: "Rapport relu." };
+}
+
+/**
+ * LES COORDONNÉES D'UN ÉTABLISSEMENT, PROPOSÉES PAR UN POINTAGE (lot 6 du plan CRM & délégués, décision du 14/12/2026).
+ *
+ * Le premier pointage précis d'un délégué dans un établissement sans coordonnées en PROPOSE la position ; le superviseur
+ * qui relit le rapport de cette visite la VALIDE (elle devient celle de l'établissement, à laquelle se comparent les
+ * pointages suivants) ou l'ÉCARTE (le prochain pointage en proposera une autre). Mêmes droits que la relecture : le
+ * superviseur de la BU du délégué, ou son N+1. Jamais automatique, jamais par l'assistant.
+ */
+export async function trancherCoordonneesEtablissement(formData: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const visitId = fdStr(formData, "visitId");
+  const decision = fdStr(formData, "decision");
+  if (!visitId) return { ok: false, error: "Visite introuvable." };
+  if (decision !== "valider" && decision !== "ecarter") return { ok: false, error: "Choisissez : valider ou écarter la position proposée." };
+
+  const visite = await prisma.medicalVisit.findUnique({
+    where: { id: visitId },
+    select: { id: true, delegateId: true, doctor: { select: { institutionRef: { select: { id: true, name: true, propositionVisitId: true } } } } },
+  });
+  const etablissement = visite?.doctor?.institutionRef ?? null;
+  if (!visite || !etablissement) return { ok: false, error: "Cette visite n'est rattachée à aucun établissement." };
+  const equipe = visite.delegateId ? await equipeDuDelegue(visite.delegateId) : { superviseurBuId: null, managerRhId: null };
+  if (!peutRelireRapport({ userId: user.id, repId: visite.delegateId, ...equipe })) {
+    return { ok: false, error: "Seul le superviseur de la Business Unit de ce délégué, ou son N+1, valide la position d'un établissement." };
+  }
+  if (etablissement.propositionVisitId !== visite.id) {
+    return { ok: false, error: "Aucune position n'attend d'être validée depuis cette visite (déjà traitée, ou proposée par une autre) : rechargez l'écran." };
+  }
+
+  const fait = await trancherPropositionCoordonnees(etablissement.id, decision, user.id);
+  if (!fait) return { ok: false, error: "La position a été traitée entre-temps : rechargez l'écran." };
+  await recordAudit({
+    actorId: user.id, action: decision === "valider" ? "VALIDATE" : "UPDATE", module: MODULE_AUDIT, entityType: "VISIT", entityId: visite.id,
+    summary: decision === "valider"
+      ? `Position de l'établissement validée depuis un pointage — ${etablissement.name}`
+      : `Position proposée pour l'établissement écartée — ${etablissement.name}`,
+  });
+  revalidatePath(PATH_EQUIPE);
+  return { ok: true, id: visite.id, message: decision === "valider" ? `Position de « ${etablissement.name} » enregistrée.` : "Position écartée." };
 }

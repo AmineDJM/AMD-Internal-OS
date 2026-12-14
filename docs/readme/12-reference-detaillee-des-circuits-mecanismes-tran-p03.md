@@ -567,6 +567,14 @@ file du superviseur (`/planning`) et carte « détection de pharmacovigilance »
 lecture réussie, rapports en attente / en échec) — `etatDetectionPv`, diagnostic pur `diagnostiquerDetectionPv`
 (`modules/visite-medicale/domaine/rapport-visite.ts`).
 
+**« Ma journée » hors ligne et pointage à la visite** (lots 5 et 6, 14/12/2026) — sans réseau, le service worker
+(`public/sw.js`) sert la dernière copie de « Ma journée » (ce que l'écran montre, 7 jours au plus, effacée à chaque passage
+par /login), avec le bandeau « Hors ligne — données du … ». À l'envoi d'un compte rendu, et seulement là, le téléphone
+note sa position après une notice montrée une fois ; un refus enregistre la visite « sans position ». Le premier
+pointage précis propose les coordonnées de l'établissement, que le superviseur valide ou écarte sur le rapport ; il ne
+voit que la distance (« à 120 m de l'établissement »), jamais les coordonnées. Positions effacées au bout de 12 mois
+(tâche `terrain.positions-retention`). Règles : `modules/visite-medicale/domaine/{hors-ligne,pointage}.ts`.
+
 **Pharmacovigilance — déclaration à l'autorité (24/11/2026).** Circuit d'un cas (`PvCaseStatus`, règles pures
 `lib/pharmacovigilance/regles.ts` + `declaration.ts`) : **Reçu** (→ *Enquête approfondie* si Regulatory demande des
 informations au KAM) → **Évalué** (`evaluerCasPv` : grave / non grave, attendu / inattendu, imputabilité, date de
