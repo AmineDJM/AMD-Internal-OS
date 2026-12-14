@@ -10336,6 +10336,26 @@ model MissionExpenseLine {
 /// échouées par identifiant (fenêtre glissante). Verrouillage temporaire après N
 /// échecs, réinitialisé à la première connexion réussie. Durée de blocage
 /// croissante en cas d'acharnement. Clé = e-mail tenté (en minuscules).
+/// Sessions du WEBMAIL AUTONOME (`/webmail`, module `src/modules/webmail`) — indépendantes de `UserSession` :
+/// cookie `amd_webmail` limité au chemin `/webmail`, jeton gardé en empreinte SHA-256, mot de passe de la boîte
+/// Infomaniak chiffré (AES-256-GCM). Lue et écrite en SQL brut (`infra/sessions.ts`).
+model WebmailSession {
+  id          String    @id
+  tokenHash   String    @unique
+  email       String
+  displayName String?
+  passwordEnc String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime  @db.Timestamptz(3)
+  revokedAt   DateTime? @db.Timestamptz(3)
+  ipAddress   String?
+  userAgent   String?
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
 model LoginAttempt {
   id          String    @id @default(cuid())
   email       String    @unique

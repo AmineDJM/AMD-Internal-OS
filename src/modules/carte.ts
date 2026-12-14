@@ -86,6 +86,12 @@ export const CARTE = {
    * le panel restent dans `src/lib/` (dette nommée dans `frontieres.test.ts`).
    */
   "visite-medicale": [],
+  /**
+   * Webmail autonome (12/2026) : la boîte Infomaniak de chaque employé (@pharmagenedz.com, @adventumdz.com) sous
+   * `/webmail`, avec sa propre connexion (IMAP réel), sa propre session (cookie `amd_webmail`) et son propre écran.
+   * Ne lit aucun module ; IMAP/SMTP restent dans `lib/mail.ts` (dette nommée dans `frontieres.test.ts`).
+   */
+  webmail: [],
 } as const satisfies Record<string, readonly string[]>;
 
 export type NomModule = keyof typeof CARTE;

@@ -846,6 +846,13 @@ const DETTE_HERITEE: Record<string, string[]> = {
     // Le rappel de renouvellement : les notifications, transverses — socle à terme.
     "src/modules/informatique/infra/taches.ts → src/lib/notify",
   ],
+  webmail: [
+    // WEBMAIL AUTONOME (12/2026) — IMAP/SMTP restent dans `lib/mail.ts` : un seul pool de connexions par boîte, un seul
+    // verrou, un seul disjoncteur pour toute l'application (Infomaniak limite les connexions par IP). Le recréer dans le
+    // module doublerait les connexions vers la même boîte. Cible : un module « messagerie » qui reprendra `lib/mail*`.
+    "src/modules/webmail/infra/boite.ts → src/lib/mail",
+    "src/modules/webmail/infra/connexion.ts → src/lib/mail",
+  ],
 };
 
 /** Le socle : ce qu'un module a le droit de lire sans que ce soit une dette. */

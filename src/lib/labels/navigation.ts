@@ -232,11 +232,13 @@ export const NAVIGATION: NavItem[] = [
   // la route et les droits restent ; `/chief-of-staff` redirige le Super Admin vers l'écran d'Adam (onglets).
   { module: "CHIEF_OF_STAFF", label: "My Chief of Staff", href: "/chief-of-staff", icon: "Crown", group: "Pilotage", gate: "adam", masque: "un seul assistant : Adam (Direction, 02/11/2026)" },
   { module: "DOSSIERS", label: "Sujets", href: "/dossiers", icon: "ClipboardList", group: "Pilotage" },
-  // Messagerie Microsoft 365 — sous le module MESSAGING (droit déjà existant) ; l'ouverture réelle
-  // dépend en plus du drapeau MICROSOFT_MAIL et de la liste pilote, vérifiés dans l'écran.
+  // Messagerie e-mail — sous le module MESSAGING (droit déjà existant). Depuis 12/2026, l'entrée mène au
+  // WEBMAIL AUTONOME (`/webmail`, module `src/modules/webmail`) : la boîte Infomaniak de l'employé, avec sa
+  // propre connexion (adresse + mot de passe de la boîte) et sa propre session, hors de la coque de la plateforme.
+  // L'écran Microsoft 365 (`/messagerie`, drapeau MICROSOFT_MAIL) reste en place, joignable par son adresse.
   // Elle est dans PILOTAGE et non dans Transverse : on relève ses mails en même temps qu'on
   // regarde son espace et son calendrier, pas en même temps qu'on range un fichier.
-  { module: "MESSAGING", label: "Messagerie e-mail", href: "/messagerie", icon: "Mail", group: "Pilotage" },
+  { module: "MESSAGING", label: "Messagerie e-mail", href: "/webmail", icon: "Mail", group: "Pilotage" },
   // « Courrier » (boîte mail intégrée) retiré de la plateforme — la messagerie e-mail se gère
   // désormais directement dans l'app Infomaniak. Le code back-end reste dormant (non exposé).
   // ─────────────────────────── PÔLES D'ENTREPRISE ───────────────────────────

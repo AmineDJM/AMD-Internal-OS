@@ -39,15 +39,28 @@ export function decryptSecret(blob: string): string {
 
 // ───────────────────────────── Types ─────────────────────────────
 
+/**
+ * CE QU'IL FAUT POUR OUVRIR UNE BOÎTE — l'adresse, le secret chiffré et les serveurs, rien de plus.
+ *
+ * Un `MailAccount` (boîte reliée à un compte de la plateforme) le satisfait, une session du webmail
+ * autonome (`src/modules/webmail`, sans compte de plateforme) aussi : les deux passent par les mêmes
+ * fonctions, donc par le même pool, le même verrou par boîte et le même disjoncteur.
+ */
+export type MailboxAccess = Pick<MailAccount, "id" | "email" | "displayName" | "passwordEnc" | "imapHost" | "imapPort" | "smtpHost" | "smtpPort">;
+
 export interface MailEnvelope {
   uid: number;
   subject: string;
   from: string;
   fromAddr: string;
+  /** Premier destinataire (libellé) — ce qu'on affiche dans « Envoyés » et « Brouillons ». */
+  to?: string;
   date: string | null;
   seen: boolean;
+  flagged?: boolean;
 }
 export interface MailAttachmentMeta { index: number; filename: string; contentType: string; size: number }
+export interface MailAddressLite { name: string; address: string }
 export interface MailMessage {
   uid: number;
   subject: string;
@@ -59,6 +72,12 @@ export interface MailMessage {
   html: string | null;
   text: string | null;
   attachments: MailAttachmentMeta[];
+  /** En-têtes utiles pour répondre dans le fil (`In-Reply-To`, `References`). */
+  messageId?: string | null;
+  references?: string[];
+  replyTo?: MailAddressLite[];
+  toList?: MailAddressLite[];
+  ccList?: MailAddressLite[];
 }
 export interface MailboxInfo { path: string; name: string; role: string; unseen: number; total: number }
 
@@ -89,6 +108,8 @@ const addrStr = (a?: { name?: string; address?: string }[] | null): { label: str
 
 /** Erreur IMAP transitoire (limite de connexions / coupure réseau) → on peut réessayer. */
 function isTransientMailError(e: unknown): boolean {
+  // Un mot de passe refusé ne se corrige pas en réessayant — et chaque essai compte chez le fournisseur.
+  if ((e as { authenticationFailed?: boolean } | null)?.authenticationFailed === true) return false;
   const m = String((e as Error)?.message ?? "").toLowerCase();
   return /command failed|timeout|timed out|econnreset|socket|closed|too many|connection limit|temporar|try again|unavailable|busy|throttl/.test(m);
 }
@@ -131,8 +152,12 @@ const DIAG_LABEL: Record<MailDiagCategory, string> = {
   OTHER: "Erreur non catégorisée — voir le message brut ci-dessous.",
 };
 
-function classifyMailError(e: unknown): MailDiagCategory {
-  const m = String((e as Error)?.message ?? "").toLowerCase();
+export function classifyMailError(e: unknown): MailDiagCategory {
+  // ImapFlow signale un refus d'identifiants par un DRAPEAU, avec le message générique « Command failed » :
+  // sans ce test, un mauvais mot de passe passerait pour une limite de connexions.
+  const err = e as { authenticationFailed?: boolean; serverResponseCode?: string; responseText?: string } | null;
+  if (err?.authenticationFailed === true || /^AUTHENTICATIONFAILED$/i.test(err?.serverResponseCode ?? "")) return "AUTH_FAILED";
+  const m = `${String((e as Error)?.message ?? "")} ${err?.responseText ?? ""}`.toLowerCase();
   if (/too many|connection limit|maximum.*connection|throttl|rate/.test(m)) return "TOO_MANY_CONNECTIONS";
   if (/auth|login failed|invalid cred|password|denied|authenticationfailed|\[auth/.test(m)) return "AUTH_FAILED";
   if (/blocked|blacklist|spamhaus|banned|access denied|not allowed from|your ip/.test(m)) return "IP_BLOCKED";
@@ -453,20 +478,23 @@ async function readEnvelopes(c: ImapFlow, mailbox: string, limit: number, search
     const out: MailEnvelope[] = [];
     for await (const msg of c.fetch(range, { uid: true, envelope: true, flags: true, internalDate: true }, { uid: Boolean(q) })) {
       const f = addrStr(msg.envelope?.from);
+      const t = addrStr(msg.envelope?.to);
       const d = msg.internalDate ?? msg.envelope?.date;
       out.push({
         uid: msg.uid,
         subject: msg.envelope?.subject || "(sans objet)",
         from: f.label, fromAddr: f.addr,
+        to: t.label,
         date: d ? new Date(d).toISOString() : null,
         seen: msg.flags?.has("\\Seen") ?? false,
+        flagged: msg.flags?.has("\\Flagged") ?? false,
       });
     }
     return out.reverse(); // plus récents d'abord
   } finally { lock.release(); }
 }
 
-export async function listMessages(account: MailAccount, mailbox = "INBOX", limit = 30): Promise<MailEnvelope[]> {
+export async function listMessages(account: MailboxAccess, mailbox = "INBOX", limit = 30): Promise<MailEnvelope[]> {
   return withClient(account, (c) => readEnvelopes(c, mailbox, limit));
 }
 
@@ -478,7 +506,7 @@ export async function listMessages(account: MailAccount, mailbox = "INBOX", limi
  * (`stale: true`) — la boîte reste toujours consultable.
  */
 export async function loadInbox(
-  account: MailAccount, mailbox = "INBOX", limit = 30, withFolders = false, search?: string,
+  account: MailboxAccess, mailbox = "INBOX", limit = 30, withFolders = false, search?: string,
 ): Promise<{ messages: MailEnvelope[]; mailboxes?: MailboxInfo[]; stale?: boolean; syncedAt?: number }> {
   const key = listingKey(account.email, mailbox, limit, withFolders, search);
   const cached = listingCache.get(key);
@@ -510,7 +538,7 @@ export async function loadInbox(
   }
 }
 
-export async function getMessage(account: MailAccount, mailbox: string, uid: number): Promise<MailMessage | null> {
+export async function getMessage(account: MailboxAccess, mailbox: string, uid: number): Promise<MailMessage | null> {
   const key = msgKey(account.email, mailbox, uid);
   // Disjoncteur ouvert → on sert le message déjà consulté (cache) sans contacter Infomaniak.
   if (mailBreakerRemainingMs() > 0) {
@@ -530,6 +558,9 @@ export async function getMessage(account: MailAccount, mailbox: string, uid: num
         const to = toList.flatMap((t) => t.value).map((v) => v.address).filter(Boolean).join(", ");
         const ccList = Array.isArray(parsed.cc) ? parsed.cc : parsed.cc ? [parsed.cc] : [];
         const cc = ccList.flatMap((t) => t.value).map((v) => v.address).filter(Boolean).join(", ");
+        const lite = (v: { name?: string; address?: string }[]) => v.filter((x) => x.address).map((x) => ({ name: x.name || "", address: x.address || "" }));
+        const replyToList = parsed.replyTo ? (Array.isArray(parsed.replyTo) ? parsed.replyTo : [parsed.replyTo]) : [];
+        const refs = parsed.references ? (Array.isArray(parsed.references) ? parsed.references : [parsed.references]) : [];
         // Marque comme lu (best-effort).
         c.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true }).catch(sansBloquer("mail.getMessage.messageFlagsAdd"));
         return {
@@ -540,6 +571,11 @@ export async function getMessage(account: MailAccount, mailbox: string, uid: num
           html: parsed.html || null,
           text: parsed.text || null,
           attachments: (parsed.attachments ?? []).map((a, i) => ({ index: i, filename: a.filename || `piece-${i + 1}`, contentType: a.contentType || "application/octet-stream", size: a.size || 0 })),
+          messageId: parsed.messageId ?? null,
+          references: refs,
+          replyTo: lite(replyToList.flatMap((t) => t.value)),
+          toList: lite(toList.flatMap((t) => t.value)),
+          ccList: lite(ccList.flatMap((t) => t.value)),
         } as MailMessage;
       } finally { lock.release(); }
     });
@@ -554,7 +590,7 @@ export async function getMessage(account: MailAccount, mailbox: string, uid: num
   }
 }
 
-export async function getAttachment(account: MailAccount, mailbox: string, uid: number, index: number): Promise<{ filename: string; contentType: string; content: Buffer } | null> {
+export async function getAttachment(account: MailboxAccess, mailbox: string, uid: number, index: number): Promise<{ filename: string; contentType: string; content: Buffer } | null> {
   return withImap(account, async (c) => {
     const lock = await c.getMailboxLock(mailbox);
     try {
@@ -571,9 +607,39 @@ export async function getAttachment(account: MailAccount, mailbox: string, uid: 
 // ───────────────────────────── SMTP (envoi) ─────────────────────────────
 
 export interface MailAttachment { filename: string; content: Buffer; contentType?: string }
-export interface SendOptions { to: string; cc?: string; subject: string; text?: string; html?: string; attachments?: MailAttachment[] }
+export interface SendOptions {
+  to: string; cc?: string; subject: string; text?: string; html?: string; attachments?: MailAttachment[];
+  /** Copie cachée : dans l'enveloppe SMTP, jamais dans les en-têtes (ni dans la copie « Envoyés »). */
+  bcc?: string;
+  /** Réponse dans un fil : `In-Reply-To` et `References` du message auquel on répond. */
+  inReplyTo?: string;
+  references?: string[];
+}
 
-export async function sendMail(account: MailAccount, opts: SendOptions): Promise<void> {
+/** Construit le MIME d'un message (une fois) — pour l'envoyer, l'archiver dans « Envoyés » ou le garder en brouillon. */
+async function buildMime(account: MailboxAccess, opts: SendOptions): Promise<{ raw: Buffer; envelope: { from: string; to: string[] } }> {
+  const mail = {
+    from: account.displayName ? `"${account.displayName.replace(/"/g, "")}" <${account.email}>` : account.email,
+    to: opts.to || undefined,
+    cc: opts.cc || undefined,
+    bcc: opts.bcc || undefined,
+    subject: opts.subject,
+    text: opts.text || undefined,
+    html: opts.html || undefined,
+    inReplyTo: opts.inReplyTo || undefined,
+    references: opts.references?.length ? opts.references : undefined,
+    // Pièces jointes : intégrées au MIME construit une seule fois → présentes à
+    // l'envoi ET dans la copie déposée dans « Envoyés ».
+    attachments: opts.attachments?.length
+      ? opts.attachments.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType }))
+      : undefined,
+  };
+  const builder = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
+  const built = await builder.sendMail(mail);
+  return { raw: built.message as Buffer, envelope: built.envelope as { from: string; to: string[] } };
+}
+
+export async function sendMail(account: MailboxAccess, opts: SendOptions): Promise<void> {
   // LA GARDE D'ABORD — avant de composer, avant de déchiffrer le mot de passe SMTP, avant
   // d'ouvrir quoi que ce soit. Un banc qui échoue APRÈS avoir lu un identifiant a déjà fait
   // une chose de trop.
@@ -585,24 +651,9 @@ export async function sendMail(account: MailAccount, opts: SendOptions): Promise
     apercu: `« ${opts.subject} »${opts.attachments?.length ? ` + ${opts.attachments.length} pièce(s)` : ""}`,
     origine: "mail:sendMail",
   });
-  const mail = {
-    from: account.displayName ? `"${account.displayName}" <${account.email}>` : account.email,
-    to: opts.to,
-    cc: opts.cc || undefined,
-    subject: opts.subject,
-    text: opts.text || undefined,
-    html: opts.html || undefined,
-    // Pièces jointes : intégrées au MIME construit une seule fois → présentes à
-    // l'envoi ET dans la copie déposée dans « Envoyés ».
-    attachments: opts.attachments?.length
-      ? opts.attachments.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType }))
-      : undefined,
-  };
-
   // 1) Construit le MIME UNE fois — pour envoyer ET archiver la même copie.
-  const builder = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
-  const built = await builder.sendMail(mail);
-  const raw = built.message as Buffer;
+  const built = await buildMime(account, opts);
+  const raw = built.raw;
 
   // 2) Envoi SMTP du message construit.
   const transport = nodemailer.createTransport({
@@ -619,22 +670,125 @@ export async function sendMail(account: MailAccount, opts: SendOptions): Promise
 }
 
 /** Dépose une copie du message envoyé dans le dossier « Envoyés » de la boîte (IMAP APPEND). */
-async function appendToSent(account: MailAccount, raw: Buffer): Promise<void> {
+async function appendToSent(account: MailboxAccess, raw: Buffer): Promise<void> {
   await withImap(account, async (c) => {
-    const boxes = await c.list();
-    const sent =
-      boxes.find((b) => b.specialUse === "\\Sent") ||
-      boxes.find((b) => /^(sent|sent items|sent messages|envoy)/i.test(b.name)) ||
-      boxes.find((b) => /sent|envoy/i.test(b.path));
-    if (sent) await c.append(sent.path, raw, ["\\Seen"]);
+    const sent = await findSpecialBox(c, "Sent");
+    if (sent) await c.append(sent, raw, ["\\Seen"]);
   });
+  invalidateMailCache(account.email);
+}
+
+// ───────────────────────────── Gestes sur la boîte (webmail) ─────────────────────────────
+
+type SpecialRole = "Sent" | "Drafts" | "Trash" | "Junk" | "Archive";
+const SPECIAL_NAMES: Record<SpecialRole, RegExp> = {
+  Sent: /^(sent|sent items|sent messages|envoy)/i,
+  Drafts: /^(drafts?|brouillons?)/i,
+  Trash: /^(trash|deleted|deleted items|deleted messages|corbeille)/i,
+  Junk: /^(junk|spam|ind[ée]sirables?|courrier ind[ée]sirable)/i,
+  Archive: /^(archives?)/i,
+};
+
+/** Le chemin du dossier spécial (attribut SPECIAL-USE d'abord, puis le nom usuel), ou `null`. */
+async function findSpecialBox(c: ImapFlow, role: SpecialRole): Promise<string | null> {
+  const boxes = await c.list();
+  const hit =
+    boxes.find((b) => b.specialUse === `\\${role}`) ||
+    boxes.find((b) => SPECIAL_NAMES[role].test(b.name)) ||
+    boxes.find((b) => SPECIAL_NAMES[role].test(b.path.split(b.delimiter || "/").pop() ?? ""));
+  return hit?.path ?? null;
+}
+
+/** Oublie les listes et messages gardés en mémoire pour une boîte (après un geste qui les change). */
+export function invalidateMailCache(email: string): void {
+  const prefix = `${email.toLowerCase()}::`;
+  for (const k of listingCache.keys()) if (k.startsWith(prefix)) listingCache.delete(k);
+  for (const k of messageCache.keys()) if (k.startsWith(prefix)) messageCache.delete(k);
+}
+
+/** Marque un message lu / non lu, ou suivi / non suivi. */
+export async function setMessageFlag(account: MailboxAccess, mailbox: string, uid: number, flag: "seen" | "flagged", on: boolean): Promise<void> {
+  const imapFlag = flag === "seen" ? "\\Seen" : "\\Flagged";
+  await withImap(account, async (c) => {
+    const lock = await c.getMailboxLock(mailbox);
+    try {
+      if (on) await c.messageFlagsAdd(String(uid), [imapFlag], { uid: true });
+      else await c.messageFlagsRemove(String(uid), [imapFlag], { uid: true });
+    } finally { lock.release(); }
+  });
+  invalidateMailCache(account.email);
+}
+
+/** Déplace un message vers un autre dossier (chemin IMAP, ou rôle spécial : « Trash », « Archive », « Junk »). */
+export async function moveMessage(account: MailboxAccess, mailbox: string, uid: number, target: string): Promise<void> {
+  await withImap(account, async (c) => {
+    const roles: string[] = ["Sent", "Drafts", "Trash", "Junk", "Archive"];
+    const dest = roles.includes(target) ? await findSpecialBox(c, target as SpecialRole) : target;
+    if (!dest) throw new Error(`Dossier « ${target} » introuvable dans la boîte.`);
+    if (dest === mailbox) return;
+    const lock = await c.getMailboxLock(mailbox);
+    try { await c.messageMove(String(uid), dest, { uid: true }); } finally { lock.release(); }
+  });
+  invalidateMailCache(account.email);
+}
+
+/**
+ * Supprime un message : vers la Corbeille d'abord ; depuis la Corbeille (ou s'il n'y en a pas), définitivement.
+ * C'est le comportement de toutes les messageries — une suppression d'un clic ne doit pas être irréversible.
+ */
+export async function deleteMessage(account: MailboxAccess, mailbox: string, uid: number): Promise<{ definitive: boolean }> {
+  const out = await withImap(account, async (c) => {
+    const trash = await findSpecialBox(c, "Trash");
+    const lock = await c.getMailboxLock(mailbox);
+    try {
+      if (trash && trash !== mailbox) {
+        await c.messageMove(String(uid), trash, { uid: true });
+        return { definitive: false };
+      }
+      await c.messageDelete(String(uid), { uid: true });
+      return { definitive: true };
+    } finally { lock.release(); }
+  });
+  invalidateMailCache(account.email);
+  return out;
+}
+
+/**
+ * Enregistre un brouillon dans le dossier « Brouillons » (IMAP APPEND, drapeau \\Draft). Remplace l'ancien
+ * brouillon (`replaceUid`) quand on ré-enregistre : sinon chaque sauvegarde laisserait une copie de plus.
+ */
+export async function saveDraft(account: MailboxAccess, opts: SendOptions, replaceUid?: number | null): Promise<{ uid: number | null }> {
+  const { raw } = await buildMime(account, opts);
+  const out = await withImap(account, async (c) => {
+    const drafts = await findSpecialBox(c, "Drafts");
+    if (!drafts) throw new Error("Dossier « Brouillons » introuvable dans la boîte.");
+    const res = await c.append(drafts, raw, ["\\Draft", "\\Seen"]);
+    if (replaceUid) {
+      const lock = await c.getMailboxLock(drafts);
+      try { await c.messageDelete(String(replaceUid), { uid: true }); } finally { lock.release(); }
+    }
+    return { uid: res && typeof res.uid === "number" ? res.uid : null };
+  });
+  invalidateMailCache(account.email);
+  return out;
+}
+
+/** Supprime définitivement un brouillon (après son envoi). */
+export async function deleteDraft(account: MailboxAccess, uid: number): Promise<void> {
+  await withImap(account, async (c) => {
+    const drafts = await findSpecialBox(c, "Drafts");
+    if (!drafts) return;
+    const lock = await c.getMailboxLock(drafts);
+    try { await c.messageDelete(String(uid), { uid: true }); } finally { lock.release(); }
+  });
+  invalidateMailCache(account.email);
 }
 
 /**
  * Contacts récents pour l'autocomplétion de l'adresse : expéditeurs récents (INBOX)
  * + destinataires récents (Envoyés). Dédupliqués par adresse, en minuscules.
  */
-export async function listRecentContacts(account: MailAccount, limit = 80): Promise<{ name: string; address: string }[]> {
+export async function listRecentContacts(account: MailboxAccess, limit = 80): Promise<{ name: string; address: string }[]> {
   return withImap(account, async (c) => {
     const seen = new Map<string, { name: string; address: string }>();
     const boxes = await c.list();
