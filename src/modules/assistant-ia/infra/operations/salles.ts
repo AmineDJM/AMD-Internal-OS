@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { userCan } from "@/lib/rbac";
 import { creerMoyenGeneral, reserverMoyenGeneral } from "@/modules/salles/actions";
 import { conflitsDeReservation } from "@/modules/salles/api";
-import { libelleInstant, lireCreneau } from "@/modules/salles/partage";
+import { libelleInstant, lireCreneau, lireReglesSalle, refusDuCreneau } from "@/modules/salles/partage";
 import { champs, nombre, texte, type OperationIA, type PropositionOperation } from "../../domaine/operations/types";
 import { replier } from "./annuaire-medical";
 
@@ -61,9 +61,11 @@ export const RESERVER_SALLE: OperationIA = {
     if (manque.length) return { manque };
     const creneau = lireCreneau(texte(e, "debut"), texte(e, "fin") || null);
     if (!creneau) return { erreur: "Le créneau est illisible ou sa fin précède son début (attendu : AAAA-MM-JJTHH:MM, fin HH:MM)." };
+    // Les règles de l'écran (passé, jours et heures d'ouverture, durées) : refusées ici avant la carte, revérifiées à l'écriture.
+    const refus = refusDuCreneau(creneau, lireReglesSalle(process.env), new Date());
+    if (refus) return { erreur: refus };
     const participants = nombre(e, "participants");
     const warnings: string[] = [];
-    if (creneau.debut.getTime() < Date.now()) warnings.push("Le créneau commence dans le passé : vérifiez la date.");
     const libres = async (sauf?: string) => {
       const out: Salle[] = [];
       const toutes = (await prisma.moyenGeneral.findMany({ where: { statut: "ACTIF", type: "SALLE", ...(sauf ? { id: { not: sauf } } : {}) }, select: SELECT, orderBy: [{ capacite: "asc" }, { libelle: "asc" }] })) as Salle[];

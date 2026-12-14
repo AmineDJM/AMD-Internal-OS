@@ -93,6 +93,8 @@ export const WORKSPACE_TABS: NavTab[] = [
 export const AGENDA_TABS: NavTab[] = [
   { module: "WORKSPACE", label: "Calendrier", href: "/calendar" },
   { module: "MESSAGING", label: "Réunions & appels", href: "/meetings" },
+  // La salle de réunion (14/12/2026) : ouverte à tous — voir quand elle est occupée, la réserver.
+  { module: "WORKSPACE", label: "Salle de réunion", href: "/salles" },
 ];
 
 // BUDGETS — trois écrans au lieu d'un seul écran fourre-tout : on REGARDE (vue d'ensemble

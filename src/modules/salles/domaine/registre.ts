@@ -65,7 +65,8 @@ export function lireCreneau(debut: string | null | undefined, fin?: string | nul
   return { debut: d, fin: f };
 }
 
-function lireInstant(brut: string | null | undefined, heureParDefaut: string): Date | null {
+/** Un instant saisi « AAAA-MM-JJ[THH:MM] », heure d'Algérie (UTC+1) ; `null` : illisible. */
+export function lireInstant(brut: string | null | undefined, heureParDefaut: string): Date | null {
   const s = String(brut ?? "").trim();
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{1,2})[:h]?(\d{2})?)?/.exec(s);
   if (!m) return null;

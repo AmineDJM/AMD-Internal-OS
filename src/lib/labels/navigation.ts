@@ -203,7 +203,7 @@ export const NAVIGATION: NavItem[] = [
   // Pilotage — « Mon espace » regroupe désormais Mon travail, Mon espace, Dashboard, Calendrier
   // (onglets). `match` couvre ces routes pour l'état actif de la barre latérale. Les Directives n'en font plus partie (07/10).
   { module: "WORKSPACE", label: "Mon espace", href: "/mon-espace", icon: "LayoutGrid", group: "Pilotage", tabs: WORKSPACE_TABS, match: ["/mon-travail", "/mon-dossier", "/missions", "/pieces"] },
-  { module: "WORKSPACE", label: "Agenda", href: "/calendar", icon: "CalendarDays", group: "Pilotage", tabs: AGENDA_TABS, match: ["/meetings"] },
+  { module: "WORKSPACE", label: "Agenda", href: "/calendar", icon: "CalendarDays", group: "Pilotage", tabs: AGENDA_TABS, match: ["/meetings", "/salles"] },
   // ADAM — l'assistant de tous (Direction, 02/11/2026 : « l'assistant IA de la plateforme, c'est Adam »). Module
   // `ASSISTANT_IA` : le Super Admin l'a, et l'ouvre à qui il veut dans Administration › Accès. L'entrée suit le module.
   // `/chief-of-staff` y mène le Super Admin (onglets Boîte de réception, Réglages et Bureau d'Adam).

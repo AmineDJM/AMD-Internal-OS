@@ -1114,6 +1114,11 @@ would collide across parallel suites in the test DB.
   attached to the wrong question). `src/modules/salles` is set aside behind `SALLES_EN_SERVICE` (env, off by default):
   off → no room operations/read/capability for any role (`OPERATIONS_IA`, `lecturesDossiersEtMoyens`, `CONTRATS_IA`
   filtered), `/salles` redirects home, actions refuse; tables kept. `SALLES_EN_SERVICE=1` restores everything.
+- **Room booking back (user request, 14/12/2026)**: the SCREEN `/salles` (Agenda › « Salle de réunion ») and its actions are
+  ON by default (`reservationSallesEnService`; `SALLES_EN_SERVICE=0` turns them off); the ASSISTANT's room tools stay OFF
+  unless `SALLES_EN_SERVICE=1` (`sallesEnService`, unchanged). Overlap is refused under a per-room advisory lock AND by the DB
+  exclusion constraint `MoyenGeneralReservation_sans_chevauchement` (btree_gist, migration 20270250500000). See
+  `src/modules/salles/README.md`.
 - **Lot I2 — one engine, access profiles (decision 0064, 03/11)**: `src/modules/assistant-ia/domaine/profil-acces.ts` (pure,
   fail-closed) is the ONLY "who has what" rule of the module: SA in person, Exact View, emergency stop, families S1 + bases
   D2–D5 (carried), channels `erp/microsoft/smtp/gmailAdam/whatsapp`, catalogues `adam/chantiers`. `adamOuvert`,

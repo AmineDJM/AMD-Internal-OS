@@ -70,18 +70,18 @@ suite("T3 — les salles, rétablies par SALLES_EN_SERVICE=1", () => {
     }
     // Un salarié SANS le module réserve (Direction, 02/11/2026).
     expect(RESERVER_SALLE.ouverte(SANS_DROIT)).toBe(true);
-    const p = await RESERVER_SALLE.proposer({ salle: `conseil ${TAG}`, debut: "2027-03-12T10:00", fin: "12:00", objet: "Rendez-vous client", participants: 12 }, SANS_DROIT);
+    const p = await RESERVER_SALLE.proposer({ salle: `conseil ${TAG}`, debut: "2027-03-11T10:00", fin: "12:00", objet: "Rendez-vous client", participants: 12 }, SANS_DROIT);
     if (!("carte" in p)) throw new Error(JSON.stringify(p));
-    expect(JSON.stringify(p.carte.fields)).toMatch(/12\/03\/2027 10:00 → 12\/03\/2027 12:00/);
+    expect(JSON.stringify(p.carte.fields)).toMatch(/11\/03\/2027 10:00 → 11\/03\/2027 12:00/);
     const c = await confirmer(SANS_DROIT, RESERVER_SALLE.nom, p.args);
     expect(c.r.ok, c.r.error).toBe(true);
-    const deux = await RESERVER_SALLE.proposer({ salle: `Salle du conseil ${TAG}`, debut: "2027-03-12T11:00", fin: "13:00", objet: "Point RH", participants: 10 }, ASSISTANTE);
+    const deux = await RESERVER_SALLE.proposer({ salle: `Salle du conseil ${TAG}`, debut: "2027-03-11T11:00", fin: "13:00", objet: "Point RH", participants: 10 }, ASSISTANTE);
     expect("erreur" in deux && deux.erreur).toMatch(/déjà réservée[\s\S]*Libres sur ce créneau : [\s\S]*Tassili/);
     expect("erreur" in deux && deux.erreur).not.toMatch(/Atlas/);
-    const auto = await RESERVER_SALLE.proposer({ debut: "2027-03-12T11:00", fin: "12:00", objet: "Point RH", participants: 6 }, ASSISTANTE);
+    const auto = await RESERVER_SALLE.proposer({ debut: "2027-03-11T11:00", fin: "12:00", objet: "Point RH", participants: 6 }, ASSISTANTE);
     if (!("carte" in auto)) throw new Error(JSON.stringify(auto));
     expect(auto.carte.title).toContain("Atlas");
-    const libres = JSON.parse(await lecture(SANS_DROIT, "lire_salles").run({ debut: "2027-03-12T10:30", fin: "11:30" }, SANS_DROIT)) as { salles_libres: string[] };
+    const libres = JSON.parse(await lecture(SANS_DROIT, "lire_salles").run({ debut: "2027-03-11T10:30", fin: "11:30" }, SANS_DROIT)) as { salles_libres: string[] };
     expect(libres.salles_libres.some((x) => x.includes("Atlas"))).toBe(true);
     expect(libres.salles_libres.some((x) => x.includes(`conseil ${TAG}`))).toBe(false);
     expect("refus" in (await annulerGeste(c.gesteId, SANS_DROIT))).toBe(false);

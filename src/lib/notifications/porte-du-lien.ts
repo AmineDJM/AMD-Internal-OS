@@ -73,7 +73,6 @@ const ROUTES_HORS_MENU: readonly Route[] = [
   { prefixe: "/business-development", module: "BUSINESS_DEVELOPMENT" },
   // Pages ouvertes à toute personne connectée (`requireUser`) : elles filtrent elles-mêmes ce qu'elles montrent.
   { prefixe: "/praticiens", module: null },
-  { prefixe: "/salles", module: null },
   { prefixe: "/ia", module: null },
 ];
 

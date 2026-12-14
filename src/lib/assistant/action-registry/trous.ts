@@ -183,7 +183,7 @@ export function classerTrous(): void {
     "dossier-actions:mettreAJourDossiersEnLot",
     "moyens-generaux-registre-actions:creerMoyenGeneral", "moyens-generaux-registre-actions:modifierMoyenGeneral",
     "moyens-generaux-registre-actions:archiverMoyenGeneral", "moyens-generaux-registre-actions:reserverMoyenGeneral",
-    "moyens-generaux-registre-actions:annulerReservationMoyenGeneral",
+    "moyens-generaux-registre-actions:annulerReservationMoyenGeneral", "moyens-generaux-registre-actions:modifierReservationSalle",
   ]);
   // Le département Informatique (24/11/2026) : gestes d'écran de l'équipe Informatique, hors d'Adam.
   X("département Informatique : les registres (abonnements & licences, parc) se saisissent par l'équipe sur pièce, et une IA "

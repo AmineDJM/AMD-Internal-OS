@@ -255,7 +255,9 @@ suite("T3 — dossiers, moyens généraux et fiches Ad & Pro, exécutés puis an
     expect(await prisma.pettyCashTopUpRequest.count({ where: { allotment: { departmentId: dep.id }, status: "PENDING" } })).toBe(0);
   });
 
-  it("salles MISES DE CÔTÉ (Direction, 03/11) : ni opération, ni lecture, ni capacité générique ; les actions refusent", async () => {
+  // Depuis le 14/12/2026, l'ÉCRAN et ses actions sont en service par défaut ; les outils de l'assistant restent hors service
+  // sans `SALLES_EN_SERVICE=1`, et `SALLES_EN_SERVICE=0` remet aussi les actions de côté.
+  it("salles : l'assistant n'a ni opération, ni lecture, ni capacité générique par défaut ; SALLES_EN_SERVICE=0 fait refuser les actions", async () => {
     const noms = outilsOperations(ASSISTANTE, []).map((o) => o.def.name);
     expect(noms.some((n) => /salle/.test(n))).toBe(false);
     expect(OPERATIONS_IA.some((o) => /salle/.test(o.nom))).toBe(false);
@@ -264,7 +266,12 @@ suite("T3 — dossiers, moyens généraux et fiches Ad & Pro, exécutés puis an
     expect(registreDesCapacites().capacites.some((c) => c.id.startsWith("moyens-generaux-registre-actions:"))).toBe(false);
     ACTOR = ASSISTANTE;
     const fd = new FormData(); fd.set("type", "SALLE"); fd.set("libelle", `Salle ${TAG}`);
-    expect(await creerMoyenGeneral(undefined, fd)).toEqual({ ok: false, error: "La réservation de salles n'est pas en service." });
+    process.env.SALLES_EN_SERVICE = "0";
+    try {
+      expect(await creerMoyenGeneral(undefined, fd)).toEqual({ ok: false, error: "La réservation de salles n'est pas en service." });
+    } finally {
+      delete process.env.SALLES_EN_SERVICE;
+    }
   });
 
   it("fiches hôtellerie et voyage : contrôles, nuits calculées, poste hôtellerie créé, puis annulation", async () => {

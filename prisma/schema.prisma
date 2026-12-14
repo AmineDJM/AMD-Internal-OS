@@ -20219,8 +20219,11 @@ enum MoyenGeneralReservationStatut {
   ANNULEE
 }
 
-/// LA RÉSERVATION D'UNE SALLE OU D'UN VÉHICULE (lot T3) — un créneau ; deux réservations CONFIRMÉES d'un même moyen
-/// ne se chevauchent jamais (contrôle à l'écriture, `moyens-generaux-registre-actions`).
+/// LA RÉSERVATION D'UNE SALLE (lot T3 ; salle de réunion, 14/12/2026) — un créneau [debut, fin[ ; deux réservations
+/// CONFIRMÉES d'une même salle ne se chevauchent jamais : verrou à l'écriture (`modules/salles/infra/reservations.ts`) ET
+/// contrainte d'exclusion en base `MoyenGeneralReservation_sans_chevauchement` (btree_gist), plus `fin > debut`
+/// (`MoyenGeneralReservation_fin_apres_debut`) — migration 20270250500000, invisibles pour Prisma. Annulée : la ligne reste
+/// (trace au journal d'audit, champ « annulation »).
 model MoyenGeneralReservation {
   id           String                        @id @default(cuid())
   moyenId      String

@@ -58,6 +58,7 @@ export const DECLARATIONS_METIERS: Readonly<Record<string, DeclarationAnnulation
   "moyens-generaux-registre-actions:modifierMoyenGeneral": retour("la fiche retrouve ses valeurs d'avant (journal des effets), si personne ne l'a changée depuis"),
   "moyens-generaux-registre-actions:archiverMoyenGeneral": retour("la fiche retrouve son statut d'avant"),
   "moyens-generaux-registre-actions:reserverMoyenGeneral": retour("la réservation créée est retirée : le créneau se libère"),
+  "moyens-generaux-registre-actions:modifierReservationSalle": retour("la réservation reprend son créneau d'avant, si personne ne l'a pris depuis (la base refuse un chevauchement)"),
   "moyens-generaux-registre-actions:annulerReservationMoyenGeneral": retour("la réservation reprend son statut confirmé, si le créneau est toujours libre"),
   // Le département Informatique (24/11/2026) : ses registres et l'imputation du coût de l'IA.
   "informatique-abonnements-actions:creerAbonnement": retour("la fiche créée est retirée, sa pièce jointe avec elle (journal des effets)"),

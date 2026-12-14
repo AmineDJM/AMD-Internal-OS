@@ -831,6 +831,9 @@ const DETTE_HERITEE: Record<string, string[]> = {
     // T3 (décision 0051) : la numérotation des références (MG-AAAA-NNN) passe par la série partagée de toute l'application
     // (`referenceDeSerie`, comme les demandes Ad & Pro) — primitive transverse, cible : le socle.
     "src/modules/salles/actions.ts → src/lib/refs",
+    // La réservation de la salle (14/12/2026) : l'auteur est prévenu à la confirmation, la modification et l'annulation —
+    // les notifications, transverses ; cible : le socle.
+    "src/modules/salles/actions.ts → src/lib/notify",
   ],
   informatique: [
     // L'enveloppe Informatique naît par la fonction unique (25/11/2026, voir `finances`) ; cible = la porte du module budget.

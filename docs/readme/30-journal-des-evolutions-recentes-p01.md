@@ -39,6 +39,21 @@ geste est inscrit au journal d'audit ; (2) sinon, ou si l'envoi échoue : la **d
 demandes par adresse et 10 par IP (clés `reinit:` du compteur `LoginAttempt`, sans effet sur la connexion). Comptes
 inconnus, désactivés ou système : rien. Migration `20270250600000_reinitialisation_mot_de_passe` (idempotente).
 
+### LA SALLE DE RÉUNION SE RÉSERVE : QUI L'OCCUPE, JUSQU'À QUAND, ET PAS DE CHEVAUCHEMENT (2026-12-14)
+
+Demande : tous les employés voient quand la salle est occupée et pour combien de temps, et la réservent eux-mêmes ; un
+créneau déjà pris est refusé.
+- **Le module `salles` reprend du service** (mis de côté le 03/11) : écran `/salles`, onglet « Salle de réunion » de l'Agenda,
+  pour tout employé. État maintenant en tête, vue jour et semaine, créneaux libres réservables d'un clic, téléphone compris.
+- **Refus côté serveur** : chevauchement (message : quel créneau, réservé par qui), fin avant début, durée nulle, passé,
+  hors jours et heures d'ouverture, au-delà de la durée maximale (réglables par variables `SALLES_*`). Bout à bout permis.
+- **Course** : verrou transactionnel par salle et contrainte d'exclusion Postgres (btree_gist) — deux demandes simultanées,
+  une seule passe. Migration manuelle idempotente `20270250500000_reservation_salle_sans_chevauchement`, qui déclare aussi
+  « Salle de réunion ».
+- **Modifier / annuler** : l'auteur ou les moyens généraux ; l'annulation garde sa trace (qui, quand, motif) et libère le
+  créneau ; l'auteur est notifié à chaque étape. Plusieurs salles : `?salle=`, sélecteur affiché dès la deuxième.
+- Les outils de salle de l'assistant restent fermés (`SALLES_EN_SERVICE=1` les rouvre).
+
 ### PRISE EN CHARGE : LA PROCHAINE ÉTAPE, NOMMÉE, SUR CHAQUE CASE ; L'ACHAT DU BC EN PANNEAU ; L'ASSISTANTE PRÉVENUE (2026-12-13)
 
 Retour de la Direction du 13/12/2026 : « quand j'ai essayé de réserver un billet pour un professionnel, rien ne m'indique la

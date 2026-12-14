@@ -589,6 +589,22 @@ des secteurs actifs du délégué ; un établissement couvert par plusieurs dél
 lit dans « Mes objectifs » (« Mes ventes ce mois »). Les deux écrans disent jusqu'à quel mois les ventes sont importées.
 Règles : `lib/force-de-vente/objectifs-vente.ts` ; action `objectifs-vente-actions:fixerObjectifVente` (exclue d'Adam).
 
+**Réservation de la salle de réunion** (14/12/2026, module `salles`) — Agenda › « Salle de réunion » (`/salles`), ouverte à
+tout employé connecté. En tête, l'état maintenant (« Occupée jusqu'à 11:30 », « Libre jusqu'à 14:00 », « Fermée — ouvre
+dimanche à 08:00 ») ; vue Jour (créneaux occupés : qui, objet, début, fin, durée ; créneaux libres avec « Réserver ») ou
+Semaine ; formulaire (date, début, fin, objet, participants facultatifs). Règles, toutes revérifiées au serveur
+(`modules/salles/domaine/planning.ts`) : heure d'Algérie (UTC+1) ; un créneau qui chevauche une réservation confirmée est
+refusé avec le créneau pris et le nom de qui l'a réservé ; bout à bout permis ; fin avant début, durée nulle, passé refusés ;
+du dimanche au jeudi 08:00–18:00, de 15 min à 4 h, un an d'avance au plus — réglables par `SALLES_HEURE_OUVERTURE`,
+`SALLES_HEURE_FERMETURE`, `SALLES_DUREE_MIN_MINUTES`, `SALLES_DUREE_MAX_MINUTES`, `SALLES_JOURS_OUVERTS` (0 = dimanche),
+`SALLES_HORIZON_JOURS`. Deux clics simultanés : un seul passe (verrou transactionnel par salle + contrainte d'exclusion
+`MoyenGeneralReservation_sans_chevauchement`, migration 20270250500000). Modifier (pas une réservation commencée) ou annuler
+(pas une terminée) : l'auteur, ou qui modifie « Moyens généraux » (Direction, DG, Directeur des opérations, Finances,
+assistante de direction). L'annulation garde la ligne (statut annulé) et sa trace au journal d'audit (qui, quand, motif),
+affichée sous « Annulées ». L'auteur est notifié à la confirmation, à la modification et à l'annulation. Actions
+`moyens-generaux-registre-actions:{reserverMoyenGeneral, modifierReservationSalle, annulerReservationMoyenGeneral}`
+(réversibles). `SALLES_EN_SERVICE=0` remet l'écran de côté ; les outils de l'assistant restent fermés sans `=1`.
+
 **Pharmacovigilance — déclaration à l'autorité (24/11/2026).** Circuit d'un cas (`PvCaseStatus`, règles pures
 `lib/pharmacovigilance/regles.ts` + `declaration.ts`) : **Reçu** (→ *Enquête approfondie* si Regulatory demande des
 informations au KAM) → **Évalué** (`evaluerCasPv` : grave / non grave, attendu / inattendu, imputabilité, date de
