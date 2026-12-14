@@ -123,6 +123,31 @@ test("Délégué — TÉLÉPHONE, sans réseau : brouillon local puis envoi au r
   }, { page: tel });
 });
 
+test("Délégué — TÉLÉPHONE, mode avion : « Ma journée » s'ouvre depuis la copie du téléphone, datée, effacée à la déconnexion", async ({ recette: r }) => {
+  // LOT 5 DU PLAN CRM & DÉLÉGUÉS (12/2026) — la copie que garde le service worker (public/sw.js), 7 jours au plus.
+  const tel = await r.telephone("delegue");
+  const copieGardee = () => tel.evaluate(async () => Boolean(await caches.match("/medical/ma-journee", { cacheName: "amd-journee-v1" })));
+  await r.etape("Ouvrir « Ma journée » avec du réseau", "Le téléphone en garde une copie (service worker)", async () => {
+    await r.aller("/medical/ma-journee", tel);
+    await tel.evaluate(async () => { await navigator.serviceWorker.ready; });
+    // La première page s'est chargée AVANT que le service worker ne la contrôle : on la recharge pour qu'il la garde.
+    await tel.reload();
+    await expect.poll(copieGardee, { timeout: 20_000 }).toBe(true);
+  }, { page: tel });
+  await r.etape("Passer en mode avion, recharger « Ma journée »", "La journée s'affiche, avec « Hors ligne — données du JJ/MM à HH:MM »", async () => {
+    await tel.context().setOffline(true);
+    await tel.reload();
+    await expect(tel.getByTestId("bandeau-hors-ligne")).toContainText(/Hors ligne — données du \d{2}\/\d{2} à \d{2}:\d{2}/);
+    await expect(tel.getByRole("heading", { name: "Ma journée" })).toBeVisible();
+    return (await tel.getByTestId("bandeau-hors-ligne").innerText()).split(".")[0];
+  }, { page: tel });
+  await r.etape("Rétablir le réseau, passer par la page de connexion (déconnexion)", "La copie est effacée du téléphone", async () => {
+    await tel.context().setOffline(false);
+    await tel.goto("/login");
+    await expect.poll(() => tel.evaluate(() => caches.has("amd-journee-v1")), { timeout: 10_000 }).toBe(false);
+  }, { page: tel });
+});
+
 test("Superviseur — relire les rapports et suivre les retards", async ({ recette: r, page }) => {
   await r.controle("Le Directeur général (ni superviseur de cette BU, ni son N+1) ouvre le rapport du KAM", "Pas de « Marquer relu » : « Seul le superviseur de la BU de ce délégué, ou son N+1, marque ce rapport relu. »", async () => {
     await r.connecter("dg");

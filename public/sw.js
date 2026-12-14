@@ -47,11 +47,73 @@ self.addEventListener("notificationclick", (event) => {
 const CACHE_TERRAIN = "amd-terrain-v1";
 const PAGE_TERRAIN = "/medical/terrain";
 
+/*
+ * « MA JOURNÉE » HORS LIGNE (lot 5 du plan CRM & délégués, décision du Super Admin du 14/12/2026).
+ *
+ * Même principe que le Terrain : réseau d'abord ; sans réseau, la DERNIÈRE COPIE de la page, que l'écran date dans son
+ * bandeau. La copie ne contient que ce que la page montre déjà au délégué. Elle n'est gardée que si la réponse EST
+ * « Ma journée » (une session expirée renvoie vers /login : rien n'est gardé), elle porte l'heure à laquelle elle a été
+ * prise, et elle est REFUSÉE (puis effacée) au-delà de COPIE_MAX_JOURS. Les deux constantes recopient
+ * `src/modules/visite-medicale/domaine/hors-ligne.ts` — `hors-ligne.test.ts` vérifie qu'elles sont les mêmes.
+ *
+ * EFFACÉE EN PASSANT PAR /login : la déconnexion y mène, une session expirée aussi, et une autre personne qui se connecte
+ * sur le même téléphone y passe forcément. La copie du Terrain part avec (elle restait jusque-là).
+ */
+const CACHE_JOURNEE = "amd-journee-v1";
+const PAGE_JOURNEE = "/medical/ma-journee";
+const COPIE_MAX_JOURS = 7;
+const ENTETE_COPIE = "x-amd-copie-le";
+
+const horsLigne = (message) => new Response(message, { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } });
+
+function garderCopieJournee(res) {
+  return res.blob().then((corps) => caches.open(CACHE_JOURNEE).then((c) => c.put(PAGE_JOURNEE, new Response(corps, {
+    status: 200,
+    headers: { "content-type": res.headers.get("content-type") || "text/html; charset=utf-8", [ENTETE_COPIE]: String(Date.now()) },
+  }))));
+}
+
+function copieJournee() {
+  return caches.match(PAGE_JOURNEE, { cacheName: CACHE_JOURNEE }).then((r) => {
+    if (!r) return horsLigne("Hors ligne — ouvrez « Ma journée » une fois avec du réseau pour la garder dans ce téléphone.");
+    const prise = Number(r.headers.get(ENTETE_COPIE));
+    const age = Date.now() - prise;
+    if (!Number.isFinite(prise) || age < 0 || age > COPIE_MAX_JOURS * 86400000) {
+      return caches.delete(CACHE_JOURNEE).then(() => horsLigne("Hors ligne — la copie de « Ma journée » avait plus de " + COPIE_MAX_JOURS + " jours : elle a été effacée. Ouvrez l'écran avec du réseau."));
+    }
+    return r;
+  });
+}
+
+/** Les fichiers statiques d'une page gardée hors ligne (empreintés par Next, donc immuables : cache d'abord). */
+function statiqueDe(req, cache) {
+  return caches.match(req, { cacheName: cache }).then((trouve) => trouve || fetch(req).then((res) => {
+    if (res.ok) { const copie = res.clone(); caches.open(cache).then((c) => c.put(req, copie)); }
+    return res;
+  }));
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (req.mode === "navigate" && url.pathname === "/login") {
+    event.waitUntil(Promise.all([caches.delete(CACHE_JOURNEE), caches.delete(CACHE_TERRAIN)]));
+    return;
+  }
+  if (req.mode === "navigate" && url.pathname === PAGE_JOURNEE) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          const finale = new URL(res.url || req.url);
+          if (res.ok && !res.redirected && finale.pathname === PAGE_JOURNEE) garderCopieJournee(res.clone());
+          return res;
+        })
+        .catch(() => copieJournee()),
+    );
+    return;
+  }
   if (req.mode === "navigate" && url.pathname === PAGE_TERRAIN) {
     event.respondWith(
       fetch(req)
@@ -59,16 +121,13 @@ self.addEventListener("fetch", (event) => {
           if (res.ok) { const copie = res.clone(); caches.open(CACHE_TERRAIN).then((c) => c.put(PAGE_TERRAIN, copie)); }
           return res;
         })
-        .catch(() => caches.match(PAGE_TERRAIN).then((r) => r || new Response("Hors ligne — ouvrez l'écran Terrain une fois avec du réseau.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } }))),
+        .catch(() => caches.match(PAGE_TERRAIN).then((r) => r || horsLigne("Hors ligne — ouvrez l'écran Terrain une fois avec du réseau."))),
     );
     return;
   }
-  if (url.pathname.startsWith("/_next/static/") && (req.referrer || "").includes(PAGE_TERRAIN)) {
-    event.respondWith(
-      caches.match(req).then((trouve) => trouve || fetch(req).then((res) => {
-        if (res.ok) { const copie = res.clone(); caches.open(CACHE_TERRAIN).then((c) => c.put(req, copie)); }
-        return res;
-      })),
-    );
+  if (url.pathname.startsWith("/_next/static/")) {
+    const origine = req.referrer || "";
+    if (origine.includes(PAGE_JOURNEE)) event.respondWith(statiqueDe(req, CACHE_JOURNEE));
+    else if (origine.includes(PAGE_TERRAIN)) event.respondWith(statiqueDe(req, CACHE_TERRAIN));
   }
 });

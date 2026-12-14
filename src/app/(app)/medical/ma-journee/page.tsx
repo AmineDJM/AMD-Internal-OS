@@ -22,6 +22,7 @@ import { cn, formatDate } from "@/lib/utils";
 import { EmploiDuTemps } from "./emploi-du-temps";
 import { JourneeDelegue } from "./journee-delegue";
 import { PrevenirSuperviseur } from "./prevenir-superviseur";
+import { BandeauHorsLigne } from "./bandeau-hors-ligne";
 import type { LigneVue } from "./types-visite";
 
 export const dynamic = "force-dynamic";
@@ -95,6 +96,8 @@ export default async function MaJourneePage(props: { searchParams?: Promise<{ vu
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
+      {/* LOT 5 (12/2026) : sans réseau, la page vient de la copie du service worker — le bandeau dit de quand elle date. */}
+      <BandeauHorsLigne renduLe={maintenant.toISOString()} />
       <PageHeader title="Ma journée" description={jourLisible.charAt(0).toUpperCase() + jourLisible.slice(1)}>
         {vue === "AUJOURD_HUI" && !day.panelVide && (
           <Link href="/medical/ma-journee?horsPlan=1" className="inline-flex h-10 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-medium hover:bg-secondary sm:h-9">
