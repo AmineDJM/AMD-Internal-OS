@@ -83,6 +83,11 @@ export function classerExclusionsCircuits(): void {
     + "`/planning/territoires` montre ; il ne réaffecte jamais un praticien déjà suivi.", [
     "force-de-vente-actions:affecterAuDelegue",
   ]);
+  X("FORCE DE VENTE › OBJECTIFS DE VENTE (lot 8 du plan CRM & délégués, 12/2026) : la cible mensuelle d'un délégué, en DZD. "
+    + "Un engagement que fixe son superviseur ou la Direction, en REGARDANT le réalisé et la fraîcheur des ventes que l'écran "
+    + "`/planning/objectifs-vente` montre ; un modèle ne fixe pas l'objectif d'une personne.", [
+    "objectifs-vente-actions:fixerObjectifVente",
+  ]);
   X("INTELLIGENCE TERRAIN (console d'administration, Direction 10/2026 : « visible uniquement par le Super Administrateur ») : "
     + "relancer l'analyse d'influence (Luna lit les nouveaux rapports) et confirmer / rejeter un lien proposé, preuve citée sous "
     + "les yeux. Réservé au SUPER ADMIN, non délégable — chaque action relit le rôle ; aucune ouverture conversationnelle.", [

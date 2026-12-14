@@ -582,6 +582,13 @@ Le superviseur : « Carte de l'équipe » sur `/planning` → `/planning/carte` 
 jour donné, coloriés par état, la distance du pointage dans la bulle — jamais la position d'un délégué). Règles :
 `modules/visite-medicale/domaine/carte.ts`.
 
+**Objectifs de vente** (lot 8, 14/12/2026) — une cible mensuelle par délégué, en DZD livrés (canal PCH), fixée par son
+superviseur (ou la Direction de la force de vente) sur `/planning/objectifs-vente` (« Objectifs de vente » sur `/planning`).
+Le réalisé ne se saisit ni ne se stocke : quantité livrée × prix de vente des ventes PCH importées, dans les établissements
+des secteurs actifs du délégué ; un établissement couvert par plusieurs délégués se partage à parts égales. Le délégué le
+lit dans « Mes objectifs » (« Mes ventes ce mois »). Les deux écrans disent jusqu'à quel mois les ventes sont importées.
+Règles : `lib/force-de-vente/objectifs-vente.ts` ; action `objectifs-vente-actions:fixerObjectifVente` (exclue d'Adam).
+
 **Pharmacovigilance — déclaration à l'autorité (24/11/2026).** Circuit d'un cas (`PvCaseStatus`, règles pures
 `lib/pharmacovigilance/regles.ts` + `declaration.ts`) : **Reçu** (→ *Enquête approfondie* si Regulatory demande des
 informations au KAM) → **Évalué** (`evaluerCasPv` : grave / non grave, attendu / inattendu, imputabilité, date de

@@ -20553,3 +20553,19 @@ model ImputationCoutIa {
   @@unique([companyId, mois])
   @@index([mois])
 }
+
+/// OBJECTIF DE VENTE (lot 8 du plan CRM & délégués, 12/2026) — la cible MENSUELLE d'un délégué, en DZD livrés (canal PCH).
+/// Fixée par son superviseur (ou la Direction de la force de vente). Le réalisé ne se stocke pas : il se calcule à la
+/// lecture depuis les ventes importées (`src/lib/force-de-vente/objectifs-vente.ts`). Une cible à 0 = pas d'objectif.
+model ObjectifVente {
+  id        String   @id @default(cuid())
+  repId     String
+  annee     Int
+  mois      Int
+  cibleDzd  Decimal  @db.Decimal(16, 2)
+  fixeParId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([repId, annee, mois])
+}

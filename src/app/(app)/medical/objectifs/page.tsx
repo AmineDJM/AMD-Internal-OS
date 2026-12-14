@@ -12,6 +12,9 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Tuile } from "@/components/shared/tuile";
 import { BilanKpiVue } from "@/components/kpi/bilan-kpi";
 import { visibleTabs } from "@/lib/nav-tabs";
+import { montantDzd } from "@/lib/utils";
+import { objectifsDuMois } from "@/lib/force-de-vente/objectifs-vente-donnees";
+import { atteinte, phraseFraicheurVentes } from "@/lib/force-de-vente/objectifs-vente";
 import { MEDICAL_TABS } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
@@ -32,13 +35,18 @@ export default async function MesObjectifsPage(props: { searchParams?: Promise<{
 
   const maintenant = new Date();
   const voitKpi = userCan(user, "KPI", "VIEW");
-  const [day, edt, bilan, tabs] = await Promise.all([
+  const [day, edt, bilan, tabs, ventes] = await Promise.all([
     loadMyFieldDay(user.id, maintenant),
     loadJourneeDuDelegue(user, maintenant),
     voitKpi ? chargerBilanKpi(user, user.id, searchParams?.periode ?? null) : Promise.resolve(null),
     visibleTabs(user, MEDICAL_TABS),
+    objectifsDuMois([user.id], maintenant.getFullYear(), maintenant.getMonth() + 1),
   ]);
   const mois = ligneDeChiffres(edt.avancementDuMois, day.progress);
+  // LOT 8 (12/2026) : l'objectif de vente du mois, fixé par le superviseur, et le réalisé des ventes PCH importées.
+  const vente = ventes.lignes[0] ?? null;
+  const atteinteVente = vente ? atteinte(vente.realise, vente.cible) : null;
+  const fraicheur = phraseFraicheurVentes(ventes.dernierMoisVentes, { annee: maintenant.getFullYear(), mois: maintenant.getMonth() + 1 });
   const nomDuMois = maintenant.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 
   return (
@@ -59,6 +67,14 @@ export default async function MesObjectifsPage(props: { searchParams?: Promise<{
           ton={day.progress.coveragePct >= 80 ? "ok" : "alerte"}
           contexte={`${day.progress.coveragePct} % du panel`}
         />
+        {vente && (
+          <Tuile
+            label="Mes ventes ce mois"
+            valeur={vente.cible !== null && vente.cible > 0 ? `${montantDzd(vente.realise)} / ${montantDzd(vente.cible)}` : montantDzd(vente.realise)}
+            ton={atteinteVente?.atteint ? "ok" : "defaut"}
+            contexte={[atteinteVente?.pct != null ? `${atteinteVente.pct} % de l'objectif` : "Pas encore d'objectif ce mois : votre superviseur le fixe", fraicheur].join(" · ")}
+          />
+        )}
       </div>
 
       {!voitKpi ? null : !bilan || bilan.kpis.length === 0 ? (

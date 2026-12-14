@@ -216,6 +216,34 @@ test("Délégué puis superviseur — LA CARTE : la journée numérotée, le pan
   }, { cible: page.getByTestId("carte") });
 });
 
+test("Superviseur puis délégué — L'OBJECTIF DE VENTE : fixé pour le mois, lu dans « Mes objectifs » avec le réalisé", async ({ recette: r, page }) => {
+  // LOT 8 DU PLAN CRM & DÉLÉGUÉS (12/2026) — une cible mensuelle en DZD livrés (ventes PCH), fixée par le superviseur.
+  await r.etape("Le superviseur ouvre « Objectifs de vente » depuis la Force de vente", "Ses délégués, la cible, le réalisé, et la date des dernières ventes importées", async () => {
+    await r.connecter("superviseur");
+    await r.aller("/planning");
+    await page.getByTestId("lien-objectifs-vente").click();
+    await expect(page).toHaveURL(/\/planning\/objectifs-vente$/);
+    await expect(page.getByTestId("fraicheur-ventes")).toContainText(/Ventes importées|Aucune vente PCH importée/);
+  });
+  await r.controle("Il écrit 1 200 000 pour le délégué et enregistre", "L'objectif est enregistré, tel qu'on l'a écrit", async () => {
+    const ligne = page.getByTestId("ligne-objectif-vente").filter({ hasText: "Délégué médical" }).first();
+    await ligne.getByRole("textbox").fill("1 200 000");
+    await ligne.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText(/Objectif .* enregistré/).first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("ligne-objectif-vente").filter({ hasText: "Délégué médical" }).first().getByRole("textbox")).toHaveValue(/1\s?200\s?000/);
+    return "1 200 000 DZD";
+  }, { cible: page.getByRole("table", { name: "Objectifs de vente de l'équipe" }) });
+  const tel = await r.telephone("delegue");
+  await r.controle("Le délégué ouvre « Mes objectifs »", "« Mes ventes ce mois » : le réalisé sur l'objectif, et d'où vient le chiffre", async () => {
+    await r.aller("/medical/objectifs", tel);
+    const tuile = tel.getByText("Mes ventes ce mois", { exact: true }).locator("xpath=../..");
+    await expect(tuile).toContainText(/\/\s?1\s?200\s?000 DZD/);
+    await expect(tuile).toContainText(/Ventes importées|Aucune vente PCH importée/);
+    return (await tuile.innerText()).replace(/\s+/g, " ");
+  }, { page: tel });
+});
+
 test("Superviseur — relire les rapports et suivre les retards", async ({ recette: r, page }) => {
   await r.controle("Le Directeur général (ni superviseur de cette BU, ni son N+1) ouvre le rapport du KAM", "Pas de « Marquer relu » : « Seul le superviseur de la BU de ce délégué, ou son N+1, marque ce rapport relu. »", async () => {
     await r.connecter("dg");

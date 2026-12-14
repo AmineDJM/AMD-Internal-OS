@@ -1,7 +1,7 @@
 // ⚠️  FICHIER GÉNÉRÉ — ne pas éditer à la main. Voir `npm run actions:contrat`.
 //
 // Chaque entrée est un spécificateur LITTÉRAL : l'empaqueteur les voit tous, et rien n'est
-// chargé avant l'appel. `executer.test.ts` résout les 1447 actions et échoue en
+// chargé avant l'appel. `executer.test.ts` résout les 1448 actions et échoue en
 // nommant celle qui a disparu — c'est le contrôle d'appelant que le compilateur ne fait pas ici.
 
 /** Les exports des morceaux d'une clé découpée, réunis (exports nommés et objet `default` de l'interop CommonJS). */
@@ -160,6 +160,7 @@ export const MODULES_ACTIONS: Readonly<Record<string, () => Promise<Record<strin
   "my-team-actions": () => import("./my-team-actions") as unknown as Promise<Record<string, unknown>>,
   "natures-moyens-generaux-actions": () => import("./natures-moyens-generaux-actions") as unknown as Promise<Record<string, unknown>>,
   "notification-actions": () => import("./notification-actions") as unknown as Promise<Record<string, unknown>>,
+  "objectifs-vente-actions": () => import("./objectifs-vente-actions") as unknown as Promise<Record<string, unknown>>,
   "office-supply-actions": () => import("./office-supply-actions") as unknown as Promise<Record<string, unknown>>,
   "offres-emploi-actions": () => import("./offres-emploi-actions") as unknown as Promise<Record<string, unknown>>,
   "onboarding-actions": () => import("./onboarding-actions") as unknown as Promise<Record<string, unknown>>,

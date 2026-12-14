@@ -8922,6 +8922,15 @@
   "annulation": "compensation",
   "appelable": true
  },
+ "objectifs-vente-actions:fixerObjectifVente": {
+  "risque": "R1",
+  "familles": [
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
  "office-supply-actions:applyCatalogNormalization": {
   "risque": "R1",
   "familles": [
