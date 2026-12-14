@@ -4,6 +4,7 @@ import { userCan, hasGlobalView, hasRole } from "@/lib/rbac";
 import type { CurrentUser } from "@/lib/session";
 import { NATIONAL_EVENT_TYPE, CONGRESS_REQUEST_STATUS, ROLE_LABELS } from "@/lib/labels";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
+import { lienLigneCentreAdPro } from "@/lib/chemins/ad-pro";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { MenuDossier } from "@/components/shared/menu-dossier";
@@ -32,7 +33,7 @@ import { budgetDesPostesAccordes, noteBudgetDesPostes } from "../../domaine/budg
 import { refusSuppressionDefinitive } from "../../domaine/suppression-definitive";
 import { MODE_LIBELLE, peutMarquerRealisee, peutTeleverserBillet, resumeDesFiches } from "../../domaine/prise-en-charge/fiches";
 import { careProgress, financeReadiness } from "../../domaine/prise-en-charge/regles";
-import { dossierDetaille, refusRealisationPec, resumeDuDossierDetaille } from "../../domaine/prise-en-charge/dossier-detaille";
+import { casesARegler, dossierDetaille, refusRealisationDuTableau, refusRealisationPec, resumeDuDossierDetaille } from "../../domaine/prise-en-charge/dossier-detaille";
 import { couvertureDesProfessionnels } from "../../domaine/prise-en-charge/couverture";
 import { etapesDuTableau, laSuite, phraseDeLaSuite } from "../../domaine/prise-en-charge/prochaine-etape";
 import { BlocHistorique } from "../bloc-historique";
@@ -167,6 +168,8 @@ export async function FichePriseEnCharge(p: {
   ]);
   // LE DOSSIER DÉTAILLÉ (circuit d'avant) : une prise en charge déjà commencée dans la grille ou le circuit d'achat le garde.
   const dossierActif = dossierDetaille(faits);
+  // LES CASES DU TABLEAU, telles que « Marquer réalisée » les juge (Direction, 14/12/2026) : chacune payée ou refusée.
+  const casesDuTableau = tableau ? casesARegler(tableau) : null;
   const [budgetPostes, materielStock, personnes, achats, carePromo, peutSupprimer] = await Promise.all([
     // LES POSTES ne se voient proposer que les catégories que la règle accepte pour CETTE prise en charge (recette 01/12/2026) —
     // les devis et « Lancer les achats » du dossier détaillé aussi (audit budget, 08/12/2026 : ils proposaient toute la famille).
@@ -207,16 +210,19 @@ export async function FichePriseEnCharge(p: {
 
   // ── LES POSTES ET LA BARRE (cadre commun des fiches, 24/11/2026) ──
   const droitsPostes = droitsDesPostes(user, { surLesPostes, decided: postesDecides, contexte });
-  const postes = gestesDesPostes(items, droitsPostes);
+  // LA PORTE DU DG, AVEC LE TABLEAU : sa carte n'est pas sur la fiche — « À vous » mène à la ligne du centre où il statue.
+  const postes = gestesDesPostes(items, droitsPostes, tableau ? lienLigneCentreAdPro(detail.id) : null);
   const barre = barreDesEtapes({
     nature,
     circuit: p.circuitDeLaBarre,
     deposee: { detail: formatDate(detail.createdAt, { day: "numeric", month: "short" }) },
     postes: {
       ouverts: postesDecides && !realisee,
-      // FAITE quand plus rien n'attend : réalisée, ou chaque poste réglé — payé ou refusé (comme l'événement).
-      termines: realisee || (postesDecides && !postes.posteAVous && postesTousRegles(items)),
-      aVous: postes.posteAVous, n: items.length,
+      // FAITE quand plus rien n'attend : réalisée, ou chaque poste réglé — payé ou refusé (comme l'événement). Avec le tableau,
+      // la règle de « Marquer réalisée » : chaque case payée ou refusée, chaque poste d'avant le tableau réglé — et elle les compte.
+      termines: realisee || (postesDecides && !postes.posteAVous
+        && (casesDuTableau ? refusRealisationDuTableau(casesDuTableau, items) === null : postesTousRegles(items))),
+      aVous: postes.posteAVous, n: (casesDuTableau?.length ?? 0) + items.length,
     },
     validationFinale: null,
     declaration: declaration ? { etat: declaration.etat, detail: declaration.detail, aVous: declaration.aVous } : null,
@@ -293,14 +299,17 @@ export async function FichePriseEnCharge(p: {
     contenu: <BoutonVersAncre ancre="dossier-detaille">Ouvrir le dossier détaillé</BoutonVersAncre>,
   } : null;
 
-  // « MARQUER RÉALISÉE » EN POSTES : chaque poste réglé (`refusRealisationPec`, la règle de l'action) ; le dossier d'avant garde
-  // le sien, dans son panneau.
-  const gesteRealisee: GesteAVous | null = !dossierActif && requestStatus === "APPROVED" && peutMarquer
-    && refusRealisationPec({ envoyeeAuxFinances: Boolean(envoi), dossierDetaille: false, postes: items }) === null ? {
+  // « MARQUER RÉALISÉE » : la règle de l'action (`refusRealisationPec`). Avec le tableau, chaque case payée ou refusée et chaque
+  // poste d'avant le tableau réglé — le geste vit ici, le panneau du dossier d'avant n'étant plus monté ; en postes, chaque poste
+  // réglé ; sans tableau, le dossier d'avant garde le sien, dans son panneau.
+  const gesteRealisee: GesteAVous | null = (tableau || !dossierActif) && requestStatus === "APPROVED" && peutMarquer
+    && refusRealisationPec({ envoyeeAuxFinances: Boolean(envoi), dossierDetaille: dossierActif, postes: items, tableau: casesDuTableau }) === null ? {
       cle: "realisee", titre: "marquer la prise en charge réalisée",
       phrase: envoi
         ? "Le dossier est parti aux Finances : une fois l'événement passé, la prise en charge se clôt."
-        : "Tous les postes sont réglés (payés ou refusés) : une fois l'événement passé, la prise en charge se clôt.",
+        : casesDuTableau?.length
+          ? "Chaque case du tableau est payée ou refusée : une fois l'événement passé, la prise en charge se clôt."
+          : "Tous les postes sont réglés (payés ou refusés) : une fois l'événement passé, la prise en charge se clôt.",
       contenu: <BoutonMarquerRealisee scope={scope} requestId={detail.id} />,
     } : null;
 

@@ -1,4 +1,5 @@
 import { postesTousRegles, type PostePourLaBarre } from "../barre-etapes";
+import { etatRegle, LIBELLE_ETAT_CASE, type EtatCase, type TableauPec } from "./tableau";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -23,6 +24,11 @@ import { postesTousRegles, type PostePourLaBarre } from "../barre-etapes";
  * « MARQUER RÉALISÉE » suit le même partage : le dossier d'avant se marque réalisé après son envoi aux Finances (inchangé) ;
  * une prise en charge en postes, quand TOUS ses postes sont réglés — payés ou refusés (`postesTousRegles`, la règle de la
  * barre d'étapes). Un envoi aux Finances déjà tracé suffit toujours.
+ *
+ * LE TABLEAU (07/12/2026) range ses cases, ses pièces et ses BC dans les tables du circuit d'avant : `dossierDetaille` le
+ * prend pour un dossier commencé, et l'envoi aux Finances qu'il exigeait n'a plus de bouton (son panneau n'est plus monté).
+ * Quand le tableau répond, la prise en charge se juge donc sur LUI (Direction, 14/12/2026, recette PI30 / PN21) : plus rien
+ * n'attend — chaque case payée ou refusée, chaque poste d'avant le tableau réglé (`refusRealisationDuTableau`).
  *
  * Fonctions PURES — testées (`dossier-detaille.test.ts`).
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -93,23 +99,88 @@ export type PosteARegler = PostePourLaBarre & { label: string };
 /** Le poste n'attend plus rien — la même lecture que `postesTousRegles`, poste par poste, pour NOMMER ce qui reste. */
 const regle = (p: PosteARegler) => postesTousRegles([p]);
 
+/** Trois noms, puis le compte des autres : « « A », « B », « C » et 2 autres ». */
+function nommer(noms: readonly string[]): string {
+  const plus = noms.length > 3 ? ` et ${noms.length - 3} autre${noms.length - 3 > 1 ? "s" : ""}` : "";
+  return `${noms.slice(0, 3).join(", ")}${plus}`;
+}
+
+/** Sans poste, en postes : rien n'a été pris en charge. */
+export const REFUS_SANS_POSTE = "Aucun poste sur cette prise en charge : ajoutez ce qu'elle couvre (billetterie, hôtellerie, inscription…) avant de la marquer réalisée.";
+
+/** La règle des postes : chacun réglé — payé ou refusé ; aucun, `siAucun`. */
+function refusDesPostes(postes: readonly PosteARegler[], siAucun: string): string | null {
+  if (postes.length === 0) return siAucun;
+  if (postesTousRegles(postes)) return null;
+  const restent = postes.filter((p) => !regle(p)).map((p) => `« ${p.label} »`);
+  return `Tous les postes ne sont pas réglés — ${nommer(restent)} : une prise en charge se marque réalisée quand chaque poste est payé ou refusé.`;
+}
+
+/** Une case du tableau telle que « Marquer réalisée » la lit : son état, et de quoi la nommer — son libellé, sa ligne. */
+export interface CaseARegler {
+  libelle: string;
+  etat: EtatCase;
+  /** Le professionnel de sa ligne, ou « Pour le groupe ». */
+  ligne: string;
+}
+
+/** Les cases du tableau, nommées par leur ligne — le délégué lit aussi les noms et les états (jamais un montant). */
+export function casesARegler(t: {
+  cases: readonly Pick<TableauPec["cases"][number], "beneficiaireId" | "libelle" | "etat">[];
+  lignes: readonly Pick<TableauPec["lignes"][number], "beneficiaireId" | "nom">[];
+}): CaseARegler[] {
+  const nomDe = new Map(t.lignes.map((l) => [l.beneficiaireId, l.nom]));
+  return t.cases.map((c) => ({ libelle: c.libelle, etat: c.etat, ligne: nomDe.get(c.beneficiaireId) ?? "" }));
+}
+
+/** Sans case ni poste, avec le tableau : rien n'est coché — c'est dans le tableau qu'on le coche (la fiche n'ajoute plus de poste). */
+export const REFUS_TABLEAU_VIDE = "Rien n'est coché dans le tableau : cochez ce que la prise en charge couvre (billetterie, hôtellerie, inscription…) avant de la marquer réalisée.";
+
+const etatEnMinuscule = (e: EtatCase) => LIBELLE_ETAT_CASE[e].charAt(0).toLocaleLowerCase("fr") + LIBELLE_ETAT_CASE[e].slice(1);
+
+/**
+ * « MARQUER RÉALISÉE » SUR LE TABLEAU (Direction, 14/12/2026) — `null` : plus rien n'attend. Chaque case payée ou refusée
+ * (`etatRegle`, la règle de « La suite ») — un BC ne se paie que sur la facture finale de l'agence : ses cases payées l'ont
+ * jointe —, et chaque poste d'avant le tableau réglé. Sans case, la demande se juge sur ses postes d'avant le tableau, à leur
+ * règle ; sans case ni poste, rien n'est coché. Le refus NOMME ce qui attend : la case, sa ligne, son état.
+ */
+export function refusRealisationDuTableau(cases: readonly CaseARegler[], postes: readonly PosteARegler[]): string | null {
+  if (cases.length === 0) return refusDesPostes(postes, REFUS_TABLEAU_VIDE);
+  const restent = [
+    ...cases.filter((c) => !etatRegle(c.etat)).map((c) => `« ${c.libelle} » (${[c.ligne, etatEnMinuscule(c.etat)].filter(Boolean).join(", ")})`),
+    ...postes.filter((p) => !regle(p)).map((p) => `le poste « ${p.label} »`),
+  ];
+  if (restent.length === 0) return null;
+  const quand = postes.length > 0
+    ? "chaque case du tableau et chaque poste d'avant le tableau sont payés ou refusés"
+    : "chaque case du tableau est payée ou refusée";
+  return `Tout n'est pas réglé — ${nommer(restent)} : une prise en charge se marque réalisée quand ${quand}.`;
+}
+
+/** Ce que la trace d'audit ajoute à « marquée réalisée » quand rien n'est parti aux Finances : ce qui a été jugé réglé. */
+export function motifDeRealisation(f: { cases: number; postes: number }): string {
+  if (f.cases === 0) return " — tous ses postes réglés";
+  return f.postes > 0 ? " — chaque case du tableau et chaque poste payés ou refusés" : " — chaque case du tableau payée ou refusée";
+}
+
 /**
  * CE QUI REFUSE « MARQUER RÉALISÉE » — `null` : rien ne s'y oppose (le droit et l'état de la demande se jugent à part).
  *
  *   • un envoi aux Finances déjà tracé suffit, quel que soit le circuit (les demandes d'avant gardent leur règle) ;
- *   • un dossier détaillé encore actif : il faut cet envoi, comme avant ;
+ *   • le tableau répond (`tableau`, ses cases — vide compris) : il décide seul (`refusRealisationDuTableau`) ;
+ *   • sans lui, un dossier détaillé encore actif : il faut cet envoi, comme avant ;
  *   • en postes : chaque poste réglé — payé ou refusé ; aucun poste, rien n'a été pris en charge.
  * La même fonction dit au serveur s'il refuse, et à l'écran s'il propose le geste (§118.83).
  */
-export function refusRealisationPec(f: { envoyeeAuxFinances: boolean; dossierDetaille: boolean; postes: readonly PosteARegler[] }): string | null {
+export function refusRealisationPec(f: {
+  envoyeeAuxFinances: boolean;
+  dossierDetaille: boolean;
+  postes: readonly PosteARegler[];
+  /** Les cases du tableau quand sa lecture répond (`casesARegler`) ; absent ou `null` : la fiche d'avant, à sa règle. */
+  tableau?: readonly CaseARegler[] | null;
+}): string | null {
   if (f.envoyeeAuxFinances) return null;
+  if (f.tableau) return refusRealisationDuTableau(f.tableau, f.postes);
   if (f.dossierDetaille) return REFUS_REALISEE_SANS_ENVOI;
-  if (f.postes.length === 0) {
-    return "Aucun poste sur cette prise en charge : ajoutez ce qu'elle couvre (billetterie, hôtellerie, inscription…) avant de la marquer réalisée.";
-  }
-  if (postesTousRegles(f.postes)) return null;
-  const restent = f.postes.filter((p) => !regle(p));
-  const noms = restent.slice(0, 3).map((p) => `« ${p.label} »`).join(", ");
-  const plus = restent.length > 3 ? ` et ${restent.length - 3} autre${restent.length - 3 > 1 ? "s" : ""}` : "";
-  return `Tous les postes ne sont pas réglés — ${noms}${plus} : une prise en charge se marque réalisée quand chaque poste est payé ou refusé.`;
+  return refusDesPostes(f.postes, REFUS_SANS_POSTE);
 }

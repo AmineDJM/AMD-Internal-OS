@@ -4,14 +4,14 @@
  * (nommé quand on le connaît) et QUOI faire, du devis jusqu'à la facture finale de l'agence et au paiement.
  *
  * Une seule règle, PURE : la fenêtre d'une case, la phrase « La suite » sous le titre du tableau et « À vous » sur la fiche
- * la lisent. Elle suit les gestes réels : « Valider les cases cochées », « Demander les devis » (le sujet de l'assistante),
+ * la lisent. Elle suit les gestes réels : « Valider les cases cochées », « Demander un devis » (le sujet de l'assistante),
  * la pièce à accepter, « Préparer le BC et les paiements », le circuit du BC (`etapeDuCircuitBc` : Direction Marketing,
  * centre Ad & Pro au-dessus du seuil, Finances), l'achat par l'assistante, puis « Demander le paiement » — facture finale
  * jointe — et le règlement par les Finances. Avant la PRÉVALIDATION de la demande (N+1 → Directeur des opérations → Direction
  * Marketing), rien ne s'engage : les cases cochées attendent le circuit. Le délégué demandeur voit qui et quoi, jamais un
  * montant ni un fournisseur (décision 8).
  */
-import type { ActeursDeLaPec, CaseVue, LigneVue, PieceVue, RegardTableau, TableauPec } from "./tableau";
+import { etatRegle, type ActeursDeLaPec, type CaseVue, type LigneVue, type PieceVue, type RegardTableau, type TableauPec } from "./tableau";
 
 /** CIRCUIT : le circuit de validation de la demande (N+1 → Directeur des opérations → Direction Marketing) — « À vous » s'y
  *  lit sur la fiche (`gesteDuCircuit`), pas ici. */
@@ -76,7 +76,7 @@ type CaseLue = Pick<CaseVue, "id" | "beneficiaireId" | "colonne" | "etat" | "voi
 export function etapeSuivanteDeLaCase(c: CaseLue, x: ContexteDeLaCase): EtapeSuivante | null {
   const etape = (acteur: ActeurPec, geste: GesteSuivant, quoi: string, cle = `case:${c.id}`): EtapeSuivante =>
     ({ acteur, qui: quiEst(acteur, x.acteurs), quoi, geste, cle });
-  if (c.etat === "PAYEE" || c.etat === "REFUSEE") return null;
+  if (etatRegle(c.etat)) return null;
   const l = x.ligne;
   // UN PROFESSIONNEL « À DÉCIDER » : rien ne part chez l'assistante avant son acceptation, quelle que soit la case.
   if (l && !l.estGroupe && l.statut === "PROPOSED") {
@@ -102,7 +102,7 @@ export function etapeSuivanteDeLaCase(c: CaseLue, x: ContexteDeLaCase): EtapeSui
     case "A_CHIFFRER":
       return x.acteurs.assistanteSollicitee
         ? etape("ASSISTANTE", "OBTENIR_DEVIS", "obtenir le devis (ou la pro forma) de l'agence et le joindre au tableau")
-        : etape("DIRECTION", "DEMANDER_DEVIS", "demander le devis à l'assistante de direction (« Demander les devis »), ou joindre la pièce");
+        : etape("DIRECTION", "DEMANDER_DEVIS", "demander le devis à l'assistante de direction (« Demander un devis »), ou joindre la pièce");
     case "PIECE_A_ACCEPTER": {
       const p = x.pieces.find((q) => q.etat === "A_ACCEPTER");
       const de = x.montants && p ? ` de ${p.fournisseur}` : "";

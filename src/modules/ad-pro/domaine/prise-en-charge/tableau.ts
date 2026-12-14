@@ -192,6 +192,12 @@ export function etatEngage(e: EtatCase): boolean {
   return e === "ACCEPTEE" || e === "DANS_UN_BC" || e === "EMISE" || e === "PAIEMENT_DEMANDE" || e === "PAYEE";
 }
 
+/** PLUS RIEN N'ATTEND LA CASE : payée, ou refusée — comme un poste « réglé ». La règle de « La suite » (`etapeSuivanteDeLaCase`)
+ *  et de « Marquer réalisée » (`refusRealisationDuTableau`, Direction, 14/12/2026). */
+export function etatRegle(e: EtatCase): e is "PAYEE" | "REFUSEE" {
+  return e === "PAYEE" || e === "REFUSEE";
+}
+
 export type TypePiece = "DEVIS" | "PRO_FORMA" | "RECU" | "FACTURE";
 export const LIBELLE_TYPE_PIECE: Record<TypePiece, string> = { DEVIS: "Devis", PRO_FORMA: "Pro forma", RECU: "Reçu", FACTURE: "Facture" };
 export type EtatPiece = "A_ACCEPTER" | "ACCEPTEE" | "REFUSEE" | "PAIEMENT_DEMANDE" | "PAYEE";

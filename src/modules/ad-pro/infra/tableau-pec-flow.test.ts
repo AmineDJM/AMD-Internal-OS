@@ -386,7 +386,7 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     expect(d.postesHistoriques).toEqual([]);
   });
 
-  it("10. « Demander les devis » de la Direction : une demande à l'assistante pour les cases à chiffrer", async () => {
+  it("10. « Demander un devis » de la Direction : une demande à l'assistante pour les cases à chiffrer", async () => {
     await comme("dm");
     const r = await demanderDevisPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aAct2, C.navette, C.aBillet]), note: "Avant vendredi" }));
     expect(r.ok, msg(r)).toBe(true);

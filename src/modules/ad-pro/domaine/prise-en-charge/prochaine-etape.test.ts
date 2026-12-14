@@ -57,7 +57,8 @@ describe("la prochaine étape d'une case — qui agit (nommé) et quoi faire (13
     expect(chezElle.quoi).toMatch(/devis.*joindre/);
     const pasEncore = etapeSuivanteDeLaCase(caseDe({ etat: "A_CHIFFRER" }), ctx({ acteurs: { ...NOMMES, assistanteSollicitee: false } }))!;
     expect(pasEncore).toMatchObject({ acteur: "DIRECTION", geste: "DEMANDER_DEVIS" });
-    expect(pasEncore.quoi).toContain("Demander les devis");
+    // Le libellé du bouton du tableau, mot pour mot (`tableau-pec.tsx`) : « Demander un devis ».
+    expect(pasEncore.quoi).toContain("« Demander un devis »");
   });
 
   it("une pièce à accepter : la Direction décide — le fournisseur nommé, sauf pour le délégué (décision 8)", () => {

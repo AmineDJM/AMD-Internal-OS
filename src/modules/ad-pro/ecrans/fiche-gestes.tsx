@@ -2,7 +2,7 @@ import * as React from "react";
 import type { EntityType } from "@prisma/client";
 import { WorkflowPanel, type EtapeDeFrise, type StatutDeLaDemande } from "@/components/workflow/workflow-panel";
 import type { GesteAVous } from "./fiche";
-import { BoutonVersAncre } from "./lien-vers-poste";
+import { BoutonVersAncre, BoutonVersEcran } from "./lien-vers-poste";
 import type { ContexteDesPostes, ItemRow } from "./items-panel";
 import { userCan, type SessionUser } from "@/lib/rbac";
 import { siegeAuCentreAdPro } from "../domaine/centre";
@@ -49,12 +49,20 @@ function gesteDuPoste(poste: { id: string; titre: string; geste: string } | null
   return { cle: `poste:${poste.id}`, titre: `${minuscule(poste.geste)} — poste « ${poste.titre} »`, contenu: null };
 }
 
-/** LA PORTE DU DG SUR LE TOTAL : à qui statue, quand elle attend sa décision (la carte au-dessus des postes porte le geste). */
-function gesteDeLaPorteDg(items: ItemRow[], porte: ContexteDesPostes["porteDg"]): GesteAVous | null {
+/**
+ * LA PORTE DU DG SUR LE TOTAL : à qui statue, quand elle attend sa décision (la carte au-dessus des postes porte le geste).
+ * `auCentre` — une fiche qui ne monte pas la carte (la prise en charge en tableau, recette du 14/12/2026 : « Voir le total à
+ * valider » menait à `#porte-dg`, absent de la page) : le geste mène à la ligne de la demande au centre Ad & Pro, où le DG
+ * statue — le lien de son avis. Le centre ne liste que le total EN ATTENTE : renvoyé en révision, rien n'attend le DG.
+ */
+function gesteDeLaPorteDg(items: ItemRow[], porte: ContexteDesPostes["porteDg"], auCentre: string | null): GesteAVous | null {
   if (!porte?.peutStatuer || porte.etat === "VALIDEE" || porte.etat === "NON_REQUISE" || porteSignalSeule(items)) return null;
+  if (auCentre && porte.etat !== "EN_ATTENTE") return null;
   return {
     cle: "porte-dg", titre: "valider le total de la demande", phrase: porte.phrase,
-    contenu: <BoutonVersAncre ancre="porte-dg">Voir le total à valider</BoutonVersAncre>,
+    contenu: auCentre
+      ? <BoutonVersEcran href={auCentre}>Ouvrir le centre Ad &amp; Pro</BoutonVersEcran>
+      : <BoutonVersAncre ancre="porte-dg">Voir le total à valider</BoutonVersAncre>,
   };
 }
 
@@ -78,12 +86,15 @@ export function droitsDesPostes(
   };
 }
 
-/** Ce que les postes demandent à la personne qui regarde : un poste à faire avancer, le total à valider (le DG). */
-export function gestesDesPostes(items: ItemRow[], droits: DroitsDesPostes): { posteAVous: boolean; gestes: GesteAVous[] } {
+/**
+ * Ce que les postes demandent à la personne qui regarde : un poste à faire avancer, le total à valider (le DG). `porteAuCentre` :
+ * la ligne du centre Ad & Pro où mène la porte du DG, quand la fiche ne monte pas sa carte.
+ */
+export function gestesDesPostes(items: ItemRow[], droits: DroitsDesPostes, porteAuCentre: string | null = null): { posteAVous: boolean; gestes: GesteAVous[] } {
   const poste = posteQuiVousAttend(items, droits);
   return {
     posteAVous: poste !== null,
-    gestes: [gesteDuPoste(poste), gesteDeLaPorteDg(items, droits.contexte.porteDg)].filter((g): g is GesteAVous => g !== null),
+    gestes: [gesteDuPoste(poste), gesteDeLaPorteDg(items, droits.contexte.porteDg, porteAuCentre)].filter((g): g is GesteAVous => g !== null),
   };
 }
 

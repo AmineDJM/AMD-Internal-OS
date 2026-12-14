@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 
 /** Le lien-bouton d'un geste qui vit ailleurs sur la fiche — le bouton plein de la carte « À vous ». */
 const CLASSE_BOUTON_PRINCIPAL =
@@ -26,4 +27,9 @@ export function BoutonVersAncre({ ancre, children }: { ancre: string; children: 
       {children}
     </a>
   );
+}
+
+/** LE MÊME BOUTON, QUAND LE GESTE VIT SUR UN AUTRE ÉCRAN (la ligne d'une demande au centre Ad & Pro) : il y mène. */
+export function BoutonVersEcran({ href, children }: { href: string; children: React.ReactNode }) {
+  return <Link href={href} className={CLASSE_BOUTON_PRINCIPAL}>{children}</Link>;
 }

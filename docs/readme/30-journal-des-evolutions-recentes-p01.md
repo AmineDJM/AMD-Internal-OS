@@ -1,5 +1,31 @@
 ## 🧾 Journal des évolutions récentes
 
+### PRISE EN CHARGE EN TABLEAU : « MARQUER RÉALISÉE » QUAND PLUS RIEN N'ATTEND (2026-12-14)
+
+Recette Ad & Pro du 14/12/2026 (pas PI30 et PN21) : une prise en charge en tableau ne passait jamais « Réalisée ». Le tableau
+range ses cases, ses pièces et ses BC dans les tables du circuit d'avant ; la règle du « dossier détaillé » le prenait donc
+pour un dossier commencé, et l'action exigeait un envoi aux Finances dont le bouton ne vit que dans l'ancien panneau — que la
+fiche ne monte plus quand le tableau répond. La fiche, elle, ne proposait le geste qu'avec des postes, qu'un tableau n'a pas.
+- **La règle (Direction, option A)** : quand le tableau répond, il décide seul — chaque case **payée ou refusée** (`etatRegle`,
+  la règle de « La suite »), chaque poste d'avant le tableau réglé (`refusRealisationDuTableau`, pure, testée). Un BC ne se
+  paie que sur la facture finale de l'agence : ses cases payées l'ont jointe. Un envoi aux Finances déjà tracé suffit toujours.
+- **Le refus nomme ce qui attend** : « Tout n'est pas réglé — « Inscription » (Dr …, paiement demandé) : … » ; sans case ni
+  poste, il renvoie au tableau (« Rien n'est coché dans le tableau : … ») et non plus à un poste que la fiche n'ajoute plus.
+- **Trois endroits, une règle** : l'action (`marquerPriseEnChargeRealisee`, qui relit le tableau comme l'écran —
+  `chargerTableauPec`), « À vous » sur la fiche (« Chaque case du tableau est payée ou refusée »), et l'étape « Postes » de la
+  barre, faite quand plus rien n'attend — elle compte les cases avec les postes.
+- **Les prises en charge d'avant** (dossier détaillé non transmis aux Finances) se jugent aussi sur leurs cases : « Validé »
+  du circuit d'avant (SETTLED) n'est ni payé ni refusé. Elles restaient bloquées ; elles se ferment désormais par le tableau.
+- **La porte du DG mène là où il statue** : sur une prise en charge en tableau, « Voir le total à valider » (« À vous » du
+  DG) menait à `#porte-dg`, une carte que la fiche ne monte pas (elle vit au-dessus des postes, que le tableau remplace).
+  Le geste mène désormais à la ligne de la demande au centre Ad & Pro (`lienLigneCentreAdPro`, le lien de son avis), tant
+  que le total y attend ; les fiches qui montent la carte gardent l'ancre.
+- **« Demander un devis »** : « La suite » d'une case à chiffrer nomme le bouton du tableau mot pour mot (elle disait
+  « Demander les devis »).
+- Tests : `tableau-pec-realisee-flow.test.ts` (base réelle : refus nommé pour la Direction Marketing et le délégué, puis
+  COMPLETED avec trace d'audit, sans envoi aux Finances) ; `dossier-detaille.test.ts` (la règle pure) ;
+  `fiche-gestes-porte-dg.test.ts` (le geste du DG, et son point d'appel sur la fiche).
+
 ### PRISE EN CHARGE : LA PROCHAINE ÉTAPE, NOMMÉE, SUR CHAQUE CASE ; L'ACHAT DU BC EN PANNEAU ; L'ASSISTANTE PRÉVENUE (2026-12-13)
 
 Retour de la Direction du 13/12/2026 : « quand j'ai essayé de réserver un billet pour un professionnel, rien ne m'indique la

@@ -14,7 +14,7 @@ import { addCareBeneficiary, decideCareBeneficiary, marquerPriseEnChargeRealisee
 import { ENVOI_FINANCES_CHAMP, envoiAuxFinances } from "./infra/prise-en-charge/realisation";
 import { faitsDuDossierDetaille } from "./infra/prise-en-charge/dossier-detaille";
 import { peutMarquerRealisee } from "./domaine/prise-en-charge/fiches";
-import { dossierDetaille } from "./domaine/prise-en-charge/dossier-detaille";
+import { dossierDetaille, REFUS_TABLEAU_VIDE } from "./domaine/prise-en-charge/dossier-detaille";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -25,6 +25,8 @@ import { dossierDetaille } from "./domaine/prise-en-charge/dossier-detaille";
  *
  * SOLDÉE, SELON SON CIRCUIT (Direction, 06/12/2026) : un dossier détaillé (circuit d'avant) se marque réalisé APRÈS
  * l'envoi aux Finances, comme avant ; une prise en charge en postes, quand CHAQUE poste est réglé — payé ou refusé.
+ * LE TABLEAU (Direction, 14/12/2026) : quand il répond — pour quiconque voit la fiche —, il décide seul : chaque case payée
+ * ou refusée, chaque poste réglé (`tableau-pec-realisee-flow.test.ts`). Un envoi aux Finances déjà tracé suffit toujours.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 let dbOk = false;
@@ -97,11 +99,13 @@ suite("Prise en charge, dossier détaillé (circuit d'avant) — « Marquer réa
     ACTOR = null;
   });
 
-  it("NON ENVOYÉE aux Finances : le demandeur est refusé, le statut ne bouge pas", async () => {
+  // LE TABLEAU (Direction, 14/12/2026) : la fiche le montre, et « Transmettre aux Finances » n'y est plus — sans envoi, la
+  // prise en charge se juge sur ses cases. « Validé » du circuit d'avant (SETTLED) n'est ni payé ni refusé : la case attend.
+  it("NON ENVOYÉE aux Finances : le demandeur est refusé tant qu'une case du tableau attend — le refus la nomme ; le statut ne bouge pas", async () => {
     expect(await envoiAuxFinances("NATIONAL", natId)).toBeNull();
     ACTOR = PM;
     const r = await marquerPriseEnChargeRealisee(undefined, fdOf({ scope: "NATIONAL", requestId: natId }));
-    expect(r.ok === false && r.error).toMatch(/Transmettez d'abord le dossier aux Finances/);
+    expect(r.ok === false && r.error).toBe(`Tout n'est pas réglé — « ${TAG}Hôtel » (${TAG}Orateur, à valider) : une prise en charge se marque réalisée quand chaque case du tableau est payée ou refusée.`);
     const d = await prisma.congressNational.findUniqueOrThrow({ where: { id: natId }, select: { requestStatus: true } });
     expect(d.requestStatus).toBe("APPROVED");
   });
@@ -192,10 +196,12 @@ suite("Prise en charge en postes — « Marquer réalisée » quand chaque poste
     expect(dossierDetaille(await faitsDuDossierDetaille("NATIONAL", pecId))).toBe(false);
   });
 
-  it("aucun poste : refusée — et ce n'est plus l'envoi aux Finances qu'elle attend", async () => {
+  // LE TABLEAU (14/12/2026) : la fiche le montre à quiconque la voit, et elle n'ajoute plus de poste — sans case ni poste, le
+  // refus renvoie au tableau, où l'on coche ce que la prise en charge couvre.
+  it("aucune case ni aucun poste : refusée — ce n'est plus l'envoi aux Finances qu'elle attend, et le refus renvoie au tableau", async () => {
     ACTOR = DM;
     const r = await marquer();
-    expect(r.ok === false && r.error).toMatch(/^Aucun poste sur cette prise en charge/);
+    expect(r.ok === false && r.error).toBe(REFUS_TABLEAU_VIDE);
     expect((await lire()).requestStatus).toBe("APPROVED");
   });
 

@@ -23,7 +23,8 @@ import { type Scope, SPEC, isScope, revalidate, canEdit, audit, loadRequest, tau
 import { circuitAchat, lignesBcDesCases, solliciterChiffrage } from "./infra/prise-en-charge/achats";
 import { prevenirLaDirectionAValider, regardSurLaPec, travailleSurLaPec } from "./infra/prise-en-charge/tableau";
 import { faitsDuDossierDetaille, postesPourLaRealisation } from "./infra/prise-en-charge/dossier-detaille";
-import { dossierDetaille, refusRealisationPec } from "./domaine/prise-en-charge/dossier-detaille";
+import { chargerTableauPec } from "./infra/requetes/tableau-pec";
+import { casesARegler, dossierDetaille, motifDeRealisation, refusRealisationPec } from "./domaine/prise-en-charge/dossier-detaille";
 import { addDirectoryDoctor } from "@/lib/actions/medical-directory-actions";
 import { refusCategoriePourLaDemande } from "./infra/categorie-budgetaire-serveur";
 
@@ -827,6 +828,8 @@ export async function sendCareToFinance(_prev: ActionResult | undefined, formDat
  * sponsoring) : une demande qui a commencé dans le circuit d'avant (son « dossier détaillé ») l'est après son envoi aux
  * Finances, comme avant ; une demande en postes, quand CHAQUE poste est réglé — payé ou refusé — sans passer par
  * « Transmettre aux Finances », que son écran ne porte plus. Un envoi déjà tracé suffit toujours (`refusRealisationPec`).
+ * LE TABLEAU (Direction, 14/12/2026) : quand sa lecture répond — celle de l'écran —, il décide seul : chaque case payée ou
+ * refusée, chaque poste d'avant le tableau réglé. Ses pièces et ses BC ne sont plus pris pour un dossier d'avant.
  */
 export async function marquerPriseEnChargeRealisee(_prev: ActionResult | undefined, formData: FormData): Promise<ActionResult> {
   const user = await requireUser();
@@ -844,10 +847,15 @@ export async function marquerPriseEnChargeRealisee(_prev: ActionResult | undefin
   if (req.requestStatus === "COMPLETED") return { ok: false, error: "Cette prise en charge est déjà marquée réalisée." };
   if (req.requestStatus !== "APPROVED") return { ok: false, error: "Seule une prise en charge validée se marque réalisée." };
   const envoyeeAuxFinances = Boolean(await envoiAuxFinances(scopeRaw, requestId));
+  let motif = "";
   if (!envoyeeAuxFinances) {
-    const [faits, postes] = await Promise.all([faitsDuDossierDetaille(scopeRaw, requestId), postesPourLaRealisation(scopeRaw, requestId)]);
-    const refus = refusRealisationPec({ envoyeeAuxFinances, dossierDetaille: dossierDetaille(faits), postes });
+    const [faits, postes, tableau] = await Promise.all([
+      faitsDuDossierDetaille(scopeRaw, requestId), postesPourLaRealisation(scopeRaw, requestId), chargerTableauPec(user, SPEC[scopeRaw].module, requestId),
+    ]);
+    const cases = tableau ? casesARegler(tableau) : null;
+    const refus = refusRealisationPec({ envoyeeAuxFinances, dossierDetaille: dossierDetaille(faits), postes, tableau: cases });
     if (refus) return { ok: false, error: refus };
+    motif = motifDeRealisation({ cases: cases?.length ?? 0, postes: postes.length });
   }
 
   const data = { requestStatus: "COMPLETED" as const, status: "COMPLETED" as const, updatedById: user.id };
@@ -860,7 +868,7 @@ export async function marquerPriseEnChargeRealisee(_prev: ActionResult | undefin
   await recordAudit({
     actorId: user.id, module: SPEC[scopeRaw].module, entityType: SPEC[scopeRaw].module, entityId: requestId,
     action: "UPDATE", field: "requestStatus", oldValue: "APPROVED", newValue: "COMPLETED",
-    summary: `Prise en charge « ${req.name} » marquée réalisée${envoyeeAuxFinances ? "" : " — tous ses postes réglés"}.`,
+    summary: `Prise en charge « ${req.name} » marquée réalisée${motif}.`,
   });
   revalidate(scopeRaw, requestId);
   revalidatePath("/ad-pro");
