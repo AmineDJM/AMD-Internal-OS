@@ -178,6 +178,44 @@ test("Délégué — TÉLÉPHONE, position : une notice, « D'accord », puis la
   }, { cible: page.getByTestId("pointage-visite") });
 });
 
+test("Délégué puis superviseur — LA CARTE : la journée numérotée, le panel, les établissements visités par l'équipe", async ({ recette: r, page }) => {
+  // LOT 7 DU PLAN CRM & DÉLÉGUÉS (12/2026) — Leaflet + OpenStreetMap ; un établissement = une épingle.
+  const etab = `${P} CHU Mustapha (delegue)`;
+  await r.etape("Préparer : les médecins du délégué exercent dans un établissement qui a sa position", "Coordonnées validées en base", async () => {
+    const i = await db().medicalInstitution.findFirst({ where: { name: etab }, select: { id: true } })
+      ?? await db().medicalInstitution.create({ data: { name: etab, latitude: 36.7605, longitude: 3.0525, coordonneesOrigine: "SAISIE" }, select: { id: true } });
+    await db().medicalDoctor.updateMany({ where: { name: { startsWith: P, endsWith: "(delegue)" } }, data: { institutionId: i.id } });
+  });
+  const tel = await r.telephone("delegue");
+  await r.etape("Le délégué touche « Carte » dans « Ma journée »", "La carte de ses visites du jour, une épingle par établissement, et « Itinéraire » dessous", async () => {
+    await r.aller("/medical/ma-journee", tel);
+    await tel.getByRole("link", { name: "Carte", exact: true }).click();
+    await expect(tel).toHaveURL(/\/medical\/carte$/);
+    await expect(tel.getByTestId("carte").locator(".leaflet-marker-icon").first()).toBeVisible({ timeout: 20_000 });
+    const liste = tel.getByRole("list", { name: "Établissements sur la carte" });
+    await expect(liste).toContainText(etab);
+    await expect(liste.getByRole("link", { name: "Itinéraire" }).first()).toHaveAttribute("href", /google\.com\/maps\/dir\/.*destination=36\.7605/);
+  }, { page: tel });
+  await r.etape("Il touche « Mon panel »", "Tous ses médecins, sur leur établissement", async () => {
+    await tel.getByRole("link", { name: "Mon panel" }).click();
+    await expect(tel).toHaveURL(/vue=panel/);
+    await expect(tel.getByTestId("carte").locator(".leaflet-marker-icon").first()).toBeVisible({ timeout: 20_000 });
+    await expect(tel.getByRole("list", { name: "Établissements sur la carte" })).toContainText("Dr Yacine Haddad");
+  }, { page: tel });
+  await r.controle("Le superviseur ouvre « Carte de l'équipe »", "Les établissements visités aujourd'hui, avec le délégué, le médecin et l'état — jamais la position du délégué", async () => {
+    await r.connecter("superviseur");
+    await r.aller("/planning");
+    await page.getByTestId("lien-carte-equipe").click();
+    await expect(page).toHaveURL(/\/planning\/carte$/);
+    await expect(page.getByTestId("carte").locator(".leaflet-marker-icon").first()).toBeVisible({ timeout: 20_000 });
+    const liste = page.getByRole("list", { name: "Établissements visités" });
+    await expect(liste).toContainText(etab);
+    await expect(liste).toContainText(/faite/);
+    await expect(liste).not.toContainText("36.76");
+    return (await page.getByTestId("carte-equipe-total").innerText()).trim();
+  }, { cible: page.getByTestId("carte") });
+});
+
 test("Superviseur — relire les rapports et suivre les retards", async ({ recette: r, page }) => {
   await r.controle("Le Directeur général (ni superviseur de cette BU, ni son N+1) ouvre le rapport du KAM", "Pas de « Marquer relu » : « Seul le superviseur de la BU de ce délégué, ou son N+1, marque ce rapport relu. »", async () => {
     await r.connecter("dg");

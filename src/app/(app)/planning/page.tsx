@@ -96,6 +96,10 @@ export default async function PilotagePage(
         <>
           {detectionPv && !detectionPv.disponible && <BandeauDetectionPv phrase={phraseBandeauSuperviseur(detectionPv)} />}
           <FileActionsEquipe aRelire={lignesARelire(entreeFile)} totalARelire={entreeFile.aRelire.total} autres={autresActions(entreeFile)} tousLesRapports={voirRapports ? CHEMIN_RAPPORTS_TERRAIN : null} />
+          {/* LOT 7 (12/2026) : les établissements visités par l'équipe, sur une journée. */}
+          <div className="flex justify-end">
+            <Link href="/planning/carte" data-testid="lien-carte-equipe" className="inline-flex h-10 items-center rounded-md border border-input bg-card px-3 text-sm font-medium hover:bg-secondary sm:h-9">Carte de l'équipe</Link>
+          </div>
           <TableauEquipe lignes={lignesEquipe} lienFiche={(repId) => lienFdv("/planning", p, { kam: repId })} maintenant={maintenant} kamOuvert={searchParams?.kam ?? null} />
         </>
       ) : (<>

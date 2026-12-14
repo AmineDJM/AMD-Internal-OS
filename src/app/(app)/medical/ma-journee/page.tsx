@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarDays, Plus, Users } from "lucide-react";
+import { CalendarDays, MapPin, Plus, Users } from "lucide-react";
 import { requireModule } from "@/lib/session";
 import { signaleDesCasPv } from "@/lib/pharmacovigilance/acces";
 import { loadMyFieldDay } from "@/lib/queries/my-field-day";
@@ -110,6 +110,12 @@ export default async function MaJourneePage(props: { searchParams?: Promise<{ vu
         <Link href="/medical/plan-de-tournee" className="inline-flex h-10 items-center rounded-md border border-input bg-card px-3 text-sm font-medium hover:bg-secondary sm:h-9">
           Mon plan
         </Link>
+        {/* LOT 7 (12/2026) : la carte de la journée et du panel. */}
+        {!day.panelVide && (
+          <Link href="/medical/carte" className="inline-flex h-10 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-medium hover:bg-secondary sm:h-9">
+            <MapPin className="h-4 w-4" aria-hidden /> Carte
+          </Link>
+        )}
       </PageHeader>
       <ModuleTabs tabs={await visibleTabs(user, MEDICAL_TABS)} />
 

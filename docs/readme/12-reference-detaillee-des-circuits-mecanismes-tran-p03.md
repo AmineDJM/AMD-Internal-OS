@@ -575,6 +575,13 @@ pointage précis propose les coordonnées de l'établissement, que le superviseu
 voit que la distance (« à 120 m de l'établissement »), jamais les coordonnées. Positions effacées au bout de 12 mois
 (tâche `terrain.positions-retention`). Règles : `modules/visite-medicale/domaine/{hors-ligne,pointage}.ts`.
 
+**La carte** (lot 7, 14/12/2026) — Leaflet et les fonds OpenStreetMap (gratuits, sans clé ; mention « © OpenStreetMap »).
+Une épingle par établissement, sur ses coordonnées validées. Le délégué : « Carte » dans « Ma journée » → `/medical/carte`
+(ses visites du jour numérotées dans l'ordre de la journée, ou « Mon panel »), avec la liste et « Itinéraire » dessous.
+Le superviseur : « Carte de l'équipe » sur `/planning` → `/planning/carte` (les établissements visités par son équipe un
+jour donné, coloriés par état, la distance du pointage dans la bulle — jamais la position d'un délégué). Règles :
+`modules/visite-medicale/domaine/carte.ts`.
+
 **Pharmacovigilance — déclaration à l'autorité (24/11/2026).** Circuit d'un cas (`PvCaseStatus`, règles pures
 `lib/pharmacovigilance/regles.ts` + `declaration.ts`) : **Reçu** (→ *Enquête approfondie* si Regulatory demande des
 informations au KAM) → **Évalué** (`evaluerCasPv` : grave / non grave, attendu / inattendu, imputabilité, date de

@@ -96,6 +96,7 @@
     "framer-motion": "^14.6.0",
     "imapflow": "^1.4.3",
     "jszip": "^3.10.1",
+    "leaflet": "1.9.4",
     "lucide-react": "0.446.0",
     "mailparser": "^3.9.12",
     "mammoth": "^1.12.0",
@@ -122,6 +123,7 @@
   "devDependencies": {
     "@playwright/test": "^1.62.1",
     "@types/bcryptjs": "2.4.6",
+    "@types/leaflet": "1.9.12",
     "@types/mailparser": "^3.4.6",
     "@types/node": "20.16.10",
     "@types/nodemailer": "^8.0.1",

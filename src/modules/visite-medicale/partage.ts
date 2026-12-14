@@ -9,6 +9,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 
+export { CENTRE_PAR_DEFAUT, coordonneesUtilisables, COULEUR_TON, type EntreeCarte, itineraireVers, LEGENDE_TON, lireJourCarte, phraseSansPosition, type PointCarte, regrouperParEtablissement, type TonPoint, tonDuGroupe, tonDuStatut, TUILES_CARTE, ZOOM_PAR_DEFAUT } from "./domaine/carte";
 export { cheminDeDestination, type Destination, destinationVisite, type FaitsAiguillage } from "./domaine/aiguillage-visite";
 export { aEnvoyer, apresEnvoi, type BrouillonVisite, champsDuFormulaire, CLE_BROUILLONS_VISITE, type IssueEnvoiBrouillon, lireBrouillons, nouveauBrouillon, phraseAttente, rangerBrouillon, type SorteBrouillon } from "./domaine/brouillons-visite";
 export { alertePvOuverte, comptesRendusEnRetard, etatLectureIa, etatRelecture, type LectureDuCompteRendu, refusEcarterAlertePv, tonDuDelai } from "./domaine/compte-rendu-envoye";
