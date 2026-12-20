@@ -342,6 +342,7 @@ export const BASES_ACTIVITE: BaseDef[] = [
       CoachingGrid: "Grille de coaching",
       CoachingSheet: "Fiche de coaching d'un délégué",
       SalesRepMonthlyKpi: "Indicateurs mensuels d'un délégué",
+      ObjectifVente: "Objectif de vente mensuel d'un délégué",
       SegmentationStrategie: "Stratégie de segmentation",
       SegmentationStrategieProduit: "Produit d'une stratégie de segmentation",
       SegmentationRegle: "Règle de segmentation",
@@ -362,6 +363,7 @@ export const BASES_ACTIVITE: BaseDef[] = [
     plusSensibles: {
       CoachingSheet: { niveau: "confidentiel", pourquoi: "évaluation individuelle d'un délégué" },
       SalesRepMonthlyKpi: { niveau: "confidentiel", pourquoi: "performance individuelle d'un délégué" },
+      ObjectifVente: { niveau: "confidentiel", pourquoi: "cible individuelle d'un délégué, lue avec son réalisé" },
     },
   },
   {

@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, hasGlobalView, userCan, type SessionUser } from "@/lib/rbac";
 import { entitePermisePourFiche } from "@/lib/company";
-import { createFieldReport, deleteFieldReport, submitFieldReport } from "./field-report-actions";
+import { createFieldReport, deleteFieldReport, submitFieldReport } from "@/modules/visite-medicale/actions-rapports-terrain";
 import { apercuDeSuppression, destroyDeletedRecord, restoreDeletedRecord } from "./admin-delete-actions";
 import { getFieldReportDetail, getMyFieldReports, managesReports, viewsAllReports } from "@/lib/queries/field-reports";
 import { FIELD_REPORT_OPS_IMPL } from "@/lib/assistant/ops/impl-wave6b";
@@ -479,7 +479,7 @@ describe("Rapport terrain — la suppression est branchée là où une personne 
   });
 
   it("l'action passe par le cœur réversible : plus de `delete` sec, plus de fichiers libérés à la suppression", () => {
-    const src = code("src/lib/actions/field-report-actions.ts");
+    const src = code("src/modules/visite-medicale/actions-rapports-terrain.ts");
     const i = src.indexOf("export async function deleteFieldReport(");
     const corps = src.slice(i, src.indexOf("export async function deleteFieldReportAttachment"));
     expect(corps).toContain('supprimerReversible("FIELD_REPORT"');

@@ -296,6 +296,7 @@
           },
           {
             "group": [
+              "@/lib/actions/field-report-actions",
               "@/lib/actions/relecture-visite-actions",
               "@/lib/actions/tour-plan-actions",
               "@/lib/actions/tour-visit-actions",
@@ -632,6 +633,7 @@
               },
               {
                 "group": [
+                  "@/lib/actions/field-report-actions",
                   "@/lib/actions/relecture-visite-actions",
                   "@/lib/actions/tour-plan-actions",
                   "@/lib/actions/tour-visit-actions",
@@ -844,6 +846,7 @@
               },
               {
                 "group": [
+                  "@/lib/actions/field-report-actions",
                   "@/lib/actions/relecture-visite-actions",
                   "@/lib/actions/tour-plan-actions",
                   "@/lib/actions/tour-visit-actions",
@@ -1036,6 +1039,7 @@
               },
               {
                 "group": [
+                  "@/lib/actions/field-report-actions",
                   "@/lib/actions/relecture-visite-actions",
                   "@/lib/actions/tour-plan-actions",
                   "@/lib/actions/tour-visit-actions",

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { scopeMedicalDoctors, userCan } from "@/lib/rbac";
 import type { CurrentUser } from "@/lib/session";
-import { createFieldReport, rattacherPhotoTerrain, updateFieldReport } from "@/lib/actions/field-report-actions";
+import { createFieldReport, rattacherPhotoTerrain, updateFieldReport } from "@/modules/visite-medicale/actions-rapports-terrain";
 import { demanderMateriel } from "@/lib/actions/promo-stock-actions";
 import { ouvrirPlanTournee, planifierVisites } from "@/modules/visite-medicale/actions-plan-tournee";
 import { lienRapportTerrain } from "@/lib/chemins/rapports-terrain";

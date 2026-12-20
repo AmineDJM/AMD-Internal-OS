@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
-import { deleteFieldReport } from "@/lib/actions/field-report-actions";
+import { deleteFieldReport } from "@/modules/visite-medicale/actions-rapports-terrain";
 import { CHEMIN_RAPPORTS_TERRAIN } from "@/lib/chemins/rapports-terrain";
 import { ConfirmationSuppression } from "@/components/shared/super-admin-delete";
 import { useRafraichir } from "@/components/shared/use-rafraichir";

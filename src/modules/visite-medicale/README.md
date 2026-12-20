@@ -9,12 +9,12 @@ comptes rendus** qui signale un possible cas de pharmacovigilance (elle prévien
 |---|---|
 | `partage.ts` | **Porte pure** (navigateur compris) : règles de la tournée (`tournee.ts`), du rapport (`rapport-visite.ts`), de la journée, de la grille, des brouillons… |
 | `api.ts` | **Porte serveur** : tout `partage.ts` + ce que lisent les écrans et la tâche de fond |
-| `actions-*.ts` | Actions serveur, chacune sous sa **clé historique** (`src/lib/actions/parc.ts`) |
+| `actions-*.ts` | Actions serveur, chacune sous sa **clé historique** (`src/lib/actions/parc.ts`) ; `actions-rapports-terrain.ts` = le rapport terrain dicté (`FieldReport`, clé `field-report-actions`) |
 | `domaine/` | Règles pures et leurs tests (millisecondes) |
 | `infra/` | Prisma : requêtes de la tournée et de la journée, lecture IA (`visite-pv-ia.ts`) |
 
 - **Tables** : `TourPlan`, `MedicalVisit` (et ses liens produits, messages, supports), `MedicalVisitProduct`,
-  `MedicalVisitMessage` — la fiche praticien (`MedicalDoctor`) reste aux annuaires.
+  `MedicalVisitMessage`, `FieldReport` (le rapport dicté) — la fiche praticien (`MedicalDoctor`) reste aux annuaires.
 - **Hors du module, appelés par leurs adresses** : le périmètre de la force de vente (`lib/sfe.ts`), les territoires et
   secteurs (`lib/sfe/territoire-kam`, `bu-department`…), le panel du KAM (`queries/panel-kam`), la pharmacovigilance,
   la segmentation, les remises de matériel — la dette est nommée dans `src/modules/frontieres.test.ts`.

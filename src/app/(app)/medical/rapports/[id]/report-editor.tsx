@@ -11,7 +11,7 @@ import { useConfirmer } from "@/components/ui/dialogue";
 import { actionFailureMessage } from "@/lib/action-outcome";
 import { FIELD_REPORT_STATUS } from "@/lib/labels";
 import { formatBytes } from "@/app/(app)/messages/format";
-import { updateFieldReport, validateFieldReport, reopenFieldReport, deleteFieldReportAttachment } from "@/lib/actions/field-report-actions";
+import { updateFieldReport, validateFieldReport, reopenFieldReport, deleteFieldReportAttachment } from "@/modules/visite-medicale/actions-rapports-terrain";
 import type { FieldReportDetail } from "@/lib/queries/field-reports";
 import { DoctorPicker } from "./doctor-picker";
 import { BlocMaterielRemis } from "../../ma-journee/materiel-remis";

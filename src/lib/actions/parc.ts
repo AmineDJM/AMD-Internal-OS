@@ -46,6 +46,8 @@ export const ACTIONS_DES_MODULES: Readonly<Record<string, string | readonly stri
   "tour-visit-actions": "src/modules/visite-medicale/actions-visites.ts",
   "visite-medicale-actions": "src/modules/visite-medicale/actions-panel-vide.ts",
   "visite-pv-ecart-actions": "src/modules/visite-medicale/actions-pv-ecart.ts",
+  // Les rapports terrain dictés (20/12/2026) : le dernier fichier d'actions de la visite resté dans src/lib/actions/.
+  "field-report-actions": "src/modules/visite-medicale/actions-rapports-terrain.ts",
   "ad-pro-centre-actions": "src/modules/ad-pro/actions-centre.ts",
   "ad-pro-conseil-actions": "src/modules/ad-pro/actions-conseil.ts",
   "ad-pro-discussion-actions": "src/modules/ad-pro/actions-discussion.ts",

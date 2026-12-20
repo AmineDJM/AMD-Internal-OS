@@ -9,7 +9,7 @@ vi.mock("@/lib/session", () => ({ requireUser: async () => ACTOR, requireUserAuN
 import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
-import { createFieldReport, deleteFieldReport, reopenFieldReport, submitFieldReport } from "./field-report-actions";
+import { createFieldReport, deleteFieldReport, reopenFieldReport, submitFieldReport } from "@/modules/visite-medicale/actions-rapports-terrain";
 import { entrerLot, sousVerrou, trouverOuCreerArticle } from "@/lib/promo/stock-ecriture";
 import { remisesDuRapport } from "@/lib/queries/promo-remises";
 import { DELETE_REGISTRY } from "@/lib/admin-delete-registry";

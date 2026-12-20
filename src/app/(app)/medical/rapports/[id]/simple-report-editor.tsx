@@ -12,7 +12,7 @@ import { useRetours } from "@/components/ui/retour";
 import { actionFailureMessage } from "@/lib/action-outcome";
 import { FIELD_REPORT_STATUS } from "@/lib/labels";
 import { formatBytes } from "@/app/(app)/messages/format";
-import { submitFieldReport, reopenFieldReport, deleteFieldReportAttachment } from "@/lib/actions/field-report-actions";
+import { submitFieldReport, reopenFieldReport, deleteFieldReportAttachment } from "@/modules/visite-medicale/actions-rapports-terrain";
 import type { FieldReportDetail } from "@/lib/queries/field-reports";
 import { CHEMIN_RAPPORTS_TERRAIN } from "@/lib/chemins/rapports-terrain";
 import { DoctorPicker } from "./doctor-picker";

@@ -7,7 +7,7 @@ import {
 import {
   createFieldReport, updateFieldReport, analyzeFieldReportAction, submitFieldReport,
   validateFieldReport, reopenFieldReport, deleteFieldReport, deleteFieldReportAttachment,
-} from "@/lib/actions/field-report-actions";
+} from "@/modules/visite-medicale/actions-rapports-terrain";
 import {
   createSupplyArticle, updateSupplyArticle, toggleSupplyArticle, applyCatalogNormalization,
 } from "@/lib/actions/office-supply-actions";

@@ -94,6 +94,22 @@ const DETTE_HERITEE: Record<string, string[]> = {
     "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/models/gateway",
     "src/modules/visite-medicale/infra/pointage.ts → src/lib/taches-de-fond/executer",
     "src/modules/visite-medicale/infra/visite-pv-ia.ts → src/lib/taches-de-fond/executer",
+    // LES RAPPORTS TERRAIN DICTÉS (20/12/2026) — `field-report-actions` rejoint le module avec ses lectures d'avant, aucune
+    // neuve : l'IA (analyse du rapport vocal, comme `visite-pv-ia`), le fichier audio (`drive-storage`), la société d'une
+    // création (`company`), la porte d'écriture et la corbeille (`porte-ecriture`, `suppression/coeur`) — socle à terme ;
+    // le matériel remis (`promo/`, mêmes cibles que la visite) ; la liste des rapports (`queries/field-reports`, lue aussi
+    // par l'écran des rapports et par Adam) — cible : `infra/` du module avec ces lecteurs.
+    "src/modules/visite-medicale/actions-rapports-terrain.ts → src/lib/ai",
+    "src/modules/visite-medicale/actions-rapports-terrain.ts → src/lib/ai-settings",
+    "src/modules/visite-medicale/actions-rapports-terrain.ts → src/lib/company",
+    "src/modules/visite-medicale/actions-rapports-terrain.ts → src/lib/drive-storage",
+    "src/modules/visite-medicale/actions-rapports-terrain.ts → src/lib/notify",
+    "src/modules/visite-medicale/actions-rapports-terrain.ts → src/lib/promo/remises-visite",
+    "src/modules/visite-medicale/actions-rapports-terrain.ts → src/lib/promo/stock-ecriture",
+    "src/modules/visite-medicale/actions-rapports-terrain.ts → src/lib/queries/field-reports",
+    "src/modules/visite-medicale/actions-rapports-terrain.ts → src/lib/queries/porte-ecriture",
+    "src/modules/visite-medicale/actions-rapports-terrain.ts → src/lib/queries/promo-remises",
+    "src/modules/visite-medicale/actions-rapports-terrain.ts → src/lib/suppression/coeur",
   ],
   "ad-pro": [
     // LE PARCOURS AGENCE (15/11/2026) — mêmes cibles que les autres gestes de poste : les bons de commande (cible

@@ -26,7 +26,7 @@ import { retirerComptesEtSemis } from "@/lib/actions/internes/menage-de-banc";
 import type { UserRole } from "@prisma/client";
 import { getAccess } from "@/lib/rbac";
 import { addRegistration, setRegistrationStatus, deleteRegistration, deleteEvent } from "@/modules/ad-pro/actions-evenements";
-import { validateFieldReport, updateFieldReport } from "@/lib/actions/field-report-actions";
+import { validateFieldReport, updateFieldReport } from "@/modules/visite-medicale/actions-rapports-terrain";
 import { updateLegalFolder, deleteLegalFolder } from "@/lib/actions/legal-folder-actions";
 import { updateMailFolder, deleteMailFolder } from "@/lib/actions/mail-folder-actions";
 
