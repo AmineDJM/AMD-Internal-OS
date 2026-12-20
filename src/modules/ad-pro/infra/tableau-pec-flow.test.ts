@@ -21,7 +21,8 @@ import {
   preparerBcPec, retirerCasePec, validerCasesPec,
 } from "../actions-prise-en-charge-tableau";
 import { chargerTableauPec } from "./requetes/tableau-pec";
-import { vueAchatsPec } from "./requetes/achats-pec";
+import { pageAchat, tachesAchatsPec, vueAchatsPec } from "./requetes/achats-pec";
+import { refusAchatHorsBcPec } from "./prise-en-charge/achats";
 import { totalDeLaDemande } from "./porte-dg";
 
 /**
@@ -341,6 +342,26 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
       expect(v.circuit).toBe(false);
       expect(v.peut.piloter).toBe(true);
       expect(v.bcs.map((b) => [b.numero, b.etape])).toEqual([[1, "SIGNATURE_DM"]]);
+      // « Aujourd'hui » de la Direction Marketing : le BC à signer, et lui seul (montants et BC se décident dans le tableau).
+      const taches = (await tachesAchatsPec(ACTOR!)).filter((x) => x.href.endsWith(`/${pecId}`));
+      expect(taches.map((x) => x.statusLabel)).toEqual(["Signer et cacheter le BC"]);
+      // Le billet d'une case DANS ce BC ne se dépose qu'après la signature des Finances ; une case directe garde ses règles.
+      expect(await refusAchatHorsBcPec(C.aBillet)).toBe("Ce poste est dans le BC n°1, pas encore signé par les Finances : on n'achète qu'après leur signature.");
+      expect(await refusAchatHorsBcPec(C.aInscr)).toBeNull();
+      // LE PANNEAU « ACHETER — BC n°1 » MONTRE LES FICHIERS (recette du 20/12/2026) : la pièce sous sa ligne, la facture au
+      // paiement ; la pièce d'une case HORS de ce BC n'y paraît pas.
+      const bc = await prisma.carePecBc.findFirstOrThrow({ where: { congressNationalId: pecId, numero: 1 }, select: { id: true } });
+      const doc = (name: string, stepKey: string, category: "SUPPORTING_DOC" | "INVOICE") =>
+        prisma.document.create({ data: { name, stepKey, category, entityType: "CONGRESS_NATIONAL", entityId: pecId } });
+      const billet = await doc(`${RUN}-ebillet.pdf`, C.aBillet, "SUPPORTING_DOC");
+      await doc(`${RUN}-hors-bc.pdf`, C.aInscr, "SUPPORTING_DOC");
+      const facture = await doc(`${RUN}-facture.pdf`, `BC_PEC:${bc.id}`, "INVOICE");
+      const achat = await pageAchat("NATIONAL", pecId, 1);
+      const ligne = achat!.lignes.find((l) => l.cellId === C.aBillet)!;
+      expect(ligne.pieces.map((p) => [p.id, p.nom])).toEqual([[billet.id, `${RUN}-ebillet.pdf`]]);
+      expect(achat!.lignes.flatMap((l) => l.pieces).map((p) => p.nom)).not.toContain(`${RUN}-hors-bc.pdf`);
+      expect(achat!.facture?.id).toBe(facture.id);
+      await prisma.document.deleteMany({ where: { entityId: pecId, name: { startsWith: RUN } } });
     } finally {
       await prisma.congressNational.update({ where: { id: pecId }, data: { circuitAchatAt: new Date() } });
     }

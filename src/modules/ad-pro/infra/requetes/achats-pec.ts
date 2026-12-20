@@ -290,18 +290,24 @@ export async function pageChiffrage(scope: Scope, requestId: string): Promise<Pa
 export interface LigneAchatVue {
   id: string; cellId: string; libelle: string; serviceKind: CareServiceKind | null; montantDzd: number; montantAchatDzd: number | null;
   statut: StatutLigneAchat; rembourse: boolean | null; rembourseDzd: number | null; billet: { id: string; reference: string | null } | null;
+  /** Les pièces déposées pour ce poste (e-billet, confirmation d'hôtel…), de la plus ancienne à la plus récente. */
+  pieces: PieceAchatVue[];
 }
+/** Un fichier déposé sur la demande, ouvert par `/api/documents/<id>` (mêmes gardes que la fiche). */
+export interface PieceAchatVue { id: string; nom: string; deposeLe: string }
 export interface PageAchatVue {
   scope: Scope; requestId: string; nom: string; dates: string | null; bcId: string; numero: number; reference: string | null; pdf: string | null;
   signeFinances: boolean; phrase: string; lignes: LigneAchatVue[]; aPayer: number; refusPaiement: string | null;
   paiement: { demande: boolean; reference: string | null; statut: string | null };
+  /** LA FACTURE jointe à la demande de paiement de ce BC (recette du 20/12/2026 : elle se voit dans le panneau d'achat). */
+  facture: PieceAchatVue | null;
 }
 
 /** LA PAGE D'ACHAT D'UN BC : ses lignes (et elles seules), les dépôts, le retrait, le paiement. */
 export async function pageAchat(scope: Scope, requestId: string, numero: number): Promise<PageAchatVue | null> {
   const req = await lireDemande(scope, requestId);
   if (!req) return null;
-  const bc = await prisma.carePecBc.findFirst({ where: { ...parentWhere(scope, requestId), numero }, select: { id: true, legalDocumentId: true, expenseOrderId: true } });
+  const bc = await prisma.carePecBc.findFirst({ where: { ...parentWhere(scope, requestId), numero }, select: { id: true, legalDocumentId: true, expenseOrderId: true, factureDocumentId: true } });
   if (!bc?.legalDocumentId) return null;
   const [etat, dm, rows, ordre, piece] = await Promise.all([
     etatsDesBC([bc.legalDocumentId]).then((m) => m.get(bc.legalDocumentId!) ?? null),
@@ -310,11 +316,21 @@ export async function pageAchat(scope: Scope, requestId: string, numero: number)
     bc.expenseOrderId ? prisma.expenseOrder.findUnique({ where: { id: bc.expenseOrderId }, select: { reference: true, status: true } }) : Promise.resolve(null),
     prisma.legalDocument.findUnique({ where: { id: bc.legalDocumentId }, select: { custom: true, signedAt: true, status: true } }),
   ]);
+  // LES FICHIERS DE L'ACHAT (recette du 20/12/2026) : déposés sur la DEMANDE (entityType du module, entityId = la demande),
+  // chaque pièce rangée sous la case qu'elle sert (stepKey = cellId), la facture sous `BC_PEC:<bcId>`. Le panneau les montre.
+  const factureCle = `BC_PEC:${bc.id}`;
+  const docs = await prisma.document.findMany({
+    where: { entityType: SPEC[scope].module, entityId: requestId, stepKey: { in: [...rows.map((r) => r.cellId), factureCle] } },
+    orderBy: { createdAt: "asc" }, select: { id: true, name: true, stepKey: true, createdAt: true },
+  });
+  const versPiece = (d: (typeof docs)[number]): PieceAchatVue => ({ id: d.id, nom: d.name, deposeLe: d.createdAt.toISOString() });
+  const factureDoc = (bc.factureDocumentId ? docs.find((d) => d.id === bc.factureDocumentId) : undefined) ?? docs.filter((d) => d.stepKey === factureCle).at(-1);
   const signeFinances = Boolean(piece?.signedAt) && piece?.status !== "CANCELLED";
   const lignes: LigneAchatVue[] = rows.map((r) => ({
     id: r.id, cellId: r.cellId, libelle: r.libelle, serviceKind: r.cell.serviceKind, montantDzd: num(r.montantDzd) ?? 0, montantAchatDzd: num(r.montantAchatDzd),
     statut: r.statut, rembourse: r.rembourse, rembourseDzd: num(r.rembourseDzd),
     billet: r.cell.issuedDocumentId ? { id: r.cell.issuedDocumentId, reference: r.cell.bookingRef } : null,
+    pieces: docs.filter((d) => d.stepKey === r.cellId).map(versPiece),
   }));
   const pures: LigneAchat[] = lignes.map((l) => ({ bcNumero: numero, statut: l.statut, montantDzd: l.montantDzd, montantAchatDzd: l.montantAchatDzd, rembourse: l.rembourse, rembourseDzd: l.rembourseDzd, bcSigneFinances: signeFinances }));
   const faits = {
@@ -327,6 +343,7 @@ export async function pageAchat(scope: Scope, requestId: string, numero: number)
     signeFinances, phrase: phraseCircuitBc(faits), lignes, aPayer: totalAPayer(pures),
     refusPaiement: refusPaiementDuBc({ signeFinances, paiementDemande: faits.paiementDemande, facture: true, lignes: pures }),
     paiement: { demande: faits.paiementDemande, reference: ordre?.reference ?? null, statut: ordre?.status ?? null },
+    facture: factureDoc ? versPiece(factureDoc) : null,
   };
 }
 
@@ -487,15 +504,22 @@ const cleDuParent = (r: CleParent) => (r.congressNationalId ? `NATIONAL:${r.cong
 async function tachesDirectionMarketingPec(user: SessionUser): Promise<TachePec[]> {
   if (!estDirectionMarketing(rolesDe(user))) return [];
   const sienne = hasRole(user, "PRODUCT_MANAGER") ? [{ productManagerId: user.id }, { productManagerId: null }] : [{ productManagerId: user.id }];
-  const where = { circuitAchatAt: { not: null }, requestStatus: { notIn: DEMANDES_FINIES }, OR: sienne };
+  // LES DEMANDES DU CIRCUIT, ET CELLES DU TABLEAU QUI ONT UN BC (recette du 20/12/2026) : une prise en charge tenue par le
+  // tableau ne porte pas `circuitAchatAt` ; son BC (« Préparer le BC ») attendait la signature sans tâche « Signer et cacheter
+  // le BC » dans « Aujourd'hui ». Pour elle, SEULS ses BC à signer : ses montants et son BC se décident dans le tableau.
+  const where = {
+    requestStatus: { notIn: DEMANDES_FINIES },
+    AND: [{ OR: sienne }, { OR: [{ circuitAchatAt: { not: null } }, { carePecBcs: { some: {} } }] }],
+  };
+  const sel = { id: true, name: true, circuitAchatAt: true } as const;
   const [nat, inter] = await Promise.all([
-    prisma.congressNational.findMany({ where, select: { id: true, name: true }, take: 100 }),
-    prisma.congressInternational.findMany({ where, select: { id: true, name: true }, take: 100 }),
+    prisma.congressNational.findMany({ where, select: sel, take: 100 }),
+    prisma.congressInternational.findMany({ where, select: sel, take: 100 }),
   ]);
   if (nat.length + inter.length === 0) return [];
-  const demandes = new Map<string, { scope: Scope; id: string; nom: string }>();
-  for (const d of nat) demandes.set(`NATIONAL:${d.id}`, { scope: "NATIONAL", id: d.id, nom: d.name });
-  for (const d of inter) demandes.set(`INTERNATIONAL:${d.id}`, { scope: "INTERNATIONAL", id: d.id, nom: d.name });
+  const demandes = new Map<string, { scope: Scope; id: string; nom: string; circuit: boolean }>();
+  for (const d of nat) demandes.set(`NATIONAL:${d.id}`, { scope: "NATIONAL", id: d.id, nom: d.name, circuit: d.circuitAchatAt != null });
+  for (const d of inter) demandes.set(`INTERNATIONAL:${d.id}`, { scope: "INTERNATIONAL", id: d.id, nom: d.name, circuit: d.circuitAchatAt != null });
   const parents = [
     ...(nat.length ? [{ congressNationalId: { in: nat.map((d) => d.id) } }] : []),
     ...(inter.length ? [{ congressInternationalId: { in: inter.map((d) => d.id) } }] : []),
@@ -554,7 +578,7 @@ async function tachesDirectionMarketingPec(user: SessionUser): Promise<TachePec[
 
   const out: TachePec[] = [];
   for (const [cle, d] of demandes) {
-    const t = parDemande.get(cle);
+    const t = d.circuit ? parDemande.get(cle) : undefined;
     const bcsDeLaDemande = aSigner.filter((b) => cleDuParent(b) === cle);
     if (!t?.pros && !t?.postes && bcsDeLaDemande.length === 0) continue;
     // La porte de la fiche : la Direction Marketing qui la voit.

@@ -200,8 +200,11 @@ export async function refusAchatHorsBcPec(cellId: string): Promise<string | null
     select: { beneficiary: { select: { congressNational: { select: { circuitAchatAt: true } }, congressInternational: { select: { circuitAchatAt: true } } } } },
   });
   const circuit = cell?.beneficiary.congressNational?.circuitAchatAt ?? cell?.beneficiary.congressInternational?.circuitAchatAt ?? null;
-  if (!circuit) return null;
-  return refusAchatHorsBc((await lignesDesPostes([cellId])).get(cellId) ?? []);
+  const lignes = (await lignesDesPostes([cellId])).get(cellId) ?? [];
+  // UNE CASE DU TABLEAU DANS UN BC (recette du 20/12/2026) : sa demande ne porte pas `circuitAchatAt`, mais son BC suit le même
+  // circuit — on n'y dépose le billet ou la confirmation qu'après la signature des Finances. Hors BC, ses règles d'avant.
+  if (!circuit && !lignes.some((l) => l.statut === "ACTIVE" || l.statut === "ACHETEE")) return null;
+  return refusAchatHorsBc(lignes);
 }
 
 /** UN DÉPÔT QUI VAUT ACHAT : la ligne active du poste, dans un BC signé par les Finances, passe « achetée » (écriture conditionnelle). */

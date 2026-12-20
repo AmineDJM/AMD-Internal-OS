@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Upload, FileText } from "lucide-react";
+import { Loader2, Upload, FileText, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BoutonDecisif } from "@/components/ui/bouton-decisif";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Retour } from "@/components/ui/retour";
 import { useKeyedAction } from "@/components/shared/use-action";
 import { formatCurrency } from "@/lib/utils";
 import type { ActionResult } from "@/lib/actions/types";
-import type { PageAchatVue } from "../../infra/requetes/achats-pec";
+import type { PageAchatVue, PieceAchatVue } from "../../infra/requetes/achats-pec";
 import { acheterLignePec, demanderPaiementBcPec } from "../../actions-prise-en-charge-achats";
 import { modifierMontantPec, repondreRemboursementPec } from "../../actions-prise-en-charge-chiffrage";
 
@@ -53,7 +53,12 @@ export function AcheterBc({ vue }: { vue: PageAchatVue }) {
       <section aria-labelledby="paiement-bc" className="space-y-3 rounded-xl border border-border bg-card px-4 py-4">
         <h2 id="paiement-bc" className="text-base font-semibold">Paiement</h2>
         {vue.paiement.demande ? (
-          <p className="text-sm">Paiement demandé — ordre de dépense <strong>{vue.paiement.reference}</strong> ({vue.paiement.statut === "PAID" ? "payé" : "au centre de paiement, puis aux Finances"}).</p>
+          <>
+            <p className="text-sm">Paiement demandé — ordre de dépense <strong>{vue.paiement.reference}</strong> ({vue.paiement.statut === "PAID" ? "payé" : "au centre de paiement, puis aux Finances"}).</p>
+            {vue.facture
+              ? <Fichiers titre="Facture" pieces={[vue.facture]} />
+              : <p className="text-sm text-muted-foreground">La facture jointe à cette demande de paiement est introuvable.</p>}
+          </>
         ) : (
           <>
             <p className="text-sm">À payer : <strong>{formatCurrency(vue.aPayer)}</strong> — achats réels, remboursements déduits. La facture est obligatoire.</p>
@@ -75,6 +80,22 @@ export function AcheterBc({ vue }: { vue: PageAchatVue }) {
 }
 
 type Geste = (cle: string, fn: () => Promise<ActionResult>) => Promise<boolean>;
+
+/** LES FICHIERS DÉPOSÉS (recette du 20/12/2026) : e-billet, confirmation d'hôtel, facture — chacun s'ouvre dans un onglet. */
+function Fichiers({ titre, pieces }: { titre: string; pieces: PieceAchatVue[] }) {
+  if (pieces.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <span className="text-xs text-muted-foreground">{titre} :</span>
+      {pieces.map((p) => (
+        <a key={p.id} href={`/api/documents/${encodeURIComponent(p.id)}`} target="_blank" rel="noreferrer"
+          className="inline-flex min-w-0 max-w-full items-center gap-1 font-medium text-primary hover:underline" title={p.nom}>
+          <FileText className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{p.nom}</span> <ExternalLink className="h-3 w-3 shrink-0" />
+        </a>
+      ))}
+    </div>
+  );
+}
 
 function LigneBc({ l, signe, paiement, busy, geste }: { l: PageAchatVue["lignes"][number]; signe: boolean; paiement: boolean; busy: string | null; geste: Geste }) {
   const [fichiers, setFichiers] = React.useState<File[]>([]);
@@ -105,6 +126,7 @@ function LigneBc({ l, signe, paiement, busy, geste }: { l: PageAchatVue["lignes"
           <span className="ml-2 text-xs text-muted-foreground">{etat}</span>
         </span>
       </div>
+      <Fichiers titre={billet ? "Billet" : hotel ? "Confirmation" : "Pièces"} pieces={l.pieces} />
       {l.statut === "ACTIVE" && signe && (
         <div className="flex flex-wrap items-center gap-2">
           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-2 text-xs hover:bg-secondary">
