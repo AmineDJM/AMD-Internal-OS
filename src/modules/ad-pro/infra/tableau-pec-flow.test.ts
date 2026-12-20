@@ -21,6 +21,7 @@ import {
   preparerBcPec, retirerCasePec, validerCasesPec,
 } from "../actions-prise-en-charge-tableau";
 import { chargerTableauPec } from "./requetes/tableau-pec";
+import { vueAchatsPec } from "./requetes/achats-pec";
 import { totalDeLaDemande } from "./porte-dg";
 
 /**
@@ -329,6 +330,20 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     expect((await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aBillet]) }))).ok).toBe(false);
     // Le DG : toujours une fois (lignes de BC = cases).
     expect(await totalDeLaDemande("CONGRESS_NATIONAL", pecId)).toBe(1408000);
+  });
+
+  it("7b. RECETTE 20/12/2026 — une prise en charge NEUVE (sans `circuitAchatAt`) lit ses BC : la fiche monte « Bons de commande » et la signature", async () => {
+    await comme("dm");
+    // Une prise en charge créée aujourd'hui ne porte plus `circuitAchatAt` (06/12/2026) : le décor le portait, le bug passait.
+    await prisma.congressNational.update({ where: { id: pecId }, data: { circuitAchatAt: null } });
+    try {
+      const v = await vueAchatsPec(ACTOR!, "NATIONAL", pecId);
+      expect(v.circuit).toBe(false);
+      expect(v.peut.piloter).toBe(true);
+      expect(v.bcs.map((b) => [b.numero, b.etape])).toEqual([[1, "SIGNATURE_DM"]]);
+    } finally {
+      await prisma.congressNational.update({ where: { id: pecId }, data: { circuitAchatAt: new Date() } });
+    }
   });
 
   it("8. paiement direct de la pro forma : un ordre de dépense ; le devis de l'agence, lui, se paie par son BC", async () => {

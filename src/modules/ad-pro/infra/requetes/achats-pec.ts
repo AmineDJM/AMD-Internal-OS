@@ -96,8 +96,11 @@ const toLigneAchat = (l: LigneLue): LigneAchat => l;
 /** LA FICHE : professionnels et leur état, « À vous » de la Direction Marketing, BC, historique des prix. */
 export async function vueAchatsPec(user: SessionUser, scope: Scope, requestId: string): Promise<VueAchatsPec> {
   const req = await lireDemande(scope, requestId);
-  // UNE DEMANDE D'AVANT LE CIRCUIT garde son écran : rien à lire de plus.
-  if (!req?.circuitAchatAt) {
+  // UNE DEMANDE D'AVANT LE CIRCUIT garde son écran : rien à lire de plus — SAUF SI ELLE A DES BC. Une prise en charge tenue par
+  // le tableau ne porte pas `circuitAchatAt` (plus écrit depuis le 06/12/2026) et ses BC naissent de « Préparer le BC » :
+  // sans eux, « Bons de commande » et la signature de la Direction Marketing n'étaient pas montés, et « Voir le BC à signer »
+  // de la carte « À vous » visait une ancre absente (recette du 20/12/2026). `circuit` reste le seul fait de `circuitAchatAt`.
+  if (!req?.circuitAchatAt && (!req || (await prisma.carePecBc.count({ where: parentWhere(scope, requestId) })) === 0)) {
     return {
       circuit: false, peut: { piloter: false, montants: false, retirerAvantPrevalidation: false }, professionnels: [],
       aValider: { ids: [], total: 0, noms: [] }, prochainBc: { postes: 0, total: 0 }, bcs: [], chiffrage: null, historique: [], engage: 0,
