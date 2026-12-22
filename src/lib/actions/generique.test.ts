@@ -278,8 +278,9 @@ describe("SURFACES HUMAINES — ouvrir une lecture ne doit pas ouvrir une porte"
     // Trois surfaces : le pilotage humain des missions, les garde-fous d'Adam, et — depuis
     // §118.149 — la SIGNATURE des Finances. Le plafond monte de ces actions et d'elles seules : une
     // surface qui grossit sans décision est une garde qui déborde. 21 depuis l'audit 360° (R09) :
-    // « Renvoyer à l'émetteur » est l'autre issue du même geste, par le même siège, sur la même file.
-    expect(parSurface.length, "les trois surfaces comptent 21 actions au total").toBeLessThanOrEqual(21);
+    // « Renvoyer à l'émetteur » est l'autre issue du même geste, par le même siège, sur la même file. +2 le 20/12/2026 : la
+    // quatrième surface, la SIGNATURE DES DOCUMENTS RH (`hr-signature-actions` : signer, et la liste des signataires).
+    expect(parSurface.length, "les quatre surfaces comptent 23 actions au total").toBeLessThanOrEqual(23);
     // Un refus à tort coûte plus cher que le défaut qu'on corrige (§118.27) : l'immense
     // majorité du parc descriptible doit rester appelable.
     const ouvertes = CONTRATS_ACTIONS.filter((c) => !c.illisible && !interdictionGenerique(c));

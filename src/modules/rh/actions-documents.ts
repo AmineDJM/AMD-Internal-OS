@@ -20,7 +20,7 @@ import {
   visibilityLabel, canEditExpenseClaim, expenseAmountError, expenseEditDeadline, expenseEditLabel,
   genererEtRemettreOrdreDeMission, societeDeLOrdreDeMission, estEtatRhTraite, marquerDemandeRhTraitee,
   archiveHrRequestIfDone, genererEtRemettreAttestation, preparerAttestationTravail, refusTransitionDemandeRh,
-  superieurHierarchiqueDe, type PreparationAttestation, type Civilite,
+  superieurHierarchiqueDe, type PreparationAttestation, type Civilite, signatureEnAttente,
 } from "@/modules/rh/api";
 import { fdStr, fdNum, fdDate, type ActionResult } from "@/lib/actions/types";
 import { refusAnnulationDemandeRh, STATUTS_RH_ANNULABLES } from "@/lib/annulations/regles";
@@ -200,7 +200,7 @@ export async function requestHrDocument(formData: FormData): Promise<ActionResul
   // exigé plus haut), versées au dossier de la demande — visibles du demandeur et des RH.
   const refus = await attachRequestFiles(created.id, files, user.id);
   if (refus) return { ok: false, error: refus };
-  await recordAudit({ actorId: user.id, action: "CREATE", module: "RH", summary: `Demande RH — ${type}${parLeN1 ? " (chez le N+1, puis les RH)" : ""}` });
+  await recordAudit({ actorId: user.id, action: "CREATE", module: "RH", entityType: "HR_REQUEST", entityId: created.id, summary: `Demande RH — ${type}${parLeN1 ? " (chez le N+1, puis les RH)" : ""}` });
   if (n1) {
     await notifyUser({
       userId: n1, type: "GENERIC", title: "Note de frais à valider (votre équipe)",
@@ -467,10 +467,10 @@ export async function genererOrdreDeMission(formData: FormData): Promise<ActionR
     collaborateur: txt("collaborateur"), fonction: txt("fonction"), objet: txt("objet"), destination: txt("destination"),
     datesDepart: formData.getAll("dateDepart").map(String), datesRetour: formData.getAll("dateRetour").map(String),
     transport: txt("transport"), signataire: txt("signataire"), signataireFonction: txt("signataireFonction"),
-  }, { referenceSuggeree: fdStr(formData, "referenceSuggeree") });
-  if (!r.ok) return r;
-  await archiveHrRequestIfDone(requestId, user.id);
+  }, { referenceSuggeree: fdStr(formData, "referenceSuggeree"), signataireId: fdStr(formData, "signataireId") });
+  if (!r.ok) return r; // remis une fois signé (20/12/2026) : l'archive de la demande traitée vient avec la signature
   revalidatePath("/mon-dossier");
+  revalidatePath(`/rh/demandes/${requestId}`);
   revalidatePath(`/rh/${r.employeeId}`);
   revalidatePath("/rh");
   return { ok: true, id: requestId, message: r.message };
@@ -530,10 +530,10 @@ export async function genererAttestationDeTravail(formData: FormData): Promise<A
     lieuNaissance: txt("lieuNaissance"), societe: txt("societe"), societeSignature: txt("societeSignature"), poste: txt("poste"),
     dateEmbauche: txt("dateEmbauche"), signataireCivilite: civ(txt("signataireCivilite")), signataire: txt("signataire"),
     signataireFonction: txt("signataireFonction"), lieuSignature: txt("lieuSignature"), dateSignature: txt("dateSignature"),
-  }, { referenceSuggeree: fdStr(formData, "referenceSuggeree") });
-  if (!r.ok) return r;
-  await archiveHrRequestIfDone(requestId, user.id);
+  }, { referenceSuggeree: fdStr(formData, "referenceSuggeree"), signataireId: fdStr(formData, "signataireId") });
+  if (!r.ok) return r; // remis une fois signé (20/12/2026) : l'archive de la demande traitée vient avec la signature
   revalidatePath("/mon-dossier");
+  revalidatePath(`/rh/demandes/${requestId}`);
   revalidatePath(`/rh/${r.employeeId}`);
   revalidatePath("/rh/demandes");
   revalidatePath("/rh");
@@ -581,6 +581,8 @@ export async function processHrRequest(formData: FormData): Promise<ActionResult
   if (avantRh) return { ok: false, error: avantRh };
   const refus = refusTransitionDemandeRh(hrNature(lu.type), lu.status, status);
   if (refus) return { ok: false, error: refus };
+  // UN DOCUMENT QUI ATTEND SA SIGNATURE ne se marque pas « prêt » à la main (20/12/2026) : le salarié recevrait un PDF non signé.
+  if ((status === "READY" || status === "DELIVERED") && (await signatureEnAttente(id))) return { ok: false, error: "Le document de cette demande attend sa signature en ligne : il sera remis au salarié une fois signé et cacheté." };
   const change = status !== lu.status;
   if (!change && hrNote === lu.hrNote) return { ok: true, message: "Rien à enregistrer : la demande est déjà dans cet état." };
 
@@ -656,7 +658,7 @@ export async function decideExpenseReport(formData: FormData): Promise<ActionRes
     await notifyUser({ userId: req.employee.userId, type: "GENERIC", title: decision === "REJECT" ? "Note de frais refusée" : "Note de frais validée", body, link: `/mon-dossier#demande-rh-${id}` });
   }
   await recordAudit({
-    actorId: user.id, action: decision === "REJECT" ? "REFUSE" : "VALIDATE", module: "RH",
+    actorId: user.id, action: decision === "REJECT" ? "REFUSE" : "VALIDATE", module: "RH", entityType: "HR_REQUEST", entityId: id,
     summary: `Note de frais ${req.employee.fullName} (${req.expenseMonth}) — ${decision === "REJECT" ? "refusée" : `validée pour ${approvedMonth}`}`,
   });
   await archiveHrRequestIfDone(id, user.id);
@@ -712,7 +714,7 @@ export async function decideHrLeave(formData: FormData): Promise<ActionResult> {
     });
   }
   await recordAudit({
-    actorId: user.id, action: approved ? "VALIDATE" : "REFUSE", module: "RH",
+    actorId: user.id, action: approved ? "VALIDATE" : "REFUSE", module: "RH", entityType: "HR_REQUEST", entityId: id,
     summary: `${label} — ${req.employee.fullName} : ${approved ? "accordée" : "refusée"}`,
   });
   await archiveHrRequestIfDone(id, user.id);
@@ -758,7 +760,7 @@ export async function ackExpenseOriginals(formData: FormData): Promise<ActionRes
     body: `${req.employee.fullName} — ${formatMonth(req.expenseMonth)} (accusé par ${user.name}).`,
     link: `/rh/demandes?demande=${id}`,
   });
-  await recordAudit({ actorId: user.id, action: "VALIDATE", module: "RH", summary: `Accusé de réception originaux note de frais — ${req.employee.fullName} (${req.expenseMonth ?? "?"})` });
+  await recordAudit({ actorId: user.id, action: "VALIDATE", module: "RH", entityType: "HR_REQUEST", entityId: id, summary: `Accusé de réception originaux note de frais — ${req.employee.fullName} (${req.expenseMonth ?? "?"})` });
   revalidatePath("/rh/demandes");
   revalidatePath("/mon-dossier");
   revalidatePath(`/rh/${req.employeeId}`);
@@ -842,7 +844,7 @@ export async function confirmHrMeeting(formData: FormData): Promise<ActionResult
   } else if (employeeUserId) {
     await notifyUser({ userId: employeeUserId, type: "GENERIC", title: "Entrevue RH confirmée", body: `Votre entrevue est confirmée : ${whenLabel}. Elle apparaît dans votre calendrier.`, link: `/mon-dossier#demande-rh-${id}` });
   }
-  await recordAudit({ actorId: user.id, action: "VALIDATE", module: "RH", summary: `Entrevue RH confirmée — ${req.employee.fullName} (${whenLabel})` });
+  await recordAudit({ actorId: user.id, action: "VALIDATE", module: "RH", entityType: "HR_REQUEST", entityId: id, summary: `Entrevue RH confirmée — ${req.employee.fullName} (${whenLabel})` });
   // Archive dans le Drive du côté RH (même si c'est l'employé qui a accepté).
   await archiveHrRequestIfDone(id, rhUserId ?? user.id);
   revalidatePath("/mon-dossier");
@@ -967,11 +969,13 @@ export async function setEmployeeDocumentVisibility(formData: FormData): Promise
 
   const doc = await prisma.employeeDocument.findUnique({
     where: { id },
-    select: { employeeId: true, name: true, visibleToEmployee: true, employee: { select: { fullName: true, companyId: true } } },
+    select: { employeeId: true, name: true, visibleToEmployee: true, requestId: true, employee: { select: { fullName: true, companyId: true } } },
   });
   // LA PORTE DE LA FICHE (`/rh/[id]`, `updateEmployee`) : la pièce d'une société qu'on ne voit pas reste introuvable (audit 27/10).
   if (!doc || !(await entitePermisePourFiche(user.id, doc.employee.companyId))) return { ok: false, error: "Document introuvable." };
   if (doc.visibleToEmployee === visible) return { ok: true };
+  // LE PDF QUI ATTEND SA SIGNATURE ne se partage pas à la main (revue, 22/12/2026) : le salarié le recevra signé et cacheté.
+  if (visible && doc.requestId && (await signatureEnAttente(doc.requestId))?.document.id === id) return { ok: false, error: "Ce document attend sa signature en ligne : il sera remis au salarié une fois signé et cacheté." };
 
   await prisma.employeeDocument.update({ where: { id }, data: { visibleToEmployee: visible } });
   await recordAudit({

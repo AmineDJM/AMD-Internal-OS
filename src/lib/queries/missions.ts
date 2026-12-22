@@ -175,7 +175,7 @@ async function hydrate(rows: Row[]): Promise<MissionAssignmentDTO[]> {
       where: { missionAssignmentId: { in: ids } },
       select: {
         id: true, type: true, status: true, managerGate: true, managerUserId: true, managerNote: true, hrNote: true,
-        missionAssignmentId: true, createdAt: true, fulfilment: { select: { id: true } },
+        missionAssignmentId: true, createdAt: true, fulfilment: { select: { id: true, visibleToEmployee: true } },
       },
       orderBy: { createdAt: "desc" },
     }),
@@ -267,7 +267,8 @@ async function hydrate(rows: Row[]): Promise<MissionAssignmentDTO[]> {
         etat: etatOm,
         libelle: libelleOrdreMission(etatOm, om?.managerUserId ? nom.get(om.managerUserId) ?? null : null),
         requestId: om?.id ?? null,
-        pdfDocId: om?.fulfilment?.id ?? null,
+        // Le PDF caché au salarié (à signer en ligne, 22/12/2026) n'est pas encore l'ordre émis : pas de lien.
+        pdfDocId: om?.fulfilment?.visibleToEmployee ? om.fulfilment.id : null,
         managerNote: om?.managerNote ?? null,
         hrNote: om?.hrNote ?? null,
       },

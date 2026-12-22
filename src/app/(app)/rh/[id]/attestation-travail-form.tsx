@@ -9,7 +9,7 @@ import { ChampReference } from "@/components/references/champ-reference";
 import { genererAttestationDeTravail, preparerAttestationDeTravail } from "@/modules/rh/actions-documents";
 // Le module de RÈGLES, sans aucun import : le formulaire ne tire ni le modèle Word (jszip) ni le serveur.
 import {
-  CIVILITES, LIBELLE_PROVENANCE, phraseNaissance, accords, dateLongueFr, dateCourteFr,
+  CIVILITES, LIBELLE_PROVENANCE, phraseNaissance, accords, dateLongueFr, dateCourteFr, PHRASE_AUCUN_SIGNATAIRE_RH,
   type ChampsAttestation, type ProvenanceChamp,
 } from "@/modules/rh/partage";
 import { cn } from "@/lib/utils";
@@ -20,8 +20,9 @@ type Preparation = Extract<Awaited<ReturnType<typeof preparerAttestationDeTravai
 /**
  * « GÉNÉRER L'ATTESTATION » (Direction, 10/2026) — sur la demande d'attestation de travail du salarié, côté RH, comme
  * l'ordre de mission. Le formulaire s'ouvre PRÉREMPLI (fiche RH, puis ce que Luna a lu dans le contrat de travail —
- * chaque valeur dit d'où elle vient) ; tout reste modifiable. Le SIGNATAIRE se choisit à la fin, dans la liste des
- * personnes (sa fonction suit, modifiable). « Fait à Alger le » : aujourd'hui, à l'heure d'Alger.
+ * chaque valeur dit d'où elle vient) ; tout reste modifiable. Le SIGNATAIRE se choisit à la fin, parmi ceux qui tiennent le
+ * droit « Signer les documents RH » (20/12/2026) : c'est lui qui signera et cachettera en ligne, son nom est imprimé tel quel
+ * (sa fonction suit, modifiable). Le salarié reçoit l'attestation une fois signée. « Fait à Alger le » : aujourd'hui, à Alger.
  */
 export function AttestationTravailForm({ requestId, details, dejaGeneree = false }: {
   requestId: string; details: string | null;
@@ -50,8 +51,7 @@ export function AttestationTravailForm({ requestId, details, dejaGeneree = false
     setChamps(r.champs);
     setModifies(new Set());
     setGarderRef(Boolean(r.referenceExistante));
-    const connu = r.signataires.find((s) => s.nom.trim().toLowerCase() === r.champs.signataire.trim().toLowerCase());
-    setSignataireId(connu?.id ?? "");
+    setSignataireId(r.signataireId ?? "");
   };
 
   if (!ouvert) {
@@ -115,12 +115,13 @@ export function AttestationTravailForm({ requestId, details, dejaGeneree = false
   );
   const choisirSignataire = (id: string) => {
     setSignataireId(id);
-    const s = prep.signataires.find((x) => x.id === id);
+    const s = prep.signataires.find((x) => x.userId === id);
     if (!s) return;
-    setChamps((c) => (c ? { ...c, signataire: s.nom, signataireFonction: s.fonction || c.signataireFonction, signataireCivilite: s.civilite || c.signataireCivilite } : c));
+    setChamps((c) => (c ? { ...c, signataire: s.nom, signataireFonction: s.fonction, signataireCivilite: s.civilite || c.signataireCivilite } : c));
     setModifies((m) => new Set(m).add("signataire").add("signataireFonction").add("signataireCivilite"));
   };
   const registreActif = prep.registre.ok && prep.registre.actif;
+  const choisi = prep.signataires.find((x) => x.userId === signataireId) ?? null;
   const a = accords(champs.civilite);
   const apercu = `${champs.civilite ? `${champs.civilite} ` : ""}${champs.salarie}${phraseNaissance(champs)} est ${a.employe} au sein de ${champs.societe} en qualité de ${champs.poste} depuis le ${dateCourteFr(champs.dateEmbauche)} à ce jour.`;
 
@@ -183,18 +184,19 @@ export function AttestationTravailForm({ requestId, details, dejaGeneree = false
         {champ("dateSignature", "Le", { type: "date", required: true })}
       </fieldset>
 
-      {/* LE SIGNATAIRE, À LA FIN — « le RH écrit le signataire en le sélectionnant » ; tout reste modifiable. */}
+      {/* LE SIGNATAIRE, À LA FIN — parmi qui tient le droit « Signer les documents RH » (20/12/2026) : il signera en ligne. */}
       <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Le signataire</legend>
+        <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Le signataire — il signera et cachettera en ligne</legend>
+        {prep.signataires.some((s) => s.designe) ? null : <p className="text-xs text-warning sm:col-span-2 [overflow-wrap:anywhere]">{PHRASE_AUCUN_SIGNATAIRE_RH} En attendant, seul le Super Admin peut signer.</p>}
         <div className="space-y-1 sm:col-span-2">
           <Label htmlFor={`att-choix-${requestId}`}>Choisir dans la liste</Label>
-          <Select id={`att-choix-${requestId}`} value={signataireId} onChange={(e) => choisirSignataire(e.target.value)}>
-            <option value="">— Sélectionner une personne —</option>
-            {prep.signataires.map((s) => <option key={s.id} value={s.id}>{s.nom}{s.fonction ? ` — ${s.fonction}` : ""}</option>)}
+          <Select id={`att-choix-${requestId}`} name="signataireId" value={signataireId} onChange={(e) => choisirSignataire(e.target.value)} required>
+            <option value="">— Sélectionner le signataire —</option>
+            {prep.signataires.map((s) => <option key={s.userId} value={s.userId}>{s.nom}{s.fonction ? ` — ${s.fonction}` : ""}{s.designe ? "" : " (Super Admin)"}</option>)}
           </Select>
         </div>
         {civiliteSelect("signataireCivilite", "Civilité du signataire")}
-        {champ("signataire", "Signataire", { required: true })}
+        {champ("signataire", "Signataire (le nom imprimé)", { required: true, readOnly: true })}
         <div className="sm:col-span-2">{champ("signataireFonction", "Fonction du signataire (« agissant en qualité de »)", { required: true })}</div>
       </fieldset>
 
@@ -205,7 +207,7 @@ export function AttestationTravailForm({ requestId, details, dejaGeneree = false
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Button size="sm" type="submit" className="w-full sm:w-auto" disabled={busy || enCours || (refRefusee && !garderRef)}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />}
-          {prep.version > 1 ? " Générer la nouvelle version et la remettre" : " Générer et remettre au salarié"}
+          {prep.version > 1 ? " Générer la nouvelle version" : " Générer"}{choisi ? ` — à signer par ${choisi.nom}` : ""}
         </Button>
         <Button size="sm" type="button" variant="ghost" className="w-full sm:w-auto" onClick={() => setOuvert(false)}>Annuler</Button>
       </div>

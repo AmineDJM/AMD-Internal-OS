@@ -14,7 +14,7 @@
  * Repère « page » : origine en haut à gauche, y vers le bas, en points. Module PUR, testé.
  */
 
-import type { Qualite, Rect } from "./placement";
+import type { QualitePlacement, Rect } from "./placement";
 
 /** Ce que la page a d'encré : une grille d'un point, `encre[y * l + x]` vrai quand le point est imprimé. */
 export interface CarteEncre { l: number; h: number; encre: Uint8Array }
@@ -94,7 +94,7 @@ export function piecesDuBloc(b: Bloc): { signature: Rect; cachet: Rect } {
 }
 
 /** Le SCEAU (QR + mention) : sa moitié du pied de page, ou plus haut dans SA moitié si le pied est imprimé (papier en-tête). */
-export function placerSceau(I: Integrale, qualite: Qualite, interdits: readonly Rect[] = []): Rect {
+export function placerSceau(I: Integrale, qualite: QualitePlacement, interdits: readonly Rect[] = []): Rect {
   const demi = (I.l - 2 * MARGE_PAGE - ECART) / 2;
   const x = qualite === "DIRECTION_MARKETING" ? MARGE_PAGE : MARGE_PAGE + demi + ECART;
   const bas = I.h - MARGE_PAGE / 2 - HAUTEUR_SCEAU;
@@ -123,11 +123,12 @@ export function indiceDuChoix(data: unknown, n: number): number | null {
  * (c'est son nom que le BC imprime au-dessus), en regard dans l'autre moitié pour les Finances ; sans mention, le bas de
  * la page, à droite pour la Direction Marketing, à gauche pour les Finances. Une taille réduite coûte un peu.
  */
-export function candidatsDuBloc(I: Integrale, qualite: Qualite, ancre: Rect | null, interdits: readonly Rect[], max = 5): Candidat[] {
+export function candidatsDuBloc(I: Integrale, qualite: QualitePlacement, ancre: Rect | null, interdits: readonly Rect[], max = 5): Candidat[] {
   const plafond = Math.min(...interdits.map((z) => z.y), I.h) - 6;
   const yCible = ancre ? ancre.y + ancre.h + 6 + TAILLE_BLOC.h / 2 : plafond - TAILLE_BLOC.h / 2 - 10;
   const cxAncre = ancre ? ancre.x + ancre.w / 2 : I.l * 0.72;
-  const xCible = qualite === "DIRECTION_MARKETING" ? cxAncre : I.l - cxAncre;
+  // Le signataire unique d'un document RH (20/12/2026) vise la mention elle-même, comme la Direction Marketing.
+  const xCible = qualite === "FINANCES" ? I.l - cxAncre : cxAncre;
   const yMin = ancre ? Math.max(MARGE_PAGE, ancre.y - 170) : I.h * 0.4;
 
   const tous: Candidat[] = [];
@@ -143,7 +144,8 @@ export function candidatsDuBloc(I: Integrale, qualite: Qualite, ancre: Rect | nu
           ancre ? Math.hypot(x + w / 2 - xCible, y + h / 2 - (ancre.y + ancre.h / 2)) + 10 : Infinity,
         );
         // Le côté compte : la Direction Marketing reste de son côté de la page, les Finances du leur.
-        const cote = (qualite === "DIRECTION_MARKETING" ? x + w / 2 < I.l / 2 : x + w / 2 > I.l / 2) ? 60 : 0;
+        // Seul sur la page (document RH, 20/12/2026), le signataire n'a pas de côté à tenir.
+        const cote = qualite !== "RH" && (qualite === "DIRECTION_MARKETING" ? x + w / 2 < I.l / 2 : x + w / 2 > I.l / 2) ? 60 : 0;
         // COUPÉ DE SA MENTION PAR UN TEXTE (le pied d'identité entre les deux) : une signature isolée sous le pied.
         const coupe = ancre && y > ancre.y + ancre.h && I.encre({ x, y: ancre.y + ancre.h + 2, w, h: y - (ancre.y + ancre.h) - 4 }) > 0 ? 160 : 0;
         tous.push({ bloc: { rect: r, k }, score: d + cote + coupe + (1 - k) * 120 });

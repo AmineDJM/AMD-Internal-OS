@@ -9,6 +9,12 @@
  */
 
 export type Qualite = "DIRECTION_MARKETING" | "FINANCES";
+/**
+ * LA PLACE D'UN SIGNATAIRE SUR UNE PAGE — les deux places d'un BC, et la place UNIQUE d'un document RH (20/12/2026 :
+ * attestation, ordre de mission, titre de congé, convocation). Un document RH n'a qu'un signataire : ni seconde place
+ * réservée, ni moitié de pied laissée à un autre sceau ; son bloc se pose sous la mention, à droite sans elle.
+ */
+export type QualitePlacement = Qualite | "RH";
 export interface Rect { x: number; y: number; w: number; h: number }
 
 const MARGE = 30;
@@ -25,7 +31,8 @@ export function rectDuQuad(q: readonly number[]): Rect {
 
 export interface Placement { signature: Rect; cachet: Rect; sceau: Rect }
 
-export function placement(page: { w: number; h: number }, ancre: Rect | null, qualite: Qualite): Placement {
+export function placement(page: { w: number; h: number }, ancre: Rect | null, qualite: QualitePlacement): Placement {
+  if (qualite === "RH") return placementUnique(page, ancre);
   const largeurDuo = 2 * LARGEUR_BLOC + ECART;
   const basSceaux = page.h - MARGE / 2 - HAUTEUR_SCEAU;
   let debut = ancre ? ancre.x - 10 : page.w - MARGE - largeurDuo;
@@ -39,6 +46,23 @@ export function placement(page: { w: number; h: number }, ancre: Rect | null, qu
     signature: { x, y: haut + 8, w: 110, h: 55 },
     cachet: { x: x + 72, y: haut, w: 72, h: 72 },
     sceau: { x: qualite === "DIRECTION_MARKETING" ? MARGE : MARGE + demi + ECART, y: basSceaux, w: demi, h: HAUTEUR_SCEAU },
+  };
+}
+
+/**
+ * LE GABARIT D'UN SIGNATAIRE UNIQUE (document RH, 20/12/2026) — le bloc sous la mention (à droite sans elle), le sceau dans
+ * la moitié droite du pied : la géométrie des Finances, sans la place de la Direction Marketing à côté.
+ */
+function placementUnique(page: { w: number; h: number }, ancre: Rect | null): Placement {
+  const basSceau = page.h - MARGE / 2 - HAUTEUR_SCEAU;
+  const x = Math.max(MARGE, Math.min(ancre ? ancre.x - 10 : page.w - MARGE - LARGEUR_BLOC, page.w - MARGE - LARGEUR_BLOC));
+  let haut = ancre ? ancre.y + ancre.h + 6 : basSceau - 90;
+  if (haut + 80 > basSceau) haut = basSceau - 85;
+  const demi = (page.w - 2 * MARGE - ECART) / 2;
+  return {
+    signature: { x, y: haut + 8, w: 110, h: 55 },
+    cachet: { x: x + 72, y: haut, w: 72, h: 72 },
+    sceau: { x: MARGE + demi + ECART, y: basSceau, w: demi, h: HAUTEUR_SCEAU },
   };
 }
 

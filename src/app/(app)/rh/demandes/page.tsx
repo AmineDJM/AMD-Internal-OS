@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireModule } from "@/lib/session";
 import { userCan } from "@/lib/rbac";
 import { clauseSalariesVisibles } from "@/lib/queries/visibilite-listes";
 import {
-  getLeavesToDecide, getHrRequestQueue, getHrRequestsPretes, complementsConges, referenceOrdreMissionSuggeree,
+  getLeavesToDecide, getHrRequestQueue, getHrRequestsPretes, complementsConges,
 } from "@/modules/rh/api";
 import { PageHeader } from "@/components/shared/page-header";
 import { ModuleTabs } from "@/components/shared/module-tabs";
@@ -21,24 +22,28 @@ const FILTRES: FiltreDemandes[] = ["a-traiter", "en-cours", "pretes"];
 /**
  * « DEMANDES RH » — le sous-module des demandes des salariés (Direction, 06/10 : « qui recevra uniquement les demandes RH
  * et les congés »). Refondu sur la maquette validée le 07/10 : en tête, « N à traiter · M congés à trancher » et trois
- * filtres (À traiter, En cours, Prêtes) ; une LIGNE par demande, un geste (« Traiter »), le traitement dans un panneau
- * sous la ligne ; puis la TABLE des congés à trancher, chacun avec sa discussion.
+ * filtres (À traiter, En cours, Prêtes) ; une LIGNE par demande, un geste (« Traiter ») ; puis la TABLE des congés à
+ * trancher, chacun avec sa discussion.
+ *
+ * LA LIGNE OUVRE LA FICHE DE LA DEMANDE (20/12/2026) : `/rh/demandes/<id>`, où vit le traitement. Les liens d'hier
+ * (`?demande=<id>` des notifications, `lienDemandeRhATraiter`) y sont REDIRIGÉS : la fiche répond pour tous les statuts,
+ * plus besoin de deviner sous quel filtre la demande se trouve.
  */
 export default async function DemandesRhPage(props: { searchParams?: Promise<{ filtre?: string; demande?: string }> }) {
   const searchParams = await props.searchParams;
   const user = await requireModule("HR_REQUESTS");
   const peutTrancherConges = userCan(user, "HR_REQUESTS", "VALIDATE");
   const filtre: FiltreDemandes = FILTRES.includes(searchParams?.filtre as FiltreDemandes) ? (searchParams!.filtre as FiltreDemandes) : "a-traiter";
-  const demandeAOuvrir = searchParams?.demande ?? null;
+  // UNE NOTIFICATION OUVRE SA DEMANDE : la fiche, qui garde elle-même son périmètre (hors périmètre : introuvable).
+  if (searchParams?.demande) redirect(`/rh/demandes/${encodeURIComponent(searchParams.demande)}`);
   // LA MÊME CLAUSE DE VISIBILITÉ pour la file ouverte et pour les demandes prêtes : le filtre « Prêtes » n'ouvre rien de
   // plus que ce que l'écran voyait déjà (les salariés visibles), borné à 30 jours et 50 lignes.
   const perimetre = await clauseSalariesVisibles(user.id);
-  const [tabs, demandes, pretes, conges, reference] = await Promise.all([
+  const [tabs, demandes, pretes, conges] = await Promise.all([
     visibleTabs(user, DEMANDES_RH_TABS),
     getHrRequestQueue(perimetre),
     getHrRequestsPretes(perimetre),
     peutTrancherConges ? getLeavesToDecide(user) : Promise.resolve([]),
-    referenceOrdreMissionSuggeree(),
   ]);
   const complements = await complementsConges(conges.map((c) => c.id));
   const congesRh = conges.map((c) => ({
@@ -50,12 +55,7 @@ export default async function DemandesRhPage(props: { searchParams?: Promise<{ f
 
   const enCours = demandes.filter((d) => d.status === "IN_PROGRESS");
   const compte: Record<FiltreDemandes, number> = { "a-traiter": demandes.length, "en-cours": enCours.length, pretes: pretes.length };
-  // UNE NOTIFICATION OUVRE SA DEMANDE OÙ ELLE EST (`?demande=`) : une entrevue confirmée ou une note
-  // de frais traitée est « prête », pas « à traiter » — sans ce choix, le lien tombait sur une liste
-  // où la demande n'est pas, et rien ne s'ouvrait.
-  const filtreVu: FiltreDemandes = !searchParams?.filtre && demandeAOuvrir && !demandes.some((d) => d.id === demandeAOuvrir) && pretes.some((d) => d.id === demandeAOuvrir)
-    ? "pretes"
-    : filtre;
+  const filtreVu: FiltreDemandes = filtre;
   const liste = filtreVu === "pretes" ? pretes : filtreVu === "en-cours" ? enCours : demandes;
   const LIBELLE: Record<FiltreDemandes, string> = { "a-traiter": "À traiter", "en-cours": "En cours", pretes: "Prêtes" };
   const resume = [
@@ -84,8 +84,8 @@ export default async function DemandesRhPage(props: { searchParams?: Promise<{ f
       </PageHeader>
       <ModuleTabs tabs={tabs} />
       <FileDemandesRh
-        demandes={liste} filtre={filtreVu} referenceOrdreMission={reference} currentUserId={user.id}
-        lienFiche={userCan(user, "EMPLOYEES", "VIEW")} maintenant={maintenant} demandeAOuvrir={demandeAOuvrir}
+        demandes={liste} filtre={filtreVu} lienFiche={userCan(user, "EMPLOYEES", "VIEW")} maintenant={maintenant}
+        peutTraiter={userCan(user, "HR_REQUESTS", "UPDATE")}
       />
       {peutTrancherConges && (
         <CongesATrancher

@@ -53,6 +53,14 @@ export const DECLARATIONS_METIERS: Readonly<Record<string, DeclarationAnnulation
   "assistant-ia-travaux-actions:reglerPrioriteMonTravail": retour(REGLAGE),
   // T3 : la mise à jour des dossiers en lot (Excel) — UN geste : l'annulation remet chaque dossier du lot comme avant.
   "dossier-actions:mettreAJourDossiersEnLot": retour("chaque dossier du lot retrouve son statut, son échéance et sa priorité d'avant (journal des effets) ; un dossier modifié depuis est signalé, jamais écrasé"),
+  // La signature en ligne d'un document RH (20/12/2026) : l'annuler défait la remise — la demande revient « en cours », la
+  // pièce non signée lui est rattachée de nouveau (cachée au salarié), la pièce signée est retirée.
+  // Les générateurs du Lot B (20/12/2026) : l'annulation retire la pièce générée (Word et PDF), rattache de nouveau à la demande
+  // la version précédente (qui retrouve sa propre désignation : la signature se cherche par la pièce, 22/12/2026), rend à la
+  // demande son statut d'avant.
+  "hr-generation-actions:genererTitreOuAttestationConge": retour("le titre ou l'attestation de congé généré est retiré (Word et PDF), la version précédente est rattachée de nouveau à la demande, qui retrouve son statut d'avant, et attend de nouveau la signature de SA désignation ; la référence attribuée au registre est retirée (journal des effets) ; la ligne de désignation de la pièce retirée reste au journal d'audit, sans effet ; la notification au signataire est retirée si elle n'a pas été lue, rectifiée sinon"),
+  "hr-generation-actions:genererConvocationEntretien": retour("la convocation générée est retirée (Word et PDF), la version précédente est rattachée de nouveau à la demande, qui retrouve son statut d'avant, et attend de nouveau la signature de SA désignation ; la référence attribuée au registre est retirée (journal des effets) ; la ligne de désignation de la pièce retirée reste au journal d'audit, sans effet ; la notification au signataire est retirée si elle n'a pas été lue, rectifiée sinon"),
+  "hr-signature-actions:signerDocumentRh": retour("la demande retrouve son statut d'avant (« en cours » ; « prête » pour une entrevue confirmée), la pièce non signée lui est rattachée de nouveau, cachée au salarié, et la pièce signée est retirée (journal des effets) ; la notification au salarié est retirée si elle n'a pas été lue, rectifiée sinon"),
   // T3 : les salles et leurs réservations (clé historique du premier registre des moyens généraux, décision 0051).
   "moyens-generaux-registre-actions:creerMoyenGeneral": retour("la fiche créée est retirée (journal des effets) ; refusée si une réservation s'y est rattachée depuis"),
   "moyens-generaux-registre-actions:modifierMoyenGeneral": retour("la fiche retrouve ses valeurs d'avant (journal des effets), si personne ne l'a changée depuis"),

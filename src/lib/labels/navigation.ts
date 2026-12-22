@@ -172,6 +172,8 @@ export const MODULE_LABELS: Record<Module, string> = {
   EMPLOYEES: "Employés",
   HR_REQUESTS: "Demandes RH",
   TRAINING: "Formations",
+  // Le DROIT de signer et cacheter en ligne les documents RH générés (20/12/2026) — « Modifier » coché = signataire RH.
+  HR_SIGNATURE: "Signer les documents RH",
   PHARMACOVIGILANCE: "Pharmacovigilance",
   PCH_VENTES: "Ventes PCH",
   KPI: "KPI & bilans",

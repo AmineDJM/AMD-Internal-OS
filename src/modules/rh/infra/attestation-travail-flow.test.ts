@@ -59,14 +59,15 @@ async function contratDocx(): Promise<Buffer> {
  *
  * Une demande d'attestation de travail d'une salariée dont la fiche RH est presque vide ; son contrat de travail est
  * versé au dossier. Les RH ouvrent « Générer l'attestation » : le formulaire est prérempli — la naissance, le poste et la
- * date d'embauche LUS DANS LE CONTRAT (sans Luna : l'interrupteur est coupé), la société et le signataire depuis
- * l'identité légale ; ils génèrent : la référence est attribuée au registre NNN/DG/AAAA, le PDF est remis à la salariée,
- * le Word reste aux RH, la demande passe « prête », la génération est auditée. Régénérer crée une VERSION 2 : la
- * première quitte la demande et n'est plus montrée à la salariée, sans être supprimée.
+ * date d'embauche LUS DANS LE CONTRAT (sans Luna : l'interrupteur est coupé), la société depuis l'identité légale, le
+ * signataire parmi qui tient le droit « Signer les documents RH » (20/12/2026) ; ils génèrent : la référence est attribuée
+ * au registre NNN/DG/AAAA, le PDF est rattaché à la demande CACHÉ à la salariée (il lui est remis une fois signé, voir
+ * `signature-rh-flow.test.ts`), le Word reste aux RH, la demande reste « en cours », la génération est auditée. Régénérer
+ * crée une VERSION 2 : la première quitte la demande, sans être supprimée.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 suite("Attestation de travail — préremplie par le contrat, générée, versionnée (IA coupée)", () => {
-  let rhId = "", delegueId = "", companyId = "", employeeId = "", signataireEmpId = "", requestId = "", autreRequestId = "";
+  let rhId = "", delegueId = "", sigId = "", companyId = "", employeeId = "", signataireEmpId = "", requestId = "", autreRequestId = "";
 
   beforeAll(async () => {
     remplacerLecteurInterrupteurIaPourTests(async () => true); // L'IA est COUPÉE : rien ne doit partir chez un fournisseur.
@@ -84,7 +85,10 @@ suite("Attestation de travail — préremplie par le contrat, générée, versio
     companyId = societe.id;
     const emp = await prisma.employee.create({ data: { fullName: `KACI Lina ${TAG}`, companyId } });
     employeeId = emp.id;
-    signataireEmpId = (await prisma.employee.create({ data: { fullName: `BELHADJ Sara ${TAG}`, position: "Directrice des Ressources Humaines", companyId } })).id;
+    // LA SIGNATAIRE RH (20/12/2026) : un compte qui tient le droit « Signer les documents RH », relié à sa fiche (sa fonction).
+    sigId = (await prisma.user.create({ data: { name: `BELHADJ Sara ${TAG}`, email: `${TAG}sig@t.dz`, role: "DIRECTION", passwordHash: "x" } })).id;
+    await prisma.userAccess.create({ data: { userId: sigId, module: "HR_SIGNATURE", canView: true, canUpdate: true, scope: "ALL" } });
+    signataireEmpId = (await prisma.employee.create({ data: { fullName: `BELHADJ Sara ${TAG}`, position: "Directrice des Ressources Humaines", companyId, userId: sigId } })).id;
     const blob = await putBlob(await contratDocx());
     await prisma.employeeDocument.create({
       data: { employeeId, category: "CONTRACT", name: "Contrat de travail.docx", blobId: blob.blobId, mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size: blob.size, visibleToEmployee: false },
@@ -117,7 +121,7 @@ suite("Attestation de travail — préremplie par le contrat, générée, versio
   });
 
   let prep: Awaited<ReturnType<typeof preparerAttestationDeTravail>>;
-  it("le formulaire s'ouvre PRÉREMPLI : le contrat comble la fiche (sans Luna), la société et le signataire viennent de l'identité légale", async () => {
+  it("le formulaire s'ouvre PRÉREMPLI : le contrat comble la fiche (sans Luna), la société vient de l'identité légale, le signataire du droit RH", async () => {
     ACTOR = await actorFor(rhId, "DIRECTION");
     prep = await preparerAttestationDeTravail(form({ requestId }));
     expect(prep.ok, prep.ok ? "" : prep.error).toBe(true);
@@ -133,10 +137,12 @@ suite("Attestation de travail — préremplie par le contrat, générée, versio
     // La société (forme + dénomination), le signataire de son identité légale, « Fait à Alger » aujourd'hui (Alger).
     expect(champs.societe).toBe(`SARL ${TAG} PHARMA`);
     expect(champs.societeSignature).toBe(`${TAG} PHARMA`);
-    expect(champs).toMatchObject({ signataire: "SAIDI Karim", signataireFonction: "Gérant", lieuSignature: "Alger", dateSignature: isoAlger(new Date()) });
-    expect(provenance.signataire).toBe("societe");
-    // Les signataires possibles : les salariés actifs, avec leur fonction.
-    expect(prep.signataires).toContainEqual({ id: `e:${signataireEmpId}`, nom: `BELHADJ Sara ${TAG}`, fonction: "Directrice des Ressources Humaines", civilite: "" });
+    // LE SIGNATAIRE EST CELUI QUI SIGNERA (20/12/2026) : le représentant légal ne tient pas le droit, la seule désignée l'est.
+    expect(champs).toMatchObject({ signataire: `BELHADJ Sara ${TAG}`, signataireFonction: "Directrice des Ressources Humaines", lieuSignature: "Alger", dateSignature: isoAlger(new Date()) });
+    expect(provenance.signataire).toBe("fiche");
+    expect(prep.signataireId).toBe(sigId);
+    expect(prep.signataires).toContainEqual({ userId: sigId, nom: `BELHADJ Sara ${TAG}`, fonction: "Directrice des Ressources Humaines", civilite: "", designe: true, deLaSociete: true });
+    expect(prep.signataires.some((s) => s.userId === rhId), "un compte sans le droit n'est pas proposé").toBe(false);
     // Le registre de la société, et sa prochaine référence (prévue, pas réservée).
     expect(prep.registre).toMatchObject({ ok: true, actif: true, societeId: companyId });
     expect(prep.referenceExistante).toBeNull();
@@ -153,21 +159,24 @@ suite("Attestation de travail — préremplie par le contrat, générée, versio
       civilite: c.civilite, salarie: c.salarie, dateNaissance: c.dateNaissance, lieuNaissance: c.lieuNaissance, poste: c.poste,
       dateEmbauche: c.dateEmbauche, societe: c.societe, societeSignature: c.societeSignature,
       // LE SIGNATAIRE CHOISI DANS LA LISTE, sa fonction reprise et modifiable.
-      signataireCivilite: "Madame", signataire: `BELHADJ Sara ${TAG}`, signataireFonction: "Directrice des Ressources Humaines",
+      signataireCivilite: "Madame", signataireId: sigId, signataire: `BELHADJ Sara ${TAG}`, signataireFonction: "Directrice des Ressources Humaines",
       lieuSignature: c.lieuSignature, dateSignature: "2026-10-14", ...extra,
     });
   };
 
   it("ce qui manque se dit, et rien n'est produit", async () => {
     ACTOR = await actorFor(rhId, "DIRECTION");
-    const r = await genererAttestationDeTravail(saisie({ signataire: "", dateEmbauche: "" }));
+    const r = await genererAttestationDeTravail(saisie({ dateEmbauche: "" }));
     expect(r.ok).toBe(false);
-    expect(r.error).toBe("Pour générer l'attestation, indiquez la date d'embauche, le signataire.");
+    expect(r.error).toBe("Pour générer l'attestation, indiquez la date d'embauche.");
+    // Un signataire qui ne tient pas le droit n'est pas accepté (le nom imprimé est celui de qui signera).
+    const sansDroit = await genererAttestationDeTravail(saisie({ signataireId: rhId }));
+    expect(sansDroit.error).toMatch(/ne tient pas \(ou plus\) le droit « Signer les documents RH »/);
     expect(await prisma.employeeDocument.count({ where: { employeeId, category: "WORK_CERTIFICATE" } })).toBe(0);
   });
 
   let reference = "";
-  it("GÉNÉRER : la référence au registre, le PDF remis à la salariée, le Word aux RH, la demande prête, l'audit", async () => {
+  it("GÉNÉRER : la référence au registre, le PDF rattaché CACHÉ (à signer), le Word aux RH, la demande en cours, l'audit", async () => {
     ACTOR = await actorFor(rhId, "DIRECTION");
     const r = await genererAttestationDeTravail(saisie());
     expect(r.ok, r.error).toBe(true);
@@ -178,17 +187,20 @@ suite("Attestation de travail — préremplie par le contrat, générée, versio
     expect(r.message).toContain(reference);
 
     const demande = await prisma.hrDocumentRequest.findUniqueOrThrow({ where: { id: requestId }, include: { fulfilment: true } });
-    expect(demande.status).toBe("READY");
+    // REMIS UNE FOIS SIGNÉ (20/12/2026) : la demande reste en cours, le PDF est caché à la salariée, la signataire est désignée.
+    expect(demande.status).toBe("IN_PROGRESS");
     expect(demande.handledById).toBe(rhId);
     expect(demande.fulfilment?.category).toBe("WORK_CERTIFICATE");
-    expect(demande.fulfilment?.visibleToEmployee).toBe(true);
+    expect(demande.fulfilment?.mime).toBe("application/pdf");
+    expect(demande.fulfilment?.visibleToEmployee).toBe(false);
     const pieces = await prisma.employeeDocument.findMany({ where: { employeeId, category: "WORK_CERTIFICATE" }, orderBy: { createdAt: "asc" } });
     const word = pieces.find((p) => p.name.endsWith(".docx"))!;
     expect(word.name).toBe(`Attestation de travail ${reference.replace(/\//g, "-")} — KACI Lina ${TAG}.docx`);
-    if (demande.fulfilment?.mime === "application/pdf") {
-      expect(word.visibleToEmployee, "le Word reste aux RH quand le PDF est remis").toBe(false);
-      expect(pieces).toHaveLength(2);
-    }
+    expect(word.visibleToEmployee, "le Word reste aux RH").toBe(false);
+    expect(pieces).toHaveLength(2);
+    const designation = await prisma.auditLog.findFirstOrThrow({ where: { entityType: "HR_REQUEST", entityId: requestId, field: "signataire_rh" } });
+    expect(JSON.parse(designation.newValue!)).toMatchObject({ signataireId: sigId, documentId: demande.fulfilment!.id });
+    expect(r.message).toMatch(/à signer et cacheter par BELHADJ Sara/);
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityType: "HR_REQUEST", entityId: requestId, field: CHAMP_AUDIT_ATTESTATION } });
     expect(audit.newValue).toBe(reference);
     expect(audit.summary).toMatch(/version 1/);

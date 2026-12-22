@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import QRCode from "qrcode";
 import { chargerMupdf } from "@/lib/artifact/adapters/pdf/adapter";
-import { ajuster, matricePdf, placement, rectDuQuad, type Qualite, type Rect } from "./placement";
+import { ajuster, matricePdf, placement, rectDuQuad, type QualitePlacement, type Rect } from "./placement";
 import { carteDepuisPixels, candidatsDuBloc, Integrale, piecesDuBloc, placerSceau, type CarteEncre } from "./espace-libre";
 
 /**
@@ -11,16 +11,19 @@ import { carteDepuisPixels, candidatsDuBloc, Integrale, piecesDuBloc, placerScea
  * au pied de la page — un QR qui ouvre la page de vérification, et la mention « Signé électroniquement par … le … ».
  * Le contenu existant de la page est enveloppé (`q … Q`) avant l'ajout : un état graphique laissé ouvert par le
  * générateur ne déplace jamais la signature. Rien d'autre n'est touché ; une signature précédente reste en place.
+ *
+ * UN DOCUMENT RH (20/12/2026) — qualité `RH` : un signataire unique (aucune place réservée à un second), et un sceau
+ * SANS QR ni adresse de vérification (`urlVerification: null`) : une page publique montrerait les données d'un salarié.
  */
 
 export interface Apposition {
-  qualite: Qualite;
+  qualite: QualitePlacement;
   signature: Buffer;
   cachet: Buffer;
   /** « Signé électroniquement par Assia — Direction Marketing — le 15/11/2026 à 10:42 ». */
   mention: string;
-  /** L'adresse de vérification portée par le QR. */
-  urlVerification: string;
+  /** L'adresse de vérification portée par le QR — `null` : un sceau sans QR (document RH). */
+  urlVerification: string | null;
 }
 
 const echapper = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
@@ -39,18 +42,27 @@ export const CHASSE_SCEAU = 0.6;
  * suppléance » — n'étaient pas sur le PDF ; l'adresse de vérification imprimée perdait la fin de son jeton. La mention
  * arrive en lignes (`\n`) : le nom, la qualité, la date ; l'adresse de vérification suit.
  */
-export function lignesDuSceau(mention: string, url: string): { texte: string; taille: number }[] {
-  const textes = [...mention.split("\n").map((t) => t.trim()).filter(Boolean), `Vérifier : ${url}`].map((t) => t.slice(0, 140));
+export function lignesDuSceau(mention: string, url: string | null): { texte: string; taille: number }[] {
+  const textes = [...mention.split("\n").map((t) => t.trim()).filter(Boolean), ...(url ? [`Vérifier : ${url}`] : [])].map((t) => t.slice(0, 140));
+  // SANS QR (document RH, 20/12/2026), le texte prend la largeur que le QR laissait.
+  const largeur = url ? LARGEUR_TEXTE_SCEAU : L_SCEAU - X_TEXTE_SANS_QR - 20;
   return textes.map((texte, i) => {
     const plafond = i === 0 ? 30 : 24;
-    const tient = Math.floor(LARGEUR_TEXTE_SCEAU / (Math.max(1, texte.length) * CHASSE_SCEAU));
+    const tient = Math.floor(largeur / (Math.max(1, texte.length) * CHASSE_SCEAU));
     return { texte, taille: Math.max(10, Math.min(plafond, tient)) };
   });
 }
 
-/** LE SCEAU : QR + les lignes de la mention et l'adresse de vérification, rendu en PNG (le texte ne dépend d'aucune police du PDF). */
-export async function imageDuSceau(mention: string, url: string): Promise<Buffer> {
-  const qr = await QRCode.toBuffer(url, { margin: 0, width: 180, errorCorrectionLevel: "M" });
+/** Le sceau sans QR : le texte part du bord. */
+const X_TEXTE_SANS_QR = 24;
+
+/**
+ * LE SCEAU : QR + les lignes de la mention et l'adresse de vérification, rendu en PNG (le texte ne dépend d'aucune police du
+ * PDF). Sans adresse (`null`, document RH) : les lignes seules, ni QR ni « Vérifier ».
+ */
+export async function imageDuSceau(mention: string, url: string | null): Promise<Buffer> {
+  const qr = url ? await QRCode.toBuffer(url, { margin: 0, width: 180, errorCorrectionLevel: "M" }) : null;
+  const xTexte = qr ? X_TEXTE : X_TEXTE_SANS_QR;
   const lignes = lignesDuSceau(mention, url);
   // Le bloc de texte, centré en hauteur ; le sceau ne grandit que si les lignes ne tiennent pas (jamais à quatre lignes).
   const hauteurs = lignes.map(({ taille }) => Math.round(taille * 1.4));
@@ -59,14 +71,15 @@ export async function imageDuSceau(mention: string, url: string): Promise<Buffer
   let y = Math.round((h - total) / 2);
   const textes = lignes.map(({ texte, taille }, i) => {
     y += hauteurs[i];
-    return `<text x="${X_TEXTE}" y="${y - Math.round(taille * 0.3)}" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="${taille}" fill="#0f172a">${echapper(texte)}</text>`;
+    return `<text x="${xTexte}" y="${y - Math.round(taille * 0.3)}" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="${taille}" fill="#0f172a">${echapper(texte)}</text>`;
   });
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${L_SCEAU}" height="${h}">
     <rect width="100%" height="100%" fill="white" fill-opacity="0.92"/>
     <rect x="1" y="1" width="${L_SCEAU - 2}" height="${h - 2}" fill="none" stroke="#1d4ed8" stroke-width="3" rx="10"/>
     ${textes.join("")}
   </svg>`;
-  return sharp(Buffer.from(svg)).composite([{ input: qr, left: 10, top: 10 }]).png().toBuffer();
+  const fond = sharp(Buffer.from(svg));
+  return (qr ? fond.composite([{ input: qr, left: 10, top: 10 }]) : fond).png().toBuffer();
 }
 
 /** Une image prête à poser : PNG, fond transparent conservé, 800 px au plus. */
@@ -92,7 +105,7 @@ export function profondeurOuverte(flux: string): number {
  * candidats (tous LIBRES), et rend l'indice retenu, ou `null` (indisponible, réponse illisible) : la règle choisit alors.
  */
 export type ChoisirEmplacement = (e: {
-  apercu: Buffer; echelle: number; candidats: readonly Rect[]; qualite: Qualite; ancre: Rect | null;
+  apercu: Buffer; echelle: number; candidats: readonly Rect[]; qualite: QualitePlacement; ancre: Rect | null;
 }) => Promise<number | null>;
 
 /** Où la signature a été posée, et qui l'a décidé : Luna, la règle des places libres, ou le gabarit fixe (page sans place). */
@@ -124,13 +137,14 @@ function carteDeLaPage(mupdf: ModuleMupdf, page: PageMupdf): CarteEncre {
  */
 async function emplacement(
   mupdf: ModuleMupdf, page: PageMupdf,
-  dims: { w: number; h: number }, ancre: Rect | null, qualite: Qualite, choisir?: ChoisirEmplacement,
+  dims: { w: number; h: number }, ancre: Rect | null, qualite: QualitePlacement, choisir?: ChoisirEmplacement,
 ): Promise<Emplacement> {
   const I = new Integrale(carteDeLaPage(mupdf, page));
-  const autreSceau = placerSceau(I, qualite === "FINANCES" ? "DIRECTION_MARKETING" : "FINANCES");
-  const sceau = placerSceau(I, qualite, [autreSceau]);
+  // UN DOCUMENT RH (20/12/2026) n'a qu'un signataire : aucun second sceau n'est réservé.
+  const autreSceau = qualite === "RH" ? null : placerSceau(I, qualite === "FINANCES" ? "DIRECTION_MARKETING" : "FINANCES");
+  const sceau = placerSceau(I, qualite, autreSceau ? [autreSceau] : []);
   // Les deux sceaux sont réservés : le bloc ne prend la place ni du sien, ni de celui de l'autre signataire à venir.
-  const candidats = candidatsDuBloc(I, qualite, ancre, [sceau, autreSceau]);
+  const candidats = candidatsDuBloc(I, qualite, ancre, autreSceau ? [sceau, autreSceau] : [sceau]);
   if (candidats.length === 0) {
     const g = placement(dims, ancre, qualite);
     return { ...g, par: "gabarit" };
@@ -168,7 +182,7 @@ export async function incrusterDetaille(pdf: Buffer, a: Apposition, o: { choisir
     const images: { nom: string; png: Buffer; rect: Rect }[] = [];
     for (const [nom, octets, rect] of [["SigAMD", a.signature, ou.signature], ["CachetAMD", a.cachet, ou.cachet], ["SceauAMD", sceau, ou.sceau]] as const) {
       const img = await normaliserImage(octets);
-      images.push({ nom: `${nom}${a.qualite === "FINANCES" ? "F" : "M"}`, png: img.png, rect: ajuster(rect, img.l, img.h) });
+      images.push({ nom: `${nom}${a.qualite === "FINANCES" ? "F" : a.qualite === "RH" ? "R" : "M"}`, png: img.png, rect: ajuster(rect, img.l, img.h) });
     }
 
     const pageObj = page.getObject();

@@ -487,6 +487,14 @@ export function classerExclusionsCircuits(): void {
     + "version). Adam est en pause de développement : aucun geste neuf ne lui est ouvert. Un formulaire devant la demande.", [
     "hr-document-actions:preparerAttestationDeTravail", "hr-document-actions:genererAttestationDeTravail",
   ]);
+  X("GÉNÉRER LE TITRE OU L'ATTESTATION DE CONGÉ, OU LA CONVOCATION À UN ENTRETIEN (Direction, 20/12/2026 — Lot B) : comme "
+    + "l'attestation de travail, le formulaire des RH s'ouvre prérempli (la fiche, le congé accordé choisi dans la liste, la date "
+    + "confirmée de l'entrevue), les RH relisent chaque champ et choisissent le signataire parmi qui tient le droit « Signer les "
+    + "documents RH » ; le PDF est rattaché à la demande caché au salarié, qui le reçoit une fois signé et cacheté en ligne. Adam "
+    + "est en pause de développement : aucun geste neuf ne lui est ouvert. Un formulaire sur la fiche de la demande.", [
+    "hr-generation-actions:preparerTitreOuAttestationConge", "hr-generation-actions:genererTitreOuAttestationConge",
+    "hr-generation-actions:preparerConvocationEntretien", "hr-generation-actions:genererConvocationEntretien",
+  ]);
   X("LA FIN DE CONTRAT D'UN SALARIÉ ET LE COMPTE CRÉÉ AVEC SA FICHE (Super Admin, 24/11/2026 — lot rhdepart) : ouvrir la "
     + "fin de contrat (RH → supérieur hiérarchique → DG, par le moteur commun des validations), la corriger après un renvoi, "
     + "l'annuler ; tenir la liste de sortie (cocher, ajouter, retirer une ligne, transférer les dossiers au N+1), le solde de "

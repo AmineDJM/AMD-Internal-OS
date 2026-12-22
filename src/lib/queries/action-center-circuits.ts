@@ -15,6 +15,7 @@ import { etatMarketingDesBC } from "@/lib/signature-en-ligne/signer-bc";
 import { demandesAuCentreAdPro, tachesAchatsPec, tachesPostesDirects } from "@/modules/ad-pro/api";
 import { siegeAuCentreAdPro } from "@/modules/ad-pro/partage";
 import { approbateursEnAmontDesOrdres } from "@/modules/finances/api";
+import { peutSignerDocumentsRh, tachesSignatureRh } from "@/modules/rh/api";
 import { ENTITE_SANS, ORDRE_NON_ANNULE, refusOrdreFerme, refusSeparationDesTaches, sitsOnPaymentCentre } from "@/modules/finances/partage";
 import type { ActionItem } from "./action-center";
 
@@ -175,6 +176,19 @@ async function lignesPostesDirects(user: SessionUser): Promise<ActionItem[]> {
   }));
 }
 
+/**
+ * LES DOCUMENTS RH À SIGNER (Direction, 20/12/2026) — « Signer — <type> de <salarié> », chez la personne DÉSIGNÉE à la
+ * génération (le Super Admin peut signer en suppléance, mais la tâche n'est pas la sienne). Datée de la génération.
+ */
+async function lignesDocumentsRhASigner(user: SessionUser): Promise<ActionItem[]> {
+  if (!peutSignerDocumentsRh(user)) return lignesVides;
+  return (await tachesSignatureRh(user.id)).slice(0, PLAFOND).map((t) => ({
+    key: `rh-signer-${t.requestId}`, objet: `HR_REQUEST:${t.requestId}`, title: t.titre, subtitle: t.sousTitre,
+    module: "Ressources humaines", href: `/rh/demandes/${t.requestId}#signature`, kind: "validation" as const, priority: null, deadline: null,
+    depuis: t.depuis, owner: "", statusLabel: "À signer et cacheter", statusTone: "warning" as const,
+  }));
+}
+
 /** Toutes les familles, de la décision au geste ; une famille qui ne se lit pas n'éteint pas les autres. */
 export async function lignesDesCircuits(user: SessionUser): Promise<ActionItem[]> {
   const familles = await Promise.all([
@@ -184,6 +198,7 @@ export async function lignesDesCircuits(user: SessionUser): Promise<ActionItem[]
     lignesAchatsPec(user).catch(sansBloquer("action-center.lignesAchatsPec", lignesVides)),
     lignesBCPromoAVerifier(user).catch(sansBloquer("action-center.lignesBCPromoAVerifier", lignesVides)),
     lignesPostesDirects(user).catch(sansBloquer("action-center.lignesPostesDirects", lignesVides)),
+    lignesDocumentsRhASigner(user).catch(sansBloquer("action-center.lignesDocumentsRhASigner", lignesVides)),
   ]);
   return familles.flat();
 }

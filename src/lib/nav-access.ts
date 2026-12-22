@@ -116,7 +116,8 @@ export async function navigationFor(user: SessionUser): Promise<NavItem[]> {
     // « Prospection d'agences » et les « Contrôles de conformité » ont chacun leur clé (24/11/2026) : l'entrée suit le
     // module, réglé dans la console, et non plus une liste de rôles — l'assistante de direction comprise : « Prospection
     // d'agences » est de nouveau SON module, à part du bureau du secrétariat (Super Admin, 25/11/2026).
-    signatureEnLigne: hasRole(user, "PRODUCT_MANAGER") || hasRole(user, "SUPER_ADMIN") || userCan(user, "PURCHASE_ORDERS", "UPDATE"),
+    // Et pour qui signe les documents RH (20/12/2026) : ce sont sa signature et son cachet qui s'y incrustent.
+    signatureEnLigne: hasRole(user, "PRODUCT_MANAGER") || hasRole(user, "SUPER_ADMIN") || userCan(user, "PURCHASE_ORDERS", "UPDATE") || userCan(user, "HR_SIGNATURE", "UPDATE"),
   };
 
   // Les SOUS-MODULES suivent la même règle que leur parent : chacun a son module et sa garde, et

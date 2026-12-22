@@ -64,20 +64,25 @@ export async function POST(req: NextRequest) {
   const buf = Buffer.from(await file.arrayBuffer());
   const { blobId, size, sha256 } = await putBlob(buf);
 
-  const doc = await prisma.employeeDocument.create({
-    data: {
-      employeeId,
-      category,
-      name: (form.get("name") as string) || file.name,
-      blobId,
-      mime: typeDeDepot(file.name, file.type),
-      size,
-      period: (form.get("period") as string) || null,
-      visibleToEmployee,
-      uploadedById: user.id,
-      requestId: requestId || undefined,
-    },
-    select: { id: true, name: true },
+  // UNE SEULE PIÈCE RÉPOND À UNE DEMANDE (`requestId` unique) : un second dépôt plantait (20/12/2026). La pièce précédente
+  // quitte la demande — elle reste au dossier RH, avec sa visibilité — et la nouvelle la remplace, dans une transaction.
+  const doc = await prisma.$transaction(async (tx) => {
+    if (requestId) await tx.employeeDocument.updateMany({ where: { requestId }, data: { requestId: null } });
+    return tx.employeeDocument.create({
+      data: {
+        employeeId,
+        category,
+        name: (form.get("name") as string) || file.name,
+        blobId,
+        mime: typeDeDepot(file.name, file.type),
+        size,
+        period: (form.get("period") as string) || null,
+        visibleToEmployee,
+        uploadedById: user.id,
+        requestId: requestId || undefined,
+      },
+      select: { id: true, name: true },
+    });
   });
   // La pièce entre à la bibliothèque, CONFIDENTIELLE (J1) : ouverte par la règle de `/api/rh/document`, jamais à un modèle.
   await inscrireDocumentRh({ id: doc.id, blobId, sha256, nom: doc.name, mime: typeDeDepot(file.name, file.type), taille: size, deposeParId: user.id });

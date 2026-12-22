@@ -22,6 +22,7 @@ import { useRafraichir } from "@/components/shared/use-rafraichir";
 import { actionFailureMessage } from "@/lib/action-outcome";
 import { OrdreMissionForm } from "./ordre-mission-form";
 import { AttestationTravailForm } from "./attestation-travail-form";
+import { DocumentCongeForm } from "./document-conge-form";
 
 export function HrDossier({ employeeId, employeeName, employeePosition = null, referenceOrdreMission = "", documents, requests, currentUserId }: { employeeId: string; employeeName: string; employeePosition?: string | null; referenceOrdreMission?: string; documents: HrDocumentDTO[]; requests: HrRequestDTO[]; currentUserId: string }) {
   const { rafraichir } = useRafraichir();
@@ -159,8 +160,8 @@ export function HrDossier({ employeeId, employeeName, employeePosition = null, r
   );
 }
 
-// La file du sous-module « Demandes RH » vit dans `rh/demandes/file-demandes-rh.tsx` (Direction, 07/10) : une ligne par
-// demande et un panneau de traitement. La ligne ci-dessous reste celle de la fiche du salarié.
+// La file du sous-module « Demandes RH » vit dans `rh/demandes/file-demandes-rh.tsx` (Direction, 07/10), le traitement sur
+// la fiche de la demande (`rh/demandes/[id]`, 20/12/2026). La ligne ci-dessous reste celle de la fiche du salarié.
 function RequestRow({ req, employeeId, employeeName, employeePosition, referenceOrdreMission, onFulfil, busy, currentUserId }: { req: HrRequestDTO; employeeId: string; employeeName: string; employeePosition: string | null; referenceOrdreMission: string; onFulfil: (file: File, opts: { category: string; requestId: string }) => void; busy: boolean; currentUserId: string }) {
   const { rafraichir } = useRafraichir();
   const retours = useRetours();
@@ -405,6 +406,12 @@ function RequestRow({ req, employeeId, employeeName, employeePosition, reference
           {req.type === "WORK_CERTIFICATE" && req.status !== "CANCELLED" && req.status !== "REJECTED" && (
             <div className="mt-2">
               <AttestationTravailForm requestId={req.id} details={req.details} dejaGeneree={Boolean(req.fulfilmentDocId) || req.status === "READY" || req.status === "DELIVERED"} />
+            </div>
+          )}
+          {/* LE TITRE ET L'ATTESTATION DE CONGÉ SE GÉNÈRENT AUSSI (Lot B, 20/12/2026) — signés en ligne avant d'être remis. */}
+          {(req.type === "LEAVE_TITLE" || req.type === "LEAVE_CERTIFICATE") && req.status !== "CANCELLED" && req.status !== "REJECTED" && (
+            <div className="mt-2">
+              <DocumentCongeForm requestId={req.id} type={req.type} details={req.details} dejaGeneree={Boolean(req.fulfilmentDocId) || req.status === "READY" || req.status === "DELIVERED"} />
             </div>
           )}
           <div className="mt-2">

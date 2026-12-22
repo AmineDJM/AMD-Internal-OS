@@ -20,6 +20,12 @@ export function classerExclusionsAttestations(): void {
     // Le BC n°k d'une prise en charge (circuit d'achat, 24/11/2026) : la même attestation de la Direction Marketing.
     "care-actions:signerBcPec",
   ]);
+  X("SIGNER ET CACHETER UN DOCUMENT RH EN LIGNE (Direction, 20/12/2026) est la même ATTESTATION renforcée : la personne qui tient "
+    + "le droit « Signer les documents RH » relit le PDF, redonne son mot de passe, et sa signature et son cachet sont incrustés à "
+    + "son nom — c'est ce geste qui remet le document au salarié. Aucune IA ne le rejoue ; la liste des signataires possibles "
+    + "est une lecture de formulaire, sans objet pour la conversation. Un clic sur la fiche de la demande (/rh/demandes/<id>).", [
+    "hr-signature-actions:signerDocumentRh", "hr-signature-actions:lireSignatairesRh",
+  ]);
   X("LE TABLEAU D'UNE PRISE EN CHARGE (Direction, 07/12/2026) — cocher, compléter, retirer une case ; valider les cases "
     + "cochées (la Direction Marketing, d'un clic) ; joindre une pièce (devis, pro forma, reçu, facture : un FICHIER, accepté "
     + "d'office quand la Direction Marketing le joint) ; accepter ou refuser une pièce (motif) ; demander les devis à "

@@ -35,6 +35,13 @@ export { mirrorEmployeeContractToDrive } from "./infra/hr-drive-mirror";
 export { genererEtRemettreAttestation, type PreparationAttestation, preparerAttestationTravail } from "./infra/attestation-travail-depot";
 export { remplirOrdreDeMission } from "./infra/ordre-mission/modele";
 export { genererEtRemettreOrdreDeMission, referenceOrdreMissionSuggeree, societeDeLOrdreDeMission } from "./infra/ordre-mission-depot";
+// La signature et le cachet en ligne des documents générés (20/12/2026) : qui signe, ce qui attend, le geste, la tâche.
+export { estSuperAdminRh, peutSignerDocumentsRh, type SignataireRhOption, signataireRhChoisi, signatairesRhPossibles, societeDeLaDemandeRh } from "./infra/signature-rh/signataires";
+export { demandeSigneePar, designerSignataireRh, etatSignatureDemandeRh, prevenirSignataireRh, type SignatureEnAttente, signatureEnAttente, type TacheSignatureRh, tachesSignatureRh } from "./infra/signature-rh/remise";
+export { type ResultatSignatureRh, signerDocumentDemandeRh } from "./infra/signature-rh/signer";
+// Les générateurs du Lot B (20/12/2026) : titre et attestation de congé, convocation à un entretien — générés, puis signés en ligne.
+export { CHAMP_AUDIT_DOCUMENT_CONGE, type CongeAccordeOption, genererEtRattacherDocumentConge, type PreparationDocumentConge, preparerDocumentConge } from "./infra/documents-rh/conge-depot";
+export { CHAMP_AUDIT_CONVOCATION, genererEtRattacherConvocation, type PreparationConvocation, preparerConvocation } from "./infra/documents-rh/convocation-depot";
 
 // ── Organisation : ligne hiérarchique, arbre d'équipe, indicateurs, départ, directeurs
 export { compteSuitLaFiche } from "./infra/depart";
@@ -51,6 +58,8 @@ export { type DepartDTO, getDepartDeLaFiche } from "./infra/requetes/depart";
 // ── Lectures des écrans
 export { getLeavesToDecide, getMyAdvances, getMyLeaveBalance, getMyLeaveRequests, getRhData } from "./infra/requetes/hr";
 export { getEmployeeHrDossier, getHrRequestQueue, getHrRequestsPretes, getMyHrDossier, type HrDocumentDTO, type HrQueueItem, type HrRequestDTO } from "./infra/requetes/hr-documents";
+// La fiche d'UNE demande (20/12/2026) : tous statuts, même périmètre que la file (`clauseSalariesVisibles`).
+export { type DemandeRhDetail, type EvenementDemandeRh, lireDemandeRh } from "./infra/requetes/demande-rh";
 export { getHrPulse } from "./infra/requetes/hr-pulse";
 // Les échéances de la fiche (fin de contrat, essai, visite médicale) — branchées dans « Aujourd'hui » (`lib/echeances/registre.ts`).
 export { lireEcheancesRh } from "./infra/requetes/echeances";

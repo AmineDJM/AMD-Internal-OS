@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { formatAlgiers } from "@/lib/calendar-tz";
 import { formatMonth } from "@/lib/utils";
-import { archiveProcessedRequest } from "@/lib/archive";
+import { archiveProcessedRequest, joindreAuDossierArchive } from "@/lib/archive";
 import { getBlob } from "@/lib/drive-storage";
 import { HR_REQUEST_TYPE, HR_REQUEST_STATUS } from "@/lib/labels";
 
@@ -69,4 +69,19 @@ export async function archiveHrRequestIfDone(id: string, actorId: string): Promi
     await prisma.hrDocumentRequest.update({ where: { id }, data: { archivedNodeId: nodeId } });
     revalidatePath("/drive");
   }
+}
+
+/**
+ * L'ARCHIVE D'UN DOCUMENT REMIS APRÈS SIGNATURE (revue, 22/12/2026) — la demande pas encore archivée l'est maintenant (avec
+ * sa pièce signée) ; une demande DÉJÀ archivée — l'entrevue, archivée à sa confirmation, dont la convocation se signe après —
+ * reçoit la pièce signée dans son dossier. Ne fait jamais échouer la signature.
+ */
+export async function archiverRemiseSignee(id: string, actorId: string): Promise<void> {
+  const req = await prisma.hrDocumentRequest.findUnique({ where: { id }, select: { archivedNodeId: true, fulfilment: { select: { name: true, mime: true, blobId: true } } } });
+  if (!req) return;
+  if (!req.archivedNodeId) return archiveHrRequestIfDone(id, actorId);
+  if (!req.fulfilment) return;
+  const contenu = await getBlob(req.fulfilment.blobId).catch(() => null);
+  if (!contenu) return;
+  if (await joindreAuDossierArchive(req.archivedNodeId, { name: req.fulfilment.name, content: contenu, mimeType: req.fulfilment.mime })) revalidatePath("/drive");
 }

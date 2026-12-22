@@ -146,6 +146,12 @@ export const MODULES = [
   // HR_REQUESTS — « Demandes RH » (attestations, ordres de mission, notes de frais, congés et absences) ;
   // TRAINING — « Formations ». « RH » garde la paie, les avances et le tableau de bord des RH.
   "EMPLOYEES", "HR_REQUESTS", "TRAINING",
+  // HR_SIGNATURE : « Signer les documents RH » (Direction, 20/12/2026) — le DROIT de signer et cacheter EN LIGNE les
+  // documents que les RH génèrent (attestation de travail, ordre de mission, titre et attestation de congé, convocation) :
+  // la case « Modifier », que le Super Admin coche personne par personne dans Administration › Accès. AUCUN rôle ne l'a par
+  // défaut (le Super Admin a tous les modules) ; « Voir » n'ouvre rien de plus. Le salarié ne reçoit un document généré
+  // qu'une fois signé et cacheté par la personne que la génération a désignée (`modules/rh/infra/signature-rh/`).
+  "HR_SIGNATURE",
   // PHARMACOVIGILANCE (Direction, 06/10) : la réception des cas signalés par les KAM depuis les Rapports terrain.
   // Voir en portée TOUT = la boîte de Regulatory ; en portée « ses lignes » = ses propres signalements et les cas
   // où l'on a été ajouté. Créer = signaler un cas ; Modifier/Valider = instruire (statut, enquête, participants).

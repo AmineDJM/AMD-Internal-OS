@@ -5,7 +5,7 @@ export const KIND_REGISTRE = "REGISTRE_DG";
 /** Au-delà, une saisie est une faute de frappe, pas un numéro. */
 export const NUMERO_MAX = 99_999;
 
-export const TYPES_REFERENCE = ["BON_DE_COMMANDE", "ORDRE_MISSION", "DEMANDE_DEVIS", "DEVIS", "FACTURE", "AVOIR", "ATTESTATION_TRAVAIL", "CERTIFICAT_TRAVAIL"] as const;
+export const TYPES_REFERENCE = ["BON_DE_COMMANDE", "ORDRE_MISSION", "DEMANDE_DEVIS", "DEVIS", "FACTURE", "AVOIR", "ATTESTATION_TRAVAIL", "CERTIFICAT_TRAVAIL", "TITRE_CONGE", "ATTESTATION_CONGE", "CONVOCATION_ENTRETIEN"] as const;
 export type TypeReference = (typeof TYPES_REFERENCE)[number];
 
 export const LIBELLE_TYPE_REFERENCE: Record<TypeReference, string> = {
@@ -18,6 +18,10 @@ export const LIBELLE_TYPE_REFERENCE: Record<TypeReference, string> = {
   ATTESTATION_TRAVAIL: "attestation de travail",
   // Le certificat de travail d'un salarié qui part (lot rhdepart).
   CERTIFICAT_TRAVAIL: "certificat de travail",
+  // Les documents RH générés puis signés en ligne (20/12/2026) : titre et attestation de congé, convocation à un entretien.
+  TITRE_CONGE: "titre de congé",
+  ATTESTATION_CONGE: "attestation de congé",
+  CONVOCATION_ENTRETIEN: "convocation à un entretien",
 };
 
 const libelleType = (t: string): string => (LIBELLE_TYPE_REFERENCE as Record<string, string>)[t] ?? "document";

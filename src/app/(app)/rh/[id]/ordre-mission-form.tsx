@@ -9,11 +9,13 @@ import { actionFailureMessage } from "@/lib/action-outcome";
 import { genererOrdreDeMission, referenceOrdreDeMission } from "@/modules/rh/actions-documents";
 import { MODES_TRANSPORT_MISSION, VALEURS_DU_MODELE } from "@/modules/rh/partage";
 import { ChampReference } from "@/components/references/champ-reference";
+import { SignataireRhChamp } from "./signataire-rh-champ";
 
 /**
  * « GÉNÉRER L'ORDRE DE MISSION » (Direction, 06/10) — sur la demande du salarié, côté RH : date d'émission, référence,
  * collaborateur et fonction (pré-remplis), objet, lieu(x), dates de départ et de retour (plusieurs jours possibles),
- * transport, signataire. La plateforme remplit le document de la Direction, à l'identique, et le remet au salarié.
+ * transport, signataire. La plateforme remplit le document de la Direction, à l'identique ; le signataire (parmi qui tient
+ * le droit « Signer les documents RH », 20/12/2026) le signe et le cachette en ligne, et c'est alors qu'il est remis au salarié.
  */
 export function OrdreMissionForm({ requestId, employeeName, employeePosition, details, referenceSuggeree, prefill = null }: {
   requestId: string; employeeName: string; employeePosition: string | null; details: string | null; referenceSuggeree: string;
@@ -102,12 +104,11 @@ export function OrdreMissionForm({ requestId, employeeName, employeePosition, de
           <Select name="entreprise" defaultValue={VALEURS_DU_MODELE.entreprise}><option value={VALEURS_DU_MODELE.entreprise}>{VALEURS_DU_MODELE.entreprise}</option></Select>
         </div>
         <div className="space-y-1 sm:col-span-2"><Label>Adresse</Label><Input name="adresse" defaultValue={VALEURS_DU_MODELE.adresse} /></div>
-        <div className="space-y-1"><Label>Signataire</Label><Input name="signataire" defaultValue={VALEURS_DU_MODELE.signataire} required /></div>
-        <div className="space-y-1"><Label>Fonction du signataire</Label><Input name="signataireFonction" defaultValue={VALEURS_DU_MODELE.signataireFonction} /></div>
+        <SignataireRhChamp requestId={requestId} fonctionParDefaut={VALEURS_DU_MODELE.signataireFonction} />
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Button size="sm" type="submit" className="w-full sm:w-auto" disabled={busy || enCours || refRefusee}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />} Générer et remettre au salarié
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />} Générer — à signer en ligne
         </Button>
         <Button size="sm" type="button" variant="ghost" className="w-full sm:w-auto" onClick={() => setOuvert(false)}>Annuler</Button>
       </div>

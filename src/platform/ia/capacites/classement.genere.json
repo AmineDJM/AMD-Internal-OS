@@ -6427,6 +6427,65 @@
   "annulation": "delegation",
   "appelable": true
  },
+ "hr-generation-actions:genererConvocationEntretien": {
+  "risque": "R1",
+  "familles": [
+   "FICHES",
+   "ECRITURES"
+  ],
+  "simulable": "inconnu",
+  "annulation": "retour",
+  "appelable": true
+ },
+ "hr-generation-actions:genererTitreOuAttestationConge": {
+  "risque": "R1",
+  "familles": [
+   "FICHES",
+   "ECRITURES"
+  ],
+  "simulable": "inconnu",
+  "annulation": "retour",
+  "appelable": true
+ },
+ "hr-generation-actions:preparerConvocationEntretien": {
+  "risque": "R1",
+  "familles": [
+   "FICHES",
+   "ECRITURES"
+  ],
+  "simulable": "inconnu",
+  "annulation": "retour",
+  "appelable": true
+ },
+ "hr-generation-actions:preparerTitreOuAttestationConge": {
+  "risque": "R1",
+  "familles": [
+   "FICHES",
+   "ECRITURES"
+  ],
+  "simulable": "inconnu",
+  "annulation": "retour",
+  "appelable": true
+ },
+ "hr-signature-actions:lireSignatairesRh": {
+  "risque": "R0",
+  "familles": [
+   "FICHES"
+  ],
+  "simulable": "oui",
+  "annulation": "aucune",
+  "appelable": false
+ },
+ "hr-signature-actions:signerDocumentRh": {
+  "risque": "R4",
+  "familles": [
+   "CONTRATS_RH",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": false
+ },
  "impersonation-actions:annulerGesteAgirComme": {
   "risque": "R1",
   "familles": [

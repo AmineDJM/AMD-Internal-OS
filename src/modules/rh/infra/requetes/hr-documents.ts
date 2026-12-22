@@ -2,6 +2,7 @@ import type { HrDocumentCategory, HrRequestType, HrRequestStatus, Prisma } from 
 import { prisma } from "@/lib/prisma";
 import type { DocItem } from "@/components/documents/document-list";
 import type { CommentItem } from "@/components/shared/comment-thread";
+import { nomsDesSignatairesEnAttente } from "../signature-rh/remise";
 
 /** Lecture du dossier RH employé (documents + demandes d'attestation). */
 
@@ -111,7 +112,7 @@ type ReqRow = {
   omPrefill?: unknown;
 };
 
-function mapReq(r: ReqRow): HrRequestDTO {
+export function mapReq(r: ReqRow): HrRequestDTO {
   return {
     id: r.id, type: r.type, status: r.status, details: r.details, hrNote: r.hrNote,
     createdAt: r.createdAt.toISOString(), fulfilmentDocId: r.fulfilment?.id ?? null,
@@ -137,7 +138,7 @@ function mapReq(r: ReqRow): HrRequestDTO {
 }
 
 /** Charge pièces jointes + fil d'échange + noms (accusé de réception) de chaque demande RH. */
-async function attachThreads(requests: HrRequestDTO[]): Promise<void> {
+export async function attachThreads(requests: HrRequestDTO[]): Promise<void> {
   const ids = requests.map((r) => r.id);
   if (ids.length === 0) return;
   const ackIds = [...new Set(requests.map((r) => r.originalsAckByName).filter((v): v is string => Boolean(v)))];
@@ -165,11 +166,13 @@ export async function getMyHrDossier(userId: string): Promise<MyHrDossier | null
     where: { userId },
     include: {
       documents: { where: { visibleToEmployee: true }, orderBy: { createdAt: "desc" } },
-      hrRequests: { orderBy: { createdAt: "desc" }, include: { fulfilment: { select: { id: true } } } },
+      hrRequests: { orderBy: { createdAt: "desc" }, include: { fulfilment: { select: { id: true, visibleToEmployee: true } } } },
     },
   });
   if (!employee) return null;
-  const requests = employee.hrRequests.map(mapReq);
+  // LE SALARIÉ NE VOIT QUE LA PIÈCE QUI LUI EST REMISE (revue, 22/12/2026) : le PDF généré, caché jusqu'à sa signature, ne
+  // donne ni bouton « Document » (qui répondrait 403) ni indice de son existence.
+  const requests = employee.hrRequests.map((r) => mapReq({ ...r, fulfilment: r.fulfilment?.visibleToEmployee ? r.fulfilment : null }));
   await attachThreads(requests);
   return {
     employee: {
@@ -201,6 +204,8 @@ export interface HrQueueItem extends HrRequestDTO {
   employeeId: string;
   employeeName: string;
   employeePosition: string | null;
+  /** Le document généré attend la signature de cette personne (Lot B, 20/12/2026) — la file dit « À signer — <nom> ». */
+  aSignerPar?: string | null;
 }
 
 /**
@@ -214,10 +219,13 @@ export async function getHrRequestQueue(perimetre: Prisma.EmployeeWhereInput = {
     // un `not` sur une colonne nullable écarterait aussi les demandes sans marche N+1.
     where: { status: { in: ["PENDING", "IN_PROGRESS"] }, employee: perimetre, OR: [{ managerGate: null }, { managerGate: { not: "PENDING" } }] },
     orderBy: { createdAt: "asc" },
-    include: { employee: { select: { id: true, fullName: true, position: true } }, fulfilment: { select: { id: true } } },
+    include: { employee: { select: { id: true, fullName: true, position: true } }, fulfilment: { select: { id: true, visibleToEmployee: true } } },
     take: 100,
   });
-  const items: HrQueueItem[] = rows.map((r) => ({ ...mapReq(r), employeeId: r.employee.id, employeeName: r.employee.fullName, employeePosition: r.employee.position }));
+  const aSigner = await nomsDesSignatairesEnAttente(rows);
+  const items: HrQueueItem[] = rows.map((r) => ({
+    ...mapReq(r), employeeId: r.employee.id, employeeName: r.employee.fullName, employeePosition: r.employee.position, aSignerPar: aSigner.get(r.id) ?? null,
+  }));
   await attachThreads(items);
   return items;
 }
@@ -232,10 +240,14 @@ export async function getHrRequestsPretes(perimetre: Prisma.EmployeeWhereInput =
   const rows = await prisma.hrDocumentRequest.findMany({
     where: { status: { in: ["READY", "DELIVERED", "APPROVED"] }, updatedAt: { gte: depuis }, employee: perimetre },
     orderBy: { updatedAt: "desc" },
-    include: { employee: { select: { id: true, fullName: true, position: true } }, fulfilment: { select: { id: true } } },
+    include: { employee: { select: { id: true, fullName: true, position: true } }, fulfilment: { select: { id: true, visibleToEmployee: true } } },
     take: 50,
   });
-  const items: HrQueueItem[] = rows.map((r) => ({ ...mapReq(r), employeeId: r.employee.id, employeeName: r.employee.fullName, employeePosition: r.employee.position }));
+  // L'entrevue confirmée, « prête », dont la convocation attend sa signature (22/12/2026) : la ligne dit « À signer — <nom> ».
+  const aSigner = await nomsDesSignatairesEnAttente(rows);
+  const items: HrQueueItem[] = rows.map((r) => ({
+    ...mapReq(r), employeeId: r.employee.id, employeeName: r.employee.fullName, employeePosition: r.employee.position, aSignerPar: aSigner.get(r.id) ?? null,
+  }));
   await attachThreads(items);
   return items;
 }

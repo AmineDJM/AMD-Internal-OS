@@ -43,6 +43,23 @@ async function addFile(parentId: string, name: string, content: Buffer, mimeType
   await inscrireFichierDrive({ nodeId: node.id, blobId, sha256, nom: name, mime: mimeType, taille: size, deposeParId: ownerId });
 }
 
+/**
+ * JOINDRE UNE PIÈCE AU DOSSIER D'UNE DEMANDE DÉJÀ ARCHIVÉE (revue, 22/12/2026) — la convocation d'une entrevue, signée après
+ * la confirmation qui avait déjà archivé la demande. Dans le dossier tel qu'il est (même propriétaire), s'il existe encore
+ * hors corbeille ; sinon rien. Ne lève jamais : rend `true` si la pièce est jointe.
+ */
+export async function joindreAuDossierArchive(dossierId: string, fichier: { name: string; content: Buffer; mimeType?: string | null }): Promise<boolean> {
+  try {
+    const dossier = await prisma.driveNode.findFirst({ where: { id: dossierId, type: "FOLDER", isTrashed: false }, select: { id: true, ownerId: true } });
+    if (!dossier?.ownerId) return false;
+    await addFile(dossier.id, fichier.name, fichier.content, fichier.mimeType || "application/octet-stream", dossier.ownerId);
+    return true;
+  } catch (err) {
+    console.error("[archive] pièce non jointe au dossier archivé :", fichier.name, err);
+    return false;
+  }
+}
+
 export interface ArchiveAttachment {
   name: string;
   /** Clé dans le stockage Documents (copiée vers le Drive). */

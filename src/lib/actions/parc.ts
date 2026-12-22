@@ -101,6 +101,10 @@ export const ACTIONS_DES_MODULES: Readonly<Record<string, string | readonly stri
   // Finances › Impôts & cotisations (24/11/2026) : G50, CNAS, acomptes demandés au centre de paiement.
   "impots-cotisations-actions": "src/modules/finances/actions-impots.ts",
   "hr-document-actions": "src/modules/rh/actions-documents.ts",
+  // La signature et le cachet en ligne des documents RH générés (20/12/2026) — une attestation, exclue d'Adam.
+  "hr-signature-actions": "src/modules/rh/actions-signature-rh.ts",
+  // Les générateurs du Lot B (20/12/2026) : titre et attestation de congé, convocation à un entretien — générés, puis signés.
+  "hr-generation-actions": "src/modules/rh/actions-generation-rh.ts",
   "payroll-hr-actions": "src/modules/rh/actions-paie.ts",
   "conge-discussion-actions": "src/modules/rh/actions-conges-discussion.ts",
   "stand-in-actions": "src/modules/rh/actions-interim.ts",

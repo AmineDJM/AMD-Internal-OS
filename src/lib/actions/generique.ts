@@ -173,6 +173,11 @@ export const SURFACES_HUMAINES: Readonly<Record<string, string>> = {
     "la signature d'un bon de commande par les Finances — une ATTESTATION : l'audit portera le "
     + "nom d'une personne, et un devis ou un mail lu par une étape pourrait contenir « signe ce "
     + `bon de commande ». Elle se donne d'un clic, depuis ${MENU_BONS_DE_COMMANDE}`,
+  // LA SIGNATURE DES DOCUMENTS RH (20/12/2026) — la même attestation, au nom du signataire RH : le fichier entier.
+  "hr-signature-actions":
+    "la signature et le cachet d'un document RH (attestation de travail, ordre de mission…) — une ATTESTATION au nom "
+    + "d'une personne, qui remet le document au salarié. Elle se donne d'un clic, mot de passe redonné, sur la fiche de la "
+    + "demande (Ressources humaines › Demandes RH)",
 };
 
 /**

@@ -2,10 +2,8 @@ import { readFile } from "fs/promises";
 import { join } from "path";
 import { prisma } from "@/lib/prisma";
 import { getBlob, putBlob } from "@/lib/drive-storage";
-import { notifyUser } from "@/lib/notify";
 import { recordAudit } from "@/lib/audit";
 import { docxToPdf } from "@/lib/payslip/to-pdf";
-import { marquerDemandeRhTraitee } from "./hr-demande-traitee";
 import { saisieEffective, type ReferenceProchaine } from "@/lib/references/registre";
 import { anneeDuRegistre, attribuerAuRegistre, etatDuRegistre, registreDe } from "@/lib/references/registre-serveur";
 import { societeDeLOrdreDeMission } from "./ordre-mission-depot";
@@ -13,12 +11,15 @@ import { lireContratPourAttestation, type LectureContrat } from "./attestation-t
 import {
   champPersonnalise, champsAChercherDansLeContrat, civiliteDe, fusionnerPrefill, isoAlger, MOTIF_CIVILITE, MOTIF_LIEU_NAISSANCE,
   nomAttestation, refusAttestation, remplirAttestationDeTravail, societeImprimee,
-  type ChampsAttestation, type Civilite, type ProvenanceChamp,
+  type ChampsAttestation, type ProvenanceChamp,
 } from "./attestation-travail/modele";
 import { CHAMPS_DU_CONTRAT } from "../domaine/attestation-travail/regles";
 import { sansBloquer } from "@/lib/journal";
 import { noterDecision, noterProposition } from "@/modules/pilotage/api-ecriture";
 import { inscrireDocumentRh } from "@/modules/bibliotheque/api-inscription";
+import { signataireRhChoisi, signatairesRhPossibles, type SignataireRhOption } from "./signature-rh/signataires";
+import { signataireRhPropose } from "../domaine/signature-rh";
+import { designerSignataireRh, prevenirSignataireRh } from "./signature-rh/remise";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -34,6 +35,11 @@ import { inscrireDocumentRh } from "@/modules/bibliotheque/api-inscription";
  *     aux RH. RÉGÉNÉRER crée une NOUVELLE VERSION : la précédente quitte la demande et n'est plus montrée au salarié,
  *     mais reste au dossier RH — jamais écrasée. La référence d'une version précédente se garde si les RH ne la changent
  *     pas (c'est le même document, corrigé) ; chaque génération est auditée sur la demande.
+ *   • REMIS APRÈS SIGNATURE (Direction, 20/12/2026) : le signataire se choisit parmi ceux qui tiennent le droit « Signer
+ *     les documents RH » (`signatairesRhPossibles`) — c'est son nom qui est imprimé ; le PDF est rattaché à la demande
+ *     CACHÉ au salarié, la demande reste « en cours », le signataire est désigné et prévenu. Le salarié ne reçoit rien
+ *     avant la signature (`signature-rh/signer.ts`), qui pose alors la demande « prête » et le prévient. Sans PDF (conversion
+ *     impossible), rien n'est rattaché : la signature en ligne s'incruste dans un PDF.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 const CHEMIN_MODELE = join(process.cwd(), "src", "modules", "rh", "infra", "attestation-travail", "modele-attestation-de-travail.docx");
@@ -44,19 +50,14 @@ export const CHAMP_AUDIT_ATTESTATION = "attestation_travail";
 const DOC_TYPE = "ATTESTATION_TRAVAIL" as const;
 const STATUTS_FERMES = ["CANCELLED", "REJECTED"];
 
-export interface SignataireOption {
-  /** `e:<employeeId>` ou `u:<userId>` (compte sans fiche RH). */
-  id: string;
-  nom: string;
-  fonction: string;
-  civilite: Civilite | "";
-}
-
 export interface PreparationAttestation {
   ok: true;
   champs: ChampsAttestation;
   provenance: Record<keyof ChampsAttestation, ProvenanceChamp>;
-  signataires: SignataireOption[];
+  /** Les signataires possibles : qui tient le droit « Signer les documents RH » (20/12/2026), puis le Super Admin. */
+  signataires: SignataireRhOption[];
+  /** Le signataire proposé (le compte), `null` s'il n'y en a aucun. */
+  signataireId: string | null;
   /** Le registre de la société qui émet (le champ « Référence » le lit). */
   registre: ReferenceProchaine;
   /** La référence de la version précédente, gardée par défaut. */
@@ -96,18 +97,6 @@ async function chargerDemande(requestId: string) {
       },
     },
   });
-}
-
-/** Les signataires possibles : les salariés actifs (leur fonction), puis les comptes actifs sans fiche RH. */
-async function signatairesPossibles(): Promise<SignataireOption[]> {
-  const [employes, comptes] = await Promise.all([
-    prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true, position: true, custom: true }, orderBy: { fullName: "asc" }, take: 500 }),
-    prisma.user.findMany({ where: { isActive: true, employee: { is: null } }, select: { id: true, name: true }, orderBy: { name: "asc" }, take: 200 }),
-  ]);
-  return [
-    ...employes.map((e) => ({ id: `e:${e.id}`, nom: e.fullName, fonction: e.position ?? "", civilite: civiliteDe(champPersonnalise(e.custom, MOTIF_CIVILITE)) ?? "" as const })),
-    ...comptes.filter((u) => u.name.trim()).map((u) => ({ id: `u:${u.id}`, nom: u.name, fonction: "", civilite: "" as const })),
-  ];
 }
 
 /**
@@ -169,7 +158,7 @@ export async function preparerAttestationTravail(
   const [referenceExistante, registre, signataires, versions] = await Promise.all([
     referenceDejaAttribuee(requestId),
     etatDuRegistre(companyId).catch(sansBloquer("attestation-travail-depot.preparerAttestationTravail.etatDuRegistre", { ok: false as const, error: "Le registre n'a pas pu être lu." })),
-    signatairesPossibles(),
+    signatairesRhPossibles(companyId),
     versionsGenerees(requestId),
   ]);
 
@@ -186,26 +175,35 @@ export async function preparerAttestationTravail(
     societe: { societe: imprimee.societe, societeSignature: imprimee.societeSignature, ...signataireSociete },
     defauts: { reference: referenceExistante ?? "", lieuSignature: "Alger", dateSignature: isoAlger(opts.maintenant ?? new Date()) },
   });
-  // Le signataire proposé est dans la liste des personnes : sa civilité, et sa fonction (le poste de sa fiche) si la
-  // société n'en dit pas.
-  const connu = signataires.find((s) => s.nom.trim().toLowerCase() === champs.signataire.trim().toLowerCase());
-  if (connu?.civilite && !champs.signataireCivilite) champs.signataireCivilite = connu.civilite;
-  if (connu?.fonction && !champs.signataireFonction) { champs.signataireFonction = connu.fonction; provenance.signataireFonction = "fiche"; }
+  // LE SIGNATAIRE EST UNE PERSONNE QUI SIGNERA EN LIGNE (20/12/2026) : celui de la société s'il tient le droit, sinon le
+  // seul désigné de la société, ou le seul désigné tout court (`signataireRhPropose`) ; à défaut, aucun — les RH le
+  // choisissent. Son nom est celui qu'on imprime.
+  const connu = signataires.find((s) => s.nom.trim().toLowerCase() === champs.signataire.trim().toLowerCase())
+    ?? signataireRhPropose(signataires) ?? undefined;
+  if (connu) {
+    const memeNom = connu.nom.trim().toLowerCase() === champs.signataire.trim().toLowerCase();
+    champs.signataire = connu.nom;
+    if (!memeNom) { champs.signataireFonction = connu.fonction; provenance.signataire = "fiche"; provenance.signataireFonction = "fiche"; }
+    if (connu.civilite && !champs.signataireCivilite) champs.signataireCivilite = connu.civilite;
+    if (connu.fonction && !champs.signataireFonction) { champs.signataireFonction = connu.fonction; provenance.signataireFonction = "fiche"; }
+  }
 
   return {
-    ok: true, champs, provenance, signataires, registre, referenceExistante, version: versions + 1,
+    ok: true, champs, provenance, signataires, signataireId: connu?.userId ?? null, registre, referenceExistante, version: versions + 1,
     contrat: contratDoc ? { nom: contratDoc.name } : null, note: lecture.note,
   };
 }
 
 /**
- * GÉNÉRER ET REMETTRE — la référence au registre, le Word, le PDF, la pièce rattachée à la demande (nouvelle version si
- * une précédente existe), la demande « prête », le salarié prévenu, l'audit.
+ * GÉNÉRER ET RATTACHER POUR SIGNATURE — la référence au registre, le Word, le PDF, la pièce rattachée à la demande (nouvelle
+ * version si une précédente existe) CACHÉE au salarié, la demande « en cours », le signataire désigné et prévenu, l'audit.
+ * La remise au salarié vient avec la signature (20/12/2026).
  */
 export async function genererEtRemettreAttestation(
   acteurId: string, requestId: string, saisis: ChampsAttestation,
-  /** Le numéro que le formulaire avait prérempli : laissé tel quel, le registre attribue le prochain libre. */
-  opts: { referenceSuggeree?: string | null } = {},
+  /** Le numéro que le formulaire avait prérempli : laissé tel quel, le registre attribue le prochain libre. `signataireId` :
+   * le compte qui signera (parmi `signatairesRhPossibles`). */
+  opts: { referenceSuggeree?: string | null; signataireId?: string | null } = {},
 ): Promise<{ ok: true; message: string; employeeId: string; version: number; reference: string } | Echec> {
   const d = await chargerDemande(requestId);
   if (!d) return { ok: false, error: "Demande introuvable." };
@@ -213,6 +211,10 @@ export async function genererEtRemettreAttestation(
   if (STATUTS_FERMES.includes(d.status)) return { ok: false, error: "Cette demande est close (annulée ou refusée)." };
   const refus = refusAttestation(saisis);
   if (refus) return { ok: false, error: refus };
+  // LE SIGNATAIRE IMPRIMÉ EST CELUI QUI SIGNERA (20/12/2026) : choisi parmi qui tient le droit, son nom remplace la saisie.
+  const choix = await signataireRhChoisi(d.employee.companyId ?? d.employee.departmentRef?.companyId ?? null, opts.signataireId);
+  if (!choix.ok) return choix;
+  const signataire = choix.signataire;
 
   // LE REGISTRE COMMUN NNN/DG/AAAA de la société qui émet (celle que l'attestation imprime, sinon l'employeur). La
   // référence d'une version précédente se garde telle quelle ; une autre saisie est vérifiée et attribuée.
@@ -220,7 +222,10 @@ export async function genererEtRemettreAttestation(
   const annee = anneeDuRegistre();
   const registre = await registreDe(societeId, annee);
   const auRegistre = registre.actif && societeId !== null;
-  let champs: ChampsAttestation = { ...saisis, reference: saisis.reference.trim() };
+  let champs: ChampsAttestation = {
+    ...saisis, reference: saisis.reference.trim(), signataire: signataire.nom,
+    signataireFonction: saisis.signataireFonction.trim() || signataire.fonction,
+  };
   if (auRegistre) {
     const existante = await referenceDejaAttribuee(requestId);
     if (!(existante && champs.reference === existante)) {
@@ -236,61 +241,48 @@ export async function genererEtRemettreAttestation(
   const docx = await remplirAttestationDeTravail(await readFile(CHEMIN_MODELE), champs);
   const version = (await versionsGenerees(requestId)) + 1;
   const nom = nomAttestation(champs.reference, champs.salarie, version);
-  // LE PDF EST LA PIÈCE REMISE (comme l'ordre de mission) ; sans PDF, c'est le Word — et la phrase le dit.
+  // LE PDF EST LA PIÈCE SIGNÉE PUIS REMISE : sans lui, la signature en ligne n'a rien où s'incruster — rien n'est rattaché.
   const pdf = await docxToPdf(docx).catch(sansBloquer("attestation-travail-depot.genererEtRemettreAttestation.docxToPdf", { ok: false as const, error: "conversion impossible" }));
+  if (!pdf.ok) return { ok: false, error: `Le PDF de l'attestation n'a pas pu être produit (${pdf.error}) : rien n'est rattaché à la demande, réessayez.` };
   const w = await putBlob(docx);
-  const p = pdf.ok ? await putBlob(pdf.pdf) : null;
+  const p = await putBlob(pdf.pdf);
 
   let remplacees = 0;
-  const remises: { id: string; nom: string; mime: string; ecrit: { blobId: string; sha256: string; size: number } }[] = [];
+  let wordId = "";
+  const salarie = d.employee.fullName;
   try {
     await prisma.$transaction(async (tx) => {
       // UNE NOUVELLE VERSION, JAMAIS UN ÉCRASEMENT : la pièce précédente quitte la demande et n'est plus montrée au
       // salarié — elle reste au dossier RH, avec son nom (et son numéro de version).
       remplacees = (await tx.employeeDocument.updateMany({ where: { requestId }, data: { requestId: null, visibleToEmployee: false } })).count;
-      const word = await tx.employeeDocument.create({
-        data: {
-          employeeId: d.employeeId, category: "WORK_CERTIFICATE", name: `${nom}.docx`, blobId: w.blobId, mime: MIME_DOCX, size: w.size,
-          visibleToEmployee: !p, uploadedById: acteurId, requestId: p ? undefined : requestId,
-        },
+      wordId = (await tx.employeeDocument.create({
+        data: { employeeId: d.employeeId, category: "WORK_CERTIFICATE", name: `${nom}.docx`, blobId: w.blobId, mime: MIME_DOCX, size: w.size, visibleToEmployee: false, uploadedById: acteurId },
+        select: { id: true },
+      })).id;
+      const aSigner = await tx.employeeDocument.create({
+        data: { employeeId: d.employeeId, category: "WORK_CERTIFICATE", name: `${nom}.pdf`, blobId: p.blobId, mime: MIME_PDF, size: p.size, visibleToEmployee: false, uploadedById: acteurId, requestId },
         select: { id: true },
       });
-      remises.push({ id: word.id, nom: `${nom}.docx`, mime: MIME_DOCX, ecrit: w });
-      if (p) {
-        const pdfRemis = await tx.employeeDocument.create({
-          data: {
-            employeeId: d.employeeId, category: "WORK_CERTIFICATE", name: `${nom}.pdf`, blobId: p.blobId, mime: MIME_PDF, size: p.size,
-            visibleToEmployee: true, uploadedById: acteurId, requestId,
-          },
-          select: { id: true },
-        });
-        remises.push({ id: pdfRemis.id, nom: `${nom}.pdf`, mime: MIME_PDF, ecrit: p });
-      }
-      await tx.hrDocumentRequest.update({ where: { id: requestId }, data: { status: "READY", handledById: acteurId } });
+      // LA DEMANDE RESTE « EN COURS » jusqu'à la signature — même après une version signée (elle se resigne).
+      const pris = await tx.hrDocumentRequest.updateMany({ where: { id: requestId, status: { notIn: ["CANCELLED", "REJECTED"] } }, data: { status: "IN_PROGRESS", handledById: acteurId } });
+      if (pris.count !== 1) throw new Error("demande close");
+      await designerSignataireRh(tx, {
+        acteurId, requestId,
+        designation: { signataireId: signataire.userId, signataireNom: signataire.nom, signataireFonction: champs.signataireFonction, documentId: aSigner.id },
+        resume: `Attestation de travail${champs.reference ? ` ${champs.reference}` : ""} de ${salarie} (version ${version}) à signer par ${signataire.nom}`,
+      });
     });
   } catch {
-    return { ok: false, error: "L'attestation n'a pas pu être rattachée à la demande (une autre génération était peut-être en cours) : réessayez." };
+    return { ok: false, error: "L'attestation n'a pas pu être rattachée à la demande (une autre génération était peut-être en cours, ou la demande vient d'être close) : réessayez." };
   }
-  await marquerDemandeRhTraitee(requestId); // brique KPI « demandes traitées »
-  // LES CHAMPS LUS DANS LE CONTRAT, GARDÉS OU CORRIGÉS (journal du pilotage, jamais bloquant).
+  // LES CHAMPS LUS DANS LE CONTRAT, GARDÉS OU CORRIGÉS (journal du pilotage, jamais bloquant) — un fait de la génération.
   await noterDecision({
     source: "attestation_travail", nature: "champs_contrat", auteurId: acteurId, decideurId: acteurId, cible: { type: "HrRequest", id: requestId },
     retenu: Object.fromEntries(CHAMPS_DU_CONTRAT.map((k) => [k, saisis[k]])),
   });
-  // Les pièces remises entrent à la bibliothèque, CONFIDENTIELLES (J1), une fois la transaction acquise.
-  for (const r of remises) {
-    await inscrireDocumentRh({ id: r.id, blobId: r.ecrit.blobId, sha256: r.ecrit.sha256, nom: r.nom, mime: r.mime, taille: r.ecrit.size, deposeParId: acteurId });
-  }
-
-  const salarie = d.employee.fullName;
-  if (d.employee.userId) {
-    await notifyUser({
-      userId: d.employee.userId, type: "GENERIC",
-      title: version > 1 ? "Nouvelle version de votre attestation de travail" : "Votre attestation de travail est prête",
-      body: champs.reference ? `Réf. ${champs.reference}` : "Attestation de travail",
-      link: `/mon-dossier#demande-rh-${requestId}`,
-    }).catch(sansBloquer("attestation-travail-depot.genererEtRemettreAttestation.notifyUser"));
-  }
+  // Le Word des RH entre à la bibliothèque, CONFIDENTIEL (J1) ; le PDF y entrera SIGNÉ, avec la remise.
+  await inscrireDocumentRh({ id: wordId, blobId: w.blobId, sha256: w.sha256, nom: `${nom}.docx`, mime: MIME_DOCX, taille: w.size, deposeParId: acteurId });
+  await prevenirSignataireRh({ requestId, signataireId: signataire.userId, acteurId, libelle: "Attestation de travail", salarie });
   await recordAudit({
     actorId: acteurId, action: "CREATE", module: "RH", entityType: "HR_REQUEST", entityId: requestId,
     field: CHAMP_AUDIT_ATTESTATION, newValue: champs.reference || null,
@@ -301,8 +293,7 @@ export async function genererEtRemettreAttestation(
   const qui = `${salarie}${version > 1 ? ` (version ${version} — la précédente reste au dossier RH, retirée du salarié)` : ""}`;
   return {
     ok: true, employeeId: d.employeeId, version, reference: champs.reference,
-    message: p
-      ? `Attestation de travail${champs.reference ? ` ${champs.reference}` : ""} générée et remise à ${qui} en PDF (le Word reste aux RH) — il la retrouve dans « Mon dossier RH ».`
-      : `Attestation de travail${champs.reference ? ` ${champs.reference}` : ""} générée et remise à ${qui} en Word — le PDF n'a pas pu être produit (${pdf.ok ? "" : pdf.error}).`,
+    message: `Attestation de travail${champs.reference ? ` ${champs.reference}` : ""} générée pour ${qui} — à signer et cacheter par ${signataire.nom}`
+      + `${signataire.userId === acteurId ? " (vous)" : ", prévenu(e)"}. Le salarié la reçoit une fois signée ; le Word reste aux RH.`,
   };
 }

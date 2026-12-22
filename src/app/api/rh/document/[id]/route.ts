@@ -8,6 +8,7 @@ import { getBlob } from "@/lib/drive-storage";
 import { journal } from "@/lib/journal";
 import { accesAssistantIa } from "@/modules/assistant-ia/api";
 import { familleNominative } from "@/modules/assistant-ia/partage";
+import { signatureEnAttente } from "@/modules/rh/api";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
 
   const doc = await prisma.employeeDocument.findUnique({
     where: { id: params.id },
-    select: { blobId: true, name: true, mime: true, visibleToEmployee: true, employee: { select: { userId: true, companyId: true } } },
+    select: { blobId: true, name: true, mime: true, visibleToEmployee: true, requestId: true, employee: { select: { userId: true, companyId: true } } },
   });
   if (!doc) return new NextResponse(null, { status: 404 });
 
@@ -34,7 +35,14 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   // S1 (décision 0048) : NOMMÉMENT à cette personne — un réglage de rôle n'ouvre pas le dossier RH d'autrui.
   const ouvertParDirection = async () => familleNominative(await accesAssistantIa(user), "CONTRATS_RH")
     && (await entitePermisePourFiche(user.id, doc.employee.companyId));
-  if (!(await peutOuvrirDocumentRh(user, doc)) && !(await ouvertParDirection())) return new NextResponse(null, { status: 403 });
+  // LE SIGNATAIRE RH DÉSIGNÉ relit la pièce qu'il doit signer (20/12/2026) — CETTE pièce, tant qu'elle l'attend, et rien d'autre
+  // du dossier ; le Super Admin passe déjà par la règle de base.
+  const aSignerParLui = async () => {
+    if (!doc.requestId) return false;
+    const a = await signatureEnAttente(doc.requestId);
+    return Boolean(a && a.document.id === params.id && a.signataireId === user.id);
+  };
+  if (!(await peutOuvrirDocumentRh(user, doc)) && !(await ouvertParDirection()) && !(await aSignerParLui())) return new NextResponse(null, { status: 403 });
 
   // Un service qui n'a pas la même clé de chiffrement ou le même stockage objet que l'ERP (site Adventum IA, worker)
   // ne peut pas relire le fichier : le dire en clair plutôt qu'une erreur 500 (31/10/2026).

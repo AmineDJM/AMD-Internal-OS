@@ -23,6 +23,18 @@ export { defaultVisibleToEmployee, resolveVisibility, shouldMirrorToDrive, visib
 export { canEditExpenseClaim, EXPENSE_EDIT_MINUTES, expenseAmountError, expenseEditDeadline, expenseEditLabel, type ExpenseEditState } from "./domaine/expense-claim";
 export { accords, type ChampsAttestation, type Civilite, CIVILITES, dateCourteFr, dateLongueFr, LIBELLE_PROVENANCE, phraseNaissance, type ProvenanceChamp } from "./domaine/attestation-travail/regles";
 export { MODES_TRANSPORT_MISSION, VALEURS_DU_MODELE } from "./domaine/ordre-mission/constantes";
+// La signature et le cachet en ligne des documents RH générés (20/12/2026) : qui signe, ce que dit le sceau.
+export {
+  CHAMP_DESIGNATION_SIGNATAIRE_RH, CHAMP_SIGNATURE_RH, type DesignationSignataireRh, ecrireDesignation, enSuppleanceRh, estSigneEnLigne,
+  type EtatSignatureRh, lireDesignation, lireSignaturePosee, mentionSceauRh, nomDuDocumentSigne, PHRASE_AUCUN_SIGNATAIRE_RH,
+  REFUS_DROIT_SIGNATURE_RH, REFUS_RELECTURE_RH, refusSignataireRh, signataireRhPropose, type SignatureRhPosee, titreSignataireRh, TYPES_SIGNES_EN_LIGNE,
+} from "./domaine/signature-rh";
+// Les générateurs du Lot B (20/12/2026) : titre et attestation de congé, convocation à un entretien (les formulaires les lisent).
+export {
+  CHAMPS_DOCUMENT_CONGE, type ChampsDocumentConge, type CongeAccorde, joursEnToutesLettres, LIBELLE_DOCUMENT_CONGE, LIBELLE_TYPE_CONGE,
+  NATURE_DOCUMENT_CONGE, type NatureDocumentConge, refusDocumentConge,
+} from "./domaine/documents-rh/conge";
+export { type ChampsConvocation, dateAvecJourFr, heureFr, LIBELLE_CONVOCATION, refusConvocation } from "./domaine/documents-rh/convocation";
 
 // ── Organisation : ligne hiérarchique, arbre d'équipe, indicateurs, départ
 export { type DepartmentNodeLite, type EmployeeNode, managementChainOf, type ManagerSource, managesAnyone, resolveManager } from "./domaine/reporting-line";
