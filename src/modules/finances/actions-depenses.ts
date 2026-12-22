@@ -49,6 +49,53 @@ export async function settleExpenseOrder(formData: FormData): Promise<ActionResu
   if (order.status === "PAID") return { ok: true };
   if (order.status !== "PENDING") return { ok: false, error: "Cet ordre a été annulé." };
 
+  // LA SAISIE DU PANNEAU « PAYER » (Super Admin, 24/11/2026) : la date (pas dans le futur), le mode, la référence du
+  // virement ou du chèque. Champs absents = aujourd'hui, virement, sans référence — le geste d'avant, inchangé.
+  const lue = lireSaisieReglement({ date: fdStr(formData, "date"), mode: fdStr(formData, "mode"), reference: fdStr(formData, "reference") });
+  if (!lue.ok) return { ok: false, error: lue.error };
+  const saisie = lue.saisie;
+
+  // ── UNE REMISE DE CAISSE D'AVANCE N'EST PAS UNE DÉPENSE (§118.176) ─────────────────────────
+  //
+  // Ce qu'elle paie est un CHANGEMENT DE TIROIR : l'argent quitte la banque pour la caisse, et chaque
+  // achat fait ensuite sur la caisse s'impute à SON budget. Elle arrive ici sans centre ni bon de remise
+  // (voie directe, Finances 22/12/2026) ; payée, elle est écrite par son seul écrivain
+  // (`finances/infra/verser-remise.ts`), sans classement, en liquide — qui tient lui-même son verrou
+  // (`remiseVersable`) — et attend la confirmation du caissier pour compter dans la caisse. Elle passe AVANT
+  // « qui demande ne règle pas » : la remise saisie par les Finances est leur paiement (22/12/2026), et celle
+  // restée « en attente du justificatif » d'avant la règle se verse ici comme au panneau de la caisse. Sa propre
+  // séparation (la détentrice ne se la verse pas ; qui l'a autorisée au centre ne la règle pas) est tenue par
+  // l'écrivain lui-même (`refusVersementRemise`).
+  const versementRemise = await verserLaRemise({ orderId: order.id, acteurId: user.id, compteId: fdStr(formData, "treasuryAccountId"), superAdmin: user.role === "SUPER_ADMIN" });
+  if (versementRemise) {
+    if (!versementRemise.ok) return { ok: false, error: versementRemise.error };
+    // La remise sort en LIQUIDE par son seul écrivain ; la date et la référence saisies s'y reportent ensuite.
+    if (!versementRemise.dejaVersee && (saisie.reference || !saisie.duJour)) {
+      const regle = await prisma.expenseOrder.findUnique({ where: { id: order.id }, select: { transactionId: true } });
+      if (regle?.transactionId) {
+        await prisma.financeTransaction.update({ where: { id: regle.transactionId }, data: { date: saisie.date, notes: noteDeReference(saisie.reference) } });
+        await prisma.expenseOrder.update({ where: { id: order.id }, data: { paidDate: saisie.date } });
+      }
+    }
+    if (order.requestedById && order.requestedById !== user.id && !versementRemise.dejaVersee) {
+      await notifyUser({
+        userId: order.requestedById, type: "GENERIC", title: "Ordre de dépense réglé",
+        body: `${order.reference} — ${order.label}`, link: await lienDuDossierDeLOrdre(order.id),
+      });
+    }
+    revalidatePath("/finances");
+    revalidatePath("/finances/paiements-a-faire");
+    revalidatePath("/moyens-generaux");
+    // LA RALLONGE compte dans la caisse depuis son accord (Direction, 06/12/2026) : son paiement régularise le dossier.
+    return {
+      ok: true,
+      message: versementRemise.dejaVersee ? undefined
+        : versementRemise.rallonge
+          ? `Payé : ${versementRemise.montant.toLocaleString("fr-FR")} DZD de rallonge pour la caisse d'avance ${versementRemise.departement} — ils y comptaient déjà depuis l'accord : rien à confirmer, le dossier est réglé.`
+          : `Payé : ${versementRemise.montant.toLocaleString("fr-FR")} DZD pour la caisse d'avance ${versementRemise.departement} — ils y compteront quand le caissier en aura confirmé la réception.`,
+    };
+  }
+
   // QUI DEMANDE OU AUTORISE NE RÈGLE PAS (audit 27/10, ARGENT-06) — réglage du Super Admin, actif par défaut.
   const separation = refusSeparationDesTaches("REGLER", order, user.id, (await getAppSettings()).separationTachesPaiement, user.role === "SUPER_ADMIN");
   if (separation) return { ok: false, error: separation };
@@ -61,12 +108,6 @@ export async function settleExpenseOrder(formData: FormData): Promise<ActionResu
   if (!canDisburse(order.centralStatus as CentralStatus)) {
     return { ok: false, error: blockedReason(order.centralStatus as CentralStatus) ?? "Ce paiement n'est pas autorisé." };
   }
-
-  // LA SAISIE DU PANNEAU « PAYER » (Super Admin, 24/11/2026) : la date (pas dans le futur), le mode, la référence du
-  // virement ou du chèque. Champs absents = aujourd'hui, virement, sans référence — le geste d'avant, inchangé.
-  const lue = lireSaisieReglement({ date: fdStr(formData, "date"), mode: fdStr(formData, "mode"), reference: fdStr(formData, "reference") });
-  if (!lue.ok) return { ok: false, error: lue.error };
-  const saisie = lue.saisie;
 
   // Facture obligatoire pour les dépenses événementielles : la facture doit être là avant de
   // régler — à l'ordre, au dossier source, au poste, au dossier compagnon ou au registre Legal. La
@@ -98,43 +139,6 @@ export async function settleExpenseOrder(formData: FormData): Promise<ActionResu
     } else if (!(await ordresBvAvecQuittance([order])).has(order.id)) {
       return { ok: false, error: `Quittance obligatoire : joignez le ${LIBELLE_NATURE_BV[natureBv]} payé (quittance) pour marquer ce paiement « payé » — elle se range sur l'étape « Paiement du ${LIBELLE_NATURE_BV[natureBv]} » du dossier.` };
     }
-  }
-
-  // ── UNE REMISE DE CAISSE D'AVANCE N'EST PAS UNE DÉPENSE (§118.176) ─────────────────────────
-  //
-  // Ce qu'elle paie est un CHANGEMENT DE TIROIR : l'argent quitte la banque pour la caisse, et chaque
-  // achat fait ensuite sur la caisse s'impute à SON budget. Autorisée par le centre, elle arrive ici
-  // comme tout ordre (Super Admin, 24/11/2026) ; payée, elle est écrite par son seul écrivain
-  // (`finances/infra/verser-remise.ts`), sans classement, en liquide — et attend la confirmation du
-  // caissier pour compter dans la caisse.
-  const versementRemise = await verserLaRemise({ orderId: order.id, acteurId: user.id, compteId: fdStr(formData, "treasuryAccountId") });
-  if (versementRemise) {
-    if (!versementRemise.ok) return { ok: false, error: versementRemise.error };
-    // La remise sort en LIQUIDE par son seul écrivain ; la date et la référence saisies s'y reportent ensuite.
-    if (!versementRemise.dejaVersee && (saisie.reference || !saisie.duJour)) {
-      const regle = await prisma.expenseOrder.findUnique({ where: { id: order.id }, select: { transactionId: true } });
-      if (regle?.transactionId) {
-        await prisma.financeTransaction.update({ where: { id: regle.transactionId }, data: { date: saisie.date, notes: noteDeReference(saisie.reference) } });
-        await prisma.expenseOrder.update({ where: { id: order.id }, data: { paidDate: saisie.date } });
-      }
-    }
-    if (order.requestedById && !versementRemise.dejaVersee) {
-      await notifyUser({
-        userId: order.requestedById, type: "GENERIC", title: "Ordre de dépense réglé",
-        body: `${order.reference} — ${order.label}`, link: await lienDuDossierDeLOrdre(order.id),
-      });
-    }
-    revalidatePath("/finances");
-    revalidatePath("/finances/paiements-a-faire");
-    revalidatePath("/moyens-generaux");
-    // LA RALLONGE compte dans la caisse depuis son accord (Direction, 06/12/2026) : son paiement régularise le dossier.
-    return {
-      ok: true,
-      message: versementRemise.dejaVersee ? undefined
-        : versementRemise.rallonge
-          ? `Payé : ${versementRemise.montant.toLocaleString("fr-FR")} DZD de rallonge pour la caisse d'avance ${versementRemise.departement} — ils y comptaient déjà depuis l'accord : rien à confirmer, le dossier est réglé.`
-          : `Payé : ${versementRemise.montant.toLocaleString("fr-FR")} DZD pour la caisse d'avance ${versementRemise.departement} — ils y compteront quand le caissier en aura confirmé la réception.`,
-    };
   }
 
   // LA PART « RETENUES À LA SOURCE » D'UNE G50 : ces retenues ont déjà consommé la ligne des dépenses qui les ont

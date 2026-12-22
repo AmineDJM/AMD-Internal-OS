@@ -15,7 +15,8 @@
  * Le seuil survit comme un MARQUEUR (`isHighValue`), pas comme un filtre : il sert à trier la file
  * du centre, pas à la contourner. Si le volume devient un problème, la réponse sera une voie
  * rapide EXPLICITE et tracée — jamais une exemption silencieuse, qui est précisément ce qu'on
- * vient de retirer.
+ * vient de retirer. Elle existe pour UN circuit : la remise de caisse d'avance (Finances, 22/12/2026,
+ * `initialCentralStatus({ horsCentre })`), inscrite au registre des chemins (`chemins-paiement.ts`).
  *
  * Le centre AUTORISE, il ne paie pas : la comptabilité exécute ensuite le virement. Séparer les
  * deux gestes est ce qui rend le contrôle réel — celui qui autorise n'est pas celui qui décaisse.
@@ -103,10 +104,27 @@ export function needsCentralAuthorization(_input: { amount: number; module?: str
  * de paiement, donc pas aux Finances ». Sans pièce reconnue (`domaine/justificatif.ts`), l'ordre naît AVANT le centre,
  * `AWAITING_PROOF` : ni le centre ni les Finances ne le voient, et il y entre seul dès la pièce jointe
  * (`statutApresJustificatif`). `justifie` absent vaut « justifié » : seul `createExpenseOrder` émet, et il le passe toujours.
+ *
+ * LA VOIE DIRECTE — la seule, écrite ici avec sa raison (Finances, 22/12/2026) : la remise d'une caisse d'avance (remise
+ * mensuelle ou rallonge accordée) ne passe plus par le centre de paiement et n'attend plus de bon de remise. Elle naît
+ * payable (`NOT_REQUIRED`, « sans autorisation requise ») : les Finances la versent aussitôt quand ce sont elles qui la
+ * saisissent, sinon elle arrive directement dans leurs « Paiements à faire ». `horsCentre` n'est posé que par la rédaction
+ * de l'ordre d'une remise (`general-means/remettre.ts`) ; aucun autre circuit ne le passe.
  */
-export function initialCentralStatus(input: { amount: number; module?: string | null; justifie?: boolean }): CentralStatus {
+export function initialCentralStatus(input: { amount: number; module?: string | null; justifie?: boolean; horsCentre?: boolean }): CentralStatus {
+  if (input.horsCentre) return "NOT_REQUIRED";
   if (input.justifie === false) return "AWAITING_PROOF";
   return needsCentralAuthorization(input) ? "AWAITING" : "NOT_REQUIRED";
+}
+
+/**
+ * UNE REMISE DE CAISSE D'AVANCE SE VERSE-T-ELLE ? (Finances, 22/12/2026) — payable comme tout ordre (`canDisburse`), et
+ * AUSSI quand elle était née, avant la voie directe, « en attente du justificatif » (`AWAITING_PROOF`, sans bon de remise) :
+ * la règle nouvelle s'applique aux remises restées bloquées. Jamais refusée, ni en révision, ni au centre. Lue par le seul
+ * écrivain du versement d'une remise (`infra/verser-remise.ts`) et par la file des Finances.
+ */
+export function remiseVersable(status: CentralStatus): boolean {
+  return canDisburse(status) || status === "AWAITING_PROOF";
 }
 
 /**

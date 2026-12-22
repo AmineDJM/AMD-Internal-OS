@@ -9950,6 +9950,15 @@
   "annulation": "retour",
   "appelable": true
  },
+ "petty-cash-actions:verserRemiseMaintenant": {
+  "risque": "R1",
+  "familles": [
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "compensation",
+  "appelable": true
+ },
  "pharmacovigilance-actions:ajouterParticipantsPv": {
   "risque": "R2",
   "familles": [

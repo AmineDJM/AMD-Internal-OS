@@ -349,7 +349,7 @@ test("CENTRE : la paie s'autorise comme tout paiement — et le solde de trésor
   await expect(page.getByText(LIBELLE_PAIE).first()).toBeVisible();
 });
 
-test("CAISSE D'AVANCE : la remise part au centre — la détentrice ne confirme rien avant le versement", async ({ page }) => {
+test("CAISSE D'AVANCE : la voie directe (Finances, 22/12/2026) — ni centre ni bon, versée dans le geste ; elle compte à la confirmation", async ({ page }) => {
   await login(page, SA_EMAIL);
   await aller(page, "/moyens-generaux");
   // Le service n'a AUCUNE caisse ouverte (sa seule remise est soldée) : l'écran propose la remise
@@ -358,20 +358,21 @@ test("CAISSE D'AVANCE : la remise part au centre — la détentrice ne confirme 
   await expect(formulaire).toBeVisible();
   await formulaire.locator('input[name="amount"]').fill("24000");
   await formulaire.locator('select[name="holderId"]').selectOption({ label: `${P} Assistante caisse` });
-  await formulaire.getByRole("button", { name: "Envoyer au centre de paiement" }).click();
-  // La phrase porte la RÉFÉRENCE de l'ordre : c'est ce qu'on suit ensuite au centre de paiement.
-  await expect(page.getByText(/Remise de 24[\s  ]000 DZD envoyée au centre de paiement \(/)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(/en attente du centre de paiement/i).first()).toBeVisible({ timeout: 15_000 });
+  // Le Super Admin tient « Payer » (Banque & paiements) : la remise est VERSÉE dans le même geste, sans bon de remise.
+  await formulaire.getByRole("button", { name: "Remettre et verser" }).click();
+  // La phrase porte la RÉFÉRENCE de l'ordre.
+  await expect(page.getByText(/Remise de 24[\s  ]000 DZD versée \(/)).toBeVisible({ timeout: 15_000 });
 
   const remise = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: deptId, status: "ALLOTTED" }, include: { expenseOrder: true } });
-  expect(remise.transactionId, "écrire la sortie avant l'autorisation, c'est inscrire un décaissement que personne n'a autorisé").toBeNull();
-  expect(remise.expenseOrder?.centralStatus).toBe("AWAITING");
+  expect(remise.transactionId, "versée : la sortie de banque est écrite, une fois").not.toBeNull();
+  expect([remise.expenseOrder?.status, remise.expenseOrder?.centralStatus], "ni centre de paiement ni bon de remise").toEqual(["PAID", "NOT_REQUIRED"]);
   expect(remise.expenseOrder?.companyId).toBe(companyId);
 
+  // Payée n'est pas reçue : la détentrice la lit « à confirmer » — elle compte quand elle la confirme.
   await page.context().clearCookies();
   await login(page, CAISSE_EMAIL);
   await aller(page, "/moyens-generaux");
-  await expect(page.getByText(/en attente du centre de paiement/i).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /J'ai reçu la somme/ })).toHaveCount(0);
-  await capture(page, "f4-caisse-en-attente");
+  await expect(page.getByText(/à confirmer par le caissier/i).first()).toBeVisible();
+  await expect(page.getByText(/centre de paiement|bon de remise/i)).toHaveCount(0);
+  await capture(page, "f4-caisse-a-confirmer");
 });

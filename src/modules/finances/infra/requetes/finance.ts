@@ -4,15 +4,21 @@ import { toNumber } from "@/lib/utils";
 import { jourAlger, soldesTresorerie, sortiesDuJour, disponible, type FluxTresorerie, type SoldeCompte } from "../../domaine/tresorerie";
 import { lireComptes, versCompte } from "../comptes";
 import { CENTRAL_STATUS_LABEL, canDisburse, type CentralStatus } from "../../domaine/authorization";
+import { REMISE_EN_ATTENTE_DU_BON } from "./paiements-a-faire";
 
 /**
  * LES ORDRES AUTORISÉS ET PAS ENCORE RÉGLÉS — le prédicat du verrou de règlement (`canDisburse`),
  * jamais une liste recopiée : le jour où un état deviendrait payable, le disponible le retirerait
  * sans que personne pense à cet écran. Un paiement REPORTÉ reste PENDING : il reste dû, il compte.
+ * + la remise de caisse d'avance d'avant la voie directe, restée « en attente du justificatif » (Finances, 22/12/2026) :
+ * elle se verse sans bon (`remiseVersable`) — elle est donc due, ici comme dans « Paiements à faire ».
  */
 export const ORDRES_AUTORISES_NON_REGLES = {
   status: "PENDING" as const,
-  centralStatus: { in: (Object.keys(CENTRAL_STATUS_LABEL) as CentralStatus[]).filter(canDisburse) },
+  OR: [
+    { centralStatus: { in: (Object.keys(CENTRAL_STATUS_LABEL) as CentralStatus[]).filter(canDisburse) } },
+    REMISE_EN_ATTENTE_DU_BON,
+  ],
 };
 
 // ───────────────────────────── La trésorerie ancrée (§118.176) ─────────────────────────────

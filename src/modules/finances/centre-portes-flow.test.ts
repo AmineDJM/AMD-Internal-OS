@@ -210,7 +210,7 @@ suite("les portes du centre, par leurs vrais points d'entrée", () => {
   }, 60_000);
 
   // ── 3. LA RALLONGE DE CAISSE S'ÉCRIT AU LIVRE ────────────────────────────────────────────────
-  it("`decidePettyCashTopUp` : une rallonge accordée part au CENTRE (une remise et son ordre en attente), rien au livre ; une seule fois ; refusée, rien", async () => {
+  it("`decidePettyCashTopUp` : une rallonge accordée par qui tient « Payer » est VERSÉE dans le geste, sans centre (voie directe, 22/12/2026) — une écriture ; une seule fois ; refusée, rien", async () => {
     ACTEUR = sa;
     const dept = await prisma.department.create({ data: { name: `${TAG}Moyens généraux`, code: `${TAG}MG` }, select: { id: true } });
     SERVICE = dept.id;
@@ -224,35 +224,36 @@ suite("les portes du centre, par leurs vrais points d'entrée", () => {
     ]);
     const livreAvant = await prisma.financeTransaction.count({ where: { createdById: saId } });
 
-    // Le bon de remise joint à l'accord : la rallonge entre au centre d'emblée (justificatif obligatoire, 24/11/2026).
+    // Le bon de remise joint à l'accord : rangé sur l'ordre, il ne retient rien (voie directe, 22/12/2026).
     const accord = fd({ id: accordee.id, decision: "APPROVED", amountGranted: "15000" });
     accord.set("bonDeRemise", new File([`bon ${Math.random()}`], "bon.pdf", { type: "application/pdf" }));
     const r = await decidePettyCashTopUp(accord);
     expect(r.ok, r.ok ? "" : r.error).toBe(true);
-    expect(await prisma.financeTransaction.count({ where: { createdById: saId } }), "rien au livre avant le versement").toBe(livreAvant);
-    expect(Number((await prisma.pettyCashAllotment.findUnique({ where: { id: caisse.id }, select: { amount: true } }))?.amount), "le fond d'origine n'est pas gonflé avant le versement").toBe(50_000);
+    expect(await prisma.financeTransaction.count({ where: { createdById: saId } }), "versée dans le geste : UNE écriture").toBe(livreAvant + 1);
+    expect(Number((await prisma.pettyCashAllotment.findUnique({ where: { id: caisse.id }, select: { amount: true } }))?.amount), "le fond d'origine n'est pas gonflé : la rallonge est sa propre remise").toBe(50_000);
     const remises = await prisma.pettyCashAllotment.findMany({ where: { departmentId: dept.id, id: { not: caisse.id } }, select: { amount: true, holderId: true, expenseOrderId: true } });
     expect(remises).toHaveLength(1);
     expect(Number(remises[0]!.amount)).toBe(15_000);
     expect(remises[0]!.holderId).toBe(autreId);
-    const ordre = await prisma.expenseOrder.findUnique({ where: { id: remises[0]!.expenseOrderId! }, select: { centralStatus: true, amount: true, label: true } });
-    expect(ordre?.centralStatus, "l'ordre attend le centre").toBe("AWAITING");
+    const ordre = await prisma.expenseOrder.findUnique({ where: { id: remises[0]!.expenseOrderId! }, select: { centralStatus: true, status: true, amount: true, label: true } });
+    expect([ordre?.centralStatus, ordre?.status], "ni centre, ni attente : réglé").toEqual(["NOT_REQUIRED", "PAID"]);
     expect(Number(ordre?.amount)).toBe(15_000);
     expect(ordre?.label).toContain("Rallonge");
 
     // UNE SEULE FOIS : le même accord rejoué ne crée ni seconde remise ni second ordre.
     expect((await decidePettyCashTopUp(fd({ id: accordee.id, decision: "APPROVED", amountGranted: "15000" }))).ok).toBe(false);
     expect(await prisma.pettyCashAllotment.count({ where: { departmentId: dept.id } })).toBe(2);
+    expect(await prisma.financeTransaction.count({ where: { createdById: saId } }), "ni seconde écriture").toBe(livreAvant + 1);
 
     // TÉMOIN : une rallonge REFUSÉE ne crée rien.
     const non = await decidePettyCashTopUp(fd({ id: refusee.id, decision: "REJECTED" }));
     expect(non.ok, non.ok ? "" : non.error).toBe(true);
     expect(await prisma.pettyCashAllotment.count({ where: { departmentId: dept.id } })).toBe(2);
-    expect(await prisma.financeTransaction.count({ where: { createdById: saId } })).toBe(livreAvant);
+    expect(await prisma.financeTransaction.count({ where: { createdById: saId } })).toBe(livreAvant + 1);
     await prisma.expenseOrder.delete({ where: { id: remises[0]!.expenseOrderId! } }).catch(() => undefined);
   }, 60_000);
 
-  it("`decidePettyCashTopUp` : deux accords SIMULTANÉS n'envoient qu'une rallonge au centre (course forcée)", async () => {
+  it("`decidePettyCashTopUp` : deux accords SIMULTANÉS ne font qu'une rallonge, versée une fois (course forcée)", async () => {
     ACTEUR = sa;
     const dept = await prisma.department.create({ data: { name: `${TAG}MG course`, code: `${TAG}MGC` }, select: { id: true } });
     SERVICE = dept.id;
@@ -286,7 +287,7 @@ suite("les portes du centre, par leurs vrais points d'entrée", () => {
     const res = await Promise.all(gestes);
     expect(res.filter((r) => r.ok)).toHaveLength(1);
     const remises = await prisma.pettyCashAllotment.findMany({ where: { departmentId: dept.id, id: { not: caisse.id } }, select: { expenseOrderId: true } });
-    expect(remises, "une seule rallonge part au centre").toHaveLength(1);
+    expect(remises, "une seule rallonge").toHaveLength(1);
     await prisma.expenseOrder.deleteMany({ where: { id: { in: remises.map((x) => x.expenseOrderId!).filter(Boolean) } } }).catch(() => undefined);
   }, 120_000);
 

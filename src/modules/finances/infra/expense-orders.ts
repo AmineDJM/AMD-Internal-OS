@@ -86,6 +86,14 @@ interface CreateExpenseOrderInput {
    * qui le porte avant que le lien vers l'ordre soit posé (la déclaration validée, le PDF du devis retenu).
    */
   justificatif?: { fichier: File; nature: NatureJustificatif } | IndiceDeJustificatif;
+  /**
+   * LA VOIE DIRECTE DE LA REMISE DE CAISSE D'AVANCE (Finances, 22/12/2026) — ni centre de paiement, ni bon de remise exigé :
+   * l'ordre naît payable (`initialCentralStatus({ horsCentre })`), sans justificatif exigé au règlement (un bon joint reste
+   * rangé sur l'ordre, comme pièce). `annoncerAuxFinances` : faux quand les Finances le versent dans le même geste (elles
+   * n'ont rien à apprendre d'un paiement qu'elles viennent de faire), vrai quand il les attend dans « Paiements à faire ».
+   * Posé par la seule rédaction de l'ordre d'une remise (`general-means/remettre.ts`).
+   */
+  voieDirecte?: { annoncerAuxFinances: boolean };
 }
 
 // Dépenses « événementielles » : une facture est obligatoire avant le règlement.
@@ -327,15 +335,16 @@ export async function createExpenseOrder(input: CreateExpenseOrderInput) {
   const justifie = joint !== null || (await lireJustificatifs(
     [{ id: ordreId, sourceType: input.sourceType ?? null, sourceId: input.sourceId ?? null }], new Map([[ordreId, indice]]),
   )).get(ordreId)?.present === true;
-  const centralStatus = initialCentralStatus({ amount: input.amount, module: sourceModule, justifie });
+  const centralStatus = initialCentralStatus({ amount: input.amount, module: sourceModule, justifie, horsCentre: Boolean(input.voieDirecte) });
 
   // L'ENTITÉ se lit UNE fois, hors de l'essai : seule la RÉFÉRENCE se recalcule sous collision.
   const companyId = await companyOfExpense(input);
   const order = await enSerie(SERIE_ORDRES, () => createWithRetry(async () => prisma.expenseOrder.create({
     data: {
-      // L'ordre NÉ SOUS LA RÈGLE : son justificatif lui sera redemandé au règlement s'il venait à disparaître.
+      // L'ordre NÉ SOUS LA RÈGLE : son justificatif lui sera redemandé au règlement s'il venait à disparaître — sauf la
+      // remise de caisse d'avance, qui n'exige plus son bon (voie directe, Finances 22/12/2026).
       id: ordreId,
-      justificatifExige: true,
+      justificatifExige: !input.voieDirecte,
       reference: await nextExpenseRef(),
       companyId,
       label: input.label,
@@ -383,9 +392,12 @@ export async function createExpenseOrder(input: CreateExpenseOrderInput) {
       id: order.id, sourceType: input.sourceType ?? null, sourceId: input.sourceId ?? null, requestedById: input.requestedById ?? null,
       reference: order.reference, label: input.label, amount: input.amount, companyId,
     });
+  } else if (input.voieDirecte && !input.voieDirecte.annoncerAuxFinances) {
+    // LA REMISE VERSÉE DANS LE MÊME GESTE par les Finances (22/12/2026) : rien à leur annoncer.
   } else {
-    // Chemin HISTORIQUE : plus aucun ordre ne naît hors du centre. Il reste pour que la fonction
-    // ne dépende pas d'une invariante qu'un futur changement de règle pourrait rompre en silence.
+    // Hors du centre : la remise de caisse d'avance (voie directe, 22/12/2026), qui arrive DIRECTEMENT dans « Paiements à
+    // faire » — et le chemin HISTORIQUE, gardé pour que la fonction ne dépende pas d'une invariante qu'un changement de
+    // règle pourrait rompre en silence.
     await notifyRoles(["FINANCE_BUDGET_MANAGER", "SUPER_ADMIN"], {
       type: "VALIDATION_REQUIRED",
       title: "Nouvel ordre de dépense",

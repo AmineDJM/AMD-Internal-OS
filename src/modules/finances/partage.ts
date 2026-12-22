@@ -25,7 +25,7 @@ export {
   CENTRAL_AUTH_THRESHOLD_DZD, CENTRAL_DECISION_ISSUE, CENTRAL_DECISION_LABEL, CENTRAL_STATUS_LABEL, type CentralDecision,
   type CentralStatus, memeBeneficiaire, MOTIFS_REFUS_RAPIDES, ORDRE_NON_ANNULE, PAYMENT_CENTRE_REFUSAL,
   refusOrdreFerme, ROLES_CENTRE_DE_PAIEMENT, sitsOnPaymentCentre, visibleToFinance,
-  attendJustificatif, HORS_DU_CENTRE, statutApresJustificatif,
+  attendJustificatif, HORS_DU_CENTRE, remiseVersable, statutApresJustificatif,
 } from "./domaine/authorization";
 export {
   estRegularisation, JUSTIFICATIF_DE_SOURCE, LIBELLE_LIEU_JUSTIFICATIF, LIBELLE_NATURE_JUSTIFICATIF, type LieuJustificatif,

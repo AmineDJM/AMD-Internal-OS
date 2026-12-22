@@ -276,7 +276,9 @@ export async function justificatifsAvecFichier(
 export async function libererLesOrdresJustifies(acteurId?: string | null): Promise<number> {
   try {
     const attente = await prisma.expenseOrder.findMany({
-      where: { centralStatus: "AWAITING_PROOF", status: "PENDING" },
+      // Jamais la remise de caisse d'avance : elle ne passe plus par le centre (voie directe, Finances 22/12/2026) — un bon
+      // joint après coup à une remise d'avant la règle ne l'y envoie pas ; elle reste à payer par les Finances.
+      where: { centralStatus: "AWAITING_PROOF", status: "PENDING", pettyCashAllotment: { is: null } },
       select: { id: true, reference: true, label: true, amount: true, companyId: true, sourceType: true, sourceId: true, centralStatus: true, requestedById: true },
       take: 500,
     });

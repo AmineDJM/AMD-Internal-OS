@@ -19,6 +19,16 @@ export function canAllot(user: Personne): boolean {
 }
 
 /**
+ * QUI VERSE UNE REMISE (Finances, 22/12/2026) — le droit même du bouton « Payer » des « Paiements à faire » : « Modifier »
+ * sur Banque & paiements (`FINANCES_BANQUE`, la clé que lisent l'écran et la porte de l'ordre, `ouvrirPourEcrire`). La
+ * remise saisie par quelqu'un qui le tient est versée dans le même geste ; « Verser maintenant » ne s'offre qu'à lui. La
+ * société de l'ordre reste jugée au versement, par la porte de l'ordre.
+ */
+export function peutVerserLesRemises(user: Personne): boolean {
+  return userCan(user, "FINANCES_BANQUE", "UPDATE");
+}
+
+/**
  * QUI OUVRE LE RAPPORT RÉCAPITULATIF D'UN SOLDE (Super Admin, 07/12/2026 : « le financier le voit aussi, et Radia peut
  * s'en servir ») — la détentrice des remises soldées, l'administration qui remet la caisse (`canAllot`), les Finances
  * (le module Finances) et la vue globale. Personne d'autre : le rapport porte chaque bon, chaque montant, chaque nom.

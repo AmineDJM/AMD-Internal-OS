@@ -138,6 +138,7 @@ const POINTS: Point[] = [
   ["src/app/(app)/moyens-generaux/cash-panel.tsx", "closePettyCash", 1],
   ["src/app/(app)/moyens-generaux/cash-panel.tsx", "decidePettyCashTopUp", 2],
   ["src/app/(app)/moyens-generaux/cash-panel.tsx", "annulerRallongeCaisse", 1],
+  ["src/app/(app)/moyens-generaux/cash-panel.tsx", "verserRemiseMaintenant", 1],
   ["src/app/(app)/moyens-generaux/expense-row-actions.tsx", "remove()", 1],
   // Corbeille, suppression définitive
   ["src/app/(app)/admin/corbeille/trash-list.tsx", 'run(it, "destroy")', 1],

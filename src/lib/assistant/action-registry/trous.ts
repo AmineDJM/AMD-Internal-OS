@@ -54,7 +54,7 @@ export function classerTrous(): void {
   G("caisse d'avance (allouer/dépenser/recharger)", [
     "petty-cash-actions:allotPettyCash", "petty-cash-actions:confirmPettyCashReceipt", "petty-cash-actions:closePettyCash",
     "petty-cash-actions:spendFromPettyCash", "petty-cash-actions:requestPettyCashTopUp",
-    "petty-cash-actions:decidePettyCashTopUp", "petty-cash-actions:setPettyCashPlan",
+    "petty-cash-actions:decidePettyCashTopUp", "petty-cash-actions:setPettyCashPlan", "petty-cash-actions:verserRemiseMaintenant",
   ]);
   G("ordres de dépense (règlement, report de paiement, facture)", [
     "expense-actions:settleExpenseOrder", "expense-actions:requestInvoice",

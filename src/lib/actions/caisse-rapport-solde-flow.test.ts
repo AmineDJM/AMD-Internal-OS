@@ -20,7 +20,6 @@ import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis, retirerDocumentsEtContenu } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
 import { allotPettyCash, confirmPettyCashReceipt, decidePettyCashTopUp, requestPettyCashTopUp, spendFromPettyCash, closePettyCash } from "./petty-cash-actions";
-import { decidePayment } from "@/modules/finances/actions-centre";
 import { settleExpenseOrder } from "@/modules/finances/actions-depenses";
 import { getGeneralMeans } from "@/lib/queries/general-means";
 import { exporterRapportSolde } from "@/lib/exports/rapport-solde";
@@ -98,15 +97,14 @@ suite("Caisse d'avance — le solde et son rapport récapitulatif", () => {
       await prisma.userAccess.create({ data: { userId: u[k]!, module: "GENERAL_MEANS", canView: true, canCreate: true, canUpdate: true, scope: "ALL" } });
     }
 
-    // LA REMISE DU MOIS, avec un VRAI bon de remise (PDF) : autorisée par le centre, payée par les Finances, reçue.
+    // LA REMISE DU MOIS, avec un VRAI bon de remise (PDF) : versée dans le geste par l'administration (voie directe,
+    // 22/12/2026 — elle tient « Payer »), puis reçue. Le « Payer » des Finances qui suit n'écrit rien de plus.
     ACTOR = await acteur(u.sa!, "SUPER_ADMIN");
     const bon = fichier(await pdf([`BON-DE-REMISE-${TAG}`]), "bon-de-remise.pdf", "application/pdf");
     const remise = fd({ departmentId: dMg, holderId: u.caissier!, amount: "20000" });
     remise.set("bonDeRemise", bon);
     expect((await allotPettyCash(remise)).ok).toBe(true);
     const mensuelle = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: dMg } });
-    ACTOR = await acteur(u.pdg!, "GENERAL_MANAGER");
-    expect((await decidePayment(fd({ id: mensuelle.expenseOrderId!, decision: "APPROVE", body: "" }))).ok).toBe(true);
     ACTOR = await acteur(u.fin!, "FINANCE_BUDGET_MANAGER");
     expect((await settleExpenseOrder(fd({ id: mensuelle.expenseOrderId!, treasuryAccountId: compte }))).ok).toBe(true);
     ACTOR = await caissiere();

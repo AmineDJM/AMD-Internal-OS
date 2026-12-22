@@ -429,10 +429,10 @@ suite("Paie et caisse d'avance par le centre de paiement", () => {
     });
   });
 
-  describe("la caisse d'avance — la remise passe par le centre", () => {
+  describe("la caisse d'avance — la remise, sans centre ni bon exigé (voie directe, Finances 22/12/2026)", () => {
     let remiseId = "";
 
-    it("REMETTRE CRÉE L'ORDRE, PAS L'ÉCRITURE — et l'ordre porte l'entité du DÉPARTEMENT", async () => {
+    it("REMETTRE (par les RH) CRÉE L'ORDRE, PAS L'ÉCRITURE — à payer par les Finances, sans centre ; l'ordre porte l'entité du DÉPARTEMENT", async () => {
       // PRÉMISSE : la RH travaille chez A ; le département de la caisse est chez B. Le repli sur sa
       // fiche rattacherait la remise à la mauvaise société.
       ACTOR = await rh();
@@ -441,44 +441,36 @@ suite("Paie et caisse d'avance par le centre de paiement", () => {
       const remise = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: deptBId } });
       remiseId = remise.id;
       expect(remise.status).toBe("ALLOTTED");
-      expect(remise.transactionId, "écrire la sortie avant l'autorisation, c'est inscrire un décaissement que personne n'a autorisé").toBeNull();
+      expect(remise.transactionId, "les RH ne tiennent pas « Payer » : rien n'est sorti de la banque").toBeNull();
       const ordre = await prisma.expenseOrder.findUniqueOrThrow({ where: { id: remise.expenseOrderId! } });
-      expect(ordre.centralStatus).toBe("AWAITING");
+      expect(ordre.centralStatus, "ni centre ni bon : payable").toBe("NOT_REQUIRED");
       expect(ordre.companyId).toBe(bId);
       expect(Number(ordre.amount)).toBe(24_000);
       // LE FOND NE COMPTE QUE CE QUI EST VERSÉ : la remise est listée, avec ce qu'elle attend, mais
       // « Remis (non soldé) » ne la compte pas — sinon la détentrice se verrait annoncer une somme
       // à confirmer qu'elle ne peut pas recevoir. Lu par le chargeur de l'ÉCRAN.
       const vue = await getGeneralMeans(await actorFor(holderId, "DIRECTION_ASSISTANT"), deptBId, YEAR);
-      expect(vue?.cash?.remittances.find((x) => x.id === remise.id)?.centre).toBe("EN_ATTENTE");
+      expect(vue?.cash?.remittances.find((x) => x.id === remise.id)?.centre).toBe("A_VERSER");
       expect(vue?.cash?.fund.remitted).toBe(0);
       expect(vue?.cash?.fund.remittanceCount).toBe(0);
     });
 
-    it("AVANT LE CENTRE, RIEN À CONFIRMER ; AUTORISÉE, LA REMISE PASSE AUX FINANCES — la caisse n'est pas créditée (Super Admin, 24/11/2026)", async () => {
+    it("AVANT LE PAIEMENT, RIEN À CONFIRMER ; LA REMISE EST DÉJÀ CHEZ LES FINANCES — la caisse n'est pas créditée (Super Admin, 24/11/2026)", async () => {
       ACTOR = await actorFor(holderId, "DIRECTION_ASSISTANT");
       const avant = await confirmPettyCashReceipt(form({ id: remiseId }));
       expect(avant.ok).toBe(false);
-      expect(avant.error).toMatch(/centre de paiement/);
+      expect(avant.error).toMatch(/les Finances doivent encore verser/i);
       const remise = await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: remiseId } });
-      const r = await autoriser(remise.expenseOrderId!);
-      expect(r.ok, r.error).toBe(true);
-      expect(r.message).toMatch(/passe aux Finances/);
-      expect(r.message).not.toMatch(/ajoutés à la caisse/);
       const ordre = await prisma.expenseOrder.findUniqueOrThrow({ where: { id: remise.expenseOrderId! } });
-      expect([ordre.status, ordre.centralStatus], "l'ordre reste dans « Banque & paiements », à payer").toEqual(["PENDING", "APPROVED"]);
+      expect([ordre.status, ordre.centralStatus], "l'ordre est dans « Banque & paiements », à payer").toEqual(["PENDING", "NOT_REQUIRED"]);
       const apres = await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: remiseId } });
-      expect([apres.status, apres.transactionId], "pas en main, pas d'écriture : le centre autorise, il ne paie pas").toEqual(["ALLOTTED", null]);
+      expect([apres.status, apres.transactionId], "pas en main, pas d'écriture tant que les Finances n'ont pas payé").toEqual(["ALLOTTED", null]);
       expect((await openRemittances(remise.departmentId)).find((x) => x.id === remiseId)?.enAttenteDuCentre).toBe(true);
       const vue = await getGeneralMeans(await actorFor(holderId, "DIRECTION_ASSISTANT"), deptBId, YEAR);
       expect(vue?.cash?.remittances.find((x) => x.id === remiseId)?.centre).toBe("A_VERSER");
       expect(vue?.cash?.fund.remaining).toBe(0);
       // Les Finances sont prévenues : c'est à elles de payer.
-      expect(await prisma.notification.count({ where: { userId: financeId, title: "Paiement autorisé — à régler", body: { startsWith: ordre.reference } } })).toBe(1);
-      ACTOR = await actorFor(holderId, "DIRECTION_ASSISTANT");
-      const encore = await confirmPettyCashReceipt(form({ id: remiseId }));
-      expect(encore.ok).toBe(false);
-      expect(encore.error).toMatch(/les Finances doivent encore la payer/);
+      expect(await prisma.notification.count({ where: { userId: financeId, title: "Nouvel ordre de dépense", body: { startsWith: ordre.reference } } })).toBe(1);
     });
 
     it("PAYÉE PAR LES FINANCES : UNE écriture SANS catégorie, en liquide, rattachée à la remise — mais la somme n'est PAS dans la caisse avant la confirmation du caissier", async () => {
@@ -536,10 +528,12 @@ suite("Paie et caisse d'avance par le centre de paiement", () => {
       expect(vue?.cash?.fund.received).toBe(30_000);
     });
 
-    it("REFUSÉE PAR LE CENTRE : la remise sort du fond, la raison s'écrit sur elle, la détentrice l'apprend", async () => {
+    it("D'AVANT LA VOIE DIRECTE, REFUSÉE PAR LE CENTRE : la remise sort du fond, la raison s'écrit sur elle, la détentrice l'apprend", async () => {
       ACTOR = await rh();
       expect((await allotPettyCash(avecPiece(form({ departmentId: deptBId, holderId, amount: "5000", period: "2033-04" }), "bonDeRemise"))).ok).toBe(true);
       const refusee = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: deptBId, amount: 5000 } });
+      // Partie au centre avant la règle : son statut, posé comme il l'était.
+      await prisma.expenseOrder.update({ where: { id: refusee.expenseOrderId! }, data: { centralStatus: "AWAITING" } });
       expect((await refuser(refusee.expenseOrderId!, "Caisse déjà suffisante ce mois-ci")).ok).toBe(true);
       const apres = await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: refusee.id }, include: { expenseOrder: true } });
       expect(apres.status).toBe("CLOSED");
@@ -552,7 +546,7 @@ suite("Paie et caisse d'avance par le centre de paiement", () => {
       expect([vue?.refusee?.id, vue?.refusee?.motif]).toEqual([refusee.id, "Caisse déjà suffisante ce mois-ci"]);
     });
 
-    it("SOLDER LA CAISSE NE SOLDE PAS UNE REMISE QUI ATTEND LE CENTRE", async () => {
+    it("SOLDER LA CAISSE NE SOLDE PAS UNE REMISE QUI ATTEND SON VERSEMENT", async () => {
       ACTOR = await rh();
       expect((await allotPettyCash(avecPiece(form({ departmentId: deptBId, holderId, amount: "8000", period: "2033-05" }), "bonDeRemise"))).ok).toBe(true);
       const enAttente = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: deptBId, amount: 8000 } });
@@ -564,23 +558,21 @@ suite("Paie et caisse d'avance par le centre de paiement", () => {
         "soldée, elle serait versée par les Finances vers une caisse fermée").toBe("ALLOTTED");
       const seule = await closePettyCash(form({ id: enAttente.id }));
       expect(seule.ok).toBe(false);
-      expect(seule.error).toMatch(/attend encore le centre de paiement/);
+      expect(seule.error).toMatch(/attend encore son versement par les Finances/);
     });
 
-    it("SANS BON DE REMISE, LA REMISE N'ENTRE PAS AU CENTRE — et la phrase le DIT, avec le remède (justificatif obligatoire, 24/11/2026)", async () => {
+    it("SANS BON DE REMISE, RIEN N'ATTEND : la remise arrive aux Finances — et la phrase le DIT (voie directe, Finances 22/12/2026)", async () => {
       ACTOR = await rh();
       const r = await allotPettyCash(form({ departmentId: deptBId, holderId, amount: "7777", period: "2033-07" }));
       expect(r.ok, r.error).toBe(true);
-      // « envoyée au centre de paiement » serait faux : l'ordre attend sa pièce, ni le centre ni les Finances ne le voient.
-      expect(r.message).not.toMatch(/envoyée au centre de paiement \(/);
-      expect(r.message).toMatch(/PAS encore envoyée au centre de paiement : il manque le bon de remise/);
+      expect(r.message).toMatch(/à payer par les Finances dans « Paiements à faire »/);
+      expect(r.message).not.toMatch(/bon de remise|centre de paiement/);
       const remise = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: deptBId, amount: 7777 }, include: { expenseOrder: true } });
-      expect(remise.expenseOrder?.centralStatus).toBe("AWAITING_PROOF");
-      // L'ÉCRAN la montre « attend son bon de remise », avec le lien vers le dossier où le joindre.
+      expect([remise.expenseOrder?.centralStatus, remise.expenseOrder?.justificatifExige]).toEqual(["NOT_REQUIRED", false]);
+      // L'ÉCRAN la montre « à payer par les Finances » — plus de « Joindre le bon de remise ».
       const vue = await getGeneralMeans(await actorFor(holderId, "DIRECTION_ASSISTANT"), deptBId, YEAR);
       const ligne = vue?.cash?.remittances.find((x) => x.id === remise.id);
-      expect(ligne?.centre).toBe("SANS_BON");
-      expect(ligne?.dossierHref).toMatch(/\/validations\/paiements\//);
+      expect(ligne?.centre).toBe("A_VERSER");
     });
 
     it("UNE REMISE D'AVANT LA RÈGLE (sans ordre) se confirme comme avant", async () => {

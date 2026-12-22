@@ -19,7 +19,6 @@ import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis, retirerDocumentsEtContenu } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
 import { allotPettyCash, confirmPettyCashReceipt, decidePettyCashTopUp, requestPettyCashTopUp, closePettyCash } from "./petty-cash-actions";
-import { decidePayment } from "@/modules/finances/actions-centre";
 import { settleExpenseOrder } from "@/modules/finances/actions-depenses";
 import { getGeneralMeans, openRemittances } from "@/lib/queries/general-means";
 import { REFUS_REMISE_RESERVEE } from "@/lib/general-means/remettre";
@@ -51,9 +50,9 @@ async function acteur(id: string, role: SessionUser["role"]): Promise<CurrentUse
  * LA DÉTENTRICE SOLDE SA CAISSE ET EN DÉMARRE UNE NOUVELLE (Super Admin, 07/12/2026).
  *
  * « Radia ne peut pas solder la caisse et en démarrer une nouvelle. » Le cas de production : 24 000 DZD remis et reçus,
- * une rallonge de 1 510 DZD accordée qui attend son bon de remise (comptée depuis le 06/12), le réglage mensuel à son nom
- * (24 000 DZD). Elle solde — la rallonge comptée part avec le fond —, puis démarre la caisse suivante pour elle-même, au plus
- * le montant mensuel, par le circuit du 24/11. Par les VRAIES actions, et l'écran lu par son chargeur (`getGeneralMeans`).
+ * une rallonge de 1 510 DZD accordée, à payer (comptée depuis le 06/12), le réglage mensuel à son nom (24 000 DZD). Elle
+ * solde — la rallonge comptée part avec le fond —, puis démarre la caisse suivante pour elle-même, au plus le montant
+ * mensuel, par la voie directe (Finances, 22/12/2026 : ni centre ni bon, les Finances la paient, elle la confirme). Par les VRAIES actions, et l'écran lu par son chargeur (`getGeneralMeans`).
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 suite("Caisse d'avance — la détentrice solde, puis démarre sa nouvelle caisse", () => {
@@ -78,17 +77,16 @@ suite("Caisse d'avance — la détentrice solde, puis démarre sa nouvelle caiss
     // LE RÉGLAGE MENSUEL, comme en production : 24 000 DZD, à son nom.
     await prisma.pettyCashPlan.create({ data: { departmentId: dMg, monthlyAmount: 24_000, rechargeDay: 1, holderId: u.caissier, isActive: true, setById: u.sa } });
 
-    // Le fond de départ : 24 000 remis par l'administration, autorisés, payés, reçus.
+    // Le fond de départ : 24 000 remis par l'administration — qui tient « Payer » : versés dans le geste —, puis reçus.
     ACTOR = await acteur(u.sa!, "SUPER_ADMIN");
     expect((await allotPettyCash(avecBon(fd({ departmentId: dMg, holderId: u.caissier!, amount: "24000" })))).ok).toBe(true);
     const mensuelle = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: dMg }, include: { expenseOrder: true } });
-    ACTOR = await acteur(u.pdg!, "GENERAL_MANAGER");
-    expect((await decidePayment(fd({ id: mensuelle.expenseOrderId!, decision: "APPROVE", body: "" }))).ok).toBe(true);
+    expect(mensuelle.expenseOrder?.status, "versée aussitôt").toBe("PAID");
     ACTOR = await acteur(u.fin!, "FINANCE_BUDGET_MANAGER");
-    expect((await settleExpenseOrder(fd({ id: mensuelle.expenseOrderId!, treasuryAccountId: compte }))).ok).toBe(true);
+    expect((await settleExpenseOrder(fd({ id: mensuelle.expenseOrderId!, treasuryAccountId: compte }))).ok, "déjà versée : rien de plus").toBe(true);
     ACTOR = await caissiere();
     expect((await confirmPettyCashReceipt(fd({ id: mensuelle.id }))).ok).toBe(true);
-    // La rallonge de 1 510 DZD, accordée SANS bon de remise : elle attend sa pièce, et compte dans la caisse.
+    // La rallonge de 1 510 DZD, accordée SANS bon de remise : elle compte dans la caisse.
     expect((await requestPettyCashTopUp(fd({ cashId: mensuelle.id, amount: "1510", reason: `${TAG} carton de café` }))).ok).toBe(true);
     const req = await prisma.pettyCashTopUpRequest.findFirstOrThrow({ where: { allotment: { departmentId: dMg }, status: "PENDING" } });
     ACTOR = await acteur(u.sa!, "SUPER_ADMIN");
@@ -143,7 +141,7 @@ suite("Caisse d'avance — la détentrice solde, puis démarre sa nouvelle caiss
     expect(await openRemittances(dMg)).toHaveLength(0);
   });
 
-  it("3. ELLE DÉMARRE LA NOUVELLE CAISSE, à son nom, au plus le montant mensuel — par le centre de paiement", async () => {
+  it("3. ELLE DÉMARRE LA NOUVELLE CAISSE, à son nom, au plus le montant mensuel — sans centre, à payer par les Finances", async () => {
     const v = await vue();
     expect(v.cash).toBeNull();
     expect(v.peutDemarrer, "le bouton s'offre à la détentrice désignée").toBe(true);
@@ -155,7 +153,7 @@ suite("Caisse d'avance — la détentrice solde, puis démarre sa nouvelle caiss
     const nouvelle = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: dMg, status: { not: "CLOSED" } }, include: { expenseOrder: true } });
     expect(nouvelle.holderId, "la remise est à SON nom, quoi que dise le formulaire").toBe(u.caissier);
     expect(Number(nouvelle.amount)).toBe(24_000);
-    expect(nouvelle.expenseOrder?.centralStatus, "avec son bon de remise, elle entre au centre de paiement").not.toBe("AWAITING_PROOF");
+    expect([nouvelle.expenseOrder?.centralStatus, nouvelle.expenseOrder?.status], "ni centre ni bon : à payer par les Finances (elle ne tient pas « Payer »)").toEqual(["NOT_REQUIRED", "PENDING"]);
     expect(nouvelle.status, "elle comptera à la confirmation de la réception, comme toute remise mensuelle").toBe("ALLOTTED");
     // Une seconde est refusée : la première est en route.
     expect((await allotPettyCash(fd({ departmentId: dMg, amount: "24000" }))).ok).toBe(false);

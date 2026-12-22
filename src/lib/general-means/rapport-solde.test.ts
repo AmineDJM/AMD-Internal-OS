@@ -21,7 +21,7 @@ const depense = (o: Partial<DepenseDuRapport> & { id: string }): DepenseDuRappor
 
 function donnees(o: Partial<DonneesRapportSolde> = {}): DonneesRapportSolde {
   const remises = o.remises ?? [
-    remise({ id: "r2", remittedAt: "2026-11-20T09:00:00.000Z", amount: 1_510, rallonge: true, centre: "SANS_BON", receivedAt: null, reference: "OD-2026-140" }),
+    remise({ id: "r2", remittedAt: "2026-11-20T09:00:00.000Z", amount: 1_510, rallonge: true, centre: "A_VERSER", receivedAt: null, reference: "OD-2026-140" }),
     remise({ id: "r1" }),
   ];
   const depenses = o.depenses ?? [
@@ -97,10 +97,10 @@ describe("modeleDuRapport — ce que dit le rapport", () => {
     expect(m.ecarts).toEqual([]);
   });
 
-  it("les remises, dans l'ordre des dates : remise mensuelle reçue, rallonge comptée dont le dossier attend son bon", () => {
+  it("les remises, dans l'ordre des dates : remise mensuelle reçue, rallonge comptée dont le dossier attend les Finances", () => {
     expect(m.remises).toEqual([
       { date: "02/11/2026", nature: "Remise mensuelle", montant: 20_000, etat: "Versée, reçue le 03/11/2026", reference: "OD-2026-101", detentrice: "Radia Kebir" },
-      { date: "20/11/2026", nature: "Rallonge", montant: 1_510, etat: "Comptée — attend son bon de remise", reference: "OD-2026-140", detentrice: "Radia Kebir" },
+      { date: "20/11/2026", nature: "Rallonge", montant: 1_510, etat: "Comptée — à payer par les Finances", reference: "OD-2026-140", detentrice: "Radia Kebir" },
     ]);
     expect(m.totalRemises).toBe(21_510);
   });
@@ -169,7 +169,7 @@ describe("modeleDuRapport — ce que dit le rapport", () => {
 describe("etatDansLeRapport — l'argent de la remise au solde", () => {
   it("remise d'avant le centre, refusée, rallonge versée", () => {
     expect(etatDansLeRapport({ centre: "VERSEE", rallonge: false, receivedAt: "2026-10-01T10:00:00Z" })).toBe("Versée, reçue le 01/10/2026");
-    expect(etatDansLeRapport({ centre: "A_VERSER", rallonge: false, receivedAt: null })).toBe("Autorisée — à payer par les Finances");
+    expect(etatDansLeRapport({ centre: "A_VERSER", rallonge: false, receivedAt: null })).toBe("À payer par les Finances");
     expect(etatDansLeRapport({ centre: "VERSEE", rallonge: true, receivedAt: null })).toBe("Comptée — versée");
     expect(etatDansLeRapport({ centre: "REFUSEE", rallonge: true, receivedAt: null })).toBe("Refusé");
   });

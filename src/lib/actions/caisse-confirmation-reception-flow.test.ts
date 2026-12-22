@@ -60,12 +60,13 @@ async function acteur(id: string, role: SessionUser["role"]): Promise<CurrentUse
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  * LA CAISSE D'AVANCE NE COMPTE UNE REMISE QU'À LA CONFIRMATION DU CAISSIER (Super Admin, 24/11/2026).
  *
- * « Quand on remet une somme : c'est envoyé au centre de paiement ; s'il refuse, ça affiche Refusé ; s'il accepte, ça va
- * aux Finances ; les Finances mettent payé ou non payé ; quand les Finances marquent payé, ET que le caissier confirme la
- * réception, c'est à ce moment-là que la somme compte dans la caisse. »
+ * « Quand les Finances marquent payé, ET que le caissier confirme la réception, c'est à ce moment-là que la somme compte
+ * dans la caisse. » Depuis la voie directe (Finances, 22/12/2026), la remise ne passe plus par le centre de paiement : saisie
+ * par les RH, elle arrive aux Finances, qui mettent payé ou non payé. Le refus du centre ne vit plus que pour une remise
+ * d'avant la règle, déjà partie au centre (simulée en posant son statut `AWAITING`).
  *
- * Par les vraies actions, de bout en bout : remise → refus (Refusé visible, avec le motif) → nouvelle remise → accord (pas
- * de crédit) → Finances « payé » (pas encore de crédit : à confirmer) → « non payé » avant confirmation (de nouveau à
+ * Par les vraies actions, de bout en bout : remise d'avant la règle → refus (Refusé visible, avec le motif) → nouvelle
+ * remise → à payer par les Finances (pas de crédit) → Finances « payé » (pas encore de crédit : à confirmer) → « non payé » avant confirmation (de nouveau à
  * payer) → payé → confirmation (crédit exact) → dépense → « non payé » APRÈS confirmation (la somme sort de la caisse,
  * la dépense reste) → payé de nouveau (à reconfirmer). Et la seule caisse qui reçoit : celle du service désigné.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -76,8 +77,9 @@ suite("Caisse d'avance — payée par les Finances, comptée à la confirmation 
 
   const vue = async () => (await getGeneralMeans(await acteur(u.caissier, "DIRECTION_ASSISTANT"), dMg, YEAR))!;
   const remiseDe = async (amount: number) => prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: dMg, amount }, orderBy: { createdAt: "desc" } });
+  /** LES RH remettent — elles ne tiennent pas « Payer » : la remise attend les Finances (voie directe, 22/12/2026). */
   const remettre = async (amount: string) => {
-    ACTOR = await acteur(u.sa, "SUPER_ADMIN");
+    ACTOR = await acteur(u.rh, "DIRECTION_ASSISTANT");
     return allotPettyCash(avecBon(fd({ departmentId: dMg, holderId: u.caissier, amount })));
   };
   const centre = async (orderId: string, decision: "APPROVE" | "REFUSE", body = "") => {
@@ -108,13 +110,14 @@ suite("Caisse d'avance — payée par les Finances, comptée à la confirmation 
       u[k] = (await prisma.user.create({ data: { name: `${TAG} ${k}`, email: `${TAG}${k}@t.dz`, role, passwordHash: "x" } })).id;
     };
     // TROIS MAINS pour l'argent (séparation des tâches) : l'administration remet, le PDG autorise, les Finances paient.
-    await Promise.all([mk("sa", "SUPER_ADMIN"), mk("pdg", "GENERAL_MANAGER"), mk("fin", "FINANCE_BUDGET_MANAGER"), mk("caissier", "DIRECTION_ASSISTANT")]);
+    await Promise.all([mk("sa", "SUPER_ADMIN"), mk("pdg", "GENERAL_MANAGER"), mk("fin", "FINANCE_BUDGET_MANAGER"), mk("caissier", "DIRECTION_ASSISTANT"), mk("rh", "DIRECTION_ASSISTANT")]);
     soc = (await prisma.company.create({ data: { name: `${TAG} Adventum`, shortName: `${TAG}A` } })).id;
     compte = (await prisma.treasuryAccount.create({ data: { name: `${TAG} Banque`, openingBalance: 1_000_000, openingDate: new Date("2026-01-01"), companyId: soc, principal: true } })).id;
     dMg = (await prisma.department.create({ data: { name: `${TAG} Moyens généraux`, code: `${TAG}MG`, companyId: soc } })).id;
     dAutre = (await prisma.department.create({ data: { name: `${TAG} Regulatory`, code: `${TAG}RG`, companyId: soc } })).id;
     SERVICE = dMg;
     await prisma.userAccess.create({ data: { userId: u.caissier, module: "GENERAL_MEANS", canView: true, canCreate: true, canUpdate: true, scope: "ALL" } });
+    await prisma.userAccess.create({ data: { userId: u.rh, module: "RH", canView: true, canCreate: true, canUpdate: true, scope: "ALL" } });
   }, 60_000);
 
   afterAll(async () => {
@@ -146,9 +149,10 @@ suite("Caisse d'avance — payée par les Finances, comptée à la confirmation 
     ACTOR = null;
   }, 60_000);
 
-  it("1. REFUSÉE PAR LE CENTRE : « Refusé » et son motif sont portés par la caisse — jusqu'à la remise suivante", async () => {
+  it("1. D'AVANT LA VOIE DIRECTE, REFUSÉE PAR LE CENTRE : « Refusé » et son motif sont portés par la caisse — jusqu'à la remise suivante", async () => {
     expect((await remettre("10000")).ok).toBe(true);
     const a = await remiseDe(10_000);
+    await prisma.expenseOrder.update({ where: { id: a.expenseOrderId! }, data: { centralStatus: "AWAITING" } });
     expect((await centre(a.expenseOrderId!, "REFUSE", "Caisse encore suffisante")).ok).toBe(true);
     const v = await vue();
     expect(v.refusee?.id).toBe(a.id);
@@ -157,17 +161,15 @@ suite("Caisse d'avance — payée par les Finances, comptée à la confirmation 
     expect(v.cash, "rien d'autre n'est en cours : la caisse est vide, mais le refus reste dit").toBeNull();
   });
 
-  it("2. NOUVELLE REMISE, AUTORISÉE : elle passe aux Finances — la caisse n'est PAS créditée", async () => {
+  it("2. NOUVELLE REMISE, SANS CENTRE : elle arrive aux Finances — la caisse n'est PAS créditée", async () => {
     expect((await remettre("20000")).ok).toBe(true);
     const b = await remiseDe(20_000);
     expect((await vue()).refusee, "une nouvelle remise faite, le refus précédent quitte le bandeau").toBeNull();
-    const r = await centre(b.expenseOrderId!, "APPROVE");
-    expect(r.ok, r.error).toBe(true);
     const relue = await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: b.id }, include: { expenseOrder: true } });
-    expect([relue.status, relue.transactionId, relue.expenseOrder?.status, relue.expenseOrder?.centralStatus]).toEqual(["ALLOTTED", null, "PENDING", "APPROVED"]);
+    expect([relue.status, relue.transactionId, relue.expenseOrder?.status, relue.expenseOrder?.centralStatus]).toEqual(["ALLOTTED", null, "PENDING", "NOT_REQUIRED"]);
     const v = await vue();
     const ligne = v.cash!.remittances.find((x) => x.id === b.id)!;
-    expect(libelleRemise(ligne.centre, ligne.status).label).toBe("Autorisée — à payer par les Finances");
+    expect(libelleRemise(ligne.centre, ligne.status).label).toBe("À payer par les Finances");
     expect([v.cash!.fund.received, v.cash!.fund.remaining]).toEqual([0, 0]);
   });
 
@@ -194,10 +196,10 @@ suite("Caisse d'avance — payée par les Finances, comptée à la confirmation 
     const ar = await prisma.financeTransaction.findFirstOrThrow({ where: { compensationDeId: tx } });
     expect([ar.compensation, Number(ar.amount)]).toEqual(["A_RECUPERER", 20_000]);
     const ligne = (await vue()).cash!.remittances.find((x) => x.id === b.id)!;
-    expect(libelleRemise(ligne.centre, ligne.status).label).toBe("Autorisée — à payer par les Finances");
+    expect(libelleRemise(ligne.centre, ligne.status).label).toBe("À payer par les Finances");
     const c = await confirmer(b.id);
     expect(c.ok).toBe(false);
-    expect(c.error).toMatch(/les Finances doivent encore la payer/);
+    expect(c.error).toMatch(/les Finances doivent encore verser cette remise/i);
   });
 
   it("5. PAYÉE DE NOUVEAU, PUIS CONFIRMÉE PAR LE CAISSIER : la somme compte, exactement", async () => {

@@ -31,6 +31,8 @@ export async function lignesJustificatifsAJoindre(user: SessionUser): Promise<Ac
   const ordres = await prisma.expenseOrder.findMany({
     where: {
       centralStatus: "AWAITING_PROOF", status: "PENDING",
+      // La remise de caisse d'avance n'attend plus son bon (Finances, 22/12/2026) : elle est à payer, pas à justifier.
+      pettyCashAllotment: { is: null },
       OR: [{ requestedById: user.id }, ...(demandes.length ? [{ sourceType: "ADMIN_REQUEST" as const, sourceId: { in: demandes } }] : [])],
     },
     orderBy: { createdAt: "asc" }, take: PLAFOND,

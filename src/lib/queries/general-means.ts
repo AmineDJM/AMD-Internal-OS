@@ -13,8 +13,7 @@ import { estUneRallonge, refusDemarrageParLaDetentrice } from "@/lib/general-mea
 import { isFullyClassified } from "@/lib/budget/imputation";
 import { natureDeLaDepense, partsParNature, type PartDeNature } from "@/lib/general-means/ecran";
 import { getAppSettings } from "@/lib/settings";
-import { dossierHrefByOrder } from "@/modules/finances/api";
-import { peutLireRapportSolde } from "@/lib/general-means/droits-caisse";
+import { peutLireRapportSolde, peutVerserLesRemises } from "@/lib/general-means/droits-caisse";
 import { cheminRapportSolde } from "@/lib/general-means/rapport-solde";
 
 /**
@@ -71,8 +70,6 @@ export interface GeneralMeansRemittance {
    * et à verser, versée, refusée. `VERSEE` pour une remise d'avant la règle.
    */
   centre: EtatRemise;
-  /** Le dossier de paiement de la remise qui ATTEND SON BON (`SANS_BON`) — c'est là qu'il se joint ; `null` sinon. */
-  dossierHref: string | null;
   /**
    * LA REMISE D'UNE RALLONGE ACCORDÉE (lue sur son ordre, `estUneRallonge`) — comptée dans la caisse dès son accord
    * (Direction, 06/12/2026), sans confirmation de réception ; son dossier suit seul le centre et les Finances.
@@ -168,6 +165,12 @@ export interface GeneralMeansView {
   canAllot: boolean;
   /** Est-il le DÉTENTEUR de la caisse courante ? (c'est lui qui confirme la réception) */
   isHolder: boolean;
+  /**
+   * VERSE-T-IL LES REMISES ? (Finances, 22/12/2026) — le droit du bouton « Payer » (`peutVerserLesRemises`) : sa remise est
+   * versée dans le geste, et « Verser maintenant » s'offre à lui sur une remise qui attend les Finances. Les autres lisent
+   * « à payer par les Finances ».
+   */
+  peutVerser: boolean;
   /**
    * PEUT-IL DÉMARRER SA CAISSE ? (Super Admin, 07/12/2026) — la personne que le réglage mensuel désigne, quand aucune remise
    * n'est ouverte (l'ancienne soldée) : la MÊME règle que l'action (`refusDemarrageParLaDetentrice`), lue ici pour qu'un
@@ -399,9 +402,6 @@ export async function getGeneralMeans(
     },
   });
   const openRows = remittanceRows.filter((r) => r.status !== "CLOSED");
-  // LE BON DE REMISE SE JOINT AU DOSSIER DE PAIEMENT de l'ordre : l'écran y mène la remise qui l'attend.
-  const sansBon = openRows.filter((r) => r.expenseOrderId && r.expenseOrder?.centralStatus === "AWAITING_PROOF").map((r) => r.expenseOrderId!);
-  const dossierDeLOrdre = sansBon.length ? await dossierHrefByOrder(sansBon) : new Map<string, string>();
   const closedRows = remittanceRows.filter((r) => r.status === "CLOSED").slice(0, 12);
   /** La remise la plus récente : c'est elle qui nomme le détenteur du fond. */
   const latest = openRows[0] ?? null;
@@ -544,7 +544,6 @@ export async function getGeneralMeans(
       spent: remittanceSpent(base),
       status: r.status as PettyCashStatus,
       centre: centreDe(r),
-      dossierHref: r.expenseOrderId ? dossierDeLOrdre.get(r.expenseOrderId) ?? null : null,
       rallonge: estUneRallonge(r.expenseOrder),
       holder: r.holder?.name ?? "",
       receivedAt: r.receivedAt ? r.receivedAt.toISOString() : null,
@@ -647,6 +646,7 @@ export async function getGeneralMeans(
     // HUMAINES, qui pilotent le module des moyens généraux de tous les départements.
     canAllot: hasGlobalView(user) || rights.canManageBudgets || rights.canManageHr,
     isHolder,
+    peutVerser: peutVerserLesRemises(user),
     peutDemarrer: estLeService && !(hasGlobalView(user) || rights.canManageBudgets || rights.canManageHr)
       && refusDemarrageParLaDetentrice({ userId: user.id, plan, remisesOuvertes: openRows.length, montant: plan?.monthlyAmount ?? 0 }) === null,
     canAmendCash: isHolder || hasGlobalView(user),

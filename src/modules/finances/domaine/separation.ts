@@ -26,8 +26,13 @@
  * moi qui fais une demande, je ne peux pas la valider… je suis super admin ») : il autorise et règle ses propres
  * demandes. La règle reste entière pour tous les autres comptes, Direction comprise.
  *
- * Module PUR : aucun import. Lu par `decidePayment` et `settleExpenseOrder` (qui couvre aussi `verserLaRemise`, appelée
- * seulement derrière lui) ; le testé est ici.
+ * LA REMISE DE CAISSE D'AVANCE A SA PROPRE RÈGLE (Finances, 22/12/2026 — la voie directe) : saisie par les Finances,
+ * elle est versée dans le même geste — « qui demande ne règle pas » ne s'y applique donc pas. L'argent ne va pas à qui
+ * la saisit, mais à la détentrice, qui en confirme la réception : c'est elle, le second regard — À CONDITION que ce soit
+ * une autre personne. `refusVersementRemise` le tient : qui détient la remise ne se la verse pas, et qui l'a autorisée au
+ * centre (une remise d'avant la règle) ne la règle pas. Même réglage, même exemption du Super Admin.
+ *
+ * Module PUR : aucun import. Lu par `decidePayment`, `settleExpenseOrder` et `verserLaRemise` ; le testé est ici.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 
@@ -66,6 +71,24 @@ export function refusSeparationDesTaches(geste: GesteDArgent, ordre: OrdreAuxMai
   }
   if (ordre.requestedById === acteurId) return REFUS_REGLER_SA_DEMANDE;
   if (ordre.centralDecidedById === acteurId) return REFUS_REGLER_SON_AUTORISATION;
+  return null;
+}
+
+export const REFUS_VERSER_SA_PROPRE_REMISE =
+  "Cette remise est à votre nom : un autre membre des Finances doit la verser — c'est vous qui en confirmerez la "
+  + "réception (séparation des tâches).";
+
+/**
+ * LE VERSEMENT D'UNE REMISE DE CAISSE D'AVANCE (Finances, 22/12/2026). Pas de « qui demande ne règle pas » (la remise
+ * saisie par les Finances EST leur paiement), mais la détentrice — le second regard, à la confirmation — ne se la verse
+ * jamais, et qui l'a autorisée au centre (remise d'avant la règle) ne la règle pas. `null` = permis.
+ */
+export function refusVersementRemise(
+  remise: { holderId: string | null; centralDecidedById: string | null }, acteurId: string, active: boolean, superAdmin = false,
+): string | null {
+  if (!active || superAdmin) return null;
+  if (remise.holderId === acteurId) return REFUS_VERSER_SA_PROPRE_REMISE;
+  if (remise.centralDecidedById === acteurId) return REFUS_REGLER_SON_AUTORISATION;
   return null;
 }
 

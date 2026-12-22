@@ -8,7 +8,9 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { notifyRoles, notifyUser } from "@/lib/notify";
 import { lienRemiseCaisse, lienRallongeCaisse, lienCaisseAvance, lienSoldeCaisse } from "@/lib/chemins/moyens-generaux";
-import { canAllot } from "@/lib/general-means/droits-caisse";
+import { canAllot, peutVerserLesRemises } from "@/lib/general-means/droits-caisse";
+import { ouvrirPourEcrire } from "@/lib/queries/porte-ecriture";
+import { lienOrdreAPayer } from "@/lib/chemins/finances";
 import { cheminRapportSolde, dzd, jourDuRapport, totauxDuSolde } from "@/lib/general-means/rapport-solde";
 import { deposerPieceDeModule } from "@/lib/storage";
 import { validateAttachments } from "@/lib/attach-files";
@@ -19,7 +21,7 @@ import {
 import { continuousCash, canSpendFromFund } from "@/lib/general-means/continuous-cash";
 import { openRemittances, refusHorsServiceMoyensGeneraux, serviceDesMoyensGeneraux } from "@/lib/queries/general-means";
 import { toNumber } from "@/lib/utils";
-import { createExpenseOrder } from "@/modules/finances/api";
+import { createExpenseOrder, verserLaRemise } from "@/modules/finances/api";
 import { ordreDeRemise, estUneRallonge, refusDemarrageParLaDetentrice, REFUS_REMISE_RESERVEE } from "@/lib/general-means/remettre";
 import { etatRemise, refusConfirmationRemise } from "@/lib/general-means/remise-centre";
 import { fdStr, fdNum, fdCase, type ActionResult } from "@/lib/actions/types";
@@ -89,6 +91,36 @@ async function prevenirQuiTranche(input: { type: "VALIDATION_REQUIRED" | "GENERI
 }
 
 /**
+ * VERSER LA REMISE AUSSITÔT (Finances, 22/12/2026) — par l'écrivain même du bouton « Payer » (`verserLaRemise`), derrière la
+ * porte de l'ordre (`ouvrirPourEcrire` : le droit Banque & paiements ET la société de l'ordre). Rend le versement, ou le
+ * refus à dire ; jamais ne lève. Un seul chemin pour la remise saisie par les Finances, la rallonge qu'elles accordent et
+ * « Verser maintenant » : ce que fait un paiement ordinaire (ordre réglé, écriture, audit, avis à la détentrice), une fois.
+ */
+async function verserAussitot(user: Awaited<ReturnType<typeof requireUser>>, orderId: string): Promise<{ ok: true; dejaVersee: boolean } | { ok: false; error: string }> {
+  try {
+    const porte = await ouvrirPourEcrire(user, "EXPENSE_ORDER", orderId, "UPDATE");
+    if (!porte.ok) return porte;
+    const v = await verserLaRemise({ orderId, acteurId: user.id, superAdmin: user.role === "SUPER_ADMIN" });
+    if (!v) return { ok: false, error: "Cet ordre ne porte pas de remise de caisse d'avance." };
+    if (!v.ok) return v;
+    revalidatePath("/finances");
+    return { ok: true, dejaVersee: v.dejaVersee };
+  } catch (e) {
+    console.error("[petty-cash] versement immédiat non fait", e);
+    return { ok: false, error: "le versement a échoué" };
+  }
+}
+
+/** Les Finances apprennent qu'une remise les attend dans « Paiements à faire » — jamais en faisant échouer le geste. */
+async function prevenirLesFinances(ordre: { id: string; reference: string }, montant: number, departement: string): Promise<void> {
+  await notifyRoles(["FINANCE_BUDGET_MANAGER"], {
+    type: "VALIDATION_REQUIRED", title: "Remise de caisse d'avance à payer",
+    body: `${ordre.reference} — ${montant.toLocaleString("fr-FR")} DZD pour la caisse ${departement}, sans centre de paiement ni bon de remise : à verser depuis « Paiements à faire ».`,
+    link: lienOrdreAPayer(ordre.id),
+  }).catch(sansBloquer("petty-cash-actions.prevenirLesFinances"));
+}
+
+/**
  * REMETTRE UNE SOMME — et c'est tout ce que ça fait.
  *
  * Chaque remise est une LIGNE, avec sa date, sa période, son montant et sa confirmation de
@@ -103,8 +135,8 @@ export async function allotPettyCash(formData: FormData): Promise<ActionResult> 
   const departmentId = fdStr(formData, "departmentId");
   if (!departmentId) return { ok: false, error: canAllot(user) ? "Département non précisé." : REFUS_REMISE_RESERVEE };
   // LA DÉTENTRICE DÉMARRE SA CAISSE (Super Admin, 07/12/2026) — l'administration remet comme avant ; la personne que le
-  // réglage mensuel désigne démarre la caisse suivante POUR ELLE-MÊME, l'ancienne soldée, au plus le montant mensuel. Le
-  // circuit reste celui du 24/11 : bon de remise, centre de paiement, Finances, confirmation de la réception.
+  // réglage mensuel désigne démarre la caisse suivante POUR ELLE-MÊME, l'ancienne soldée, au plus le montant mensuel. Sa
+  // remise suit la voie directe (Finances, 22/12/2026) : les Finances la paient, puis elle en confirme la réception.
   const parLaDetentrice = !canAllot(user);
   if (parLaDetentrice) {
     const reglage = await prisma.pettyCashPlan.findUnique({ where: { departmentId }, select: { holderId: true, isActive: true, monthlyAmount: true } });
@@ -144,55 +176,64 @@ export async function allotPettyCash(formData: FormData): Promise<ActionResult> 
 
   const premiere = ouvertes.length === 0;
 
-  // ── LA REMISE PASSE PAR LE CENTRE DE PAIEMENT (§118.176) ──────────────────────────────────
+  // ── LA VOIE DIRECTE (Finances, 22/12/2026) ─────────────────────────────────────────────────
   //
-  // « La caisse qui est donnée mensuellement aux moyens généraux […] doit dorénavant aussi passer
-  // par le centre de paiement et attendre la validation » (la Direction, 01/10/2026). La remise
-  // naît donc avec son ORDRE DE DÉPENSE, en attente du centre — et l'écriture de trésorerie ne se
-  // pose plus ici : elle se pose au RÈGLEMENT de l'ordre, là où l'argent quitte réellement la
-  // banque. L'écrire maintenant, c'était inscrire au livre un décaissement que personne n'avait
-  // encore autorisé.
+  // Ni centre de paiement, ni bon de remise exigé : la remise naît avec son ORDRE DE DÉPENSE, payable. Saisie par
+  // quelqu'un qui tient « Payer » (Banque & paiements — `peutVerserLesRemises`), elle est VERSÉE dans le même geste, par
+  // l'écrivain même du bouton « Payer » (`verserLaRemise`) : l'ordre passe réglé, l'écriture de trésorerie se pose, la
+  // détentrice est prévenue de confirmer la réception. Sinon (les RH, l'administration, la détentrice qui démarre sa
+  // caisse), l'ordre arrive DIRECTEMENT dans « Paiements à faire » des Finances. Dans les deux cas, la remise compte dans la
+  // caisse quand la détentrice confirme l'avoir reçue — ce geste-là ne change pas. Le bon joint reste une pièce de l'ordre.
   //
-  // L'ordre porte l'entité du DÉPARTEMENT : c'est elle qui engage la dépense, pas celle de la
-  // personne qui clique.
+  // L'ordre porte l'entité du DÉPARTEMENT : c'est elle qui engage la dépense, pas celle de la personne qui clique.
+  const verseeAussitot = peutVerserLesRemises(user);
   const remise = await prisma.pettyCashAllotment.create({
     data: { departmentId, period, amount, holderId: holder, note: fdStr(formData, "note"), createdById: user.id },
     select: { id: true },
   });
   let ordre: { id: string; reference: string; centralStatus: string };
   try {
-    ordre = await createExpenseOrder(ordreDeRemise({ departement: department, periode: periodLabel(period), amount, holderName, createdById: user.id, nature: "REMISE", bonDeRemise: fichierJoint(formData, "bonDeRemise") }));
+    ordre = await createExpenseOrder(ordreDeRemise({
+      departement: department, periode: periodLabel(period), amount, holderName, createdById: user.id, nature: "REMISE",
+      bonDeRemise: fichierJoint(formData, "bonDeRemise"), verseeAussitot,
+    }));
   } catch (e) {
-    // RIEN N'EST PARTI : une remise sans ordre ne serait ni autorisable ni confirmable.
+    // RIEN N'EST PARTI : une remise sans ordre ne serait ni payable ni confirmable.
     await prisma.pettyCashAllotment.delete({ where: { id: remise.id } }).catch(sansBloquer("petty-cash-actions.allotPettyCash.pettyCashAllotment"));
     console.error("[petty-cash] ordre de la remise non créé", e);
-    return { ok: false, error: "La remise n'a pas pu partir au centre de paiement — rien n'a été enregistré, réessayez." };
+    return { ok: false, error: "La remise n'a pas pu être enregistrée — rien n'est parti, réessayez." };
   }
   await prisma.pettyCashAllotment.update({ where: { id: remise.id }, data: { expenseOrderId: ordre.id } });
-  // SANS BON DE REMISE, L'ORDRE N'ENTRE PAS AU CENTRE (justificatif obligatoire, 24/11/2026) : il attend sa pièce
-  // (`AWAITING_PROOF`). Dire « envoyée au centre » serait faux — la phrase dit ce qui manque, et où le joindre.
-  const sansBon = ordre.centralStatus === "AWAITING_PROOF";
+  // VERSÉE AUSSITÔT — ou, si le versement n'a pas pu se faire (société hors de portée, ordre bougé), l'ordre reste à payer
+  // dans « Paiements à faire » : la phrase le dit, rien n'est perdu.
+  const versement = verseeAussitot ? await verserAussitot(user, ordre.id) : null;
+  const versee = versement?.ok === true;
 
   await recordAudit({
     actorId: user.id, action: "CREATE", module: "Budgets",
     entityType: "BUDGET", entityId: departmentId,
-    summary: `Caisse d'avance — ${department.name} : ${premiere ? "" : "nouvelle "}remise de ${amount} DZD (${periodLabel(period)}) ${sansBon ? "enregistrée, en attente de son bon de remise" : "envoyée au centre de paiement"} (${ordre.reference})`,
+    summary: `Caisse d'avance — ${department.name} : ${premiere ? "" : "nouvelle "}remise de ${amount} DZD (${periodLabel(period)}) ${versee ? "versée aussitôt par les Finances, à confirmer par la détentrice" : "envoyée aux Finances (Paiements à faire), sans centre de paiement"} (${ordre.reference})`,
   });
-  // LE CAISSIER APPREND CE QUI L'ATTEND — pas « confirmez la réception » d'une somme qui n'est
-  // pas partie : il sera prévenu une seconde fois quand les Finances l'auront payée, et c'est alors
-  // qu'il confirme l'avoir reçue.
-  await notifyUser({
-    userId: holder, type: "GENERIC",
-    title: premiere ? "Caisse d'avance annoncée" : "Nouvelle remise en caisse d'avance annoncée",
-    body: `${amount} DZD ${sansBon ? "annoncés (la remise attend son bon de remise avant le centre de paiement)" : "demandés au centre de paiement"} le ${new Date().toLocaleDateString("fr-FR")} — une fois autorisés puis payés par les Finances, vous confirmerez leur réception : ils compteront alors dans la caisse.`,
-    link: lienRemiseCaisse(remise.id),
-  });
-  revalidatePath(PATH);
-  revalidatePath("/centre-de-paiement");
-  if (sansBon) {
-    return { ok: true, message: `Remise de ${amount.toLocaleString("fr-FR")} DZD enregistrée (${ordre.reference}), mais PAS encore envoyée au centre de paiement : il manque le bon de remise. Joignez-le au dossier de paiement (lien « Joindre le bon de remise » ci-dessous) — elle partira alors seule au centre.` };
+  // VERSÉE : la détentrice est prévenue par le versement lui-même (« versés par … le … — confirmez la réception »).
+  // À PAYER : elle apprend ce qui l'attend — elle sera prévenue une seconde fois au versement, et confirmera alors.
+  if (!versee) {
+    await notifyUser({
+      userId: holder, type: "GENERIC",
+      title: premiere ? "Caisse d'avance annoncée" : "Nouvelle remise en caisse d'avance annoncée",
+      body: `${amount.toLocaleString("fr-FR")} DZD annoncés le ${new Date().toLocaleDateString("fr-FR")}, à payer par les Finances — une fois versés, vous confirmerez leur réception : ils compteront alors dans la caisse.`,
+      link: lienRemiseCaisse(remise.id),
+    });
   }
-  return { ok: true, message: `Remise de ${amount.toLocaleString("fr-FR")} DZD envoyée au centre de paiement (${ordre.reference}) : autorisée, elle passera aux Finances ; payée, elle comptera dans la caisse dès que le caissier en confirme la réception.` };
+  // LE VERSEMENT IMMÉDIAT N'A PAS PU SE FAIRE : l'ordre n'avait pas été annoncé aux Finances (elles devaient le verser dans
+  // le geste) — il l'est maintenant, pour qu'il ne dorme pas dans leur file.
+  if (versement && !versement.ok) await prevenirLesFinances(ordre, amount, department.name);
+  revalidatePath(PATH);
+  revalidatePath("/finances/paiements-a-faire");
+  if (versee) {
+    return { ok: true, message: `Remise de ${amount.toLocaleString("fr-FR")} DZD versée (${ordre.reference})${holderName ? ` à ${holderName}` : ""} : elle comptera dans la caisse dès que la réception en est confirmée.` };
+  }
+  const pourquoi = versement && !versement.ok ? ` — le versement immédiat n'a pas pu se faire (${versement.error})` : "";
+  return { ok: true, message: `Remise de ${amount.toLocaleString("fr-FR")} DZD enregistrée (${ordre.reference}), à payer par les Finances dans « Paiements à faire »${pourquoi} ; versée, elle comptera dans la caisse dès que la réception en est confirmée.` };
 }); }
 
 /**
@@ -220,8 +261,8 @@ export async function confirmPettyCashReceipt(formData: FormData): Promise<Actio
   if (cash.holderId !== user.id && !hasGlobalView(user)) {
     return { ok: false, error: "Seule la personne à qui la somme a été remise confirme sa réception." };
   }
-  // ON NE CONFIRME PAS AVOIR REÇU CE QUI N'EST PAS PARTI (§118.176) : tant que le centre n'a pas
-  // autorisé la remise et que les Finances ne l'ont pas payée, il n'y a rien à recevoir. Une
+  // ON NE CONFIRME PAS AVOIR REÇU CE QUI N'EST PAS PARTI (§118.176) : tant que les Finances ne l'ont
+  // pas versée (voie directe, 22/12/2026 — ou, d'avant elle, autorisée au centre), il n'y a rien à recevoir. Une
   // remise d'avant la règle (sans ordre) se confirme comme avant. Une rallonge comptée, jamais :
   // elle est dans la caisse depuis son accord (Direction, 06/12/2026).
   const refusAttente = refusConfirmationRemise(etatRemise({
@@ -243,6 +284,48 @@ export async function confirmPettyCashReceipt(formData: FormData): Promise<Actio
   });
   revalidatePath(PATH);
   return { ok: true, message: `Réception confirmée : ${toNumber(cash.amount).toLocaleString("fr-FR")} DZD comptent désormais dans la caisse.` };
+}); }
+
+/**
+ * VERSER MAINTENANT (Finances, 22/12/2026) — la remise (ou la rallonge) qui attend son paiement, versée depuis la caisse
+ * par quelqu'un qui tient « Payer » (Banque & paiements). C'est la règle nouvelle appliquée aux remises restées bloquées
+ * « sans bon de remise » avant elle, et à celles qu'un autre (les RH) a saisies : le MÊME versement que la remise saisie
+ * par les Finances (`verserAussitot` → `verserLaRemise`), écrit une fois. Une seconde fois, il est refusé en le disant ;
+ * annulé (journal des gestes), le paiement se compense comme tout paiement d'ordre. Une remise d'une caisse SOLDÉE se
+ * verse aussi : c'est son dossier qui se règle — le solde arrêté ne bouge pas.
+ */
+export async function verserRemiseMaintenant(formData: FormData): Promise<ActionResult> { return annulable("petty-cash-actions:verserRemiseMaintenant", "Verser une remise de caisse d'avance", async () => {
+  const user = await requireUser();
+  if (!peutVerserLesRemises(user)) {
+    return { ok: false, error: "Verser une remise est réservé à qui tient « Payer » (Banque & paiements) — elle attend les Finances dans « Paiements à faire »." };
+  }
+  const id = fdStr(formData, "id");
+  if (!id) return { ok: false, error: "Remise non précisée." };
+  const cash = await prisma.pettyCashAllotment.findUnique({
+    where: { id },
+    select: { expenseOrderId: true, amount: true, holder: { select: { name: true } }, expenseOrder: { select: { status: true, reference: true, label: true } } },
+  });
+  if (!cash) return { ok: false, error: "Remise introuvable." };
+  if (!cash.expenseOrderId || !cash.expenseOrder) return { ok: false, error: "Cette remise n'a pas d'ordre de paiement : elle est d'avant le circuit, rien à verser." };
+  if (cash.expenseOrder.status === "PAID") return { ok: false, error: `Cette remise est déjà versée (${cash.expenseOrder.reference}).` };
+  if (cash.expenseOrder.status !== "PENDING") return { ok: false, error: "Le paiement de cette remise a été annulé : rien à verser." };
+  const v = await verserAussitot(user, cash.expenseOrderId);
+  if (!v.ok) return { ok: false, error: v.error };
+  if (v.dejaVersee) return { ok: false, error: `Cette remise vient d'être versée (${cash.expenseOrder.reference}).` };
+  await recordAudit({
+    actorId: user.id, action: "UPDATE", module: "Budgets",
+    entityType: "BUDGET", entityId: id,
+    summary: `Caisse d'avance — « Verser maintenant » : ${toNumber(cash.amount)} DZD versés (${cash.expenseOrder.reference}), sans centre ni bon de remise`,
+  });
+  revalidatePath(PATH);
+  revalidatePath("/finances/paiements-a-faire");
+  const montant = `${toNumber(cash.amount).toLocaleString("fr-FR")} DZD`;
+  return {
+    ok: true,
+    message: estUneRallonge(cash.expenseOrder)
+      ? `Rallonge de ${montant} versée (${cash.expenseOrder.reference}) : elle comptait déjà dans la caisse — le dossier est réglé.`
+      : `Remise de ${montant} versée (${cash.expenseOrder.reference})${cash.holder?.name ? ` à ${cash.holder.name}` : ""} : elle comptera dans la caisse dès que la réception en est confirmée.`,
+  };
 }); }
 
 /**
@@ -268,12 +351,12 @@ export async function closePettyCash(formData: FormData): Promise<ActionResult> 
   const toutes = await openRemittances(cash.departmentId);
   if (toutes.length === 0) return { ok: false, error: "Cette caisse est déjà soldée." };
   if (!toutes.some((r) => r.holderId === user.id) && !canAllot(user)) return { ok: false, error: "Non autorisé." };
-  // UNE REMISE QUI ATTEND LE CENTRE NE SE SOLDE PAS AVEC LE FOND (§118.176) : elle n'y est pas
+  // UNE REMISE QUI ATTEND SON VERSEMENT NE SE SOLDE PAS AVEC LE FOND (§118.176) : elle n'y est pas
   // encore. La solder ferait verser par les Finances une remise close, que personne ne pourrait
   // plus recevoir — l'argent sortirait de la banque vers une caisse fermée.
   const ouvertes = toutes.filter((r) => !r.enAttenteDuCentre);
   if (ouvertes.length === 0) {
-    return { ok: false, error: "Rien à solder : la seule remise en cours attend encore le centre de paiement (ou son versement par les Finances)." };
+    return { ok: false, error: "Rien à solder : la seule remise en cours attend encore son versement par les Finances." };
   }
 
   // SOLDER SOUS LE VERROU DE LA CAISSE (audit 27/10, reste de DONNEES-06) : la clôture lisait le fond puis écrivait
@@ -554,7 +637,8 @@ export async function annulerRallongeCaisse(formData: FormData): Promise<ActionR
  * Accorder exactement ce qui a été demandé serait le cas particulier, pas la règle : les RH
  * ajustent. Le montant retenu est donc celui qu'elles saisissent, et il s'AJOUTE au fonds du
  * mois — ouvrir une seconde caisse rendrait le solde indécidable. Il y compte DÈS L'ACCORD
- * (Direction, 06/12/2026) : le centre de paiement et les Finances suivent pour le dossier.
+ * (Direction, 06/12/2026) : les Finances suivent pour le dossier — versé aussitôt quand ce sont elles qui accordent,
+ * sinon à payer dans leurs « Paiements à faire », sans centre de paiement (Finances, 22/12/2026).
  */
 export async function decidePettyCashTopUp(formData: FormData): Promise<ActionResult> { return annulable("petty-cash-actions:decidePettyCashTopUp", "Décider d'une rallonge de caisse", async () => {
   const user = await requireUser();
@@ -584,7 +668,7 @@ export async function decidePettyCashTopUp(formData: FormData): Promise<ActionRe
   const note = fdStr(formData, "note");
 
   // UNE DÉCISION À LA FOIS : la demande se tranche sur l'état LU — deux accords croisés
-  // n'enverraient pas deux rallonges au centre.
+  // ne créeraient pas deux rallonges.
   const pris = await prisma.pettyCashTopUpRequest.updateMany({
     where: { id, status: "PENDING" },
     data: {
@@ -596,20 +680,20 @@ export async function decidePettyCashTopUp(formData: FormData): Promise<ActionRe
   if (pris.count === 0) return { ok: false, error: "Cette demande vient d'être tranchée." };
 
   let reference: string | null = null;
-  // Sans bon de remise, la rallonge accordée attend sa pièce AVANT le centre (`AWAITING_PROOF`) : les phrases le disent.
-  let sansBon = false;
+  /** Versée dans le geste par les Finances (22/12/2026) — sinon son ordre attend dans « Paiements à faire ». */
+  let versee = false;
   if (decision === "APPROVED" && granted > 0) {
-    // ── LA RALLONGE PASSE PAR LE CENTRE DE PAIEMENT (§118.202), ET COMPTE DÈS SON ACCORD ────
+    // ── LA RALLONGE COMPTE DÈS SON ACCORD, ET SUIT LA VOIE DIRECTE (Finances, 22/12/2026) ────────
     //
-    // « La rallonge de caisse doit passer dans le centre de paiement » (la Direction, 04/10/2026).
-    // Accordée, elle devient une REMISE avec son ordre : bon de remise, centre, puis Finances — le
-    // dossier suit. Mais « En caisse » monte du montant accordé DÈS MAINTENANT (Direction, 06/12/2026) :
-    // ni le paiement ni une confirmation de réception ne la retiennent hors du solde ; un refus du centre
-    // ou une annulation l'en font sortir (`statutPourLeFond`, remise-centre.ts). Elle se reconnaît à son
-    // ordre, rédigé « rallonge » (`estUneRallonge`). Elle ne s'écrit pas au livre ici : c'est le règlement
-    // de l'ordre qui le fait, là où l'argent quitte la banque.
+    // Accordée, elle devient une REMISE avec son ordre — sans centre de paiement ni bon de remise exigé. « En caisse »
+    // monte du montant accordé DÈS MAINTENANT (Direction, 06/12/2026) : ni le paiement ni une confirmation de réception
+    // ne la retiennent hors du solde ; une annulation l'en fait sortir (`statutPourLeFond`, remise-centre.ts). Accordée
+    // par quelqu'un qui tient « Payer » (Banque & paiements), elle est VERSÉE dans le même geste, par l'écrivain du bouton
+    // « Payer » (`verserLaRemise`) ; sinon son ordre arrive directement dans « Paiements à faire » des Finances. Elle se
+    // reconnaît à son ordre, rédigé « rallonge » (`estUneRallonge`).
     const holder = req.allotment.holderId ?? req.requestedById;
     const holderName = holder ? (await prisma.user.findUnique({ where: { id: holder }, select: { name: true } }))?.name ?? null : null;
+    const verseeAussitot = peutVerserLesRemises(user);
     let ordre: { id: string; reference: string; centralStatus: string } | null = null;
     if (holder) {
       const remise = await prisma.pettyCashAllotment.create({
@@ -619,7 +703,7 @@ export async function decidePettyCashTopUp(formData: FormData): Promise<ActionRe
       try {
         ordre = await createExpenseOrder(ordreDeRemise({
           departement: req.allotment.department, periode: periodLabel(req.allotment.period), amount: granted, holderName, createdById: user.id, nature: "RALLONGE",
-          bonDeRemise: fichierJoint(formData, "bonDeRemise"),
+          bonDeRemise: fichierJoint(formData, "bonDeRemise"), verseeAussitot,
         }));
         await prisma.pettyCashAllotment.update({ where: { id: remise.id }, data: { expenseOrderId: ordre.id } });
       } catch (e) {
@@ -629,18 +713,22 @@ export async function decidePettyCashTopUp(formData: FormData): Promise<ActionRe
       }
     }
     if (!ordre) {
-      // L'accord n'a pas pu partir : la demande redevient à trancher — rien n'a quitté la banque.
+      // L'accord n'a pas pu être enregistré : la demande redevient à trancher — rien n'a quitté la banque.
       await prisma.pettyCashTopUpRequest.updateMany({
         where: { id, status: "APPROVED", decidedById: user.id },
         data: { status: "PENDING", amountGranted: null, decidedById: null, decidedAt: null, decisionNote: null },
       });
-      return { ok: false, error: "La rallonge n'a pas pu partir au centre de paiement — la demande reste à trancher, réessayez." };
+      return { ok: false, error: "La rallonge n'a pas pu être enregistrée — la demande reste à trancher, réessayez." };
     }
     reference = ordre.reference;
-    sansBon = ordre.centralStatus === "AWAITING_PROOF";
+    if (verseeAussitot) {
+      const v = await verserAussitot(user, ordre.id);
+      versee = v.ok;
+      if (!v.ok) await prevenirLesFinances(ordre, granted, req.allotment.department.name);
+    }
   }
   // CE QUE DEVIENT LE DOSSIER — l'argent, lui, est déjà dans la caisse (Direction, 06/12/2026).
-  const dossier = sansBon ? "attend son bon de remise avant de partir au centre de paiement" : "part au centre de paiement";
+  const dossier = versee ? "est déjà réglé par les Finances" : "est à payer par les Finances (« Paiements à faire »)";
   const montant = `${granted.toLocaleString("fr-FR")} DZD`;
 
   if (req.requestedById) {
@@ -648,7 +736,7 @@ export async function decidePettyCashTopUp(formData: FormData): Promise<ActionRe
       userId: req.requestedById, type: "GENERIC",
       title: decision === "APPROVED" ? "Rallonge accordée" : "Rallonge refusée",
       body: decision === "APPROVED"
-        ? `${montant} accordés${reference ? ` : ils comptent dès maintenant dans la caisse, sans confirmation de réception. Le dossier de paiement (${reference}) ${dossier}, puis aux Finances — pour la régularisation, sans retenir le solde` : ""}${note ? ` — ${note}` : ""}`
+        ? `${montant} accordés${reference ? ` : ils comptent dès maintenant dans la caisse, sans confirmation de réception. Le dossier de paiement (${reference}) ${dossier}` : ""}${note ? ` — ${note}` : ""}`
         : `Demande refusée${note ? ` — ${note}` : ""}`,
       link: lienRallongeCaisse(id),
     });
@@ -656,14 +744,11 @@ export async function decidePettyCashTopUp(formData: FormData): Promise<ActionRe
   await recordAudit({
     actorId: user.id, action: decision === "APPROVED" ? "VALIDATE" : "REFUSE", module: "Budgets",
     entityType: "BUDGET", entityId: req.allotment.departmentId,
-    summary: `Rallonge de caisse ${decision === "APPROVED" ? `accordée (${granted} DZD${reference ? `, comptée dans la caisse dès l'accord ; dossier ${sansBon ? "en attente du bon de remise" : "envoyé au centre de paiement"} : ${reference}` : ""})` : "refusée"} — ${req.allotment.department.name}`,
+    summary: `Rallonge de caisse ${decision === "APPROVED" ? `accordée (${granted} DZD${reference ? `, comptée dans la caisse dès l'accord ; dossier ${versee ? "versé aussitôt par les Finances" : "envoyé aux Finances, sans centre de paiement"} : ${reference}` : ""})` : "refusée"} — ${req.allotment.department.name}`,
   });
   revalidatePath(PATH);
-  revalidatePath("/centre-de-paiement");
-  if (reference && sansBon) {
-    return { ok: true, message: `Rallonge accordée : ${montant} comptent dès maintenant dans la caisse. Son dossier de paiement (${reference}) n'est PAS encore envoyé au centre de paiement : il manque le bon de remise. Joignez-le au dossier de paiement — il partira alors seul au centre, puis aux Finances, sans retenir le solde.` };
-  }
-  return { ok: true, message: reference ? `Rallonge accordée : ${montant} comptent dès maintenant dans la caisse. Son dossier de paiement part au centre de paiement (${reference}), puis aux Finances — pour la régularisation, sans retenir le solde.` : undefined };
+  revalidatePath("/finances/paiements-a-faire");
+  return { ok: true, message: reference ? `Rallonge accordée : ${montant} comptent dès maintenant dans la caisse. Son dossier de paiement (${reference}) ${dossier}.` : undefined };
 }); }
 
 /**
@@ -742,7 +827,7 @@ export async function runPettyCashRechargeReminders(now = new Date()): Promise<n
     await prevenirQuiTranche({
       type: "GENERIC",
       title: "Caisse d'avance — rechargement dans 48 h",
-      body: `${plan.department.name} : ${toNumber(plan.monthlyAmount)} DZD à remettre le ${r.at.toLocaleDateString("fr-FR")}. La remise passe par le centre de paiement puis les Finances : envoyez-la dès maintenant pour qu'elle soit autorisée et payée à temps.`,
+      body: `${plan.department.name} : ${toNumber(plan.monthlyAmount)} DZD à remettre le ${r.at.toLocaleDateString("fr-FR")}. Sans centre de paiement ni bon de remise : saisie par les Finances, elle est versée aussitôt ; sinon elle les attend dans « Paiements à faire » — saisissez-la à temps.`,
       link: lienCaisseAvance(),
     });
     await prisma.pettyCashPlan.update({ where: { id: plan.id }, data: { lastReminderPeriod: r.period } });

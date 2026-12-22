@@ -15,8 +15,18 @@
  *   remise → EN_ATTENTE (centre) → REFUSEE, ou A_VERSER (Finances) → VERSEE (payée, à confirmer)
  *          → confirmée par le caissier (`RECEIVED`) : alors seulement elle compte dans le solde.
  *
- * LE JUSTIFICATIF D'ABORD (24/11/2026) : une remise sans BON DE REMISE n'entre pas au centre — elle est `SANS_BON` (l'ordre
- * attend sa pièce, `AWAITING_PROOF`) et l'écran le dit, avec le remède : joindre le bon au dossier de paiement.
+ * ── LA VOIE DIRECTE (Finances, 22/12/2026) — elle remplace le centre et le bon de remise, pour la caisse seule ───────
+ *
+ * « Pas de bon de remise : saisie par les Finances, la remise va directement à la détentrice. » La remise (et la
+ * rallonge) ne passe plus par le centre de paiement et n'attend plus de bon : son ordre naît payable. Saisie par quelqu'un
+ * qui tient « Payer » (Banque & paiements), elle est VERSÉE dans le même geste ; sinon elle arrive dans « Paiements à faire »
+ * des Finances (`A_VERSER`). Le bon reste joignable, jamais exigé. Versée, la remise mensuelle compte toujours à la
+ * confirmation du caissier — ce geste ne change pas. Une remise née avant la règle « sans bon » (`AWAITING_PROOF`) se lit
+ * désormais `A_VERSER` : la règle nouvelle s'y applique (« Verser maintenant » pour les Finances, ou leur file).
+ *
+ *   remise → VERSEE (payée, à confirmer) aussitôt, ou A_VERSER (Finances) → VERSEE → confirmée (`RECEIVED`).
+ *
+ * Les états du centre (EN_ATTENTE, REFUSEE) ne restent que pour les remises d'avant la voie directe, déjà parties au centre.
  *
  * La règle du 28/10/2026 — l'autorisation du centre créditait la caisse aussitôt, sans Finances ni
  * confirmation — est retirée : l'argent ne compte qu'une fois sorti de la banque ET reçu en main.
@@ -61,7 +71,7 @@
 import { PETTY_CASH_STATUS_LABEL, type PettyCashStatus } from "@/lib/petty-cash";
 
 /** Où en est une remise, côté argent. */
-export type EtatRemise = "SANS_BON" | "EN_ATTENTE" | "A_VERSER" | "VERSEE" | "REFUSEE" | "ANNULEE";
+export type EtatRemise = "EN_ATTENTE" | "A_VERSER" | "VERSEE" | "REFUSEE" | "ANNULEE";
 
 export interface RemiseBrute {
   /** La remise porte-t-elle un ordre de dépense ? Non = remise d'avant la règle. */
@@ -88,17 +98,16 @@ export function etatRemise(r: RemiseBrute): EtatRemise {
   if (o.status === "PAID") return "VERSEE";
   if (o.status === "CANCELLED") return "ANNULEE";
   if (o.centralStatus === "REFUSED") return "REFUSEE";
-  if (o.centralStatus === "APPROVED" || o.centralStatus === "NOT_REQUIRED") return "A_VERSER";
-  if (o.centralStatus === "AWAITING_PROOF") return "SANS_BON";
+  // NOT_REQUIRED : la voie directe (22/12/2026) ; AWAITING_PROOF : née sans bon avant elle — à payer aussi, sans bon.
+  if (o.centralStatus === "APPROVED" || o.centralStatus === "NOT_REQUIRED" || o.centralStatus === "AWAITING_PROOF") return "A_VERSER";
   return "EN_ATTENTE";
 }
 
 type Libelle = { label: string; tone: "warning" | "success" | "neutral" | "danger" };
 
 export const ETAT_REMISE_LABEL: Record<EtatRemise, Libelle> = {
-  SANS_BON: { label: "Attend son bon de remise", tone: "warning" },
   EN_ATTENTE: { label: "En attente du centre de paiement", tone: "warning" },
-  A_VERSER: { label: "Autorisée — à payer par les Finances", tone: "warning" },
+  A_VERSER: { label: "À payer par les Finances", tone: "warning" },
   VERSEE: { label: "Versée", tone: "success" },
   REFUSEE: { label: "Refusé", tone: "danger" },
   ANNULEE: { label: "Annulée", tone: "neutral" },
@@ -109,7 +118,7 @@ export const ETAT_REMISE_LABEL: Record<EtatRemise, Libelle> = {
  * mensuelle : une rallonge comptée, elle, est dans le fond (`attendHorsDuFond`).
  */
 export function remiseEnAttente(etat: EtatRemise): boolean {
-  return etat === "SANS_BON" || etat === "EN_ATTENTE" || etat === "A_VERSER";
+  return etat === "EN_ATTENTE" || etat === "A_VERSER";
 }
 
 /**
@@ -143,9 +152,8 @@ export const LIBELLE_A_CONFIRMER = "Versée — à confirmer par le caissier";
 
 /** Ce que le DOSSIER d'une rallonge comptée attend encore — l'argent, lui, est dans la caisse depuis l'accord. */
 const DOSSIER_RALLONGE: Partial<Record<EtatRemise, string>> = {
-  SANS_BON: "attend son bon de remise",
   EN_ATTENTE: "en attente du centre de paiement",
-  A_VERSER: "autorisée, à payer par les Finances",
+  A_VERSER: "à payer par les Finances",
 };
 
 /**
@@ -173,12 +181,10 @@ export function libelleRemise(etat: EtatRemise, status: PettyCashStatus, rallong
  */
 export function dossierDeLaRallonge(etat: EtatRemise): string | null {
   switch (etat) {
-    case "SANS_BON":
-      return "Son dossier de paiement attend le bon de remise : sans lui, il n'est pas encore parti au centre de paiement.";
     case "EN_ATTENTE":
       return "Son dossier de paiement attend l'autorisation du centre de paiement, puis le paiement des Finances.";
     case "A_VERSER":
-      return "Autorisée par le centre de paiement, elle attend son paiement par les Finances.";
+      return "Elle attend son paiement par les Finances (« Paiements à faire »).";
     default:
       return null;
   }
@@ -224,7 +230,7 @@ export function motifDuRefus(note: string | null): string | null {
 
 /** Une rallonge comptée ne se confirme pas : elle est dans la caisse depuis son accord (Direction, 06/12/2026). */
 export const REFUS_CONFIRMATION_RALLONGE =
-  "Cette rallonge compte dans la caisse depuis son accord : il n'y a pas de réception à confirmer — son dossier de paiement suit seul le centre de paiement et les Finances.";
+  "Cette rallonge compte dans la caisse depuis son accord : il n'y a pas de réception à confirmer — son paiement par les Finances ne fait que régulariser le dossier.";
 
 /**
  * POURQUOI LA DÉTENTRICE NE PEUT PAS ENCORE CONFIRMER — ou `null` quand elle le peut.
@@ -237,12 +243,10 @@ export function refusConfirmationRemise(etat: EtatRemise, rallonge = false): str
   if (rallonge && rallongeComptee(etat)) return REFUS_CONFIRMATION_RALLONGE;
   switch (etat) {
     case "VERSEE": return null;
-    case "SANS_BON":
-      return "Cette remise attend son bon de remise : sans lui, elle n'est pas encore partie au centre de paiement — rien n'est à recevoir.";
     case "EN_ATTENTE":
       return "Cette remise attend encore l'autorisation du centre de paiement : la somme n'est pas partie, vous ne pouvez pas confirmer l'avoir reçue.";
     case "A_VERSER":
-      return "Le centre de paiement a autorisé cette remise ; les Finances doivent encore la payer. Vous confirmerez sa réception une fois la somme en main.";
+      return "Les Finances doivent encore verser cette remise. Vous confirmerez sa réception une fois la somme en main.";
     case "REFUSEE":
       return "Le centre de paiement a refusé cette remise : il n'y a rien à recevoir.";
     case "ANNULEE":

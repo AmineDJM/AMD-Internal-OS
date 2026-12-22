@@ -23,11 +23,25 @@ export const HISTORIQUE_MAX = 300;
 /** Les autorisations que les Finances voient — le prédicat `visibleToFinance`, jamais une liste recopiée. */
 export const STATUTS_CENTRE_VISIBLES_FINANCES = (Object.keys(CENTRAL_STATUS_LABEL) as CentralStatus[]).filter(visibleToFinance);
 
+/**
+ * LA REMISE DE CAISSE D'AVANCE restée « en attente du justificatif » d'avant la voie directe (Finances, 22/12/2026) : elle
+ * se verse sans bon ni centre (`remiseVersable`), elle est donc À PAYER — dans cette file, dans la file comptable de
+ * l'espace d'actions et dans le « Montant à régler » de la trésorerie (`ORDRES_AUTORISES_NON_REGLES`). Un seul prédicat.
+ */
+export const REMISE_EN_ATTENTE_DU_BON = { centralStatus: "AWAITING_PROOF" as const, pettyCashAllotment: { isNot: null } };
+
 // La remise de caisse se reconnaît à sa remise (`pettyCashAllotment`) : elle ne se classe pas au budget, elle sort en espèces.
 const AVEC_DEMANDEUR = { requestedBy: { select: { name: true } }, pettyCashAllotment: { select: { id: true } } } as const;
 
 export async function chargerOrdresDesFinances(portee: Prisma.ExpenseOrderWhereInput) {
-  const visibles = { centralStatus: { in: STATUTS_CENTRE_VISIBLES_FINANCES } };
+  // + LA REMISE DE CAISSE D'AVANCE restée « en attente du justificatif » d'avant la voie directe (Finances, 22/12/2026) :
+  // elle se verse sans bon ni centre (`remiseVersable`), donc elle est à payer ici comme les autres.
+  const visibles: Prisma.ExpenseOrderWhereInput = {
+    OR: [
+      { centralStatus: { in: STATUTS_CENTRE_VISIBLES_FINANCES } },
+      REMISE_EN_ATTENTE_DU_BON,
+    ],
+  };
   const [ouverts, historique] = await Promise.all([
     prisma.expenseOrder.findMany({
       where: { AND: [portee, visibles, { status: "PENDING" }] },

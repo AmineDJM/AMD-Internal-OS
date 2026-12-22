@@ -141,11 +141,11 @@ export const CAISSE_DEPENSES_OPS_IMPL: Record<string, OpImpl> = {
           ["Détenteur·rice", holderName], ["Note", opStr(input, "note") || null],
         ]),
         warnings: [
-          "La remise part d'abord au CENTRE DE PAIEMENT : rien ne sort de la banque avant son autorisation puis son paiement par les Finances.",
+          "Ni centre de paiement ni bon de remise (Finances, 22/12/2026) : si vous tenez « Payer » (Banque & paiements), la remise est VERSÉE dans le même geste — l'argent sort de la banque dès cette confirmation (sauf si elle est à votre propre nom : un autre membre des Finances la versera). Sinon, elle part à payer dans « Paiements à faire » des Finances.",
           "Payée, elle S'AJOUTE au fond (aucune remise antérieure n'est close) quand la personne détentrice en confirme la réception.",
         ],
         args: { departmentId: dept.id, holderId, period, amount: String(amount), note: opStr(input, "note") || null },
-        successMessage: `Remise de ${dzd(amount)} pour la caisse de ${dept.name} envoyée au centre de paiement.`,
+        successMessage: `Remise de ${dzd(amount)} pour la caisse de ${dept.name} enregistrée — versée par les Finances ou à payer par elles, sans centre de paiement.`,
         link: "/moyens-generaux", revalidate: ["/moyens-generaux"],
       };
     },
@@ -167,7 +167,7 @@ export const CAISSE_DEPENSES_OPS_IMPL: Record<string, OpImpl> = {
           ["Période enregistrée", cash.period],
           ["Détenteur·rice", cash.holderName],
         ]),
-        warnings: ["Seule la personne détentrice (ou la Direction) confirme, et seulement une fois la remise PAYÉE (centre de paiement puis Finances) — l'action refusera sinon. La somme compte alors dans la caisse."],
+        warnings: ["Seule la personne détentrice (ou la Direction) confirme, et seulement une fois la remise PAYÉE par les Finances — l'action refusera sinon. La somme compte alors dans la caisse."],
         args: { id: cash.id },
         successMessage: `Réception confirmée — la somme est en main chez ${cash.deptName}.`,
         revalidate: ["/moyens-generaux"],

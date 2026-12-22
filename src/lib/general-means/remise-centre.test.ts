@@ -30,7 +30,7 @@ import { continuousCash } from "./continuous-cash";
  */
 
 const ordre = (status: string, centralStatus: string) => ({ status, centralStatus });
-const TOUS: EtatRemise[] = ["SANS_BON", "EN_ATTENTE", "A_VERSER", "VERSEE", "REFUSEE", "ANNULEE"];
+const TOUS: EtatRemise[] = ["EN_ATTENTE", "A_VERSER", "VERSEE", "REFUSEE", "ANNULEE"];
 
 describe("etatRemise — le livre fait foi sur l'argent sorti", () => {
   it("une remise d'AVANT la règle n'a pas d'ordre : elle est versée, et se confirme comme avant", () => {
@@ -59,16 +59,17 @@ describe("etatRemise — le livre fait foi sur l'argent sorti", () => {
     expect(de("PENDING", "AWAITING")).toBe("EN_ATTENTE");
   });
 
-  it("sans bon de remise, l'ordre attend sa pièce AVANT le centre : la remise le dit (justificatif obligatoire, 24/11)", () => {
-    expect(etatRemise({ aUnOrdre: true, ordre: ordre("PENDING", "AWAITING_PROOF"), transactionId: null })).toBe("SANS_BON");
-    expect(ETAT_REMISE_LABEL.SANS_BON.label).toMatch(/bon de remise/);
-    expect(refusConfirmationRemise("SANS_BON")).toMatch(/pas encore partie au centre de paiement/);
+  it("LA VOIE DIRECTE (Finances, 22/12/2026) : née sans bon avant elle (AWAITING_PROOF), la remise est À PAYER par les Finances — plus rien n'attend un bon", () => {
+    expect(etatRemise({ aUnOrdre: true, ordre: ordre("PENDING", "AWAITING_PROOF"), transactionId: null })).toBe("A_VERSER");
+    expect(ETAT_REMISE_LABEL.A_VERSER.label).toBe("À payer par les Finances");
+    for (const e of TOUS) expect(ETAT_REMISE_LABEL[e].label, e).not.toMatch(/bon de remise/);
+    for (const e of TOUS) expect(refusConfirmationRemise(e) ?? "", e).not.toMatch(/bon de remise/);
   });
 });
 
 describe("ce qui attend l'argent n'est ni dans le fond, ni à solder", () => {
   it("en attente et à verser attendent ; versée, refusée et annulée non", () => {
-    expect(TOUS.filter(remiseEnAttente)).toEqual(["SANS_BON", "EN_ATTENTE", "A_VERSER"]);
+    expect(TOUS.filter(remiseEnAttente)).toEqual(["EN_ATTENTE", "A_VERSER"]);
   });
 
   it("chaque état a son libellé", () => {
@@ -82,9 +83,8 @@ describe("refusConfirmationRemise — on ne confirme pas avoir reçu ce qui n'es
   });
 
   it("chaque refus nomme ce qu'on attend, et de qui", () => {
-    expect(refusConfirmationRemise("SANS_BON")).toMatch(/bon de remise/);
     expect(refusConfirmationRemise("EN_ATTENTE")).toMatch(/autorisation du centre de paiement/);
-    expect(refusConfirmationRemise("A_VERSER")).toMatch(/les Finances doivent encore la payer/);
+    expect(refusConfirmationRemise("A_VERSER")).toMatch(/les Finances doivent encore verser cette remise/i);
     expect(refusConfirmationRemise("REFUSEE")).toMatch(/refusé/);
     expect(refusConfirmationRemise("ANNULEE")).toMatch(/annulée/);
   });
@@ -93,7 +93,7 @@ describe("refusConfirmationRemise — on ne confirme pas avoir reçu ce qui n'es
 describe("le circuit du 24/11/2026 — payée n'est pas reçue, et c'est le caissier qui fait compter la somme", () => {
   it("les libellés disent qui l'on attend : le centre, les Finances, le caissier — et « Refusé »", () => {
     expect(libelleRemise("EN_ATTENTE", "ALLOTTED").label).toBe("En attente du centre de paiement");
-    expect(libelleRemise("A_VERSER", "ALLOTTED").label).toBe("Autorisée — à payer par les Finances");
+    expect(libelleRemise("A_VERSER", "ALLOTTED").label).toBe("À payer par les Finances");
     expect(libelleRemise("REFUSEE", "CLOSED")).toEqual({ label: "Refusé", tone: "danger" });
     expect(libelleRemise("VERSEE", "ALLOTTED")).toEqual({ label: LIBELLE_A_CONFIRMER, tone: "warning" });
     expect(LIBELLE_A_CONFIRMER).toBe("Versée — à confirmer par le caissier");
@@ -120,7 +120,7 @@ describe("le circuit du 24/11/2026 — payée n'est pas reçue, et c'est le cais
 });
 
 describe("la rallonge compte dès son accord (Direction, 06/12/2026) — les remises mensuelles gardent la règle du 24/11", () => {
-  const EN_COURS: EtatRemise[] = ["SANS_BON", "EN_ATTENTE", "A_VERSER"];
+  const EN_COURS: EtatRemise[] = ["EN_ATTENTE", "A_VERSER"];
 
   it("elle se reconnaît à son ordre, tel que `ordreDeRemise` le rédige — l'écrivain et le lecteur sont tenus ensemble", () => {
     const d = { departement: { name: "Moyens généraux", companyId: null }, periode: "décembre 2026", amount: 1_510, holderName: "Radia", createdById: "u" };
@@ -136,7 +136,7 @@ describe("la rallonge compte dès son accord (Direction, 06/12/2026) — les rem
       expect(statutPourLeFond(etat, "RECEIVED", 3, true), `${etat}, confirmée sous l'ancienne règle : comptée, pas deux fois`).toBe("RECEIVED");
     }
     // TÉMOIN : la remise mensuelle, elle, attend toujours (règle du 24/11, inchangée).
-    expect(statutPourLeFond("SANS_BON", "ALLOTTED", 0)).toBeNull();
+    expect(statutPourLeFond("A_VERSER", "ALLOTTED", 0)).toBeNull();
     expect(statutPourLeFond("A_VERSER", "ALLOTTED", 0, false)).toBeNull();
     expect(statutPourLeFond("VERSEE", "ALLOTTED", 0, false), "payée, la mensuelle attend la confirmation").toBe("ALLOTTED");
   });
@@ -150,9 +150,9 @@ describe("la rallonge compte dès son accord (Direction, 06/12/2026) — les rem
     expect(statutPourLeFond("A_VERSER", "CLOSED", 2, true)).toBe("CLOSED");
   });
 
-  it("LE CAS DE PRODUCTION : 6 490 DZD en caisse sur 24 000, une rallonge de 1 510 accordée qui attend son bon de remise → 8 000 sur 25 510", () => {
+  it("LE CAS DE PRODUCTION : 6 490 DZD en caisse sur 24 000, une rallonge de 1 510 accordée, à payer par les Finances → 8 000 sur 25 510", () => {
     const mensuelle = { etat: "VERSEE" as EtatRemise, status: "RECEIVED", rallonge: false, amount: 24_000, depenses: [17_510] };
-    const rallonge = { etat: "SANS_BON" as EtatRemise, status: "ALLOTTED", rallonge: true, amount: 1_510, depenses: [] as number[] };
+    const rallonge = { etat: "A_VERSER" as EtatRemise, status: "ALLOTTED", rallonge: true, amount: 1_510, depenses: [] as number[] };
     const fond = continuousCash([mensuelle, rallonge].flatMap((r, i) => {
       const status = statutPourLeFond(r.etat, r.status, r.depenses.length, r.rallonge);
       return status ? [{
@@ -183,27 +183,25 @@ describe("la rallonge compte dès son accord (Direction, 06/12/2026) — les rem
   });
 
   it("LES LIBELLÉS disent « comptée » et ce que le dossier attend encore — jamais « à confirmer », jamais que la somme est dehors", () => {
-    expect(libelleRemise("SANS_BON", "ALLOTTED", true)).toEqual({ label: "Comptée — attend son bon de remise", tone: "success" });
     expect(libelleRemise("EN_ATTENTE", "ALLOTTED", true).label).toBe("Comptée — en attente du centre de paiement");
-    expect(libelleRemise("A_VERSER", "ALLOTTED", true).label).toBe("Comptée — autorisée, à payer par les Finances");
+    expect(libelleRemise("A_VERSER", "ALLOTTED", true)).toEqual({ label: "Comptée — à payer par les Finances", tone: "success" });
     expect(libelleRemise("VERSEE", "ALLOTTED", true).label).not.toBe(LIBELLE_A_CONFIRMER);
     expect(libelleRemise("VERSEE", "ALLOTTED", true)).toEqual({ label: "Comptée — versée", tone: "success" });
     expect(libelleRemise("VERSEE", "CLOSED", true).label).toBe("Caisse soldée");
-    expect(libelleRemise("A_VERSER", "CLOSED", true).label).toBe("Soldée — autorisée, à payer par les Finances");
+    expect(libelleRemise("A_VERSER", "CLOSED", true).label).toBe("Soldée — à payer par les Finances");
     expect(libelleRemise("REFUSEE", "CLOSED", true)).toEqual({ label: "Refusé", tone: "danger" });
     for (const etat of EN_COURS) {
       const phrase = dossierDeLaRallonge(etat)!;
       expect(phrase, etat).toMatch(/dossier|Finances/);
       expect(phrase, etat).not.toMatch(/ne compte|hors|pas encore dans la caisse|confirm/);
     }
-    expect(dossierDeLaRallonge("SANS_BON")).toMatch(/bon de remise/);
     expect(dossierDeLaRallonge("EN_ATTENTE")).toMatch(/centre de paiement/);
     expect(dossierDeLaRallonge("A_VERSER")).toMatch(/Finances/);
     expect(dossierDeLaRallonge("VERSEE"), "versée : son dossier n'attend plus rien").toBeNull();
   });
 
   it("LA LIGNE DE LA RALLONGE : « Accordée — 1 510 DZD · comptée dans la caisse », sauf si le centre refuse sa remise", () => {
-    expect(libelleRallongeAccordee("1 510 DZD", "SANS_BON")).toEqual({ label: "Accordée — 1 510 DZD · comptée dans la caisse", tone: "success" });
+    expect(libelleRallongeAccordee("1 510 DZD", "A_VERSER")).toEqual({ label: "Accordée — 1 510 DZD · comptée dans la caisse", tone: "success" });
     expect(libelleRallongeAccordee("1 510 DZD", "VERSEE").label).toMatch(/comptée dans la caisse$/);
     expect(libelleRallongeAccordee("1 510 DZD", "REFUSEE")).toEqual({ label: "Accordée — 1 510 DZD · refusée par le centre de paiement", tone: "danger" });
     expect(libelleRallongeAccordee("1 510 DZD", "ANNULEE").tone).toBe("neutral");

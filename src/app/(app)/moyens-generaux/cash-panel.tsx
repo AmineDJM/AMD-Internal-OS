@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRafraichir } from "@/components/shared/use-rafraichir";
 import { actionFailureMessage } from "@/lib/action-outcome";
 import {
@@ -25,7 +24,7 @@ import {
 } from "@/lib/general-means/remise-centre";
 import {
   allotPettyCash, confirmPettyCashReceipt, requestPettyCashTopUp, closePettyCash,
-  decidePettyCashTopUp, setPettyCashPlan, annulerRallongeCaisse,
+  decidePettyCashTopUp, setPettyCashPlan, annulerRallongeCaisse, verserRemiseMaintenant,
 } from "@/lib/actions/petty-cash-actions";
 import type { GeneralMeansView, GeneralMeansRemittance, GeneralMeansSolde } from "@/lib/queries/general-means";
 import { BoutonDecisif } from "@/components/ui/bouton-decisif";
@@ -58,7 +57,7 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
   const [grant, setGrant] = React.useState<Record<string, string>>({});
 
   // LA PHRASE DE L'ACTION D'ABORD, quand elle en a une : celle de la remise porte la RÉFÉRENCE de
-  // l'ordre parti au centre de paiement (§118.176) — c'est ce qu'on suit ensuite là-bas. Le texte
+  // l'ordre de paiement (§118.176) — versé, ou à payer par les Finances. Le texte
   // local ne sert qu'aux gestes dont l'action ne dit rien de plus qu'un succès.
   const run = async (
     key: string, fn: () => Promise<{ ok: boolean; error?: string; message?: string; id?: string }>, okText: string,
@@ -134,7 +133,7 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <span className="flex flex-wrap items-center gap-2 text-sm">
                 <Badge tone={fund.received > 0 ? "success" : "warning"} dot={false}>
-                  {fund.received > 0 ? "Ouverte" : fund.remittanceCount === 0 && enAttente.length > 0 ? "En attente du centre de paiement" : "En attente de réception"}
+                  {fund.received > 0 ? "Ouverte" : fund.remittanceCount === 0 && enAttente.length > 0 ? "En attente des Finances" : "En attente de réception"}
                 </Badge>
                 <span className="text-muted-foreground">
                   Dépensé <span className="tabular-nums text-foreground">{formatCurrency(fund.spent)}</span> sur <span className="tabular-nums text-foreground">{formatCurrency(fund.remitted)}</span>
@@ -171,28 +170,24 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
             </p>
           )}
 
-          {/* LES REMISES EN COURS DE CIRCUIT (§118.176) — elles ne sont pas encore dans le fond : le
-              centre doit les autoriser, puis les Finances les payer. Le caissier confirmera leur
-              réception à ce moment-là, et pas avant. */}
+          {/* LES REMISES QUI ATTENDENT LEUR VERSEMENT (voie directe, Finances 22/12/2026) — pas encore dans le fond : les
+              Finances doivent les verser (sans centre ni bon de remise). Qui tient « Payer » les verse d'ici ; le caissier
+              confirmera leur réception ensuite, et pas avant. */}
           {enAttente.map((r) => (
             <div key={r.id} id={ancreRemise(r.id)} className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/30 p-3 text-sm">
               <CalendarClock className="h-4 w-4 shrink-0 text-muted-foreground" />
               <span className="min-w-[12rem] flex-1">
-                <strong>{formatCurrency(r.amount)}</strong> demandés le {formatDate(r.remittedAt)}
-                {r.holder ? ` pour ${r.holder}` : ""} — {libelleRemise(r.centre, r.status).label.toLowerCase()}
-                {r.centre === "SANS_BON" ? " : sans lui, la remise n'est pas encore partie au centre de paiement." : "."}
-                {" "}Ils compteront dans la caisse une fois payés par les Finances et leur réception confirmée.
+                <strong>{formatCurrency(r.amount)}</strong> remis le {formatDate(r.remittedAt)}
+                {r.holder ? ` pour ${r.holder}` : ""} — {libelleRemise(r.centre, r.status).label.toLowerCase()}.
+                {" "}Ils compteront dans la caisse une fois versés et leur réception confirmée.
               </span>
               <Badge tone="warning" dot={false}>{libelleRemise(r.centre, r.status).label}</Badge>
-              {/* SANS BON DE REMISE, PAS DE CENTRE (justificatif obligatoire, 24/11/2026) : le remède, d'un clic. */}
-              {r.centre === "SANS_BON" && r.dossierHref && (
-                <Link href={r.dossierHref} className="text-sm font-medium text-primary hover:underline">Joindre le bon de remise</Link>
-              )}
+              {view.peutVerser && r.centre === "A_VERSER" && <BoutonVerser remise={r} busy={busy} run={run} />}
             </div>
           ))}
 
-          {/* LES RALLONGES ACCORDÉES DONT LE DOSSIER SUIT SON CIRCUIT (Direction, 06/12/2026) — leur somme compte dans la
-              caisse depuis l'accord : on dit seulement ce que le dossier attend encore (bon de remise, centre, Finances). */}
+          {/* LES RALLONGES ACCORDÉES DONT LE DOSSIER ATTEND ENCORE (Direction, 06/12/2026) — leur somme compte dans la
+              caisse depuis l'accord : on dit seulement ce que le dossier attend encore (le paiement des Finances). */}
           {rallongesEnCours.map((r) => (
             <div key={r.id} id={ancreRemise(r.id)} className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary/30 p-3 text-sm">
               <HandCoins className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -202,9 +197,7 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
                 {" "}{dossierDeLaRallonge(r.centre)}
               </span>
               <Badge tone={libelleRemise(r.centre, r.status, true).tone} dot={false}>{libelleRemise(r.centre, r.status, true).label}</Badge>
-              {r.centre === "SANS_BON" && r.dossierHref && (
-                <Link href={r.dossierHref} className="text-sm font-medium text-primary hover:underline">Joindre le bon de remise</Link>
-              )}
+              {view.peutVerser && r.centre === "A_VERSER" && <BoutonVerser remise={r} busy={busy} run={run} />}
             </div>
           ))}
 
@@ -294,7 +287,7 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
           description={peutRemettre
             ? "Remettez une somme à la personne qui achète au quotidien."
             : view.peutDemarrer
-              ? "Démarrez votre nouvelle caisse ci-dessous : le montant du réglage mensuel, par le centre de paiement et les Finances."
+              ? "Démarrez votre nouvelle caisse ci-dessous : le montant du réglage mensuel, versé par les Finances."
               : "L'administration n'a pas encore remis de somme pour ce département."}
         />
       )}
@@ -305,15 +298,19 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
             fd.set("departmentId", view.department.id);
-            void run("allot", () => allotPettyCash(fd), "Remise envoyée au centre de paiement — payée par les Finances, elle comptera dans la caisse dès que le caissier en confirme la réception.");
+            void run("allot", () => allotPettyCash(fd), view.peutVerser
+              ? "Remise versée — elle comptera dans la caisse dès que le caissier en confirme la réception."
+              : "Remise envoyée aux Finances — versée, elle comptera dans la caisse dès que le caissier en confirme la réception.");
           }}
           className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3"
         >
           <p className="flex items-center gap-1 text-sm font-medium">
             Remettre une somme en caisse
             <InfoBulle label="À propos de la remise" align="left">
-              La remise part d&apos;abord au centre de paiement ; autorisée, elle passe aux Finances ; payée, elle s&apos;ajoute
-              au fond en cours quand le caissier en confirme la réception, et garde sa date — rien n&apos;est clos.
+              {view.peutVerser
+                ? "Sans centre de paiement ni bon de remise : vous tenez « Payer », la remise est versée dès l'envoi. "
+                : "Sans centre de paiement ni bon de remise : la remise arrive aux Finances (« Paiements à faire »), qui la versent. "}
+              Versée, elle s&apos;ajoute au fond en cours quand le caissier en confirme la réception, et garde sa date — rien n&apos;est clos.
             </InfoBulle>
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -333,15 +330,15 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
               <Input name="note" placeholder="Facultatif" className="mt-1 h-9" />
             </label>
           </div>
-          {/* LE JUSTIFICATIF DE LA REMISE (24/11/2026) : sans bon de remise, la remise attend avant le centre de paiement. */}
+          {/* LE BON DE REMISE, FACULTATIF (Finances, 22/12/2026) : joint, il est rangé sur l'ordre ; absent, rien n'attend. */}
           <label className="block text-xs">
-            Bon de remise
+            Bon de remise (facultatif)
             <Input name="bonDeRemise" type="file" className="mt-1 h-9" />
-            <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">Le justificatif de la remise — sans lui, elle n&apos;entre pas au centre de paiement : il se joindra au dossier de paiement.</span>
+            <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">S&apos;il existe, il est rangé avec le paiement — la remise ne l&apos;attend pas.</span>
           </label>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" type="submit" disabled={busy === "allot"}>
-              {busy === "allot" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Envoyer au centre de paiement
+              {busy === "allot" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} {view.peutVerser ? "Remettre et verser" : "Envoyer aux Finances"}
             </Button>
             {cash && <Button size="sm" type="button" variant="outline" onClick={() => setPane("none")}>Annuler</Button>}
           </div>
@@ -349,15 +346,15 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
       )}
 
       {/* DÉMARRER UNE NOUVELLE CAISSE (Super Admin, 07/12/2026) — la détentrice que le réglage mensuel désigne, l'ancienne caisse
-          soldée : la remise est à son nom, au plus le montant mensuel, et suit le circuit du 24/11 (bon de remise, centre de
-          paiement, Finances, sa confirmation de la réception). `refusDemarrageParLaDetentrice` décide, ici comme à l'action. */}
+          soldée : la remise est à son nom, au plus le montant mensuel, et suit la voie directe (Finances, 22/12/2026 : les Finances
+          la versent, puis elle en confirme la réception). `refusDemarrageParLaDetentrice` décide, ici comme à l'action. */}
       {view.peutDemarrer && !cash && view.plan && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
             fd.set("departmentId", view.department.id);
-            void run("demarrer", () => allotPettyCash(fd), "Nouvelle caisse demandée au centre de paiement — payée par les Finances, elle comptera dès que vous en confirmerez la réception.");
+            void run("demarrer", () => allotPettyCash(fd), "Nouvelle caisse demandée aux Finances — versée, elle comptera dès que vous en confirmerez la réception.");
           }}
           className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3"
         >
@@ -373,9 +370,9 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
             </label>
           </div>
           <label className="block text-xs">
-            Bon de remise
+            Bon de remise (facultatif)
             <Input name="bonDeRemise" type="file" className="mt-1 h-9" />
-            <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">Sans lui, la remise attend avant le centre de paiement : il pourra se joindre ensuite au dossier de paiement.</span>
+            <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">S&apos;il existe, il est rangé avec le paiement — la remise ne l&apos;attend pas.</span>
           </label>
           <Button size="sm" type="submit" disabled={busy === "demarrer"}>
             {busy === "demarrer" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Démarrer la caisse
@@ -568,6 +565,28 @@ export function CashPanel({ view, people }: { view: GeneralMeansView; people: { 
         </details>
       )}
     </div>
+  );
+}
+
+/**
+ * « VERSER MAINTENANT » (Finances, 22/12/2026) — offert à qui tient « Payer » (Banque & paiements) sur une remise qui attend
+ * son versement : la règle nouvelle appliquée aux remises restées « sans bon » avant elle, ou saisies par un autre. Un geste
+ * d'argent, donc décisif (second clic). Les autres lisent « à payer par les Finances » ; elle est aussi dans leur file.
+ */
+function BoutonVerser({ remise, busy, run }: {
+  remise: GeneralMeansRemittance; busy: string | null;
+  run: (key: string, fn: () => Promise<{ ok: boolean; error?: string; message?: string }>, okText: string) => Promise<void>;
+}) {
+  const cle = `verser:${remise.id}`;
+  return (
+    <BoutonDecisif size="sm" className="h-10 w-full sm:h-8 sm:w-auto" disabled={busy === cle}
+      confirmation={`verser ${formatCurrency(remise.amount)}${remise.holder ? ` à ${remise.holder}` : ""}`}
+      onClick={() => {
+        const fd = new FormData(); fd.set("id", remise.id);
+        void run(cle, () => verserRemiseMaintenant(fd), "Remise versée.");
+      }}>
+      {busy === cle ? <Loader2 className="h-4 w-4 animate-spin" /> : <HandCoins className="h-4 w-4" />} Verser maintenant
+    </BoutonDecisif>
   );
 }
 

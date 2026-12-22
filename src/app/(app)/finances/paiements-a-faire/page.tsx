@@ -41,7 +41,9 @@ import { ActualiserSoldesButton } from "./actualiser-soldes";
  *
  * Rien n'arrive ici qui n'ait été AUTORISÉ par le centre de paiement (`visibleToFinance` = `canDisburse`) : un ordre
  * en attente ou REFUSÉ n'existe ni en ligne, ni en compteur, ni en montant. Les ordres non autorisés sont écartés en
- * amont (`chargerOrdresDesFinances`), pas masqués à l'écran.
+ * amont (`chargerOrdresDesFinances`), pas masqués à l'écran. SEULE EXCEPTION, la caisse d'avance (Finances, 22/12/2026) :
+ * sa remise ne passe plus par le centre et arrive ici payable dès sa naissance — y compris celle restée « en attente
+ * du justificatif » d'avant la règle, qui se verse sans bon (`remiseVersable`).
  */
 export default async function PaiementsAFairePage(props: { searchParams: Promise<{ focus?: string; entite?: string; vue?: string }> }) {
   const searchParams = await props.searchParams;
@@ -161,8 +163,9 @@ export default async function PaiementsAFairePage(props: { searchParams: Promise
       beneficiaire: o.beneficiary?.trim() || o.label,
       objet: [o.label, posteDeLOrdre(o.category, o.sourceType)].filter(Boolean).join(" · "),
       // LA MÊME LECTURE QUE LE CENTRE ET LE RÈGLEMENT (recette 01/12/2026) : la pièce là où le circuit la range (poste, BC
-      // de prise en charge, facture Legal…) — « sans justificatif » seulement quand il n'y en a vraiment aucune.
-      justification: p.justification,
+      // de prise en charge, facture Legal…) — « sans justificatif » seulement quand il n'y en a vraiment aucune. Une remise de
+      // caisse d'avance n'en exige aucun (Finances, 22/12/2026) : on ne la dit pas « sans justificatif », comme s'il manquait.
+      justification: remise && p.justification === "sans justificatif" ? "remise de caisse — bon de remise facultatif" : p.justification,
       budget,
       montant: toNumber(o.amount), status: o.status,
       echeance, echeanceFixe: fixe && etat === "UNPAID" && ouvert,

@@ -23,13 +23,12 @@ import { openRemittances } from "@/lib/queries/general-means";
 import { deleteFileByKey } from "@/lib/storage";
 import { allotPettyCash, confirmPettyCashReceipt, spendFromPettyCash } from "./petty-cash-actions";
 import { addDepartmentExpense } from "./department-budget-actions";
-import { decidePayment } from "@/modules/finances/actions-centre";
 import { settleExpenseOrder } from "@/modules/finances/actions-depenses";
 import { peutOuvrirDocument } from "@/lib/entity-access/ouverture-pieces";
 import { empreinteDe, VERSION_LECTEUR } from "@/lib/pieces-lues/lecture-fichier";
 import { articleKey } from "@/lib/general-means/catalog-normalize";
 
-/** LE BON DE REMISE, justificatif de la remise (24/11/2026) — sans lui, elle n'entrerait pas au centre de paiement. */
+/** LE BON DE REMISE — facultatif depuis la voie directe (Finances, 22/12/2026) : joint, il est rangé sur l'ordre. */
 const avecBon = (f: FormData): FormData => {
   f.set("bonDeRemise", new File([`bon ${Math.random()}`], "bon-de-remise.pdf", { type: "application/pdf" }));
   return f;
@@ -99,15 +98,13 @@ suite("moyens généraux — une pièce refusée n'écrit aucune dépense", () =
       data: { userId: holderId, module: "GENERAL_MEANS", canView: true, canCreate: true, canUpdate: true, scope: "ALL" },
     });
 
-    // UN FOND EN MAIN, par les vraies actions (§118.176) : remis, puis autorisé par le centre.
+    // UN FOND EN MAIN, par les vraies actions (§118.176) : remis et versé, puis reçu.
     ACTOR = await actorFor(adminId, "SUPER_ADMIN");
     const remise = await allotPettyCash(avecBon(form({ departmentId: deptId, holderId, amount: "100000" })));
     expect(remise.ok, remise.error).toBe(true);
     const ligne = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: deptId }, select: { id: true, expenseOrderId: true } });
-    // Autorisée par le centre — par le PDG, pas par qui l'a demandée (séparation des tâches, ARGENT-06) —, payée par
-    // les Finances, puis confirmée par la caissière : la remise est EN MAIN (Super Admin, 24/11/2026).
-    ACTOR = await actorFor(pdgId, "GENERAL_MANAGER");
-    expect((await decidePayment(form({ id: ligne.expenseOrderId!, decision: "APPROVE" }))).ok).toBe(true);
+    // Versée dans le geste (voie directe, 22/12/2026 : l'administration tient « Payer ») — le « Payer » des Finances qui
+    // suit n'écrit rien de plus —, puis confirmée par la caissière : la remise est EN MAIN (Super Admin, 24/11/2026).
     ACTOR = await actorFor(comptableId, "FINANCE_BUDGET_MANAGER");
     const payee = await settleExpenseOrder(form({ id: ligne.expenseOrderId! }));
     expect(payee.ok, payee.error).toBe(true);

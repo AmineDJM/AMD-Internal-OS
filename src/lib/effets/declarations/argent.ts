@@ -139,6 +139,7 @@ export const DECLARATIONS_ARGENT: Readonly<Record<string, DeclarationAnnulation>
   "petty-cash-actions:runPettyCashRechargeReminders": RETOUR,
   "petty-cash-actions:setPettyCashPlan": RETOUR,
   "petty-cash-actions:spendFromPettyCash": RETOUR,
+  "petty-cash-actions:verserRemiseMaintenant": ARGENT,
   "supplier-actions:createSupplier": RETOUR,
   "supplier-actions:createSupplierUser": RETOUR,
   "supplier-actions:toggleSupplier": RETOUR,

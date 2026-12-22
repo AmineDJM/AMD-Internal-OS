@@ -18,8 +18,8 @@ import { blocageParLeBC, type PorteBC } from "@/lib/bons-de-commande/regle";
  *   • ENCAISSEMENT / DÉCAISSEMENT direct → c'est le module lui-même.
  *   • FACTURE réglée → écriture. C'EST CE QUI MANQUAIT : marquer une facture réglée posait une
  *     date, et rien d'autre.
- *   • CAISSE D'AVANCE remise → un ordre en attente du centre ; l'écriture se pose au versement,
- *     au moment où l'argent quitte la banque (§118.176).
+ *   • CAISSE D'AVANCE remise → un ordre payable, HORS du centre (voie directe, Finances 22/12/2026) ;
+ *     l'écriture se pose au versement, au moment où l'argent quitte la banque (§118.176).
  *   • DÉPENSE SUR CAISSE D'AVANCE → **pas** d'écriture : l'argent a déjà quitté la société quand
  *     la caisse a été remise. En inscrire une seconde compterait le même dinar deux fois — c'est
  *     l'erreur classique, et elle gonfle les dépenses du mois sans que rien ne le signale.
@@ -114,17 +114,19 @@ export const PAYMENT_PATHS: PaymentPath[] = [
     centreWhy: "Marquer réglée ENREGISTRE un règlement fait avant l'enregistrement de la facture. La PAYER passe par « Envoyer au règlement », donc par le centre — et une facture partie au circuit ne se marque plus réglée à la main (`canMarkPaidDirectly`).",
   },
   {
-    key: "petty-cash-allotment", label: "Caisse d'avance remise", module: "Moyens généraux → centre de paiement → caisse",
+    key: "petty-cash-allotment", label: "Caisse d'avance remise", module: "Moyens généraux → Finances → caisse",
     settles: true,
-    why: "L'écriture se pose quand les Finances PAIENT la remise (`finances/infra/verser-remise.ts`) : l'ordre passe réglé, la sortie en liquide s'écrit ; la somme compte dans la caisse quand le caissier en confirme la réception (Super Admin, 24/11/2026). Elle n'est pas classée au budget — chaque achat fait sur la caisse l'est, ticket par ticket.",
-    centre: "AUTORISE",
-    centreWhy: "« La caisse donnée mensuellement aux moyens généraux doit passer par le centre de paiement et attendre la validation » (la Direction, 01/10/2026) : la remise naît avec son ordre, en attente du centre ; autorisée, elle va aux Finances (« Banque & paiements ») ; refusée, elle s'affiche « Refusé » sur la caisse.",
+    why: "L'écriture se pose quand les Finances VERSENT la remise (`finances/infra/verser-remise.ts`) — dans le geste même quand ce sont elles qui la saisissent, sinon depuis « Paiements à faire » : l'ordre passe réglé, la sortie en liquide s'écrit ; la somme compte dans la caisse quand le caissier en confirme la réception (Super Admin, 24/11/2026). Elle n'est pas classée au budget — chaque achat fait sur la caisse l'est, ticket par ticket.",
+    centre: "HORS_CENTRE",
+    centreWhy: "Décision des Finances (22/12/2026) : la remise n'attend plus ni le centre de paiement ni son bon de remise ; son ordre naît payable (`initialCentralStatus({ horsCentre })`), versé par qui tient « Payer » (Banque & paiements).",
+    decision: "Voie directe de la caisse d'avance (Finances, 22/12/2026) : « pas de bon de remise — saisie par les Finances, la remise va directement à la détentrice ». La remise et la rallonge ne passent plus par le centre de paiement : elles remplacent, pour la caisse seule, les décisions de la Direction du 01/10/2026 (remise) et du 04/10/2026 (rallonge), et le bon obligatoire du 24/11/2026.",
   },
   {
-    key: "petty-cash-top-up", label: "Rallonge de caisse d'avance accordée", module: "Moyens généraux → centre de paiement → caisse",
-    settles: true, why: "Accordée, la rallonge devient une remise : son écriture se pose quand les Finances la paient — comme la remise mensuelle, par le même écrivain (`finances/infra/verser-remise.ts` ; `general-means/remettre.ts` pour la rédaction de l'ordre) — et elle compte dans la caisse à la confirmation du caissier.",
-    centre: "AUTORISE",
-    centreWhy: "« La rallonge de caisse doit passer dans le centre de paiement » (la Direction, 04/10/2026) : l'accord crée un ordre en attente du centre ; autorisée, elle va aux Finances, comme la remise mensuelle.",
+    key: "petty-cash-top-up", label: "Rallonge de caisse d'avance accordée", module: "Moyens généraux → Finances → caisse",
+    settles: true, why: "Accordée, la rallonge devient une remise : son écriture se pose quand les Finances la versent — comme la remise mensuelle, par le même écrivain (`finances/infra/verser-remise.ts` ; `general-means/remettre.ts` pour la rédaction de l'ordre) — et elle compte dans la caisse dès son accord (Direction, 06/12/2026).",
+    centre: "HORS_CENTRE",
+    centreWhy: "Décision des Finances (22/12/2026) : comme la remise mensuelle, la rallonge accordée n'attend plus ni le centre de paiement ni son bon ; versée aussitôt quand ce sont les Finances qui l'accordent, sinon à payer dans « Paiements à faire ».",
+    decision: "Voie directe de la caisse d'avance (Finances, 22/12/2026) : « pas de bon de remise — saisie par les Finances, la remise va directement à la détentrice ». La remise et la rallonge ne passent plus par le centre de paiement : elles remplacent, pour la caisse seule, les décisions de la Direction du 01/10/2026 (remise) et du 04/10/2026 (rallonge), et le bon obligatoire du 24/11/2026.",
   },
   {
     key: "petty-cash-expense", label: "Achat payé sur la caisse d'avance", module: "Moyens généraux",

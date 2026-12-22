@@ -2,7 +2,9 @@ import { prisma } from "@/lib/prisma";
 import { nextFinanceRef } from "./next-ref";
 import { compteDeLEcriture } from "./comptes";
 import { solderLeDossierCompagnon } from "./compagnon-regle";
-import { blockedReason, canDisburse, type CentralStatus } from "../domaine/authorization";
+import { blockedReason, canDisburse, remiseVersable, type CentralStatus } from "../domaine/authorization";
+import { refusVersementRemise } from "../domaine/separation";
+import { getAppSettings } from "@/lib/settings";
 import { notifyUser } from "@/lib/notify";
 import { recordAudit } from "@/lib/audit";
 import { lienRemiseCaisse } from "@/lib/chemins/moyens-generaux";
@@ -31,6 +33,15 @@ import { estUneRallonge } from "@/lib/general-means/remettre";
  * régulariser le dossier. Elle n'est ni remise « à confirmer », ni annoncée au caissier comme une somme à
  * confirmer — il apprend seulement que son dossier est réglé, et le solde ne bouge pas.
  *
+ * LA VOIE DIRECTE (Finances, 22/12/2026) : la remise ne passe plus par le centre et n'attend plus son bon de remise.
+ * Saisie par quelqu'un qui tient « Payer » (Banque & paiements), elle est versée DANS LE MÊME GESTE, par cette même
+ * fonction (`petty-cash-actions.ts`) ; sinon elle attend dans « Paiements à faire ». Une remise née avant la règle « en
+ * attente du justificatif » se verse aussi (`remiseVersable`) : rien ne reste bloqué faute d'un bon. Ce versement n'est
+ * pas soumis à la séparation des tâches « qui demande ne règle pas » : la remise saisie par les Finances EST leur
+ * paiement — c'est la décision du 22/12/2026, et elle ne vaut que pour la caisse d'avance. Mais la détentrice ne se
+ * verse jamais sa propre remise, et qui l'a autorisée au centre ne la règle pas (`refusVersementRemise`) : sa
+ * confirmation reste un second regard. Ce verrou est ICI, dans le seul écrivain — tous les chemins y passent.
+ *
  * UN SEUL ÉCRIVAIN DU VERSEMENT D'UNE REMISE (§118.5). L'écriture est conditionnelle sur ce qui a été
  * lu (statut, autorisation, montant, bénéficiaire) : deux appels simultanés ne versent qu'une fois,
  * et un ordre annulé ou révisé entre-temps ne verse rien.
@@ -51,6 +62,8 @@ export async function verserLaRemise(args: {
   acteurId: string;
   /** Le compte « payé depuis » choisi par les Finances ; à défaut, le compte principal de l'entité. */
   compteId?: string | null;
+  /** L'acteur est le Super Admin (le compte réel) : la séparation des tâches ne s'applique pas à lui. */
+  superAdmin?: boolean;
 }): Promise<VersementRemise | null> {
   const remise = await prisma.pettyCashAllotment.findUnique({
     where: { expenseOrderId: args.orderId },
@@ -62,15 +75,23 @@ export async function verserLaRemise(args: {
 
   const order = await prisma.expenseOrder.findUnique({
     where: { id: args.orderId },
-    select: { id: true, reference: true, label: true, amount: true, beneficiary: true, category: true, status: true, centralStatus: true, companyId: true },
+    select: { id: true, reference: true, label: true, amount: true, beneficiary: true, category: true, status: true, centralStatus: true, centralDecidedById: true, companyId: true },
   });
   if (!order) return { ok: false, error: "Ordre introuvable." };
   const rallonge = estUneRallonge(order);
   if (order.status === "PAID") return { ok: true, dejaVersee: true, montant, departement, rallonge };
   if (order.status !== "PENDING") return { ok: false, error: "Cet ordre a été annulé." };
-  if (!canDisburse(order.centralStatus as CentralStatus)) {
-    return { ok: false, error: blockedReason(order.centralStatus as CentralStatus) ?? "Ce paiement n'est pas autorisé." };
+  // LE VERROU (`canDisburse`), élargi à la seule remise de caisse restée « en attente du justificatif » (22/12/2026).
+  const centre = order.centralStatus as CentralStatus;
+  if (!canDisburse(centre) && !remiseVersable(centre)) {
+    return { ok: false, error: blockedReason(centre) ?? "Ce paiement n'est pas autorisé." };
   }
+  // LA DÉTENTRICE NE SE VERSE PAS SA REMISE ; QUI L'A AUTORISÉE AU CENTRE NE LA RÈGLE PAS (séparation des tâches).
+  const separation = refusVersementRemise(
+    { holderId: remise.holderId, centralDecidedById: order.centralDecidedById }, args.acteurId,
+    (await getAppSettings()).separationTachesPaiement, args.superAdmin === true,
+  );
+  if (separation) return { ok: false, error: separation };
 
   const reference = await nextFinanceRef();
   const compte = await compteDeLEcriture({ compteId: args.compteId ?? null, compte: "Banque", societeId: order.companyId });
@@ -112,15 +133,18 @@ export async function verserLaRemise(args: {
 
   await solderLeDossierCompagnon(order.id, order.reference, args.acteurId);
   if (remise.holderId) {
+    // QUI A VERSÉ, ET QUAND (22/12/2026) : « versée par … le …, à confirmer par vous » — la phrase dit le fait.
+    const payeur = (await prisma.user.findUnique({ where: { id: args.acteurId }, select: { name: true } }))?.name ?? "les Finances";
+    const verse = `versés par ${payeur} (Finances) le ${maintenant.toLocaleDateString("fr-FR")}`;
     await notifyUser(rallonge
       ? {
           userId: remise.holderId, type: "GENERIC", title: "Rallonge de caisse payée par les Finances",
-          body: `${montant.toLocaleString("fr-FR")} DZD de rallonge payés par les Finances pour la caisse ${departement} : ils y comptaient déjà depuis l'accord — rien à confirmer, le dossier est réglé.`,
+          body: `${montant.toLocaleString("fr-FR")} DZD de rallonge ${verse} pour la caisse ${departement} : ils y comptaient déjà depuis l'accord — rien à confirmer, le dossier est réglé.`,
           link: lienRemiseCaisse(remise.id),
         }
       : {
           userId: remise.holderId, type: "VALIDATION_REQUIRED", title: "Caisse d'avance payée — confirmez la réception",
-          body: `${montant.toLocaleString("fr-FR")} DZD payés par les Finances pour la caisse ${departement} : confirmez les avoir reçus, ils compteront alors dans la caisse.`,
+          body: `${montant.toLocaleString("fr-FR")} DZD ${verse} pour la caisse ${departement} : confirmez les avoir reçus, ils compteront alors dans la caisse.`,
           link: lienRemiseCaisse(remise.id),
         });
   }

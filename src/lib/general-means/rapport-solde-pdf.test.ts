@@ -95,7 +95,7 @@ describe("rendreRapportSoldePdf — le rapport entier, relu", () => {
       solde: { id: "s1", closedAt: "2026-12-07T13:32:00.000Z", closedBy: "Radia Kebir", remitted: 21_510, topUpAmount: 1_510, received: 21_510, spent: 5_400, remaining: 16_110, remittanceCount: 2, expenseCount: 2 },
       remises: [
         { id: "r1", remittedAt: "2026-11-02T09:00:00.000Z", amount: 20_000, rallonge: false, centre: "VERSEE", receivedAt: "2026-11-03T10:00:00.000Z", reference: "OD-2026-101", holder: "Radia Kebir" },
-        { id: "r2", remittedAt: "2026-11-20T09:00:00.000Z", amount: 1_510, rallonge: true, centre: "SANS_BON", receivedAt: null, reference: "OD-2026-140", holder: "Radia Kebir" },
+        { id: "r2", remittedAt: "2026-11-20T09:00:00.000Z", amount: 1_510, rallonge: true, centre: "A_VERSER", receivedAt: null, reference: "OD-2026-140", holder: "Radia Kebir" },
       ],
       depenses: [
         { id: "e1", date: "2026-11-10T08:00:00.000Z", label: "Ramettes de papier", amount: 2_400, notes: null, nature: "Papeterie", parts: [{ nature: "Papeterie", amount: 2_400 }],

@@ -21,7 +21,7 @@ vi.mock("@/lib/settings", async (importOriginal) => {
 import { prisma } from "@/lib/prisma";
 import { retirerComptesEtSemis, retirerDocumentsEtContenu } from "@/lib/actions/internes/menage-de-banc";
 import { getAccess, type SessionUser } from "@/lib/rbac";
-import { allotPettyCash, confirmPettyCashReceipt, decidePettyCashTopUp, requestPettyCashTopUp, spendFromPettyCash, closePettyCash } from "./petty-cash-actions";
+import { allotPettyCash, confirmPettyCashReceipt, decidePettyCashTopUp, requestPettyCashTopUp, spendFromPettyCash, closePettyCash, verserRemiseMaintenant } from "./petty-cash-actions";
 import { decidePayment } from "@/modules/finances/actions-centre";
 import { settleExpenseOrder } from "@/modules/finances/actions-depenses";
 import { getGeneralMeans, openRemittances } from "@/lib/queries/general-means";
@@ -40,7 +40,7 @@ const fd = (champs: Record<string, string>, fichiers: File[] = []) => {
   for (const x of fichiers) f.append("files", x);
   return f;
 };
-/** LE BON DE REMISE, justificatif de la remise (24/11/2026) — sans lui, l'ordre attend sa pièce avant le centre. */
+/** LE BON DE REMISE — facultatif depuis la voie directe (Finances, 22/12/2026) : joint, il est rangé sur l'ordre. */
 const avecBon = (f: FormData): FormData => {
   f.set("bonDeRemise", new File([`bon ${Math.random()}`], "bon-de-remise.pdf", { type: "application/pdf" }));
   return f;
@@ -56,13 +56,16 @@ async function acteur(id: string, role: SessionUser["role"]): Promise<CurrentUse
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  * LA RALLONGE ACCORDÉE COMPTE DANS LA CAISSE DÈS SON ACCORD (Direction, 06/12/2026).
  *
- * « En caisse » monte du montant accordé aussitôt ; le centre de paiement et les Finances suivent pour le dossier, sans
- * retenir le solde ; les remises mensuelles gardent la règle du 24/11. Le cas de production : 6 490 DZD en caisse sur
- * 24 000 remis, une rallonge de 1 510 DZD accordée qui attend son bon de remise → 8 000 DZD sur 25 510.
+ * « En caisse » monte du montant accordé aussitôt ; les Finances suivent pour le dossier, sans retenir le solde — et
+ * depuis la voie directe (Finances, 22/12/2026) sans centre de paiement ni bon de remise : accordée par les RH, la
+ * rallonge attend les Finances dans « Paiements à faire » ; accordée par les Finances, elle est versée dans le geste.
+ * Les remises mensuelles gardent la confirmation du caissier (24/11). Le cas de production : 6 490 DZD en caisse sur
+ * 24 000 remis, une rallonge de 1 510 DZD accordée, à payer → 8 000 DZD sur 25 510.
  *
- * Par les VRAIES actions — l'accord passe par `decidePettyCashTopUp`, le centre par `decidePayment`, les Finances par
- * `settleExpenseOrder` —, et le solde lu par le chargeur de l'ÉCRAN (`getGeneralMeans`) et par celui des actions
- * (`openRemittances`), qui doivent dire la même chose.
+ * Par les VRAIES actions — l'accord passe par `decidePettyCashTopUp`, les Finances par `settleExpenseOrder` ou
+ * « Verser maintenant » —, et le solde lu par le chargeur de l'ÉCRAN (`getGeneralMeans`) et par celui des actions
+ * (`openRemittances`), qui doivent dire la même chose. Le centre (`decidePayment`) ne joue plus que pour une remise
+ * d'avant la règle, déjà partie au centre (simulée en posant son statut `AWAITING`).
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => {
@@ -72,8 +75,10 @@ suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => 
 
   const vue = async (dept = dMg) => (await getGeneralMeans(await acteur(u.caissier, "DIRECTION_ASSISTANT"), dept, YEAR))!;
   const sa = () => acteur(u.sa, "SUPER_ADMIN");
+  /** LES RH remettent : elles ne tiennent pas « Payer » — la remise attend les Finances (voie directe, 22/12/2026). */
+  const rh = () => acteur(u.rh, "DIRECTION_ASSISTANT");
   const remettre = async (dept: string, amount: string) => {
-    ACTOR = await sa();
+    ACTOR = await rh();
     return allotPettyCash(avecBon(fd({ departmentId: dept, holderId: u.caissier, amount })));
   };
   const centre = async (orderId: string, decision: "APPROVE" | "REFUSE", body = "") => {
@@ -92,14 +97,16 @@ suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => 
     ACTOR = await acteur(u.caissier, "DIRECTION_ASSISTANT");
     return spendFromPettyCash(fd({ cashId, label: `${TAG} ${label}`, amount, year: String(YEAR) }, [pdf()]));
   };
+  /** UNE REMISE D'AVANT LA VOIE DIRECTE, déjà partie au centre : son statut, posé comme il l'était. */
+  const dAvantLaRegle = (orderId: string) => prisma.expenseOrder.update({ where: { id: orderId }, data: { centralStatus: "AWAITING" } });
   /** La caissière demande, l'administration accorde — par les vraies actions. Rend la demande et la remise née de l'accord. */
-  const accorder = async (dept: string, cashId: string, montant: string, opts: { bon: boolean; motif?: string }) => {
+  const accorder = async (dept: string, cashId: string, montant: string, opts: { bon: boolean; motif?: string; parLesFinances?: boolean }) => {
     ACTOR = await acteur(u.caissier, "DIRECTION_ASSISTANT");
     const demande = await requestPettyCashTopUp(fd({ cashId, amount: montant, reason: opts.motif ?? `${TAG} rallonge` }));
     expect(demande.ok, demande.error).toBe(true);
     const req = await prisma.pettyCashTopUpRequest.findFirstOrThrow({ where: { allotment: { departmentId: dept }, status: "PENDING" } });
     const avant = new Set((await prisma.pettyCashAllotment.findMany({ where: { departmentId: dept }, select: { id: true } })).map((r) => r.id));
-    ACTOR = await sa();
+    ACTOR = opts.parLesFinances ? await acteur(u.fin, "FINANCE_BUDGET_MANAGER") : await rh();
     const formulaire = fd({ id: req.id, decision: "APPROVED", amountGranted: montant });
     const r = await decidePettyCashTopUp(opts.bon ? avecBon(formulaire) : formulaire);
     expect(r.ok, r.error).toBe(true);
@@ -114,13 +121,14 @@ suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => 
       u[k] = (await prisma.user.create({ data: { name: `${TAG} ${k}`, email: `${TAG}${k}@t.dz`, role, passwordHash: "x" } })).id;
     };
     // TROIS MAINS pour l'argent (séparation des tâches) : l'administration remet et accorde, le DG autorise, les Finances paient.
-    await Promise.all([mk("sa", "SUPER_ADMIN"), mk("pdg", "GENERAL_MANAGER"), mk("fin", "FINANCE_BUDGET_MANAGER"), mk("caissier", "DIRECTION_ASSISTANT")]);
+    await Promise.all([mk("sa", "SUPER_ADMIN"), mk("pdg", "GENERAL_MANAGER"), mk("fin", "FINANCE_BUDGET_MANAGER"), mk("caissier", "DIRECTION_ASSISTANT"), mk("rh", "DIRECTION_ASSISTANT")]);
     soc = (await prisma.company.create({ data: { name: `${TAG} Adventum`, shortName: `${TAG}A` } })).id;
     compte = (await prisma.treasuryAccount.create({ data: { name: `${TAG} Banque`, openingBalance: 1_000_000, openingDate: new Date("2026-01-01"), companyId: soc, principal: true } })).id;
     dMg = (await prisma.department.create({ data: { name: `${TAG} Moyens généraux`, code: `${TAG}MG`, companyId: soc } })).id;
     dSeule = (await prisma.department.create({ data: { name: `${TAG} Moyens généraux bis`, code: `${TAG}MG2`, companyId: soc } })).id;
     SERVICE = dMg;
     await prisma.userAccess.create({ data: { userId: u.caissier, module: "GENERAL_MEANS", canView: true, canCreate: true, canUpdate: true, scope: "ALL" } });
+    await prisma.userAccess.create({ data: { userId: u.rh, module: "RH", canView: true, canCreate: true, canUpdate: true, scope: "ALL" } });
   }, 60_000);
 
   afterAll(async () => {
@@ -159,7 +167,7 @@ suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => 
     expect((await remettre(dMg, "24000")).ok).toBe(true);
     const m = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: dMg, amount: 24_000 } });
     mensuelleId = m.id;
-    expect((await centre(m.expenseOrderId!, "APPROVE")).ok).toBe(true);
+    expect((await prisma.expenseOrder.findUniqueOrThrow({ where: { id: m.expenseOrderId! } })).centralStatus, "ni centre ni bon : payable").toBe("NOT_REQUIRED");
     expect((await payer(m.expenseOrderId!)).ok).toBe(true);
     expect((await confirmer(m.id)).ok).toBe(true);
     const dep = await depenser(m.id, "17510", "achats de novembre");
@@ -168,13 +176,14 @@ suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => 
     expect([f.remaining, f.remitted]).toEqual([6_490, 24_000]);
   });
 
-  it("1. ACCORDÉE SANS BON DE REMISE (« attend son bon de remise ») : « En caisse » passe à 8 000 DZD, sur 25 510 — sans confirmation, sans rien « à confirmer »", async () => {
+  it("1. ACCORDÉE SANS BON DE REMISE, PAR LES RH : « En caisse » passe à 8 000 DZD, sur 25 510 — à payer par les Finances, sans rien « à confirmer »", async () => {
     const { r, req, remise } = await accorder(dMg, mensuelleId, "1510", { bon: false, motif: `${TAG} COMPLEMENT POUR CARTON DE CAFE` });
-    // L'ordre attend sa pièce AVANT le centre : rien n'est payé, rien n'est reçu — et la somme compte quand même.
-    expect(remise.expenseOrder?.centralStatus).toBe("AWAITING_PROOF");
+    // Ni bon ni centre : l'ordre est payable (« Paiements à faire ») ; rien n'est payé — et la somme compte quand même.
+    expect(remise.expenseOrder?.centralStatus).toBe("NOT_REQUIRED");
     expect([remise.status, remise.transactionId]).toEqual(["ALLOTTED", null]);
     expect(r.message).toMatch(/comptent dès maintenant dans la caisse/);
-    expect(r.message).toMatch(/il manque le bon de remise/);
+    expect(r.message).toMatch(/à payer par les Finances/);
+    expect(r.message).not.toMatch(/bon de remise|centre de paiement/);
     expect(r.message).not.toMatch(/confirm/);
 
     const v = await vue();
@@ -182,12 +191,11 @@ suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => 
     expect([f.remaining, f.remitted, f.received], "En caisse 8 000 DZD, sur 25 510 DZD").toEqual([8_000, 25_510, 25_510]);
     expect([f.awaitingReceipt, f.awaitingAmount], "la rallonge n'attend aucune confirmation").toEqual([false, 0]);
     const ligne = v.cash!.remittances.find((x) => x.id === remise.id)!;
-    expect([ligne.rallonge, ligne.centre]).toEqual([true, "SANS_BON"]);
-    expect(libelleRemise(ligne.centre, ligne.status, ligne.rallonge).label).toBe("Comptée — attend son bon de remise");
-    expect(ligne.dossierHref, "le bon de remise se joint toujours au dossier de paiement").toMatch(/\/validations\/paiements\//);
+    expect([ligne.rallonge, ligne.centre]).toEqual([true, "A_VERSER"]);
+    expect(libelleRemise(ligne.centre, ligne.status, ligne.rallonge).label).toBe("Comptée — à payer par les Finances");
     // LA LIGNE DE LA RALLONGE : « Accordée — 1 510 DZD · comptée dans la caisse ».
     const t = v.topUps.find((x) => x.id === req.id)!;
-    expect([t.status, t.remise?.id, t.remise?.centre]).toEqual(["APPROVED", remise.id, "SANS_BON"]);
+    expect([t.status, t.remise?.id, t.remise?.centre]).toEqual(["APPROVED", remise.id, "A_VERSER"]);
     expect(libelleRallongeAccordee("1 510 DZD", t.remise!.centre).label).toBe("Accordée — 1 510 DZD · comptée dans la caisse");
 
     // LES ACTIONS LISENT LE MÊME FOND QUE L'ÉCRAN : la rallonge est en main, pas « en attente du centre ».
@@ -198,7 +206,7 @@ suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => 
     // La caissière l'apprend : la somme compte maintenant, le dossier suit.
     const n = await prisma.notification.findFirstOrThrow({ where: { userId: u.caissier, title: "Rallonge accordée" }, orderBy: { createdAt: "desc" } });
     expect(n.body).toMatch(/comptent dès maintenant dans la caisse, sans confirmation de réception/);
-    expect(n.body).toMatch(/attend son bon de remise/);
+    expect(n.body).toMatch(/à payer par les Finances/);
   });
 
   it("2. RIEN À CONFIRMER : la confirmation de la rallonge est refusée en le disant ; la dépense suivante va sur la remise déjà versée", async () => {
@@ -221,11 +229,8 @@ suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => 
 
   it("3. PAYÉE PAR LES FINANCES PUIS « CONFIRMÉE » : comptée une seule fois — le paiement régularise le dossier, il ne crédite rien", async () => {
     const { remise } = await accorder(dMg, mensuelleId, "5000", { bon: true });
-    expect(remise.expenseOrder?.centralStatus).toBe("AWAITING");
-    expect((await vue()).cash!.fund.remaining, "comptée dès l'accord, avant le centre").toBe(6_000);
-
-    expect((await centre(remise.expenseOrderId!, "APPROVE")).ok).toBe(true);
-    expect((await vue()).cash!.fund.remaining, "autorisée : rien ne bouge").toBe(6_000);
+    expect(remise.expenseOrder?.centralStatus, "le bon joint ne l'envoie pas au centre").toBe("NOT_REQUIRED");
+    expect((await vue()).cash!.fund.remaining, "comptée dès l'accord, avant le paiement").toBe(6_000);
     const v1 = await vue();
     expect(libelleRemise("A_VERSER", "ALLOTTED", true).label).toBe(libelleRemise(v1.cash!.remittances.find((x) => x.id === remise.id)!.centre, "ALLOTTED", true).label);
 
@@ -250,8 +255,9 @@ suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => 
     expect((await confirmer(remise.id)).ok).toBe(false);
   });
 
-  it("4. REFUSÉE PAR LE CENTRE : la rallonge sort du solde, la ligne le dit, la caissière l'apprend", async () => {
+  it("4. D'AVANT LA VOIE DIRECTE, REFUSÉE PAR LE CENTRE : la rallonge sort du solde, la ligne le dit, la caissière l'apprend", async () => {
     const { remise, req } = await accorder(dMg, mensuelleId, "2000", { bon: true });
+    await dAvantLaRegle(remise.expenseOrderId!);
     expect((await vue()).cash!.fund.remaining).toBe(8_000);
     expect((await centre(remise.expenseOrderId!, "REFUSE", "Rallonge non justifiée")).ok).toBe(true);
     const relue = await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: remise.id } });
@@ -266,14 +272,13 @@ suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => 
     expect(n.body).toMatch(/comptés dans la caisse .* depuis leur accord, en sortent/);
   });
 
-  it("5. LA REMISE MENSUELLE GARDE LA RÈGLE DU 24/11 : hors du solde au centre, autorisée, payée — elle compte à la confirmation du caissier", async () => {
+  it("5. LA REMISE MENSUELLE GARDE LA RÈGLE DU 24/11 : hors du solde tant qu'elle est à payer, payée — elle compte à la confirmation du caissier", async () => {
     expect((await remettre(dMg, "20000")).ok).toBe(true);
     const m = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: dMg, amount: 20_000 } });
     const ligne = async () => (await vue()).cash!.remittances.find((x) => x.id === m.id)!;
     expect((await ligne()).rallonge).toBe(false);
     expect((await vue()).cash!.fund.remaining).toBe(6_000);
-    expect((await centre(m.expenseOrderId!, "APPROVE")).ok).toBe(true);
-    expect((await vue()).cash!.fund.remaining).toBe(6_000);
+    expect((await ligne()).centre, "à payer par les Finances").toBe("A_VERSER");
     expect((await payer(m.expenseOrderId!)).message).toMatch(/quand le caissier en aura confirmé la réception/);
     const v = await vue();
     expect([v.cash!.fund.remaining, v.cash!.fund.awaitingAmount], "payée, à confirmer").toEqual([6_000, 20_000]);
@@ -292,13 +297,38 @@ suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => 
     expect((await vue()).cash, "plus rien en cours").toBeNull();
   });
 
+  it("6 bis. LA RALLONGE D'UNE CAISSE SOLDÉE, ENCORE À PAYER (le cas OD-2026-060) : « Verser maintenant » règle son dossier — le solde arrêté ne bouge pas", async () => {
+    const rallonge = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: dMg, amount: 1_510 }, include: { expenseOrder: true } });
+    expect([rallonge.status, rallonge.expenseOrder?.status]).toEqual(["CLOSED", "PENDING"]);
+    const solde = await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: mensuelleId } });
+    // Qui ne tient pas « Payer » ne la verse pas : la caissière, les RH.
+    ACTOR = await rh();
+    const refus = await verserRemiseMaintenant(fd({ id: rallonge.id }));
+    expect([refus.ok, refus.error]).toEqual([false, expect.stringMatching(/réservé à qui tient « Payer »/)]);
+    ACTOR = await acteur(u.fin, "FINANCE_BUDGET_MANAGER");
+    const r = await verserRemiseMaintenant(fd({ id: rallonge.id }));
+    expect(r.ok, r.error).toBe(true);
+    expect(r.message).toMatch(/comptait déjà dans la caisse/);
+    const relue = await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: rallonge.id }, include: { expenseOrder: true } });
+    expect([relue.status, relue.expenseOrder?.status, Boolean(relue.transactionId)], "versée ; elle reste soldée").toEqual(["CLOSED", "PAID", true]);
+    expect(await prisma.financeTransaction.count({ where: { companyId: soc, amount: 1_510 } }), "une seule écriture").toBe(1);
+    const apres = await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: mensuelleId } });
+    expect([apres.status, apres.closedAt?.getTime()]).toEqual([solde.status, solde.closedAt?.getTime()]);
+    expect((await vue()).cash, "rien ne se rouvre").toBeNull();
+    // Une seconde fois : refusé, en le disant — pas de seconde écriture.
+    const encore = await verserRemiseMaintenant(fd({ id: rallonge.id }));
+    expect([encore.ok, encore.error]).toEqual([false, expect.stringMatching(/déjà versée/)]);
+    expect(await prisma.financeTransaction.count({ where: { companyId: soc, amount: 1_510 } })).toBe(1);
+  });
+
   it("7. REFUSÉE ALORS QU'UNE DÉPENSE Y EST IMPUTÉE (seule remise en main) : elle reste ouverte — sa somme sort, la dépense reste comptée", async () => {
     SERVICE = dSeule;
     try {
-      // La remise mensuelle attend le centre : rien n'est en main. La rallonge accordée est la seule somme dans la caisse.
+      // La remise mensuelle attend les Finances : rien n'est en main. La rallonge accordée est la seule somme dans la caisse.
       expect((await remettre(dSeule, "10000")).ok).toBe(true);
       const m = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: dSeule, amount: 10_000 } });
       const { remise } = await accorder(dSeule, m.id, "3000", { bon: true });
+      await dAvantLaRegle(remise.expenseOrderId!);
       const v0 = await vue(dSeule);
       expect([v0.cash!.fund.remaining, v0.cash!.currentId]).toEqual([3_000, remise.id]);
       const dep = await depenser(remise.id, "1000", "fournitures");
@@ -315,6 +345,25 @@ suite("Caisse d'avance — la rallonge accordée compte dès son accord", () => 
       expect(v.refusee?.motif).toBe("Pas de rallonge sur une caisse non reçue");
       const dansLesActions = (await openRemittances(dSeule)).find((x) => x.id === remise.id)!;
       expect([dansLesActions.status, dansLesActions.enAttenteDuCentre]).toEqual(["ALLOTTED", false]);
+    } finally {
+      SERVICE = dMg;
+    }
+  });
+
+  it("8. ACCORDÉE PAR LES FINANCES : la rallonge est versée dans le même geste — comptée dès l'accord, sans confirmation, une écriture", async () => {
+    SERVICE = dSeule;
+    try {
+      const m = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: dSeule, amount: 10_000 } });
+      const avant = (await vue(dSeule)).cash!.fund.remaining;
+      const ecritures = await prisma.financeTransaction.count({ where: { companyId: soc } });
+      const { r, remise } = await accorder(dSeule, m.id, "1200", { bon: false, parLesFinances: true });
+      expect(r.message).toMatch(/déjà réglé par les Finances/);
+      const relue = await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: remise.id }, include: { expenseOrder: true } });
+      expect([relue.expenseOrder?.status, relue.expenseOrder?.centralStatus, Boolean(relue.transactionId), relue.status]).toEqual(["PAID", "NOT_REQUIRED", true, "ALLOTTED"]);
+      expect(await prisma.financeTransaction.count({ where: { companyId: soc } }), "une seule écriture").toBe(ecritures + 1);
+      expect((await vue(dSeule)).cash!.fund.remaining, "comptée dès l'accord").toBe(avant + 1_200);
+      expect((await confirmer(remise.id)).error).toBe(REFUS_CONFIRMATION_RALLONGE);
+      expect(await prisma.notification.count({ where: { userId: u.caissier, title: "Caisse d'avance payée — confirmez la réception", link: { contains: remise.id } } })).toBe(0);
     } finally {
       SERVICE = dMg;
     }

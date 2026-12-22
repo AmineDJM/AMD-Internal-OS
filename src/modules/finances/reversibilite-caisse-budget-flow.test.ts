@@ -39,7 +39,7 @@ import { corrigerAncrageTresorerie, createPayroll, createTransaction, importTran
 import { changerBudgetDepensePoste, consommerDepensePoste, imputerDepensePoste } from "@/lib/actions/budget-depense-poste-actions";
 import { envoyerPaieAuCentre, markSalaryPaid, unmarkSalaryPaid, updatePayrollEntry } from "@/modules/rh/actions-paie";
 
-/** LE BON DE REMISE, justificatif de la remise (24/11/2026) — sans lui, elle n'entrerait pas au centre de paiement. */
+/** LE BON DE REMISE — facultatif depuis la voie directe (Finances, 22/12/2026) : joint, il est rangé sur l'ordre. */
 const avecBon = (f: FormData): FormData => {
   f.set("bonDeRemise", new File([`bon ${Math.random()}`], "bon-de-remise.pdf", { type: "application/pdf" }));
   return f;
@@ -154,16 +154,23 @@ suite("K10a — caisse, budgets et paie se défont d'un geste", () => {
   }, 60_000);
 
   // ── CAISSE D'AVANCE ──────────────────────────────────────────────────────────────────────
-  it("REMETTRE une caisse (avant le centre) → annuler la RETIRE avec son ordre ; RÉTABLIR la remet", async () => {
+  it("REMETTRE une caisse — versée dans le même geste par qui tient « Payer » (voie directe, 22/12/2026) → annuler la RETIRE avec son ordre ET son paiement ; RÉTABLIR la remet", async () => {
     await commeSa();
     const r = await allotPettyCash(avecBon(fd({ departmentId: dept, holderId: u.holder, amount: "40000" })));
     expect(r.ok, r.error).toBe(true);
     const remise = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: dept } });
     expect(remise.expenseOrderId).toBeTruthy();
+    const ordre = await prisma.expenseOrder.findUniqueOrThrow({ where: { id: remise.expenseOrderId! } });
+    expect([ordre.status, ordre.centralStatus, Boolean(remise.transactionId), remise.status], "versée aussitôt, à confirmer").toEqual(["PAID", "NOT_REQUIRED", true, "ALLOTTED"]);
+    const ecriture = remise.transactionId!;
     const c = await annulerDernier();
     expect(bloquants(c)).toEqual([]);
     expect(await prisma.pettyCashAllotment.findUnique({ where: { id: remise.id } })).toBeNull();
     expect(await prisma.expenseOrder.findUnique({ where: { id: remise.expenseOrderId! } })).toBeNull();
+    // LE PAIEMENT SE DÉFAIT AVEC ELLE : l'écriture de trésorerie disparaît, ou est contre-passée — jamais laissée seule.
+    const sortie = await prisma.financeTransaction.findUnique({ where: { id: ecriture } });
+    const contre = await prisma.financeTransaction.count({ where: { compensationDeId: ecriture } });
+    expect(sortie === null || contre === 1, "le paiement de la remise annulée ne reste pas au livre sans contrepartie").toBe(true);
     // RÉTABLIR : la remise et son ordre reviennent, même identifiants.
     const re = await retablirGeste(c.gesteId, ACTOR!);
     // Les notifications « autorisation demandée » vont aux sièges du centre — des personnes que d'autres bancs créent
@@ -172,22 +179,24 @@ suite("K10a — caisse, budgets et paie se défont d'un geste", () => {
     expect((await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: remise.id } })).expenseOrderId).toBe(remise.expenseOrderId);
   });
 
-  it("CASCADE — la remise autorisée par le centre puis PAYÉE par les Finances (d'autres gestes), puis annulée : refus dit, ligne par ligne, et rien d'incohérent", async () => {
+  it("CASCADE — la remise versée, puis CONFIRMÉE par la détentrice (un autre geste), puis annulée : refus dit, ligne par ligne, et rien d'incohérent", async () => {
     await commeSa();
     const remise = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: dept } });
     // Le geste de la remise, RÉTABLI au cas précédent : il se ré-annule (K10b).
     const gesteRemise = await prisma.assistantGesteJournal.findFirstOrThrow({ where: { principalId: u.sa, capaciteId: "petty-cash-actions:allotPettyCash", annuleLe: null }, orderBy: { creeLe: "desc" } });
-    ACTOR = await acteur(u.pdg, "GENERAL_MANAGER");
-    const d = await decidePayment(fd({ id: remise.expenseOrderId!, decision: "APPROVE" }));
-    expect(d.ok, d.error).toBe(true);
-    // Autorisée, elle part aux Finances, qui la paient ; elle reste à confirmer par le caissier (Super Admin, 24/11/2026).
+    // Déjà réglée : les Finances qui la « paient » encore n'écrivent rien de plus.
+    const ecritures = await prisma.financeTransaction.count({ where: { companyId: soc } });
     ACTOR = await acteur(u.fin, "FINANCE_BUDGET_MANAGER");
     const p = await settleExpenseOrder(fd({ id: remise.expenseOrderId!, treasuryAccountId: compte }));
     expect(p.ok, p.error).toBe(true);
+    expect(await prisma.financeTransaction.count({ where: { companyId: soc } }), "aucune seconde écriture").toBe(ecritures);
     const payee = await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: remise.id } });
     expect([payee.status, Boolean(payee.transactionId)]).toEqual(["ALLOTTED", true]);
     const ordreAvant = await prisma.expenseOrder.findUniqueOrThrow({ where: { id: remise.expenseOrderId! } });
-    // Le Super Admin annule de nouveau la remise rétablie : elle a vécu depuis — autorisée, puis payée.
+    // La détentrice en confirme la réception — c'est elle qui la fait compter.
+    ACTOR = await acteur(u.holder, "DIRECTION_ASSISTANT");
+    expect((await confirmPettyCashReceipt(fd({ id: remise.id }))).ok).toBe(true);
+    // Le Super Admin annule de nouveau la remise rétablie : elle a vécu depuis — reçue.
     await commeSa();
     const c = await annulerGeste(gesteRemise.id, ACTOR!);
     // TOUT OU RIEN (K10b) : un geste d'écran dont un effet ne se défait plus n'est PAS annulé à moitié — le refus nomme,
@@ -200,13 +209,17 @@ suite("K10a — caisse, budgets et paie se défont d'un geste", () => {
     // Rien d'incohérent : la remise reste payée (à confirmer), son ordre reste réglé et lié.
     const apres = await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: remise.id } });
     const ordre = await prisma.expenseOrder.findUniqueOrThrow({ where: { id: remise.expenseOrderId! } });
-    expect([apres.status, apres.expenseOrderId, ordre.status]).toEqual(["ALLOTTED", remise.expenseOrderId, "PAID"]);
+    expect([apres.status, apres.expenseOrderId, ordre.status]).toEqual(["RECEIVED", remise.expenseOrderId, "PAID"]);
     expect(ordreAvant.status).toBe("PAID");
+    // La détentrice défait sa confirmation : le cas suivant la refait, et la défait encore.
+    ACTOR = await acteur(u.holder, "DIRECTION_ASSISTANT");
+    expect(bloquants(await annulerDernier())).toEqual([]);
+    expect((await prisma.pettyCashAllotment.findUniqueOrThrow({ where: { id: remise.id } })).status).toBe("ALLOTTED");
   });
 
   it("CONFIRMER la réception → remis ; DÉPENSER sur la caisse → la dépense retirée ; RALLONGE demandée, refusée, retirée → chaque geste se remet", async () => {
     const remise = await prisma.pettyCashAllotment.findFirstOrThrow({ where: { departmentId: dept } });
-    // La confirmation d'une remise PAYÉE par les Finances (au cas précédent) : c'est elle qui la fait compter.
+    // La confirmation d'une remise VERSÉE (au premier cas) : c'est elle qui la fait compter.
     ACTOR = await acteur(u.holder, "DIRECTION_ASSISTANT");
     const conf = await confirmPettyCashReceipt(fd({ id: remise.id }));
     expect(conf.ok, conf.error).toBe(true);

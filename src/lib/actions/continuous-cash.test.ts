@@ -22,10 +22,9 @@ import { continuousCash } from "@/lib/general-means/continuous-cash";
 import { openRemittances } from "@/lib/queries/general-means";
 import { allotPettyCash, confirmPettyCashReceipt, closePettyCash } from "./petty-cash-actions";
 import { addDepartmentExpense } from "./department-budget-actions";
-import { decidePayment } from "@/modules/finances/actions-centre";
 import { settleExpenseOrder } from "@/modules/finances/actions-depenses";
 
-/** LE BON DE REMISE, justificatif de la remise (24/11/2026) — sans lui, elle n'entrerait pas au centre de paiement. */
+/** LE BON DE REMISE — facultatif depuis la voie directe (Finances, 22/12/2026) : joint, il est rangé sur l'ordre. */
 const avecBon = (f: FormData): FormData => {
   f.set("bonDeRemise", new File([`bon ${Math.random()}`], "bon-de-remise.pdf", { type: "application/pdf" }));
   return f;
@@ -72,18 +71,20 @@ const withFile = (fields: Record<string, string>): FormData => {
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 suite("Caisse d'avance continue", () => {
-  // TROIS MAINS pour l'argent (séparation des tâches, ARGENT-06) : l'administrateur remet, le PDG autorise au
-  // centre, la comptabilité règle — un même compte ne fait pas les trois.
-  let adminId = "", holderId = "", deptId = "", pdgId = "", comptableId = "";
+  // DEUX MAINS pour l'argent : les RH remettent (sans « Payer », la remise attend les Finances — voie directe,
+  // 22/12/2026), la comptabilité règle, la détentrice confirme. L'administrateur solde.
+  let adminId = "", holderId = "", deptId = "", pdgId = "", comptableId = "", rhId = "";
 
   beforeAll(async () => {
-    const [admin, holder, pdg, comptable] = await Promise.all([
+    const [admin, holder, pdg, comptable, rh] = await Promise.all([
       prisma.user.create({ data: { name: `${TAG}admin`, email: `${TAG}admin@t.dz`, role: "SUPER_ADMIN", passwordHash: "x" } }),
       prisma.user.create({ data: { name: `${TAG}assistante`, email: `${TAG}holder@t.dz`, role: "DIRECTION_ASSISTANT", passwordHash: "x" } }),
       prisma.user.create({ data: { name: `${TAG}pdg`, email: `${TAG}pdg@t.dz`, role: "GENERAL_MANAGER", passwordHash: "x" } }),
       prisma.user.create({ data: { name: `${TAG}comptable`, email: `${TAG}cpt@t.dz`, role: "FINANCE_BUDGET_MANAGER", passwordHash: "x" } }),
+      prisma.user.create({ data: { name: `${TAG}rh`, email: `${TAG}rh@t.dz`, role: "DIRECTION_ASSISTANT", passwordHash: "x" } }),
     ]);
-    adminId = admin.id; holderId = holder.id; pdgId = pdg.id; comptableId = comptable.id;
+    adminId = admin.id; holderId = holder.id; pdgId = pdg.id; comptableId = comptable.id; rhId = rh.id;
+    await prisma.userAccess.create({ data: { userId: rhId, module: "RH", canView: true, canCreate: true, canUpdate: true, scope: "ALL" } });
     const dept = await prisma.department.create({ data: { name: `${TAG} Direction générale`, code: `${TAG}DG` } });
     deptId = dept.id;
     SERVICE = deptId;
@@ -94,7 +95,7 @@ suite("Caisse d'avance continue", () => {
   });
 
   afterAll(async () => {
-    // Les remises passent par le centre (§118.176) : leurs ordres, leurs dossiers compagnons et les
+    // Les remises portent leur ordre (§118.176) : leurs ordres, leurs dossiers compagnons et les
     // écritures du versement partent avec elles.
     const liens = await prisma.pettyCashAllotment.findMany({
       where: { departmentId: deptId }, select: { expenseOrderId: true, transactionId: true },
@@ -109,30 +110,28 @@ suite("Caisse d'avance continue", () => {
     await prisma.financeTransaction.deleteMany({ where: { id: { in: ecritures } } }).catch(() => {});
     await prisma.pettyCashPlan.deleteMany({ where: { departmentId: deptId } }).catch(() => {});
     await prisma.auditLog.deleteMany({ where: { actorId: { in: [pdgId, comptableId] } } }).catch(() => {});
-    await prisma.userAccess.deleteMany({ where: { userId: { in: [adminId, holderId] } } }).catch(() => {});
+    await prisma.userAccess.deleteMany({ where: { userId: { in: [adminId, holderId, rhId] } } }).catch(() => {});
     await prisma.notification.deleteMany({ where: { user: { email: { startsWith: TAG } } } }).catch(() => {});
     await prisma.department.deleteMany({ where: { id: deptId } }).catch(() => {});
     await retirerComptesEtSemis({ where: { email: { startsWith: TAG } } }).catch(() => {});
   });
 
   const remettre = async (amount: string, period: string) => {
-    ACTOR = await actorFor(adminId, "SUPER_ADMIN");
+    ACTOR = await actorFor(rhId, "DIRECTION_ASSISTANT");
     return allotPettyCash(avecBon(form({ departmentId: deptId, holderId, amount, period })));
   };
   /**
-   * LE CENTRE AUTORISE, LES FINANCES PAIENT, LE CAISSIER CONFIRME — et la somme compte dans la caisse
-   * (§118.176, Super Admin 24/11/2026). Par les vraies actions, celles des boutons : sans ce passage,
+   * LES FINANCES PAIENT, LE CAISSIER CONFIRME — et la somme compte dans la caisse (§118.176, Super Admin 24/11/2026 ;
+   * sans centre depuis la voie directe, 22/12/2026). Par les vraies actions, celles des boutons : sans ce passage,
    * rien n'est dans le fond.
    */
   const verserTout = async () => {
-    const [pdg, comptable, caissier] = await Promise.all([actorFor(pdgId, "GENERAL_MANAGER"), actorFor(comptableId, "FINANCE_BUDGET_MANAGER"), actorFor(holderId, "DIRECTION_ASSISTANT")]);
+    const [comptable, caissier] = await Promise.all([actorFor(comptableId, "FINANCE_BUDGET_MANAGER"), actorFor(holderId, "DIRECTION_ASSISTANT")]);
     const attente = await prisma.pettyCashAllotment.findMany({
       where: { departmentId: deptId, status: "ALLOTTED", transactionId: null, expenseOrderId: { not: null } },
       select: { id: true, expenseOrderId: true },
     });
     for (const r of attente) {
-      ACTOR = pdg;
-      expect((await decidePayment(form({ id: r.expenseOrderId!, decision: "APPROVE" }))).ok).toBe(true);
       ACTOR = comptable;
       const regle = await settleExpenseOrder(form({ id: r.expenseOrderId! }));
       expect(regle.ok, regle.error).toBe(true);
@@ -155,13 +154,13 @@ suite("Caisse d'avance continue", () => {
     // qu'on peut poser — c'est seulement le cloisonnement qui disparaît.
     expect(lignes.map((l) => l.period)).toEqual(["2026-08", "2026-09"]);
 
-    // Elles partent au CENTRE DE PAIEMENT (§118.176) : chacune porte son ordre, en attente, et la
+    // Elles partent aux FINANCES, sans centre (voie directe, 22/12/2026) : chacune porte son ordre, à payer, et la
     // détentrice ne peut encore rien confirmer — la somme n'a pas quitté la banque.
     expect(lignes.every((l) => l.expenseOrderId && !l.transactionId)).toBe(true);
     ACTOR = await actorFor(holderId, "DIRECTION_ASSISTANT");
     const tot = await confirmPettyCashReceipt(form({ id: lignes[0]!.id }));
     expect(tot.ok).toBe(false);
-    expect(tot.error).toMatch(/centre de paiement/);
+    expect(tot.error).toMatch(/les Finances doivent encore verser/i);
     expect((await openRemittances(deptId)).every((r) => r.enAttenteDuCentre)).toBe(true);
 
     await verserTout();
@@ -174,7 +173,7 @@ suite("Caisse d'avance continue", () => {
   });
 
   it("la remise suivante NE REDEMANDE PAS la détentrice — elle est reprise du fond", async () => {
-    ACTOR = await actorFor(adminId, "SUPER_ADMIN");
+    ACTOR = await actorFor(rhId, "DIRECTION_ASSISTANT");
     const r = await allotPettyCash(avecBon(form({ departmentId: deptId, amount: "10000", period: "2026-09" })));
     expect(r.ok, r.error).toBe(true);
     const derniere = await prisma.pettyCashAllotment.findFirst({ where: { departmentId: deptId }, orderBy: { createdAt: "desc" } });

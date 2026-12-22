@@ -50,16 +50,17 @@ describe("PAYMENT_PATHS — le registre qu'on relit avant d'ajouter un geste d'a
     // Si ce cas tombe, c'est qu'un chemin a changé de camp : soit la Direction a tranché (et le
     // registre doit le dire), soit un nouveau décaissement échappe au centre sans décision.
     // Le 01/10/2026 la Direction a fait passer la paie et la remise mensuelle par le centre
-    // (§118.176) : seule la rallonge, qu'elle n'a pas nommée, reste dehors.
-    expect(horsCentre().map((p) => p.key).sort(), "la rallonge passe par le centre depuis le 04/10/2026 : plus aucune exception").toEqual([]);
-    for (const p of horsCentre()) expect(p.centreWhy, p.key).toMatch(/Direction/);
+    // (§118.176), puis la rallonge le 04/10/2026. Le 22/12/2026, les Finances ont sorti la caisse d'avance du centre
+    // (voie directe : ni centre ni bon de remise) — ce sont les deux seules exceptions, chacune avec qui l'a décidé.
+    expect(horsCentre().map((p) => p.key).sort(), "seule la caisse d'avance sort du centre (Finances, 22/12/2026)").toEqual(["petty-cash-allotment", "petty-cash-top-up"]);
+    for (const p of horsCentre()) expect(p.centreWhy, p.key).toMatch(/Direction|Finances/);
   });
 
-  it("la PAIE et la REMISE de caisse passent par le centre (§118.176) — avec la phrase de la Direction", () => {
-    for (const key of ["payroll", "petty-cash-allotment"]) {
-      expect(paymentPath(key)?.centre, key).toBe("AUTORISE");
-      expect(paymentPath(key)?.centreWhy, key).toMatch(/01\/10\/2026/);
-    }
+  it("la PAIE passe par le centre (§118.176) — avec la phrase de la Direction ; la REMISE de caisse n'y passe plus (22/12/2026)", () => {
+    expect(paymentPath("payroll")?.centre).toBe("AUTORISE");
+    expect(paymentPath("payroll")?.centreWhy).toMatch(/01\/10\/2026/);
+    expect(paymentPath("petty-cash-allotment")?.centre).toBe("HORS_CENTRE");
+    expect(paymentPath("petty-cash-allotment")?.decision).toMatch(/22\/12\/2026/);
   });
 
   it("chaque exception porte la DÉCISION qui l'assume — et seules les exceptions en portent une", () => {
@@ -82,9 +83,9 @@ describe("PAYMENT_PATHS — le registre qu'on relit avant d'ajouter un geste d'a
     }
   });
 
-  it("la rallonge de caisse passe par le centre et s'écrit au livre au versement, comme la remise", () => {
+  it("la rallonge de caisse suit la remise : hors du centre (22/12/2026), écrite au livre au versement", () => {
     expect(paymentPath("petty-cash-top-up")?.settles).toBe(true);
-    expect(paymentPath("petty-cash-top-up")?.centre).toBe("AUTORISE");
+    expect(paymentPath("petty-cash-top-up")?.centre).toBe("HORS_CENTRE");
   });
 });
 

@@ -242,10 +242,10 @@ export default async function MoyensGenerauxPage(props: { searchParams: Promise<
             <CardTitle>Caisse d&apos;avance</CardTitle>
             <InfoBulle label="À propos de la caisse d'avance">
               La part de la caisse de l&apos;exercice en main — le même argent, pas un budget à côté. Elle est continue : chaque remise
-              s&apos;ajoute au fond et garde sa date — une fois autorisée par le centre de paiement et payée par les Finances, quand la
-              personne qui la détient confirme l&apos;avoir reçue. Chaque dépense en est
+              s&apos;ajoute au fond et garde sa date — une fois versée par les Finances (sans centre de paiement ni bon de remise),
+              quand la personne qui la détient confirme l&apos;avoir reçue. Chaque dépense en est
               déduite, justificatif à l&apos;appui, jusqu&apos;à épuisement — moment où elle demande une rallonge. Une rallonge accordée
-              compte aussitôt dans la caisse ; son dossier suit ensuite le centre de paiement et les Finances.
+              compte aussitôt dans la caisse ; son dossier est payé par les Finances, sans passer par le centre de paiement.
             </InfoBulle>
           </CardHeader>
           <CardContent className="p-4 pt-2">

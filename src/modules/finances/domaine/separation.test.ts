@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
   ecartesDeLAutorisation, refusSeparationDesTaches, REFUS_AUTORISER_SA_DEMANDE, REFUS_AUTORISER_SON_APPROBATION, REFUS_REGLER_SA_DEMANDE,
-  REFUS_REGLER_SON_AUTORISATION,
+  REFUS_REGLER_SON_AUTORISATION, REFUS_VERSER_SA_PROPRE_REMISE, refusVersementRemise,
 } from "./separation";
+
+describe("séparation des tâches au versement d'une remise de caisse d'avance (Finances, 22/12/2026)", () => {
+  const remise = { holderId: "detentrice", centralDecidedById: "siege" };
+  it("la détentrice ne se verse pas sa remise ; qui l'a autorisée au centre ne la règle pas ; les autres Finances, si", () => {
+    expect(refusVersementRemise(remise, "detentrice", true)).toBe(REFUS_VERSER_SA_PROPRE_REMISE);
+    expect(refusVersementRemise(remise, "siege", true)).toBe(REFUS_REGLER_SON_AUTORISATION);
+    expect(refusVersementRemise(remise, "finances", true)).toBeNull();
+    expect(refusVersementRemise({ holderId: "detentrice", centralDecidedById: null }, "finances", true)).toBeNull();
+  });
+  it("même réglage, même exemption du Super Admin", () => {
+    expect(refusVersementRemise(remise, "detentrice", false)).toBeNull();
+    expect(refusVersementRemise(remise, "detentrice", true, true)).toBeNull();
+  });
+});
 
 describe("séparation des tâches au centre de paiement (ARGENT-06)", () => {
   const ordre = { requestedById: "demandeur", centralDecidedById: "siege" };
