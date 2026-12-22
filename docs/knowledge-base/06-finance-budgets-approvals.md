@@ -30,13 +30,16 @@ Everything that decides, commits, authorises, pays and books money:
 - **Budgets**: envelopes, categories/sub-categories, pole budgets (Marketing / Regulatory / Operations), consumption,
   committed ("engagé") and the Budget-Marketing poste-expense lifecycle.
 
-Out of scope (touched only at boundaries): medical-info declarations (PRIM), payroll, petty cash, regulatory BV, Legal
-registry internals, promo-material execution chantiers.
+Out of scope (touched only at boundaries): medical-info declarations (PRIM), payroll, petty cash (except its
+remittance payment path, §4.10), regulatory BV, Legal registry internals, promo-material execution chantiers.
 
 ## 2. Summary
 
 1. Every outgoing payment is an `ExpenseOrder` created by **one** writer, `createExpenseOrder`
-   (`src/modules/finances/infra/expense-orders.ts:269`), which always sets `centralStatus = "AWAITING"` [V]. 21 call sites feed it.
+   (`src/modules/finances/infra/expense-orders.ts:320`), which sets `centralStatus` through `initialCentralStatus`:
+   `AWAITING` for every circuit (`AWAITING_PROOF` while a required proof is missing) **except the petty-cash remittance**,
+   born `NOT_REQUIRED` since the Finances' « voie directe » of 22/12/2026 (`voieDirecte` input → `horsCentre`, passed only
+   by `general-means/remettre.ts`) [V]. 21 call sites feed it.
 2. The **payment centre** (since 2026-11-24: Direction générale only = `GENERAL_MANAGER` + `SUPER_ADMIN`; `DIRECTION`
    and named `PaymentCentreSeat`s no longer sit — rows kept, ignored) authorises or refuses
    (`decidePayment`), and **Finances** pays (`settleExpenseOrder`), which is the only place `PAID` is written and is
@@ -54,7 +57,10 @@ registry internals, promo-material execution chantiers.
    gate, Ad & Pro visa, poste decisions, promo-material circuit validations read from the dossier's audit journal —
    `infra/approbateurs-amont.ts`; an order born of a Legal invoice is also read on the invoice's dossier, 2026-12-03)
    cannot authorise at the centre, and the same reading feeds the centre's « Déjà validé »; the requester
-   and the authoriser cannot settle. **Anti-splitting** (`domaine/fractionnement.ts`, `infra/requetes/fractionnement.ts`)
+   and the authoriser cannot settle. **Petty-cash remittance has its own rule** (22/12/2026, `refusVersementRemise`,
+   held in the single writer `finances/infra/verser-remise.ts`): no « qui demande ne règle pas » (a remittance keyed in
+   by Finances IS their payment), but the cash **holder never pays her own remittance** and whoever authorised it at the
+   centre (pre-rule orders) does not settle it; under « Agir comme » the rendered identities are judged. **Anti-splitting** (`domaine/fractionnement.ts`, `infra/requetes/fractionnement.ts`)
    flags same-requester + same-beneficiary/budget-line orders whose 30-day sum crosses a threshold; shown in the centre's
    decision context and audited at `decidePayment`, never re-routed.
 
@@ -318,6 +324,16 @@ signature [V]. `renvoyerBonDeCommande` (`:145`) returns to issuer with motif [V]
 settlement while its BC is not validated (`canSendToSettlement` → `blocageParLeBC`, `finances/settlement.ts:226`,
 `regle.ts:165`) [V].
 
+**PEC table BC — draft first (recette 20/12/2026, PN12)** [V]: « Préparer le BC » (table) and « Lancer les achats »
+(older circuit) create one `CarePecBcBrouillon` per supplier (cases in `CarePecBcBrouillonCase`, `cellId` unique;
+migration `20270250800000_pec_bc_brouillon`) — no number, no piece. Direction Marketing previews (blank PDF « N° À
+attribuer à la confirmation »), corrects everything but amounts (one line = one case at its validated TTC amount;
+pure `modules/ad-pro/domaine/prise-en-charge/bc-brouillon.ts`), deletes at no cost, or confirms
+(`confirmerBrouillonBcPec` → `infra/prise-en-charge/bc-pec-brouillon.ts`): gates replayed, stale draft refused by the
+case fingerprint, then the NNN/DG/AAAA number, Word and PDF, and the existing BC circuit. Supplier block from the
+directory card (`CareQuote.fournisseurId` → `CompanyContact`, `ON DELETE SET NULL`; `infra/tiers-fiche.ts`); AI quote
+reading split by doctor AND nature, never by order (`repartition-lecture.ts`).
+
 ### 4.8 Generic validation centre (`/validations`, `/centre-de-validations`)
 
 `findMatchingRule` (`validation.ts:32`): active `ValidationRule`s filtered by module/objectType/requesterRole/
@@ -379,9 +395,26 @@ source (sponsoring → PAID only for `STATUTS_SOLDES_PAR_UN_REGLEMENT` = APPROVE
 promo dossier closure; BV step; payroll wire); notifies requester; audit `VALIDATE` (`:308`) [V]. Deferral is a **date**
 (`deferExpenseOrder`, `:410`), not a status [V].
 
-`PAYMENT_PATHS` (`finances/settlement.ts:77`): AUTORISE = expense-order, payment-request, invoice-settlement, payroll,
-petty-cash-allotment, petty-cash-top-up; ENREGISTRE = finance-direct, invoice marked paid, petty-cash-expense;
-**HORS_CENTRE = none** (`horsCentre()` comment, `:146-158`) [V].
+**Petty-cash remittance (« voie directe », Finances 22/12/2026)** [V]: `settleExpenseOrder` (now
+`modules/finances/actions-depenses.ts:40`) hands a remittance order to its single writer `verserLaRemise`
+(`finances/infra/verser-remise.ts`) **before** the ordinary separation check: cash out, no budget category, gate
+`canDisburse || remiseVersable` (a pre-rule order still `AWAITING_PROOF` is payable), `refusVersementRemise`, then the
+holder confirms receipt (`RECEIVED`) before the sum counts; a top-up counts from its grant. The same writer is called
+when someone holding « Payer » (`peutVerserLesRemises` = `FINANCES_BANQUE:UPDATE`) keys in the remittance (paid in the
+same gesture) and by « Verser maintenant » (`petty-cash-actions:verserRemiseMaintenant`, once; a second call is refused).
+Otherwise the order lands directly in « Paiements à faire ». Tests: `caisse-remise-directe-flow.test.ts`,
+`caisse-agir-comme-flow.test.ts`.
+
+**« Payer » shows the pieces (20/12/2026)** [V]: for an order born of a PEC BC, `piecesDesBcPec`
+(`finances/infra/requetes/banque-paiements.ts`) adds the signed BC (`BC_SIGNE`, else `BC_SIGNE_DM`), each line's
+ticket/confirmation and quote after the invoice; opened through the narrow gate `peutLirePieceDuBcAPayer`
+(`lib/entity-access/ouverture-pieces.ts` — `EXPENSE_ORDER:VIEW` on an order already created, i.e. payment requested).
+Test `modules/finances/pieces-bc-pec-flow.test.ts`.
+
+`PAYMENT_PATHS` (now `modules/finances/domaine/chemins-paiement.ts`): AUTORISE = expense-order, payment-request,
+invoice-settlement, payroll; ENREGISTRE = finance-direct, invoice marked paid, petty-cash-expense; **HORS_CENTRE =
+petty-cash-allotment, petty-cash-top-up** (each with its `decision`, Finances 22/12/2026) [V]. See D1 below for the
+stale `horsCentre()` comment.
 
 ### 4.11 Finances: ledger, treasury, "Solde trésorerie" (§118.176)
 
@@ -555,8 +588,11 @@ Invariants with their guards/tests:
 
 | Invariant | Enforced by | Test |
 |---|---|---|
-| Every order is born AWAITING, only one writer | `createExpenseOrder` → `initialCentralStatus` | `payments/centre-ecrivains.test.ts:115-170`, `authorization.test.ts` |
-| `PAID` only through `canDisburse` | `settleExpenseOrder` | `centre-ecrivains.test.ts:202` |
+| Every order is born AWAITING, only one writer — except the petty-cash remittance, born `NOT_REQUIRED` (22/12/2026) | `createExpenseOrder` → `initialCentralStatus({ horsCentre })` | `payments/centre-ecrivains.test.ts:115-170`, `authorization.test.ts`, `chemins-paiement.test.ts` |
+| A remittance is paid once, by one writer, never by its holder | `verserLaRemise` + `refusVersementRemise` | `caisse-remise-directe-flow.test.ts`, `caisse-agir-comme-flow.test.ts`, `separation.test.ts` |
+| A PEC BC gets its NNN/DG/AAAA number only at confirmation, amounts frozen, stale draft refused | `bc-brouillon.ts` (`empreinteDesPostes`, `brouillonPecPerime`, `refusCorrectionsDeMontant`), `confirmerBrouillonPec` | `bc-brouillon.test.ts`, `infra/tableau-pec-flow.test.ts`, `infra/pec-circuit-achat-flow.test.ts` |
+| A paid-order piece opens only for its own PEC BC, once payment is requested | `peutLirePieceDuBcAPayer` inside `peutOuvrirDocument` | `modules/finances/pieces-bc-pec-flow.test.ts` |
+| `PAID` only through `canDisburse` (a pre-rule remittance also through `remiseVersable`) | `settleExpenseOrder`, `verserLaRemise` | `centre-ecrivains.test.ts:202` |
 | Authorisation covers amount & beneficiary actually paid | `statutApresRevision`, `reviserOrdreNonRegle` | `centre-ecrivains.test.ts:206`, `centre-portes-flow.test.ts` |
 | Cancelled orders invisible/undecidable at centre | `ORDRE_NON_ANNULE`, `refusOrdreFerme` | `centre-ordres-annules.test.ts`, `ordres-fermes-flow.test.ts` |
 | Only two centre decisions | `isDecision` | `centre-deux-issues.test.ts` |
@@ -606,9 +642,10 @@ Gotchas:
 
 ## 9. Docs-vs-code discrepancies
 
-- **D1 — HORS_CENTRE**: `docs/readme/12-…-p01.md` (centre section) says one path remains outside the centre (the
-  *rallonge* of petty cash). Code: `petty-cash-top-up` is `AUTORISE` and `horsCentre()` documents "Il n'en reste
-  aucune" (`finances/settlement.ts:124-158`) [V].
+- **D1 — HORS_CENTRE** (re-checked 22/12/2026): since the « voie directe », `petty-cash-allotment` and
+  `petty-cash-top-up` are `HORS_CENTRE` (`chemins-paiement.ts:120,127`) and the README centre section says so. But the
+  doc comment above `horsCentre()` (`chemins-paiement.ts:151-157`) still reads « Il n'en reste aucune » — stale in
+  code, not in docs [V].
 - **D2 — "Solde trésorerie = somme des comptes − paiements autorisés"** (p01 Finances table) vs the 05/10 note and the
   page: "Solde bancaire" = sum only, "Montant à régler" separate; `disponible` computed but unused [V].
 - **D3 — `emitItemExpenseOrder`** still cited in `12-…-p03.md:1094` table and `13-…-p01.md:66`; removed per journal

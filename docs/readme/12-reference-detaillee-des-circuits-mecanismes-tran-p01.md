@@ -186,14 +186,17 @@ soit le montant**, passe par le **centre de paiement** avant d'atteindre les Fin
 c'est clair, tous passent par le centre de paiements » (Direction, 09/2026). Le registre des chemins
 de paiement (`modules/finances/domaine/chemins-paiement.ts`) porte désormais un axe **`centre`** : `AUTORISE` (l'ordre
 naît en attente du centre et `canDisburse` refuse de payer sans lui — ordre de dépense, demande de
-paiement, facture envoyée au règlement, **paie** virée par entité, **remise** de caisse d'avance), `ENREGISTRE` (le geste enregistre un mouvement DÉJÀ fait —
+paiement, facture envoyée au règlement, **paie** virée par entité), `ENREGISTRE` (le geste enregistre un mouvement DÉJÀ fait —
 écriture directe au livre, facture « marquée réglée » avant son enregistrement, achat sur caisse ; il
 n'y a rien à autoriser, et payer un fournisseur par ce chemin serait un contournement) et
-**`HORS_CENTRE`** — **un seul chemin** décidé dans l'ERP sans le centre : la **rallonge** de caisse d'avance,
-accordée par les RH sans ordre de dépense. La Direction avait assumé trois exceptions le 28/09/2026 (« garder les
-trois exceptions » : paie, remise, rallonge) ; le **01/10/2026** elle a fait passer **la paie** (un virement par
-entité et par mois) et **la remise mensuelle** par le centre, sans nommer la rallonge — qui reste l'exception, avec sa
-décision écrite (`horsCentre()`), et un test tombe si un chemin change de camp sans décision.
+**`HORS_CENTRE`** — **deux chemins**, ceux de la **caisse d'avance** : la **remise mensuelle** (`petty-cash-allotment`)
+et la **rallonge accordée** (`petty-cash-top-up`). Historique : la Direction avait assumé trois exceptions le 28/09/2026
+(paie, remise, rallonge) ; elle a fait passer la paie et la remise par le centre le **01/10/2026**, la rallonge le
+**04/10/2026** ; puis les **Finances ont décidé la VOIE DIRECTE le 22/12/2026** — « pas de bon de remise : saisie par les
+Finances, la remise va directement à la détentrice » : l'ordre naît **`NOT_REQUIRED`** (`initialCentralStatus({ horsCentre })`,
+posé par la seule rédaction de l'ordre d'une remise, `general-means/remettre.ts`). Chaque chemin porte sa décision écrite
+(`decision`, `centreWhy`), et un test tombe si un chemin change de camp sans décision. Le circuit de la caisse est
+détaillé en partie 3/4 (« Caisse d'avance — la voie directe, sans centre ni bon de remise »).
 
 **Le seuil et l'exemption ont été retirés (2026-08).** Au-dessous de 50 000 DZD, et pour les moyens
 généraux, l'ordre filait droit aux Finances. L'intention était bonne — ne pas faire viser une
@@ -295,7 +298,7 @@ directement là où l'on va travailler.
 
 | Sous-module | Route | Ce qu'on y fait |
 | --- | --- | --- |
-| **Banque & paiements** | `/finances/paiements-a-faire` | Le **Solde trésorerie** (somme des comptes − paiements autorisés à régler, §118.176) et le détail par compte, puis la file du décaissement. **Une seule source d'alimentation : le centre de paiement.** Les ordres non autorisés sont écartés en amont — ils n'existent ni en ligne, ni en total, ni en compteur. **TROIS ÉTATS, et rien d'autre** : *non payé* (défaut) · *paiement reporté à une date* · *payé*. Ni annulation ni révision de budget : l'ordre arrive **autorisé**, et le rouvrir à la caisse défait une décision prise par le centre. Un report est une **date** — il expire seul, et l'ordre reste dans la file. |
+| **Banque & paiements** | `/finances/paiements-a-faire` | Le **Solde trésorerie** (somme des comptes − paiements autorisés à régler, §118.176) et le détail par compte, puis la file du décaissement. **Une seule source d'alimentation : le centre de paiement** — hors la remise de caisse d'avance, qui y arrive payable sans lui (voie directe, 22/12/2026). **Le panneau « Payer » liste les pièces jointes** (20/12/2026, `piecesDesBcPec` dans `finances/infra/requetes/banque-paiements.ts`) : la facture (le justificatif), puis pour un ordre né d'un BC de prise en charge le BC signé (Finances, à défaut Direction Marketing), le billet / la confirmation de chaque ligne et le devis du chiffrage — chacun s'ouvre dans un nouvel onglet par `peutLirePieceDuBcAPayer` (`lib/entity-access/ouverture-pieces.ts`). Les ordres non autorisés sont écartés en amont — ils n'existent ni en ligne, ni en total, ni en compteur. **TROIS ÉTATS, et rien d'autre** : *non payé* (défaut) · *paiement reporté à une date* · *payé*. Ni annulation ni révision de budget : l'ordre arrive **autorisé**, et le rouvrir à la caisse défait une décision prise par le centre. Un report est une **date** — il expire seul, et l'ordre reste dans la file. |
 | **Comptabilité** | `/finances/comptabilite` | Le livre : écritures, import de relevés, **comptes de trésorerie ANCRÉS** (le solde d'un relevé à une date, jamais réécrit : le solde d'un compte = cet ancrage + les écritures réglées postérieures), et ce que le DAF doit encore arbitrer. |
 
 Le **Dashboard** (`/finances`) a été **supprimé** (2026-09) : il ne portait aucun geste ; `/finances` redirige vers

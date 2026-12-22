@@ -10,17 +10,17 @@ Contenu intégral de `README.md`, découpé par titres sans aucune perte : conca
 | 4 | [04-glossaire-metier-algerie-pharma.md](04-glossaire-metier-algerie-pharma.md) | ## 📚 Glossaire métier (Algérie & pharma) | 103–128 | 3 Ko |
 | 5 | [05-apercu-en-un-coup-d-il.md](05-apercu-en-un-coup-d-il.md) | ## 👀 Aperçu en un coup d'œil | 129–143 | 1 Ko |
 | 6 | [06-stack-technique.md](06-stack-technique.md) | ## 🧱 Stack technique | 144–165 | 1 Ko |
-| 7 | [07-panorama-des-modules.md](07-panorama-des-modules.md) | ## 🗺️ Panorama des modules | 166–266 | 80 Ko |
+| 7 | [07-panorama-des-modules.md](07-panorama-des-modules.md) | ## 🗺️ Panorama des modules | 166–266 | 90 Ko |
 | 8 | [08-interconnexions-comment-les-modules-s-alimentent.md](08-interconnexions-comment-les-modules-s-alimentent.md) | ## 🔗 Interconnexions — comment les modules s'alimentent | 267–315 | 4 Ko |
 | 9 | [09-securite-controle-d-acces-rbac.md](09-securite-controle-d-acces-rbac.md) | ## 🔐 Sécurité & contrôle d'accès (RBAC) | 316–371 | 4 Ko |
 | 10 | [10-roles.md](10-roles.md) | ## 👤 Rôles | 372–403 | 8 Ko |
 | 11 | [11-workflows-critiques.md](11-workflows-critiques.md) | ## 🔄 Workflows critiques | 404–1133 | 65 Ko |
-| 12 | [12-reference-detaillee-des-circuits-mecanismes-tran-p01.md](12-reference-detaillee-des-circuits-mecanismes-tran-p01.md) | ## 📖 Référence détaillée des circuits & mécanismes transverses (partie 1/4) | 1134–2397 | 120 Ko |
-| 13 | [12-reference-detaillee-des-circuits-mecanismes-tran-p02.md](12-reference-detaillee-des-circuits-mecanismes-tran-p02.md) | ## 📖 Référence détaillée des circuits & mécanismes transverses (partie 2/4) | 2398–3637 | 121 Ko |
-| 14 | [12-reference-detaillee-des-circuits-mecanismes-tran-p03.md](12-reference-detaillee-des-circuits-mecanismes-tran-p03.md) | ## 📖 Référence détaillée des circuits & mécanismes transverses (partie 3/4) | 3638–4785 | 111 Ko |
+| 12 | [12-reference-detaillee-des-circuits-mecanismes-tran-p01.md](12-reference-detaillee-des-circuits-mecanismes-tran-p01.md) | ## 📖 Référence détaillée des circuits & mécanismes transverses (partie 1/4) | 1134–2397 | 129 Ko |
+| 13 | [12-reference-detaillee-des-circuits-mecanismes-tran-p02.md](12-reference-detaillee-des-circuits-mecanismes-tran-p02.md) | ## 📖 Référence détaillée des circuits & mécanismes transverses (partie 2/4) | 2398–3637 | 131 Ko |
+| 14 | [12-reference-detaillee-des-circuits-mecanismes-tran-p03.md](12-reference-detaillee-des-circuits-mecanismes-tran-p03.md) | ## 📖 Référence détaillée des circuits & mécanismes transverses (partie 3/4) | 3638–4785 | 143 Ko |
 | 15 | [12-reference-detaillee-des-circuits-mecanismes-tran-p04.md](12-reference-detaillee-des-circuits-mecanismes-tran-p04.md) | ## 📖 Référence détaillée des circuits & mécanismes transverses (partie 4/4) | — (scindée de la partie 3 le 08/10/2026) | 38 Ko |
-| 16 | [13-carte-du-code-fichiers-cles-par-domaine-p01.md](13-carte-du-code-fichiers-cles-par-domaine-p01.md) | ## 🗂️ Carte du code — fichiers clés par domaine (partie 1/4) | 4786–4893 | 118 Ko |
-| 17 | [13-carte-du-code-fichiers-cles-par-domaine-p02.md](13-carte-du-code-fichiers-cles-par-domaine-p02.md) | ## 🗂️ Carte du code — fichiers clés par domaine (partie 2/4) | 4894–4976 | 75 Ko |
+| 16 | [13-carte-du-code-fichiers-cles-par-domaine-p01.md](13-carte-du-code-fichiers-cles-par-domaine-p01.md) | ## 🗂️ Carte du code — fichiers clés par domaine (partie 1/4) | 4786–4893 | 120 Ko |
+| 17 | [13-carte-du-code-fichiers-cles-par-domaine-p02.md](13-carte-du-code-fichiers-cles-par-domaine-p02.md) | ## 🗂️ Carte du code — fichiers clés par domaine (partie 2/4) | 4894–4976 | 85 Ko |
 | 18 | [13-carte-du-code-fichiers-cles-par-domaine-p03.md](13-carte-du-code-fichiers-cles-par-domaine-p03.md) | ## 🗂️ Carte du code — fichiers clés par domaine (partie 3/4) | 4977–6029 | 114 Ko |
 | 19 | [13-carte-du-code-fichiers-cles-par-domaine-p04.md](13-carte-du-code-fichiers-cles-par-domaine-p04.md) | ## 🗂️ Carte du code — fichiers clés par domaine (partie 4/4) | 6030–6241 | 21 Ko |
 | 20 | [14-budgets-enveloppes-sous-categories.md](14-budgets-enveloppes-sous-categories.md) | ## 💰 Budgets, enveloppes & sous-catégories | 6242–6283 | 4 Ko |
@@ -39,7 +39,7 @@ Contenu intégral de `README.md`, découpé par titres sans aucune perte : conca
 | 33 | [27-scripts.md](27-scripts.md) | ## 📜 Scripts | 6724–6745 | 2 Ko |
 | 34 | [28-tests-qualite.md](28-tests-qualite.md) | ## ✅ Tests & qualité | 6746–6787 | 3 Ko |
 | 35 | [29-architecture-du-code.md](29-architecture-du-code.md) | ## 🏗️ Architecture du code | 6788–6831 | 3 Ko |
-| 36 | [30-journal-des-evolutions-recentes-p01.md](30-journal-des-evolutions-recentes-p01.md) | ## 🧾 Journal des évolutions récentes (partie 1/9) | 6832–8054 | 123 Ko |
+| 36 | [30-journal-des-evolutions-recentes-p01.md](30-journal-des-evolutions-recentes-p01.md) | ## 🧾 Journal des évolutions récentes (partie 1/9) | 6832–8054 | 352 Ko |
 | 37 | [30-journal-des-evolutions-recentes-p02.md](30-journal-des-evolutions-recentes-p02.md) | ## 🧾 Journal des évolutions récentes (partie 2/9) | 8055–9251 | 121 Ko |
 | 38 | [30-journal-des-evolutions-recentes-p03.md](30-journal-des-evolutions-recentes-p03.md) | ## 🧾 Journal des évolutions récentes (partie 3/9) | 9252–10571 | 117 Ko |
 | 39 | [30-journal-des-evolutions-recentes-p04.md](30-journal-des-evolutions-recentes-p04.md) | ## 🧾 Journal des évolutions récentes (partie 4/9) | 10572–12042 | 116 Ko |

@@ -177,6 +177,24 @@ Out of scope (other chapters): validations engine internals, Ad & Pro, Regulator
 - **Confidentiality** `src/lib/hr/confidentialite.ts:19-21`: `voitLesSalaires = RH:UPDATE || RH:VALIDATE` (§118.184). `/rh/[id]` hides base salary, NIN, CNAS and payroll cards behind it (`rh/[id]/page.tsx:48,222,306-313`) [V]. Absence nature masked for managers (« Congé » vs « Absent ») [V header].
 - **RBAC**: there is **no HR role** in `UserRole` (`schema.prisma:24-44`); HR is carried by module rights `RH`, and since 06/10 by sub-modules `EMPLOYEES`, `HR_REQUESTS`, `TRAINING` defaulting to each role's `RH` rights (`rbac.ts:153,663-670`) [V].
 - **HR requests** (`HrDocumentRequest`, `schema.prisma:5948`; types `HrRequestType` 5799 — certificates, mission order, expense report, exceptional exit, leaves, HR interview; statuses PENDING/IN_PROGRESS/READY/DELIVERED/APPROVED/REJECTED/CANCELLED) [V]. Nature split via `hrNature()` (`src/modules/rh/domaine/hr-request-flow.ts`): DOCUMENT (prepare & deliver) vs APPROVAL (grant/refuse) [V import; U body].
+- **Online signature of generated HR documents (Direction 20/12, shipped 22/12/2026, 43dbbf1aa)** [V]: pure rules
+  `modules/rh/domaine/signature-rh.ts`; server `modules/rh/infra/signature-rh/{remise,signer,signataires}.ts`; action
+  `signerDocumentRh` (`actions-signature-rh.ts` — refused under « Agir comme », re-reading box + password via
+  `controleRenforce`). Applies to `TYPES_SIGNES_EN_LIGNE` = WORK_CERTIFICATE, MISSION_ORDER, LEAVE_TITLE,
+  LEAVE_CERTIFICATE, HR_INTERVIEW. Right « Signer les documents RH » = module `HR_SIGNATURE` UPDATE (nobody by default,
+  Super Admin may sign as stand-in, `enSuppleanceRh`). The signer is **designated at generation** — an audit line
+  `signataire_rh` on the request (JSON `DesignationSignataireRh`, no migration), valid for THAT piece only; the PDF is
+  attached hidden from the employee and the request stays IN_PROGRESS (a confirmed interview stays READY:
+  `statutAttendSignature`, `generationRouvreLaDemande`). « Awaiting signature » is **read, never stored**
+  (`signatureEnAttente`). Signing incrusts the signer's own signature + stamp (Mon espace › Ma signature) with a seal
+  without QR, then one conditional transaction: request READY, unsigned PDF detached (kept hidden), signed PDF delivered;
+  then KPI, library, employee notified, archive (`joindreAuDossierArchive` for an already-archived interview). New
+  generators: `modules/rh/infra/documents-rh/{conge-depot,convocation-depot,generation}.ts` + `.docx` templates, pure
+  `domaine/documents-rh/{conge,convocation}.ts`, actions `actions-generation-rh.ts`.
+- **Request detail page** `/rh/demandes/[id]` (22/12/2026): same perimeter as the queue (`lireDemandeRh` →
+  `clauseSalariesVisibles`) but every status; gestures only with `HR_REQUESTS:UPDATE`; the designated signer (or Super
+  Admin) opens it **without the module**, signature card only, while the piece awaits them. `/rh/demandes?demande=<id>`
+  redirects there.
 - **Leave** (`LeaveRequest` 6039 + `LeaveEscalation` 6108): created by `createLeaveRequest` (`modules/rh/infra/leave-core.ts:69-121`) — stage `MANAGER` if a N+1 with an account is resolved (`getManagerOf`), else straight to `HR`; N+1 notified by `notifyUser`, HR by `notifyRoles(stageNotifyRoles("HR"))` = `DIRECTION, GENERAL_MANAGER, SUPER_ADMIN` (`approval-chain.ts:121-127`) [V]. Circuit is **N+1 → RH** only (`leave-workflow.ts:1-3,39-41`, `sansDG: true`); a request already at DG stays decidable. DG (`isTopManagement`) may decide at any stage; nobody but DG decides their own (`approval-chain.ts:67-90`) [V]. Decider includes the N+1's stand-in (*intérimaire*, §118.185) (`leave-core.ts:156-175`) [V partial].
 - **Trainings** share the same engine **with** the DG step: `nextChainStage(stage)` without `sansDG` (`approval-chain.ts:35-41`), `training-actions.ts:19,195,260` [V]. `isManager` is true for anyone in the requester's management chain, not only the N+1 (`training-actions.ts:218-230`) [V].
 - **Recruitment** (`RecruitmentRequest` 1915, stages `CHAIN/HR_REVIEW/INFO_REQUESTED/SOURCING/ONBOARDING/CLOSED/REJECTED/CANCELLED/RETURNED`, approvals incl. `SKIPPED`, candidate statuses `RECEIVED→SHORTLISTED→SELECTED→INTERVIEWED→HIRED|DECLINED`) [V]. Chain is **dynamic** (N+1 up to the CEO, frozen at submission); RH may loop "info requested"; requester shortlists, CEO picks; CONSULTING never becomes an `Employee` (`recruitment/request-flow.ts:1-33`) [V header].
@@ -196,7 +214,13 @@ Out of scope (other chapters): validations engine internals, Ad & Pro, Regulator
 ### 4.6 Mon espace (action center)
 
 - Data: `getActionCenter(user)` `src/lib/queries/action-center.ts:138` concatenates permission-filtered blocks: (1) my tasks TODO/IN_PROGRESS (≤60); (2) validations **where it is my turn** only; (2b) leaves/purchases/tour plans/trainings awaiting me *or the absentee I stand in for*; (2c) Ad & Pro corrections; (3) admin requests assigned; (4) payments to settle; (5) my Regulatory dossiers; (6a–6h) Ad & Pro arbitration, congresses, medical-info instruction, promo material, requested pieces, directives concerning me, support, dossiers I own, stock requests; (7) unread notifications (`:142-947`) [V section list].
-- Presentation rules (pure, no DB): `src/lib/espace/aujourdhui.ts` — group by *lot* (nature), urgency = overdue days, then amount, then age; week = Sunday→Thursday (Algerian work week); per-role tiles; no invented numbers (§118.16) [V header].
+- Presentation rules (pure, no DB): `src/lib/espace/aujourdhui.ts` — group by *lot* (nature), urgency = overdue days, then amount, then age; week = Sunday→Thursday (Algerian work week); per-role tiles; no invented numbers (§118.16) [V header]. Lot `declaration-decision` (20/12/2026, PN20b): the
+  validation a medical-info pharmacist sends to the Directeur des Opérations is titled « Décision d'information médicale
+  à trancher » and names its dossier, instead of « 1 validation à faire » — recognised by `estDecisionInfoMed`
+  (`lib/medical-info/decideur.ts`: its nature, or legacy `MEDICAL_INFO_DECLARATION` rows without one) and keyed
+  `im-decision-…` in `queries/action-center-validations.ts` (read first by `natureDe`) [V]. HR documents awaiting
+  signature reach the designated signer only (`lignesDocumentsRhASigner`, `queries/action-center-circuits.ts`, link
+  `/rh/demandes/<id>#signature`) [V].
 
 ### 4.7 Tasks, directives, dossiers, third parties
 
@@ -280,9 +304,9 @@ Out of scope (other chapters): validations engine internals, Ad & Pro, Regulator
    - `hrDocumentRequest.create` → `attachRequestFiles` (each file `validateUpload` vs `maxUploadMb`, `saveFile("HR_REQUEST/<id>/<uuid>__name")` → `putBlob`; on storage failure the `Document` row is still created so the missing piece is visible, `:178-196`);
    - `recordAudit` → `notifyRoles(["DIRECTION","SUPER_ADMIN"], …link /rh/demandes?demande=<id>)` (`:263`) → `revalidatePath("/mon-dossier","/rh")`.
 3. **Notification fan-out**: `notifyRoles` reads active users holding either role (primary or secondary), `createMany`, Web Push to each subscription (`notify.ts:84-117`) [V].
-4. **RH queue** `/rh/demandes` (`requireModule("HR_REQUESTS")`) lists `getHrRequestQueue(perimeter)` — PENDING/IN_PROGRESS, excluding mission orders still gated at the N+1 (`managerGate`), oldest first, take 100 (`modules/rh/infra/requetes/hr-documents.ts:212-224`) [V]. Expense notes additionally require the secretariat's `ackExpenseOriginals` from `/demandes` [V].
+4. **RH queue** `/rh/demandes` (`requireModule("HR_REQUESTS")`) lists `getHrRequestQueue(perimeter)` — PENDING/IN_PROGRESS, excluding mission orders still gated at the N+1 (`managerGate`), oldest first, take 100 (`modules/rh/infra/requetes/hr-documents.ts:212-224`) [V]. Since 22/12/2026 the queue is a plain list (each row links to `/rh/demandes/[id]`, « À signer — <nom> » when a piece awaits signature); the creation link `?demande=<id>` redirects to that page [V]. Expense notes additionally require the secretariat's `ackExpenseOriginals` from `/demandes` [V].
 5. **Processing** (requires `HR_REQUESTS:UPDATE`):
-   - document nature → `processHrRequest` (`:584-629`): refuse if mission order still at N+1; update status/hrNote/handledById; `marquerDemandeRhTraitee` (KPI timestamp, once); READY ⇒ legacy annual-leave debit + `synchroniserOrdreEmis`; certificates can be generated/attached (`genererAttestationDeTravail`, `genererOrdreDeMission`);
+   - document nature → `processHrRequest` (`:584-629`): refuse if mission order still at N+1; update status/hrNote/handledById; `marquerDemandeRhTraitee` (KPI timestamp, once); READY ⇒ legacy annual-leave debit + `synchroniserOrdreEmis`; certificates can be generated/attached (`genererAttestationDeTravail`, `genererOrdreDeMission`, and since 22/12/2026 `genererTitreOuAttestationConge`, `genererConvocationEntretien`) — a generated piece **awaits its online signature** (§4.4): READY/DELIVERED and « Partager avec le salarié » are refused while it does (`actions-documents.ts:585,978`), so the employee only ever receives the signed PDF;
    - approval nature → `decideHrLeave` (`:680-726`); expense → `decideExpenseReport` (`:631-678`, APPROVE / APPROVE_NEXT month / REJECT).
 6. **Employee notification**: `notifyUser({ userId: employee.userId, title, body: status label, link: /mon-dossier#demande-rh-<id> })` (`:612-620`) → in-app row + push; the employee's badge picks it up within 15 s (`/api/notifications/poll`).
 7. **Archiving**: `archiveHrRequestIfDone` (`:82-…`) — on READY/DELIVERED/APPROVED/REJECTED, writes a « Demande.txt » summary + attachments into the bureau's Drive "Dossier traité" via `archiveProcessedRequest` (`lib/archive.ts:50`), idempotent via `archivedNodeId` [V].
@@ -347,7 +371,12 @@ Out of scope (other chapters): validations engine internals, Ad & Pro, Regulator
 15. **Messaging attachments require a server HMAC** (`verifyBlob`) — a client cannot attach an arbitrary `blobId` [V]. Membership, not RBAC, gates reading (Super Admin included) [V].
 16. **Directives**: only `SUPER_ADMIN`/`GENERAL_MANAGER` publish (`audience.ts:59`); issuing ≠ publishing [V].
 17. **Microsoft mail pilot**: empty `MICROSOFT_MAIL_PILOT` ⇒ Super Admin only (safe default) [V].
-18. **Doctrine refs seen in code**: §118.5 (one rule, one place), §118-7 (server guard), §118.16 (never invent), §118.27 (reduction refused unless useful), §118.51/.52 (count what was really written), §118.58/.71 (fix at the choke point), §118.72 (import-ceiling between domains), §118.137 (notification replay), §118.155 (lint before Render build), §118.184 (salary confidentiality), §118.185 (stand-ins), §118.194 (emitted pieces), §118.214 (compression at rest) [V as cited strings].
+18. **A generated HR document is delivered only once signed** (22/12/2026): hidden PDF + designation at generation,
+    one conditional transaction at signing (two clicks, one wins); the designation is looked up **by the piece, not by
+    date**, so cancelling a regeneration (« Annuler ») makes the previous version signable again; a replaced piece
+    (regenerated, or a signed scan uploaded by hand) awaits nobody. Tests `signature-rh-flow.test.ts`,
+    `documents-rh-flow.test.ts`, `reversibles-signature-rh.test.ts`, `reversibles-documents-rh.test.ts` [V].
+19. **Doctrine refs seen in code**: §118.5 (one rule, one place), §118-7 (server guard), §118.16 (never invent), §118.27 (reduction refused unless useful), §118.51/.52 (count what was really written), §118.58/.71 (fix at the choke point), §118.72 (import-ceiling between domains), §118.137 (notification replay), §118.155 (lint before Render build), §118.184 (salary confidentiality), §118.185 (stand-ins), §118.194 (emitted pieces), §118.214 (compression at rest) [V as cited strings].
 
 ---
 

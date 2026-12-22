@@ -1,5 +1,62 @@
 ## 🧾 Journal des évolutions récentes
 
+### CAISSE D'AVANCE : LA REMISE PART SANS BON DE REMISE NI CENTRE DE PAIEMENT (2026-12-22)
+
+Décision des Finances du 22/12/2026 : « pas de bon de remise — saisie par les Finances, la remise va directement à la
+détentrice ». Elle retire, pour la seule caisse d'avance, le passage au centre de paiement (01/10) et le bon de remise
+obligatoire (24/11).
+- **L'ordre naît payable, hors centre** (`initialCentralStatus({ horsCentre })` = `NOT_REQUIRED`, posé par la seule
+  rédaction `general-means/remettre.ts`) ; remise et rallonge passent `HORS_CENTRE` au registre des chemins, avec leur
+  décision. Le bon reste joignable, jamais exigé ; l'état « Attend son bon de remise » (`SANS_BON`) disparaît.
+- **Saisie par qui tient « Payer »** (`FINANCES_BANQUE` Modifier, `peutVerserLesRemises`) : versée dans le même geste par
+  l'écrivain du paiement (`verserLaRemise` — ordre réglé, une écriture, audit, détentrice avisée « versés par … ») ; sinon
+  elle arrive directement dans « Paiements à faire » (« À payer par les Finances »), les Finances prévenues.
+- **La détentrice confirme la réception** : la remise compte alors ; la rallonge, toujours dès l'accord.
+- **Remises d'avant la règle** (attendant leur bon, ex. OD-2026-073) : « Verser maintenant » sur le panneau de la caisse
+  (`verserRemiseMaintenant`), ou « Payer » dans la file — une seule fois, la seconde refusée en le disant.
+- **Séparation des tâches** (`refusVersementRemise`, dans le seul écrivain) : la détentrice ne verse jamais sa propre
+  remise ; qui l'a autorisée au centre (remise d'avant) ne la règle pas. « Qui demande ne règle pas » ne s'y applique pas.
+- **Sous « Agir comme »** (c7f14e9fb, aucun code modifié) : le Super Admin, dans la peau des Finances, verse la remise à
+  leur nom (`paidById` = Finances, une écriture, audit marqué `parVueExacteId`) ; dans celle de la détentrice, il en
+  confirme la réception. Ce sont les identités rendues que la séparation juge. Banc `caisse-agir-comme-flow.test.ts`.
+- Textes, notifications, Adam, info-bulles, tests et e2e (`04-caisse-remise.recette.ts`) alignés ; banc
+  `caisse-remise-directe-flow.test.ts`.
+
+### DEMANDES RH : LA FICHE, LA SIGNATURE ET LE CACHET EN LIGNE, TITRE / ATTESTATION DE CONGÉ, CONVOCATION (2026-12-22)
+
+- **`/rh/demandes/[id]`** : la demande, son traitement, ses pièces, son historique (journal relié à la demande) et ses
+  échanges ; la liste n'est plus qu'une liste (ligne cliquable) ; les anciens liens `?demande=` redirigent.
+- **Droit « Signer les documents RH »** (`HR_SIGNATURE`, Modifier ; personne par défaut, Super Admin en suppléance) : le
+  document généré attend la signature et le cachet du signataire désigné à la génération (les siens, Mon espace › Ma
+  signature). Il n'est remis au salarié **qu'une fois signé** — « Partager avec le salarié » est refusé avant, « Mon
+  dossier » ne montre plus de PDF non signé. Tâche « À signer et cacheter » dans « Aujourd'hui », « À signer — <nom> »
+  sur la liste et la fiche ; le signataire ouvre la fiche sans le module, carte « Signature » seule.
+- **Nouveaux générateurs** : titre de congé, attestation de congé, convocation à un entretien RH (entrevue fixée et
+  confirmée — la convocation ne la rouvre pas, la pièce signée rejoint son archive). Annuler une régénération rend la
+  version précédente signable.
+- Bancs : `signature-rh-flow.test.ts`, `documents-rh-flow.test.ts`, `demande-rh-fiche-flow.test.ts`, `incruster-rh.test.ts`,
+  `reversibles-{signature,documents}-rh.test.ts`.
+
+### PRISE EN CHARGE, RECETTE DU 20/12 : LE BC EN BROUILLON, LE FOURNISSEUR DE L'ANNUAIRE, LA LECTURE DU DEVIS ; « PAYER » MONTRE LES PIÈCES (2026-12-22)
+
+- **PN12 — le BC naît en brouillon** : « Préparer le BC » / « Lancer les achats » créent un brouillon par fournisseur
+  (`CarePecBcBrouillon` + `CarePecBcBrouillonCase`, migration `20270250800000_pec_bc_brouillon`), sans numéro ni pièce :
+  aperçu (« N° À attribuer à la confirmation »), correction (fournisseur, objet, conditions, désignations — jamais les
+  montants), suppression sans rien consommer. « Confirmer le BC » rejoue les portes, refuse un brouillon périmé
+  (empreinte des cases) et prend seulement alors le numéro NNN/DG/AAAA.
+- **PN9 — l'annuaire et la lecture** : la pièce choisit son fournisseur dans l'annuaire, ou l'y ajoute
+  (`CareQuote.fournisseurId`, migration `20270250700000_piece_pec_fournisseur_annuaire`, `ON DELETE SET NULL`) ; le BC
+  imprime l'identité de la fiche (adresse, RC, NIF, RIB). La lecture IA du devis répartit les montants TTC par médecin ET
+  nature, jamais par ordre ; un doute laisse la case vide et le dit (`repartition-lecture.ts`).
+- **PN20b** : la décision du Directeur des Opérations sur la lecture du pharmacien paraît dans « Aujourd'hui » sous
+  « Décision d'information médicale à trancher », en nommant le dossier (demandes anciennes sans nature comprises).
+- **PN21** : refusé, « Marquer réalisée » affiche la raison du serveur au lieu de rien.
+- **Finances (7354cb8fa)** : le panneau « Payer » de `/finances/paiements-a-faire` liste, pour un ordre né d'un BC de
+  prise en charge, la facture finale, le BC signé (Finances, à défaut Direction Marketing), le billet / la confirmation et
+  le devis de chaque ligne, chacun ouvrable dans un nouvel onglet — qui voit l'ordre ouvre les pièces de CE BC, une fois
+  le paiement demandé (`peutLirePieceDuBcAPayer`). La route zip passe par `peutOuvrirDocument` (elle contournait la règle
+  « confidentiel »).
+
 ### PRISE EN CHARGE EN TABLEAU : « MARQUER RÉALISÉE » QUAND PLUS RIEN N'ATTEND (2026-12-14)
 
 Recette Ad & Pro du 14/12/2026 (pas PI30 et PN21) : une prise en charge en tableau ne passait jamais « Réalisée ». Le tableau

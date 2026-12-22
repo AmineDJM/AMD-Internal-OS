@@ -122,6 +122,32 @@ L'assistant ne renvoie plus son texte d'un bloc après un long silence : il **s'
   mutualisée entre les deux chemins (`rememberExchange`), pour que la règle de cloisonnement
   n'existe qu'à un seul endroit.
 
+### Caisse d'avance — la voie directe, sans centre ni bon de remise (22/12/2026)
+
+**La décision (Finances, 22/12/2026)** : « pas de bon de remise — saisie par les Finances, la remise va directement à la
+détentrice ». Elle **remplace** pour la seule caisse d'avance deux règles retirées : le passage de la remise par le
+**centre de paiement** (01/10/2026, rallonge le 04/10) et le **bon de remise obligatoire** (24/11/2026 — la remise sans bon
+restait « Attend son bon de remise », `SANS_BON`, état supprimé).
+
+| Règle | Où | Détail |
+|---|---|---|
+| L'ordre naît payable, hors centre | `initialCentralStatus({ horsCentre })` (`finances/domaine/authorization.ts`), passé par la seule rédaction `general-means/remettre.ts` | `centralStatus = NOT_REQUIRED` ; remise mensuelle et rallonge accordée sont `HORS_CENTRE` au registre (`chemins-paiement.ts`, avec leur `decision`) |
+| Le bon de remise est facultatif | `remettre.ts` | Joint au geste, il est rangé sur l'ordre comme pièce de son dossier ; absent, rien n'attend |
+| Saisie par les Finances = versée dans le geste | `peutVerserLesRemises` (`general-means/droits-caisse.ts` : `FINANCES_BANQUE` « Modifier », le droit du bouton « Payer ») → `verserLaRemise` | Ordre réglé, **une** écriture de trésorerie en liquide, sans catégorie budgétaire, audit ; la détentrice est avisée « versés par <nom> (Finances) le … » |
+| Sinon, les « Paiements à faire » | `petty-cash-actions.ts` | L'ordre y arrive directement (état « À payer par les Finances », `A_VERSER`) ; les Finances sont prévenues. Si le versement immédiat échoue, l'ordre leur est annoncé de même |
+| Remises d'avant la règle | `remiseVersable` (`AWAITING_PROOF` versable), `verserRemiseMaintenant` | « Verser maintenant » sur le panneau de la caisse (réservé à qui tient « Payer »), ou « Payer » dans la file — **une seule fois** : la seconde est refusée en le disant (ex. OD-2026-073) |
+| Séparation des tâches | `refusVersementRemise` (`finances/domaine/separation.ts`), tenue dans le seul écrivain `finances/infra/verser-remise.ts` | Pas de « qui demande ne règle pas » (la remise saisie par les Finances EST leur paiement) ; mais **la détentrice ne verse jamais sa propre remise**, et qui l'a autorisée au centre (remise d'avant la règle) ne la règle pas. Super Admin exempt ; sous « Agir comme », ce sont les **identités rendues** qui sont jugées |
+| Ce qui compte dans la caisse | `remise-centre.ts` (`etatRemise`) | La **remise** compte une fois sa **réception confirmée** par la détentrice (`RECEIVED`) ; la **rallonge**, dès son accord — son paiement ne fait que régulariser le dossier |
+
+Cycle : remise → **VERSEE** (payée, à confirmer) aussitôt, ou **A_VERSER** (Finances) → VERSEE → confirmée. Les états du
+centre (EN_ATTENTE, REFUSEE) ne restent lus que pour les remises déjà parties au centre avant la règle. « Paiements à
+faire » verse la remise par le même écrivain (`settleExpenseOrder` → `verserLaRemise`, avant la séparation ordinaire), la
+date et la référence saisies s'y reportant. Adam (`flux-finance/caisse-depenses.ts`, catalogue Finances), notifications et
+info-bulles disent la même règle. Tests : `caisse-remise-directe-flow.test.ts`, `caisse-agir-comme-flow.test.ts` (vraie
+session NextAuth + témoins « Agir comme » : versée au nom des Finances, `paidById` = Finances, audit marqué
+`parVueExacteId` = Super Admin ; confirmée au nom de la détentrice ; résidu 0), `separation.test.ts`,
+`remise-centre.test.ts`, `chemins-paiement.test.ts`, e2e `04-caisse-remise.recette.ts`.
+
 ### Moyens généraux — corriger, supprimer, et des totaux qui disent la vérité
 
 Une erreur de saisie se répare **là où on la voit** : chaque dépense porte un crayon et une
@@ -645,7 +671,15 @@ missions, Mon dossier RH, Mon bilan) ne changent pas.
   déclarations à faire / prêtes / en attente de pièces / finales, validations, congés, achats, demandes, Ad & Pro,
   plans, missions, pièces, tâches…, titre concret « 12 paiements à régler — 2 022 550 DZD, dont 5 en retard »,
   sous-lignes par famille, une ligne « et d'autres… » devient la suite du lot), urgence **retard cumulé > montant >
-  ancienneté** ; `phraseJournee` ; `composerTuiles` / `composerRaccourcis` (composition par rôle `METIERS`, union sans
+  ancienneté** ; lot **`declaration-decision`** (20/12/2026, PN20b) : la décision que le pharmacien responsable fait
+  trancher au Directeur des Opérations (sa lecture « à déclarer ? », ses bons de versement) s'intitule **« Décision
+  d'information médicale à trancher »** (chapeau Information médicale, verbe « Trancher », vers `/validations`) et
+  chaque ligne nomme son dossier — reconnue par `estDecisionInfoMed` (`lib/medical-info/decideur.ts` : sa nature, ou
+  pour les demandes d'avant, l'objet `MEDICAL_INFO_DECLARATION` sans nature ; clé `im-decision-`, construite dans
+  `queries/action-center-validations.ts`) ; tests `espace/decision-info-med.test.ts`,
+  `actions/medical-info-decision-aujourdhui-flow.test.ts`. Les **documents RH à signer** (22/12/2026) arrivent chez le
+  signataire désigné (« À signer et cacheter », vers `/rh/demandes/<id>#signature` — `lignesDocumentsRhASigner`,
+  `queries/action-center-circuits.ts`) ; `phraseJournee` ; `composerTuiles` / `composerRaccourcis` (composition par rôle `METIERS`, union sans
   doublon pour un compte à deux rôles, tuile absente quand aucune donnée ne la porte) ; `calculerSemaine` ;
   `composerEquipe`.
 - **Échéances des modules** (Super Admin, 24/11/2026 — « intégré, sans être visible comme une fonction à part ») : aucune
@@ -1096,6 +1130,20 @@ et aux repas compris dans l'hôtel, le reste se paie directement sur sa pièce ;
 s'imputent au budget de la prise en charge, choisi une fois par la Direction Marketing. Les postes
 d'avant le tableau se replient dans « Plus d'informations », où l'on n'en ajoute plus. Contrat pur
 `modules/ad-pro/domaine/prise-en-charge/tableau.ts` ; détail : journal du 08/12/2026.
+
+**Recette du 20/12/2026 — les pièces et le BC du tableau** :
+
+| Règle | Où | Détail |
+|---|---|---|
+| Le fournisseur vient de l'annuaire (PN9) | `CareQuote.fournisseurId` → `CompanyContact` (migration `20270250700000_piece_pec_fournisseur_annuaire`, `ON DELETE SET NULL`) ; `infra/tiers-fiche.ts` (`tiersDeLaFiche`) | La pièce choisit sa fiche (ou l'ajoute à l'annuaire) ; le BC imprime son identité — nom, adresse, RC, NIF, RIB, téléphone, e-mail. Fiche effacée depuis : le BC garde le nom de la pièce |
+| La lecture IA répartit, sans deviner (PN9) | PUR `domaine/prise-en-charge/repartition-lecture.ts` (`repartirLecture`, `ecartAuTotal`) ; `lirePiecePecAvantDepot` | Chaque ligne lue va à sa case **par le nom du professionnel ET la nature** (billet, hôtel, inscription, repas, visa, déplacement, activité), **jamais par l'ordre** ; une ligne sans nom ne va qu'à « Pour le groupe » ; ambigu → case vide et raison dite ; deux lignes pour une case s'additionnent ; le total réparti se compare au total imprimé. La personne corrige avant de joindre |
+| Le BC naît en BROUILLON (PN12) | `CarePecBcBrouillon` + `CarePecBcBrouillonCase` (`cellId` unique — migration `20270250800000_pec_bc_brouillon`) ; PUR `domaine/prise-en-charge/bc-brouillon.ts` ; actions `actions-prise-en-charge-bc.ts` | « Préparer le BC » (tableau) et « Lancer les achats » (circuit d'avant) créent un brouillon **par fournisseur**, sans numéro ni pièce. La Direction Marketing le relit (PDF à blanc, « N° À attribuer à la confirmation »), le corrige (fournisseur, objet, conditions, désignations et détails — **jamais les montants** : une ligne = une case au montant validé, TTC), le supprime sans rien consommer |
+| Confirmer, alors seulement numéroter | `confirmerBrouillonBcPec` → `infra/prise-en-charge/bc-pec-brouillon.ts` | Rejoue les portes, refuse un brouillon **périmé** (`empreinteDesPostes` : une pièce refusée, un montant revu, une case retirée depuis) ; prend le numéro NNN/DG/AAAA, le Word et le PDF, puis le circuit d'avant (BC retenu, signature de la Direction Marketing, centre Ad & Pro, Finances) |
+| « Marquer réalisée » dit pourquoi (PN21) | `ecrans/prise-en-charge/geste-realisee.tsx` (`realisationSurLaFiche`) | Refusé, « À vous » montre une entrée grisée avec le motif même du serveur, au lieu de rien |
+| Payer pièces en main | `peutLirePieceDuBcAPayer` (`lib/entity-access/ouverture-pieces.ts`) ; `piecesDesBcPec` (`finances/infra/requetes/banque-paiements.ts`) | Le panneau « Payer » des Finances liste la facture, le BC signé (Finances, à défaut Direction Marketing), le billet / la confirmation et le devis de chaque ligne ; qui voit l'ordre (`EXPENSE_ORDER` VIEW) ouvre ces pièces-là, une fois le paiement demandé. La route zip `/api/documents/[id]/zip` passe par `peutOuvrirDocument` (elle contournait « confidentiel ») |
+
+Tests : `bc-brouillon.test.ts`, `repartition-lecture.test.ts`, `piece-pec-annuaire-flow.test.ts`, `tableau-pec-flow.test.ts`,
+`pec-circuit-achat-flow.test.ts`, `geste-realisee.test.ts`, `finances/pieces-bc-pec-flow.test.ts`.
 
 ### Ad & Pro — postes, validation par poste et chaîne jusqu'au paiement
 

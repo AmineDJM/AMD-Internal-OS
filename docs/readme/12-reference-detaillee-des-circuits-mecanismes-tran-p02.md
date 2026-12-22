@@ -46,6 +46,10 @@
   l'autre partie **accepte** ou **contre-propose** (chaque proposition remplace la précédente, dates passées
   refusées). À l'acceptation (`confirmHrMeeting`) : statut READY + **rendez-vous créé au calendrier des deux**
   (organisateur = côté RH, via `createEventForUser`). Champs `meetingAt`, `meetingProposedById`, `meetingConfirmedAt`.
+- **Convocation à un entretien (22/12/2026)** : une fois l'entrevue fixée et confirmée, les RH génèrent la convocation
+  (`genererConvocationEntretien`, registre `CONVOCATION_ENTRETIEN`) ; elle suit la signature en ligne des documents RH,
+  **sans rouvrir l'entrevue** (`generationRouvreLaDemande` faux), et la pièce signée rejoint l'archive de la demande déjà
+  archivée (`joindreAuDossierArchive`, `lib/archive.ts`).
 - **Fichiers** : actions dans `modules/rh/actions-documents.ts` (`proposeHrMeeting`/`confirmHrMeeting`), composant partagé
   `src/modules/rh/ecrans/hr-meeting-controls.tsx` (utilisé côté employé ET côté RH).
 
@@ -958,9 +962,35 @@ fichiers dérivés des MÊMES données, cohérents chiffre par chiffre — ou au
   Alger », aujourd'hui à Alger). Le **signataire** se choisit EN FIN de formulaire dans la liste des personnes (salariés
   actifs avec leur fonction, comptes sans fiche) ; tout reste modifiable. `genererAttestationDeTravail` : référence au
   registre, modèle `hr/attestation-travail/modele-attestation-de-travail.docx` (bâti sur l'attestation de la Direction,
-  même papier à en-tête que l'ordre de mission, marqueurs `{{…}}`, accords Monsieur/Madame), PDF remis au salarié
-  (« Mon dossier RH »), Word aux RH, demande « prête », audit sur la demande (`field = attestation_travail`). **Régénérer
-  = nouvelle version** : l'ancienne pièce quitte la demande et n'est plus visible du salarié, mais reste au dossier RH.
+  même papier à en-tête que l'ordre de mission, marqueurs `{{…}}`, accords Monsieur/Madame), Word aux RH, audit sur la
+  demande (`field = attestation_travail`) ; depuis le 22/12/2026 le PDF **attend sa signature en ligne** avant d'être remis
+  (ci-dessous). **Régénérer = nouvelle version** : l'ancienne pièce quitte la demande et n'est plus visible du salarié,
+  mais reste au dossier RH ; annuler une régénération rend la version précédente signable.
+- **SIGNATURE ET CACHET EN LIGNE DES DOCUMENTS RH (Direction, 20/12/2026 — livré le 22/12)** — règles PURES
+  `modules/rh/domaine/signature-rh.ts` (+ tests), serveur `modules/rh/infra/signature-rh/{remise,signer,signataires}.ts`,
+  action `signerDocumentRh` (`actions-signature-rh.ts`). Vaut pour tout document GÉNÉRÉ (`TYPES_SIGNES_EN_LIGNE` :
+  attestation de travail, ordre de mission, **titre de congé**, **attestation de congé**, **convocation à un entretien**).
+  Le droit **« Signer les documents RH »** (module `HR_SIGNATURE`, case Modifier) se donne dans Administration › Accès ;
+  personne ne l'a par défaut, le Super Admin peut signer en suppléance. Le **signataire se désigne à la génération**
+  (`signataire-rh-champ.tsx` ; ligne d'audit `signataire_rh` sur la demande, sans migration) et c'est lui qu'imprime le
+  document. À la génération : PDF rattaché **caché au salarié**, demande « en cours » (l'entrevue confirmée reste « prête »),
+  signataire prévenu (« À signer — <type> de <salarié> »), tâche dans son « Aujourd'hui ». À la signature (relecture
+  cochée, mot de passe, refusée sous « Agir comme ») : **SA signature et SON cachet** (Mon espace › Ma signature) incrustés
+  avec un sceau sans QR (« Signé électroniquement par … — empreinte … »), en une transaction : demande « prête », PDF non
+  signé retiré (gardé caché au dossier), PDF signé remis ; puis KPI, bibliothèque, salarié prévenu, archive.
+  **« Partager avec le salarié » est refusé tant que la pièce attend sa signature**, et « Mon dossier » ne montre plus un
+  PDF non signé. Nouveaux générateurs `modules/rh/infra/documents-rh/` (`conge-depot.ts`, `convocation-depot.ts`,
+  `generation.ts`, modèles `.docx`), règles pures `domaine/documents-rh/{conge,convocation}.ts`, actions
+  `actions-generation-rh.ts` ; formulaires `rh/[id]/{document-conge-form,convocation-form}.tsx`. Tests :
+  `signature-rh-flow.test.ts`, `documents-rh-flow.test.ts`, `demande-rh-fiche-flow.test.ts`, `reversibles-signature-rh.test.ts`,
+  `reversibles-documents-rh.test.ts`, `incruster-rh.test.ts`.
+- **LA FICHE D'UNE DEMANDE RH (22/12/2026)** — `/rh/demandes/[id]` (`page.tsx`, `traitement-demande.tsx`,
+  `signature-demande.tsx`, `carte-signature.tsx` ; lecture `modules/rh/infra/requetes/demande-rh.ts`) : la demande, son
+  traitement, ses pièces, son historique (le journal relié à la demande) et ses échanges. La liste `/rh/demandes` n'est
+  plus qu'une liste (ligne cliquable, « À signer — <nom> ») ; `?demande=<id>` redirige vers la fiche. Lecture :
+  `HR_REQUESTS` Voir (périmètre `clauseSalariesVisibles`, tous statuts) ; les gestes demandent Modifier ; le signataire
+  désigné (ou le Super Admin) l'ouvre **sans le module** — la carte « Signature » seule, pour CETTE demande, tant que le
+  document l'attend (`#signature`).
 - **Le BROUILLON du BC — « à vérifier par le demandeur » (08-09/10)** — règle pure `lib/bons-de-commande/brouillon.ts`
   (+ tests ; partagée par le poste Ad & Pro et le devis de matériel promotionnel, `promo-material/bc-brouillon-promo.ts`).
   Générer un BC ne l'émet plus : un **aperçu** se dépose sur le devis (`AdProDevis.bcBrouillon`, `PromoQuote.bcBrouillon`,
