@@ -3492,6 +3492,25 @@
   "annulation": "compensation",
   "appelable": true
  },
+ "care-actions:apercuBrouillonBcPec": {
+  "risque": "R0",
+  "familles": [
+   "AD_PRO"
+  ],
+  "simulable": "oui",
+  "annulation": "aucune",
+  "appelable": true
+ },
+ "care-actions:brouillonsBcPec": {
+  "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "inconnu",
+  "annulation": "retour",
+  "appelable": true
+ },
  "care-actions:careDirectoryOptions": {
   "risque": "R0",
   "familles": [
@@ -3521,6 +3540,16 @@
   "appelable": true
  },
  "care-actions:cocherCasePec": {
+  "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
+ "care-actions:confirmerBrouillonBcPec": {
   "risque": "R1",
   "familles": [
    "AD_PRO",
@@ -3690,6 +3719,15 @@
   "annulation": "retour",
   "appelable": true
  },
+ "care-actions:imprimerBrouillonBcPec": {
+  "risque": "R0",
+  "familles": [
+   "AD_PRO"
+  ],
+  "simulable": "oui",
+  "annulation": "aucune",
+  "appelable": true
+ },
  "care-actions:joindrePiecePec": {
   "risque": "R1",
   "familles": [
@@ -3730,7 +3768,26 @@
   "annulation": "retour",
   "appelable": true
  },
+ "care-actions:lirePiecePecAvantDepot": {
+  "risque": "R0",
+  "familles": [
+   "AD_PRO"
+  ],
+  "simulable": "oui",
+  "annulation": "aucune",
+  "appelable": false
+ },
  "care-actions:marquerPriseEnChargeRealisee": {
+  "risque": "R1",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "retour",
+  "appelable": true
+ },
+ "care-actions:modifierBrouillonBcPec": {
   "risque": "R1",
   "familles": [
    "AD_PRO",
@@ -3788,6 +3845,15 @@
   ],
   "simulable": "inconnu",
   "annulation": "retour",
+  "appelable": true
+ },
+ "care-actions:previsualiserBrouillonBcPec": {
+  "risque": "R0",
+  "familles": [
+   "AD_PRO"
+  ],
+  "simulable": "oui",
+  "annulation": "aucune",
   "appelable": true
  },
  "care-actions:removeCareBeneficiary": {
@@ -3921,6 +3987,16 @@
   "appelable": true
  },
  "care-actions:signerBcPec": {
+  "risque": "R4",
+  "familles": [
+   "AD_PRO",
+   "ECRITURES"
+  ],
+  "simulable": "oui",
+  "annulation": "compensation",
+  "appelable": true
+ },
+ "care-actions:supprimerBrouillonBcPec": {
   "risque": "R4",
   "familles": [
    "AD_PRO",

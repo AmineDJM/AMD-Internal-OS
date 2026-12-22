@@ -1,13 +1,14 @@
 import { joursCivilsDepuis } from "@/lib/calendar-tz";
 import { CHEMIN_AGENCES, LIBELLE_AGENCES } from "@/lib/chemins/ad-pro";
 import { estModuleVisite, MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
+import { CLE_DECISION_INFO_MED } from "@/lib/medical-info/decideur";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  * « AUJOURD'HUI » — LES RÈGLES DE LA FILE DE « MON ESPACE » (Direction, 14/10/2026 ; écran simplifié
  * le 24/11/2026 — maquette validée : « À faire » en trois groupes, `espace/a-faire.ts`).
  *
- * Ce module porte les RÈGLES, sans base et sans import lourd (il ne lit que des modules purs : `calendar-tz`, `chemins/ad-pro`) :
+ * Ce module porte les RÈGLES, sans base et sans import lourd (il ne lit que des modules purs : `calendar-tz`, `chemins/ad-pro`, `medical-info/decideur`) :
  * la page serveur le nourrit avec ce que le centre d'actions a déjà filtré par les droits de la
  * personne (`getActionCenter`), et le composant client de la file en relit les types. Rien n'y
  * est estimé (§118.16).
@@ -53,7 +54,7 @@ export interface ElementFile {
 // ─────────────────────────────────────────── Natures ─────────────────────────────────────────
 
 export type NatureLot =
-  | "paiement" | "justificatif" | "declaration" | "declaration-prete" | "declaration-pieces" | "declaration-finale"
+  | "paiement" | "justificatif" | "declaration" | "declaration-prete" | "declaration-pieces" | "declaration-finale" | "declaration-decision"
   | "validation" | "conge" | "achat" | "demande" | "adpro" | "correction" | "plan" | "mission"
   | "invitation" | "formation" | "regulatory" | "piece" | "directive" | "tache" | "stock" | "promo"
   | "prise-en-charge" | "support" | "dossier" | "agence" | "bat" | "total-dg" | "question-finances" | "echeance" | "charge-fixe"
@@ -103,6 +104,14 @@ export const NATURES: Record<NatureLot, DefNature> = {
     // Pas « crée l'ordre de dépense » : quand les postes portent la dépense, aucun ordre ne naît (recette du 06/12/2026, R9).
     sousTitre: "Validées par le pharmacien · votre validation finale clôt la déclaration", verbe: "Valider",
     liste: "/information-medicale", decision: true,
+  },
+  // LA DÉCISION QUE LE PHARMACIEN FAIT TRANCHER (recette du 20/12/2026, PN20b) — sa lecture « à déclarer ? », ses bons de
+  // versement : Yacine (Directeur des Opérations) la lisait « 1 validation à faire », sans y reconnaître l'information
+  // médicale. Elle porte son nom ; chaque ligne nomme son dossier (le lot ne prend pas le titre de sa ligne).
+  "declaration-decision": {
+    chapeau: "Information médicale",
+    titre: (n) => (n > 1 ? `${n} décisions d'information médicale à trancher` : "Décision d'information médicale à trancher"),
+    sousTitre: "Demandée par le pharmacien responsable — vous tranchez", verbe: "Trancher", liste: "/validations", decision: true,
   },
   validation: {
     chapeau: "Validations", titre: (n) => `${n} ${pl(n, "validation")} à faire`,
@@ -265,6 +274,8 @@ export function natureDe(e: ElementFile): NatureLot {
   if (e.key.startsWith("pec-chiffrage-")) return "chiffrage";
   if (e.key.startsWith("poste-direct-")) return "poste-direct";
   if (e.kind === "payment" || o.startsWith("EXPENSE_ORDER:")) return "paiement";
+  // Avant « VALIDATION_REQUEST: » : la décision d'information médicale est une demande de validation (même objet).
+  if (e.key.startsWith(CLE_DECISION_INFO_MED)) return "declaration-decision";
   if (o.startsWith("MEDICAL_INFO_DECLARATION:")) {
     if (e.statut === "AWAITING_DIRECTION") return "declaration-finale";
     if (e.statut === "READY") return "declaration-prete";
@@ -505,6 +516,9 @@ export function regrouperFile(elements: readonly ElementFile[], now: Date): Lot[
   return lots.sort(parUrgence);
 }
 
+/** Les natures dont un lot d'UNE ligne garde le titre du lot : le sous-titre dit alors la ligne (son libellé). */
+const TITRE_DU_LOT = new Set<NatureLot>(["paiement", "declaration-decision"]);
+
 export interface GroupeFile { id: string; nature: NatureLot; module: string; lignes: LigneLot[]; suite: Geste | null; liste?: string | null }
 
 /**
@@ -543,7 +557,7 @@ export function construireLot(g: GroupeFile, opts: { taireRetard?: boolean } = {
     // LE TITRE — concret : combien, combien d'argent, combien en retard. Une ligne seule prend
     // son propre intitulé (« Puce téléphonique… ») : « 1 demande à traiter » ne dit rien.
     let titre: string;
-    if (n === 1 && g.nature !== "paiement") titre = lignes[0].libelle;
+    if (n === 1 && !TITRE_DU_LOT.has(g.nature)) titre = lignes[0].libelle;
     else if (n === 0) titre = g.suite?.libelle ?? def.titre(0);
     else {
       titre = g.nature === "autre" ? `${n} ${pl(n, "élément")} — ${g.module}` : def.titre(n);
@@ -556,7 +570,7 @@ export function construireLot(g: GroupeFile, opts: { taireRetard?: boolean } = {
       }
     }
     const sousTitre = n === 1
-      ? [lignes[0].ref, g.nature === "paiement" ? lignes[0].libelle : def.sousTitre].filter(Boolean).join(" · ")
+      ? [lignes[0].ref, TITRE_DU_LOT.has(g.nature) ? lignes[0].libelle : def.sousTitre].filter(Boolean).join(" · ")
       : def.sousTitre || g.module;
     const ton: Lot["ton"] = enRetard > 0 ? "late" : (attenteMax ?? 0) >= 30 ? "warn" : "";
 

@@ -20,6 +20,9 @@ import {
   choisirBudgetPec, cocherCasePec, deciderPiecePec, demanderDevisPec, demanderPaiementPiecePec, joindrePieceProfessionnelPec, joindrePiecePec, modifierCasePec,
   preparerBcPec, retirerCasePec, validerCasesPec,
 } from "../actions-prise-en-charge-tableau";
+import {
+  apercuBrouillonBcPec, confirmerBrouillonBcPec, modifierBrouillonBcPec, previsualiserBrouillonBcPec, supprimerBrouillonBcPec,
+} from "../actions-prise-en-charge-bc";
 import { chargerTableauPec } from "./requetes/tableau-pec";
 import { pageAchat, tachesAchatsPec, vueAchatsPec } from "./requetes/achats-pec";
 import { refusAchatHorsBcPec } from "./prise-en-charge/achats";
@@ -311,7 +314,7 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     expect(apres!.budget).toMatchObject({ categoryId: catId, libelle: `${RUN}Enveloppe › ${RUN}Congrès` });
   });
 
-  it("7. « Préparer le BC » : UN BC de 4 lignes pour l'agence — les cases directes n'y vont pas ; ce BC-là sur un autre budget", async () => {
+  it("7. « Préparer le BC » : UN BROUILLON de 4 lignes pour l'agence (PN12) — relu, corrigé hors montants, supprimé sans rien consommer, puis confirmé : le BC n°1", async () => {
     await comme("dm");
     const seules = await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aInscr]) }));
     expect(seules).toMatchObject({ ok: false, error: "Aucune case choisie ne part en BC : seuls les billets et l'hôtel acceptés, pas encore dans un BC, y partent. 1 case se paie directement : « Demander le paiement » sur leur pièce." });
@@ -319,10 +322,118 @@ suite("Prise en charge — le tableau par professionnel (base réelle)", () => {
     const horsNature = await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aBillet, C.aHotel, C.bBillet, C.bHotel]), budgetCategoryId: catEvenementsId }));
     expect(horsNature.ok).toBe(false);
     expect(horsNature.error).toContain("est réservée aux dépenses « Événements »");
-    const r = await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aBillet, C.aHotel, C.bBillet, C.bHotel, C.aInscr]), budgetCategoryId: catBisId }));
+    // « PRÉPARER LE BC » NE NUMÉROTE PLUS (recette du 20/12/2026, PN12) : un BROUILLON, aucune pièce, aucun numéro.
+    const quatre = [C.aBillet, C.aHotel, C.bBillet, C.bHotel];
+    const pieces0 = await prisma.legalDocument.count({ where: { companyId } });
+    const compteurs = () => prisma.documentSequence.findMany({ where: { companyId }, orderBy: { kind: "asc" }, select: { kind: true, year: true, last: true } });
+    const sequences0 = await compteurs();
+    const r0 = await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify([...quatre, C.aInscr]), budgetCategoryId: catBisId }));
+    expect(r0.ok, msg(r0)).toBe(true);
+    expect(n(r0.message)).toMatch(/^Brouillon de BC Tassili Voyages — 4 cases, 914 000 DZD\. Relisez l'aperçu.+« Confirmer le BC » : c'est la confirmation qui attribue le numéro\. 1 case hors BC/);
+    expect(r0.message).toContain(`Budget : « ${RUN}Enveloppe › ${RUN}Hébergement ».`);
+    const b0 = await prisma.carePecBcBrouillon.findUniqueOrThrow({ where: { id: r0.id! }, include: { cases: { orderBy: { position: "asc" } } } });
+    expect(b0).toMatchObject({ congressNationalId: pecId, origine: "TABLEAU", fournisseur: "Tassili Voyages", budgetCategoryId: catBisId });
+    expect(b0.cases.map((c) => [c.cellId, Number(c.montantDzd)])).toEqual([[C.aBillet, 145000], [C.aHotel, 312000], [C.bBillet, 145000], [C.bHotel, 312000]]);
+    expect(await prisma.carePecBc.count({ where: { congressNationalId: pecId } })).toBe(0);
+    expect(await prisma.legalDocument.count({ where: { companyId } })).toBe(pieces0);
+
+    // Les cases retenues ne repartent ni dans un autre brouillon, ni dans un autre BC ; le tableau et la suite le disent.
+    expect(await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify([C.aBillet]) }))).toMatchObject({ ok: false });
+    expect(await prisma.carePecBcBrouillon.count({ where: { congressNationalId: pecId } })).toBe(1);
+    const tb = (await chargerTableauPec(ACTOR!, "CONGRESS_NATIONAL", pecId))!;
+    expect(tb.cases.find((c) => c.id === C.aBillet)?.brouillonBc).toEqual({ id: b0.id });
+
+    // L'aperçu à blanc : rien n'est numéroté ; les montants sont figés, la désignation se réécrit.
+    const B = (o: Record<string, string> = {}) => fd({ brouillonId: b0.id, ...o });
+    const ap = await apercuBrouillonBcPec(B());
+    expect(ap.ok, JSON.stringify(ap).slice(0, 400)).toBe(true);
+    if (!ap.ok) return;
+    expect([ap.fournisseur, ap.cases, ap.totalDzd]).toEqual(["Tassili Voyages", 4, 914000]);
+    expect(ap.valeurs.lignes).toHaveLength(4);
+    expect(ap.valeurs.lignes.map((l) => l.unite)).toEqual(["forfait", "forfait", "forfait", "forfait"]);
+    const saisie = (designations: string[], prix = ["145000", "312000", "145000", "312000"]) => {
+      const f = B({ objet: `BC ${RUN} — congrès`, tvaDefaut: "0" });
+      designations.forEach((d, k) => {
+        f.append("ligneDesignation", d); f.append("ligneDetails", ""); f.append("ligneQuantite", "1"); f.append("lignePrix", prix[k]!);
+        f.append("ligneRemise", ""); f.append("ligneTva", "0"); f.append("ligneSection", ""); f.append("ligneUnite", "forfait");
+      });
+      return f;
+    };
+    const libelles = ap.valeurs.lignes.map((l) => l.designation);
+    expect(await modifierBrouillonBcPec(saisie(libelles, ["150000", "312000", "145000", "312000"]))).toMatchObject({ ok: false, error: expect.stringContaining("(ligne 1)") });
+    expect(await modifierBrouillonBcPec(saisie(libelles.slice(0, 3)))).toMatchObject({ ok: false, error: expect.stringContaining("une ligne ne s'ajoute ni ne se retire") });
+    expect(await modifierBrouillonBcPec(fd({ brouillonId: b0.id, tvaDefaut: "19" }))).toMatchObject({ ok: false, error: expect.stringContaining("ne se modifient pas") });
+    const corrige = await modifierBrouillonBcPec(saisie([`Billet ${RUN} réécrit`, ...libelles.slice(1)]));
+    expect(corrige, msg(corrige)).toMatchObject({ ok: true });
+    const ecrit = await prisma.carePecBcBrouillon.findUniqueOrThrow({ where: { id: b0.id } });
+    expect(ecrit.lignes).toEqual({ [C.aBillet]: { designation: `Billet ${RUN} réécrit`, details: [] } });
+    expect(ecrit.corrections).toMatchObject({ objet: `BC ${RUN} — congrès` });
+    const totaux = await previsualiserBrouillonBcPec(B());
+    expect(totaux.ok, JSON.stringify(totaux).slice(0, 300)).toBe(true);
+    // Le délégué ne touche pas au brouillon.
+    await comme("kam");
+    expect(await supprimerBrouillonBcPec(B())).toMatchObject({ ok: false, error: expect.stringContaining("Seule la Direction Marketing") });
+    expect(await confirmerBrouillonBcPec(B())).toMatchObject({ ok: false });
+    await comme("dm");
+
+    // Supprimer le brouillon : rien n'est consommé, les cases redeviennent « à mettre en BC ».
+    expect(await supprimerBrouillonBcPec(B())).toMatchObject({ ok: true });
+    expect(await prisma.carePecBcBrouillon.count({ where: { congressNationalId: pecId } })).toBe(0);
+    expect(await prisma.legalDocument.count({ where: { companyId } })).toBe(pieces0);
+    expect(await compteurs()).toEqual(sequences0);
+
+    // Un brouillon PÉRIMÉ (un montant revu depuis) : la confirmation le refuse.
+    const r1 = await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify(quatre), budgetCategoryId: catBisId }));
+    expect(r1.ok, msg(r1)).toBe(true);
+    await prisma.carePecBcBrouillonCase.updateMany({ where: { brouillonId: r1.id!, cellId: C.aBillet }, data: { montantDzd: 1 } });
+    await prisma.carePecBcBrouillon.update({ where: { id: r1.id! }, data: { empreinte: "perime" } });
+    expect(await confirmerBrouillonBcPec(fd({ brouillonId: r1.id! }))).toMatchObject({ ok: false, error: expect.stringContaining("Brouillon périmé") });
+    expect(await supprimerBrouillonBcPec(fd({ brouillonId: r1.id! }))).toMatchObject({ ok: true });
+
+    // RECETTE 20/12/2026 — le brouillon en attente a sa ligne « Confirmer le BC » dans « Aujourd'hui » de la Direction Marketing
+    // (ses cases ne sont plus « à mettre dans un BC ») ; une prise en charge CLOSE ne le confirme plus : il se supprime seulement.
+    const r1b = await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify(quatre), budgetCategoryId: catBisId }));
+    expect(r1b.ok, msg(r1b)).toBe(true);
+    const tachesBrouillon = (await tachesAchatsPec(ACTOR!)).filter((x) => x.href.endsWith(`/${pecId}`));
+    expect(tachesBrouillon.find((x) => x.key === `pec-achat-confirmer-${r1b.id}`)).toMatchObject({ statusLabel: "Confirmer le BC", montant: 914000 });
+    const statut0 = (await prisma.congressNational.findUniqueOrThrow({ where: { id: pecId }, select: { requestStatus: true } })).requestStatus;
+    await prisma.congressNational.update({ where: { id: pecId }, data: { requestStatus: "CANCELLED" } });
+    try {
+      expect(await confirmerBrouillonBcPec(fd({ brouillonId: r1b.id! }))).toMatchObject({ ok: false, error: expect.stringContaining("est close") });
+      expect(await apercuBrouillonBcPec(fd({ brouillonId: r1b.id! }))).toMatchObject({ ok: false, error: expect.stringContaining("est close") });
+      expect(await modifierBrouillonBcPec(fd({ brouillonId: r1b.id!, objet: "x" }))).toMatchObject({ ok: false, error: expect.stringContaining("est close") });
+      expect(await prisma.legalDocument.count({ where: { companyId } })).toBe(pieces0);
+      expect(await compteurs()).toEqual(sequences0);
+      expect(await supprimerBrouillonBcPec(fd({ brouillonId: r1b.id! }))).toMatchObject({ ok: true });
+    } finally {
+      await prisma.congressNational.update({ where: { id: pecId }, data: { requestStatus: statut0 } });
+    }
+
+    // Préparer, puis CONFIRMER : le numéro, la pièce, le BC — le brouillon disparaît.
+    const r2 = await preparerBcPec(undefined, fd({ ...PEC(), cases: JSON.stringify(quatre), budgetCategoryId: catBisId }));
+    expect(r2.ok, msg(r2)).toBe(true);
+    // Ce qui est corrigé dans le brouillon est ce qui est émis (`demandeDuBcPec`, la même composition) — les montants, ceux des cases.
+    const ap2 = await apercuBrouillonBcPec(fd({ brouillonId: r2.id! }));
+    if (!ap2.ok) throw new Error(ap2.error);
+    const f2 = fd({ brouillonId: r2.id!, objet: `BC ${RUN} — objet corrigé`, tvaDefaut: "0" });
+    ap2.valeurs.lignes.forEach((l, k) => {
+      f2.append("ligneDesignation", k === 0 ? `Billet ${RUN} émis` : l.designation); f2.append("ligneDetails", k === 0 ? `Vol ${RUN}` : "");
+      f2.append("ligneQuantite", l.quantite); f2.append("lignePrix", l.prix); f2.append("ligneRemise", l.remise); f2.append("ligneTva", l.tva);
+      f2.append("ligneSection", ""); f2.append("ligneUnite", l.unite);
+    });
+    const corrige2 = await modifierBrouillonBcPec(f2);
+    expect(corrige2, msg(corrige2)).toMatchObject({ ok: true });
+    const r = await confirmerBrouillonBcPec(fd({ brouillonId: r2.id! }));
     expect(r.ok, msg(r)).toBe(true);
-    expect(n(r.message)).toMatch(/^BC n°1 \(.+\) — Tassili Voyages, 4 cases, 914 000 DZD\. Signez le BC pour l'envoyer au centre Ad & Pro\. 1 case hors BC/);
-    expect(r.message).toContain(`Budget : « ${RUN}Enveloppe › ${RUN}Hébergement ».`);
+    const emis = await prisma.legalDocument.findUniqueOrThrow({ where: { id: (await prisma.carePecBc.findUniqueOrThrow({ where: { id: r.id! } })).legalDocumentId! }, select: { custom: true, amount: true } });
+    const spec = (emis.custom as { fabrique: { spec: { objet?: string; lignes: { designation: string; details?: string[]; prixUnitaire: number; quantite: number }[] } } }).fabrique.spec;
+    expect(spec.objet).toBe(`BC ${RUN} — objet corrigé`);
+    expect(spec.lignes.map((l) => [l.designation === `Billet ${RUN} émis`, l.prixUnitaire, l.quantite])).toEqual([[true, 145000, 1], [false, 312000, 1], [false, 145000, 1], [false, 312000, 1]]);
+    expect(spec.lignes[0]!.details).toEqual([`Vol ${RUN}`]);
+    expect(Number(emis.amount)).toBe(914000);
+    expect(n(r.message)).toMatch(/^BC n°1 \(.+\) — Tassili Voyages, 4 lignes, 914 000 DZD\. Signez-le pour l'envoyer au centre Ad & Pro\./);
+    expect(await prisma.carePecBcBrouillon.count({ where: { congressNationalId: pecId } })).toBe(0);
+    expect(await confirmerBrouillonBcPec(fd({ brouillonId: r2.id! }))).toMatchObject({ ok: false, error: expect.stringContaining("n'existe plus") });
     const bcs = await prisma.carePecBc.findMany({ where: { congressNationalId: pecId }, include: { lignes: true } });
     expect(bcs).toHaveLength(1);
     expect(bcs[0]).toMatchObject({ numero: 1, fournisseur: "Tassili Voyages", budgetCategoryId: catBisId });

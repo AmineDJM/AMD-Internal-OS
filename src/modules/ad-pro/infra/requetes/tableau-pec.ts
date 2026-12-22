@@ -50,6 +50,8 @@ const CASE_SELECT = {
   caseValideeLe: true, quoteId: true, expenseOrderId: true, issuedDocumentId: true, dateStart: true, dateEnd: true, trajet: true, transport: true,
   fromCity: true, toCity: true, hotelName: true, city: true, roomType: true, repasCompris: true, repas: true, requestedById: true,
   timeStart: true, address: true, champs: true,
+  // Le brouillon de BC qui la retient (recette du 20/12/2026, PN12).
+  brouillonBc: { select: { brouillonId: true } },
 } as const;
 
 async function lireDemande(scope: Scope, id: string) {
@@ -138,7 +140,7 @@ export async function chargerTableauPec(
     }),
     prisma.careQuote.findMany({
       where: parentWhere(scope, entityId), orderBy: { createdAt: "asc" },
-      select: { id: true, supplier: true, reference: true, amountDzd: true, status: true, documentId: true, expenseOrderId: true, typePiece: true, accepteeDOffice: true, cells: { select: { cellId: true } } },
+      select: { id: true, supplier: true, fournisseurId: true, reference: true, amountDzd: true, status: true, documentId: true, expenseOrderId: true, typePiece: true, accepteeDOffice: true, cells: { select: { cellId: true } } },
     }),
     prisma.carePecBc.findMany({ where: parentWhere(scope, entityId), orderBy: { numero: "asc" }, select: { id: true, numero: true, fournisseur: true, legalDocumentId: true, expenseOrderId: true } }),
     prisma.adProItem.findMany({
@@ -247,10 +249,13 @@ export async function chargerTableauPec(
         id: c.id, beneficiaireId: r.id, colonne, kind, libelle: libelleDeLaCase(colonne, champs), etat, validee: c.caseValideeLe != null || c.valideLe != null,
         montantDzd: montants ? montantBc ?? num(c.montantValideDzd) ?? num(c.amountDzd) : null,
         fournisseur: montants ? acceptee?.supplier ?? bc?.fournisseur ?? enAttente?.supplier ?? null : null,
+        // La fiche de la pièce acceptée (20/12/2026) : « Préparer le BC » regroupe par elle.
+        fournisseurId: montants ? acceptee?.fournisseurId ?? null : null,
         voie: voieDeLaColonne(colonne),
         details: detailsDeLaCase(colonne, champs, repasCompris, repas), champs, repasCompris, repas,
         piecesIds: montants ? pieces.filter((q) => q.status !== "REJECTED").map((q) => q.id) : [],
         bc: bc ? { id: bc.id, numero: bc.numero } : null,
+        brouillonBc: c.brouillonBc ? { id: c.brouillonBc.brouillonId } : null,
         etapeBc: bc ? etapeDuBc(bc.id) : null,
         billetDepose: c.issuedDocumentId != null,
         peut: gestesDeLaCase(regard, etat, editeur),
@@ -310,7 +315,7 @@ export async function chargerTableauPec(
     const directe = couvertes.length > 0 && couvertes.every((c) => c.voie === "DIRECT");
     const tenue = couvertes.some((c) => caseEngagee(c.etat));
     return {
-      id: q.id, type: typePieceLu(q.typePiece), fournisseur: q.supplier, reference: q.reference, montantDzd: num(q.amountDzd), etat,
+      id: q.id, type: typePieceLu(q.typePiece), fournisseur: q.supplier, fournisseurId: q.fournisseurId, reference: q.reference, montantDzd: num(q.amountDzd), etat,
       casesIds: q.cells.map((x) => x.cellId),
       fichier: q.documentId ? { documentId: q.documentId, nom: fichierDe.get(q.documentId) ?? "Pièce", url: `/api/documents/${q.documentId}` } : null,
       deposeeParLaDirection: q.accepteeDOffice,

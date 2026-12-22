@@ -139,6 +139,10 @@ const DETTE_HERITEE: Record<string, string[]> = {
     // LE CIRCUIT D'ACHAT DES PRISES EN CHARGE (24/11/2026) — mêmes cibles que les BC des postes : la fabrique et l'aiguillage
     // des BC (`@/modules/bons-de-commande/api`), la signature en ligne (module `signature` à naître), le contrat d'une ligne
     // du bureau du secrétariat et son avis (`secretariat`), les pièces, notifications et droits par enregistrement (socle à terme).
+    "src/modules/ad-pro/actions-prise-en-charge-bc.ts → src/lib/bons-de-commande/saisie-composeur",
+    "src/modules/ad-pro/actions-prise-en-charge-bc.ts → src/lib/legal/piece-emise",
+    "src/modules/ad-pro/actions-prise-en-charge-bc.ts → src/lib/queries/letterheads",
+    "src/modules/ad-pro/actions-prise-en-charge-bc.ts → src/lib/references/registre",
     "src/modules/ad-pro/actions-prise-en-charge-achats.ts → src/lib/attach-files",
     "src/modules/ad-pro/actions-prise-en-charge-achats.ts → src/lib/bons-de-commande/aiguillage",
     "src/modules/ad-pro/actions-prise-en-charge-achats.ts → src/lib/device",
@@ -157,7 +161,9 @@ const DETTE_HERITEE: Record<string, string[]> = {
     "src/modules/ad-pro/infra/prise-en-charge/bc-pec.ts → src/lib/bons-de-commande/aiguillage",
     "src/modules/ad-pro/infra/prise-en-charge/bc-pec.ts → src/lib/bons-de-commande/regle",
     "src/modules/ad-pro/infra/prise-en-charge/bc-pec.ts → src/lib/company",
-    "src/modules/ad-pro/infra/prise-en-charge/bc-pec.ts → src/lib/refs",
+    "src/modules/ad-pro/infra/prise-en-charge/bc-pec.ts → src/lib/bons-de-commande/brouillon",
+    "src/modules/ad-pro/infra/prise-en-charge/bc-pec-brouillon.ts → src/lib/bons-de-commande/brouillon",
+    "src/modules/ad-pro/infra/prise-en-charge/bc-pec-brouillon.ts → src/lib/refs",
     "src/modules/ad-pro/infra/requetes/achats-pec.ts → src/lib/bons-de-commande/etat",
     "src/modules/ad-pro/infra/requetes/achats-pec.ts → src/lib/entity-access",
     "src/modules/ad-pro/infra/requetes/achats-pec.ts → src/lib/lecteurs/fichiers-emis",
@@ -170,6 +176,12 @@ const DETTE_HERITEE: Record<string, string[]> = {
     "src/modules/ad-pro/actions-prise-en-charge-tableau.ts → src/lib/notify",
     "src/modules/ad-pro/actions-prise-en-charge-tableau.ts → src/lib/refs",
     "src/modules/ad-pro/actions-prise-en-charge-tableau.ts → src/lib/secretariat/annulation",
+    // LA PIÈCE DU TABLEAU, LUE ET RELIÉE À L'ANNUAIRE (recette du 20/12/2026, PN9) — la même lecture que le devis d'un poste
+    // (`lireDevisPourFormulaire`, ses lignes chiffrées en plus), la même vérification du fichier, et la fiche choisie revérifiée
+    // dans le périmètre de la personne (`resolveParties`, comme le fournisseur du BC d'un poste). Mêmes cibles que les voisins.
+    "src/modules/ad-pro/actions-prise-en-charge-lecture.ts → src/lib/attach-files",
+    "src/modules/ad-pro/actions-prise-en-charge-lecture.ts → src/lib/pieces-lues/devis-poste-lecture",
+    "src/modules/ad-pro/actions-prise-en-charge-tableau.ts → src/lib/queries/company-contacts",
     "src/modules/ad-pro/actions-prise-en-charge-tableau.ts → src/lib/storage",
     "src/modules/ad-pro/infra/prise-en-charge/tableau.ts → src/lib/entity-access",
     "src/modules/ad-pro/infra/requetes/tableau-pec.ts → src/lib/bons-de-commande/etat",

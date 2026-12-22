@@ -49,6 +49,7 @@ import { signerBonDeCommandeEnLigne } from "@/lib/actions/bc-signature-actions";
 import { addCareBeneficiary, addCareCell } from "@/modules/ad-pro/actions-prise-en-charge";
 import { enregistrerMontantsPec, repondreRemboursementPec, retirerProfessionnelPec, validerProfessionnelsPec } from "@/modules/ad-pro/actions-prise-en-charge-chiffrage";
 import { acheterLignePec, demanderPaiementBcPec, signerBcPec } from "@/modules/ad-pro/actions-prise-en-charge-achats";
+import { confirmerBrouillonBcPec } from "@/modules/ad-pro/actions-prise-en-charge-bc";
 import { deciderVisaCentreAdPro } from "@/modules/ad-pro/actions-centre";
 
 let dbOk = false;
@@ -147,7 +148,10 @@ suite("K10c — prise en charge v2 : demande de paiement d'un BC et « Rembours�
     ok(await enregistrerMontantsPec(grille));
     // BC n°1 : lancé et signé par la Direction Marketing, visé par le centre Ad & Pro, signé par les Finances.
     await comme("dm");
-    ok(await validerProfessionnelsPec(fd({ scope: "NATIONAL", requestId: pecId, lancer: "oui", budgetCategoryId: catId })));
+    // « Lancer les achats » prépare le brouillon ; « Confirmer le BC » le numérote (recette du 20/12/2026, PN12).
+    const lance = await validerProfessionnelsPec(fd({ scope: "NATIONAL", requestId: pecId, lancer: "oui", budgetCategoryId: catId }));
+    ok(lance);
+    ok(await confirmerBrouillonBcPec(fd({ brouillonId: lance.id! })));
     const b = await prisma.carePecBc.findFirstOrThrow({ where: { congressNationalId: pecId, numero: 1 } });
     bc = { id: b.id, legal: b.legalDocumentId! };
     ok(await signerBcPec(fd({ bcId: bc.id, lu: "oui", motDePasse: "x", code: "000000" })));

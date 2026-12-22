@@ -20,9 +20,11 @@ const SRC = readFileSync(join(process.cwd(), "src/modules/ad-pro/ecrans/prise-en
   .replace(/^\s*\/\/.*$/gm, "");
 
 describe("le tableau des BC d'une prise en charge — le BC en création se dit (recette 03/12/2026)", () => {
-  it("l'état « en création » est celui du geste « lancer » — et cesse dès qu'il revient sans BC", () => {
+  it("l'état « en création » est celui du geste « lancer » — et cesse dès qu'il revient : il rend un BROUILLON, que l'écran ouvre (PN12)", () => {
     expect(SRC).toContain('const creation = busy === "lancer" && !sansBc ? bcEnCreation(prochainNumero) : null;');
-    expect(SRC).toContain("if (!r.ok || !r.id) setSansBc(true);");
+    // Recette du 20/12/2026 (PN12) : le lancement ne numérote plus — il prépare le brouillon, ouvert aussitôt ; le BC naît à sa confirmation.
+    expect(SRC).toMatch(/setSansBc\(true\);\s+if \(r\.ok && r\.id\) setBrouillon\(r\.id\);/);
+    expect(SRC).toContain("<ApercuBrouillonBcPec brouillonId={brouillon}");
   });
 
   it("la dernière ligne du tableau lit la règle — aucune phrase « Se créera » n'est plus écrite à la main", () => {

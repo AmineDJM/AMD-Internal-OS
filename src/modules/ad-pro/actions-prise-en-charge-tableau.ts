@@ -13,6 +13,7 @@ import { actionReversible } from "@/lib/effets/reversible";
 import { fdStr, type ActionResult } from "@/lib/actions/types";
 import { persistUploadedDocument } from "@/lib/documents";
 import { validateAttachments } from "@/lib/attach-files";
+import { resolveParties } from "@/lib/queries/company-contacts";
 import { deleteFileByKey } from "@/lib/storage";
 import { createExpenseOrder } from "@/modules/finances/api";
 import { lireTrajet, lireTransport } from "./domaine/voyageurs";
@@ -30,7 +31,8 @@ import {
 import { deposerFichiersSurLaPiece, pieceDuProfessionnel, retirerFichierDeLaPiece } from "./infra/prise-en-charge/pieces-db";
 import { type Scope, SPEC, revalidate, audit, loadRequest, scopeOfBeneficiary, nameOf, ecrireAAssistante } from "./infra/prise-en-charge/actions-commun";
 import { prevenirLaDirectionMarketing } from "./infra/prise-en-charge/achats";
-import { emettreBcPec, postesDuTableauPourBc, REFUS_SANS_SOCIETE, societeDeLaDemande, type ResultatLancement } from "./infra/prise-en-charge/bc-pec";
+import { postesDuTableauPourBc } from "./infra/prise-en-charge/bc-pec";
+import { creerBrouillonPec, portesDuBcPec } from "./infra/prise-en-charge/bc-pec-brouillon";
 import { demandePrevalidee, prendreLesCasesDuDevis, refusEngagementPriseEnCharge, rendreLaReserveDuDevis, REFUS_NON_PREVALIDEE } from "./infra/prise-en-charge/engagement";
 import {
   budgetDeLaPec, budgetDuBcOuDuPaiement, JETON_GROUPE, libelleDeLaCategorie, ligneDuGroupe, lireEntite, peutDeposerSurLaPec, prevenirLaDirectionAValider,
@@ -527,7 +529,12 @@ export async function joindrePiecePec(_prev: ActionResult | undefined, formData:
     if (CLOSES.includes(d.req.requestStatus)) return { ok: false, error: REFUS_CLOSE };
     const type = fdStr(formData, "type") as TypePiece | null;
     if (!type || !TYPES_PIECE.includes(type)) return { ok: false, error: "Type de pièce inconnu : devis, pro forma, reçu ou facture." };
-    const fournisseur = fdStr(formData, "fournisseur")?.slice(0, 160);
+    // LA FICHE D'ANNUAIRE (recette du 20/12/2026, PN9) : choisie dans le champ, elle est revérifiée — un champ caché n'est pas
+    // une autorisation (`resolveParties` : existe encore, dans le périmètre de la personne) ; son nom fait foi.
+    const fournisseurId = fdStr(formData, "fournisseurId");
+    const fiche = fournisseurId ? await resolveParties(user.id, [fournisseurId]) : null;
+    if (fiche && !fiche.ok) return { ok: false, error: "Le fournisseur choisi n'est plus dans l'annuaire, ou pas dans votre périmètre : rechoisissez-le." };
+    const fournisseur = (fiche?.ok ? fiche.text : fdStr(formData, "fournisseur"))?.slice(0, 160);
     if (!fournisseur) return { ok: false, error: "Le fournisseur est obligatoire." };
     const lues = lireCasesChiffrees(fdStr(formData, "cases"));
     if (!lues.ok) return lues;
@@ -572,7 +579,7 @@ export async function joindrePiecePec(_prev: ActionResult | undefined, formData:
       const q = await tx.careQuote.create({
         data: {
           ...(d.scope === "NATIONAL" ? { congressNationalId: d.requestId } : { congressInternationalId: d.requestId }),
-          supplier: fournisseur, reference: fdStr(formData, "reference")?.slice(0, 80) ?? null, amountDzd: total, amount: total, currency: "DZD",
+          supplier: fournisseur, fournisseurId: fiche?.ok ? fiche.ids[0] ?? null : null, reference: fdStr(formData, "reference")?.slice(0, 80) ?? null, amountDzd: total, amount: total, currency: "DZD",
           serviceKind, documentId, typePiece: type, accepteeDOffice: direction, createdById: user.id,
           status: direction ? "ACCEPTED" : "PENDING", ...(direction ? { decidedById: user.id, decidedAt: maintenant } : {}),
           cells: { create: ids.map((cellId) => ({ cellId })) },
@@ -814,12 +821,14 @@ export async function choisirBudgetPec(_prev: ActionResult | undefined, formData
 
 /**
  * PRÉPARER LE BC (décisions 2 et 3) — la Direction Marketing : parmi les cases choisies, les billets et l'hôtel ACCEPTÉS,
- * pas encore dans un BC, partent dans UN BC PAR FOURNISSEUR (la pièce acceptée qui les couvre), une ligne par case — la règle
- * de l'écran (`regrouperSelection`), par l'écrivain des BC de prise en charge (`emettreBcPec` : numéro, Word, PDF, retenu
- * jusqu'à la signature de la Direction Marketing). La porte du DG s'applique au total, comme à « Lancer les achats ».
+ * pas encore dans un BC ni dans un brouillon, partent dans UN BROUILLON DE BC PAR FOURNISSEUR (la fiche d'annuaire de la pièce
+ * acceptée, sinon son nom), une ligne par case — la règle de l'écran (`regrouperSelection`). RIEN N'EST NUMÉROTÉ (recette du
+ * 20/12/2026, PN12) : la Direction Marketing relit l'aperçu, le corrige, puis « Confirmer le BC » (`actions-prise-en-charge-bc.ts`)
+ * attribue le numéro, émet le Word et le PDF et démarre le circuit. Les portes de l'émission (engagement, porte du DG,
+ * société, budget) se lisent dès ici : on ne prépare pas un brouillon que la confirmation refuserait.
  */
 export async function preparerBcPec(_prev: ActionResult | undefined, formData: FormData): Promise<ActionResult> {
-  return actionReversible("care-actions:preparerBcPec", "Bons de commande préparés depuis le tableau de la prise en charge", async () => {
+  return actionReversible("care-actions:preparerBcPec", "Brouillons de BC préparés depuis le tableau de la prise en charge", async () => {
     const user = await requireUser();
     const d = await pecDuFormulaire(formData);
     if (!d) return { ok: false, error: REFUS_INTROUVABLE };
@@ -847,39 +856,32 @@ export async function preparerBcPec(_prev: ActionResult | undefined, formData: F
     const budget = await budgetDuBcOuDuPaiement(fdStr(formData, "budgetCategoryId"), d.scope, d.requestId, "DIRECTION");
     if (!budget.ok) return { ok: false, error: budget.error };
     const budgetCategoryId = budget.id;
-    const tous = groupes.flatMap((g) => g.casesIds);
-    const refusEngagement = await refusEngagementPriseEnCharge(d.scope, d.requestId, tous);
-    if (refusEngagement) return { ok: false, error: refusEngagement };
-    const refusDg = await refusSiPorteDgFermee(SPEC[d.scope].module, d.requestId);
-    if (refusDg) {
-      await signalerPorteDgSiBesoin(SPEC[d.scope].module, d.requestId);
-      return { ok: false, error: refusDg };
-    }
-    const societe = await societeDeLaDemande(d.req);
-    if (!societe) return { ok: false, error: REFUS_SANS_SOCIETE };
+    const portes = await portesDuBcPec(d.scope, d.requestId, d.req, groupes.flatMap((g) => g.casesIds), null);
+    if (!portes.ok) return portes;
 
-    const faits: Extract<ResultatLancement, { ok: true }>[] = [];
+    const faits: { id: string; fournisseur: string; cases: number; total: number }[] = [];
     const echec = await enSerie(`pec-achats:${d.requestId}`, async () => {
       for (const g of groupes) {
         const postes = await postesDuTableauPourBc(d.scope, d.requestId, g.casesIds);
-        if (postes.length !== g.casesIds.length) return "Les cases à mettre en BC viennent de changer : rechargez la page.";
-        const r = await emettreBcPec(user, d.scope, d.requestId, {
-          req: d.req, societe, fournisseur: g.fournisseur, budgetCategoryId, postes,
+        if (postes.length !== g.casesIds.length) return "Les cases à mettre en BC viennent de changer (ou sont déjà dans un brouillon de BC) : rechargez la page.";
+        // LE BLOC FOURNISSEUR VIENDRA DE LA FICHE de la pièce (adresse, RC, NIF, RIB…), sinon du nom (20/12/2026, PN9).
+        const r = await creerBrouillonPec(user, d.scope, d.requestId, {
+          origine: "TABLEAU", fournisseur: g.fournisseur, fournisseurId: g.fournisseurId, budgetCategoryId, postes,
           relire: () => postesDuTableauPourBc(d.scope, d.requestId, g.casesIds),
-          delegation: (numero) => `Prise en charge « ${d.req.name} » — BC n°${numero} (${g.fournisseur}) préparé par la Direction Marketing depuis le tableau`,
         });
         if (!r.ok) return r.error;
-        faits.push(r);
+        faits.push({ id: r.id, fournisseur: g.fournisseur, cases: postes.length, total: Math.round(postes.reduce((s, p) => s + p.montant * 100, 0)) / 100 });
       }
       return null;
     });
+    if (faits.length) await audit(user, d.scope, d.requestId, "CREATE", `Tableau — brouillon(s) de BC préparé(s), sans numéro : ${faits.map((f) => `${f.fournisseur} (${pluriel(f.cases, "case")}, ${montantLisible(f.total)})`).join(" ; ")}.`);
     revalidate(d.scope, d.requestId);
-    const phrases = faits.map((r, k) => `BC n°${r.numero} (${r.reference}) — ${groupes[k]!.fournisseur}, ${pluriel(r.lignes, "case")}, ${montantLisible(r.total)}`);
-    if (echec) return faits.length ? { ok: true, id: faits[0]!.bcId, message: `${phrases.join(" ; ")}. Le suivant n'est pas préparé : ${echec}` } : { ok: false, error: echec };
+    const phrases = faits.map((f) => `Brouillon de BC ${f.fournisseur} — ${pluriel(f.cases, "case")}, ${montantLisible(f.total)}`);
+    if (echec) return faits.length ? { ok: true, id: faits[0]!.id, message: `${phrases.join(" ; ")}. Le suivant n'est pas préparé : ${echec}` } : { ok: false, error: echec };
     const ecartees = sel.ecartees.length + sel.direct.reduce((n, g) => n + g.casesIds.length, 0);
     return {
-      ok: true, id: faits[0]!.bcId,
-      message: `${phrases.join(" ; ")}. Signez ${faits.length > 1 ? "chaque BC" : "le BC"} pour l'envoyer au centre Ad & Pro.${ecartees ? ` ${pluriel(ecartees, "case")} hors BC (paiement direct ou pas encore acceptée).` : ""} Budget : « ${budget.libelle} ».`,
+      ok: true, id: faits[0]!.id,
+      message: `${phrases.join(" ; ")}. Relisez l'aperçu, corrigez-le au besoin, puis « Confirmer le BC » : c'est la confirmation qui attribue le numéro.${ecartees ? ` ${pluriel(ecartees, "case")} hors BC (paiement direct, pas encore acceptée ou déjà dans un brouillon).` : ""} Budget : « ${budget.libelle} ».`,
     };
   });
 }

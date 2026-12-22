@@ -38,6 +38,12 @@ const POINTS: Point[] = [
   ["src/modules/ad-pro/ecrans/postes/formulaires.tsx", 'decider("REJECTED"', 1],
   ["src/modules/ad-pro/ecrans/postes/formulaires.tsx", "Accepter le BC", 1],
   ["src/modules/ad-pro/ecrans/postes/formulaires.tsx", "Valider le BC", 1],
+  // Le brouillon du BC d'une prise en charge (recette du 20/12/2026, PN12) : le supprimer (l'écran d'erreur, la liste), le
+  // préparer ; et, dans le composeur, « Confirmer le BC » (le numéro attribué) et « Supprimer le brouillon ».
+  ["src/modules/ad-pro/ecrans/prise-en-charge/tableau/apercu-bc-pec.tsx", "Supprimer le brouillon", 2],
+  ["src/modules/ad-pro/ecrans/prise-en-charge/tableau/fenetres-selection.tsx", "Préparer le BC", 1],
+  ["src/components/pieces/composer-piece.tsx", "confirmation={br.confirmationValider}", 1],
+  ["src/components/pieces/composer-piece.tsx", "{br.libelleRetirer}", 1],
   ["src/modules/ad-pro/ecrans/postes/formulaires.tsx", "onSend(motif.trim(), valeur.trim())", 1],
   ["src/modules/ad-pro/ecrans/postes/poste-carte.tsx", "confirmation={e.decisif}", 1],
   ["src/components/workflow/workflow-panel.tsx", 'submit("APPROVE")', 1],

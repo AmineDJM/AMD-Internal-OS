@@ -38,6 +38,11 @@ export function classerExclusionsAttestations(): void {
     "care-actions:cocherCasePec", "care-actions:modifierCasePec", "care-actions:retirerCasePec", "care-actions:validerCasesPec",
     "care-actions:joindrePiecePec", "care-actions:deciderPiecePec", "care-actions:demanderDevisPec", "care-actions:preparerBcPec",
     "care-actions:demanderPaiementPiecePec", "care-actions:joindrePieceProfessionnelPec", "care-actions:choisirBudgetPec",
+    // LE BROUILLON DU BC (recette du 20/12/2026, PN12) : la Direction Marketing le corrige, le supprime ou le CONFIRME (le numéro
+    // NNN/DG/AAAA, le Word, le PDF) en relisant l'aperçu à l'écran — un geste de relecture, pas d'Adam.
+    "care-actions:modifierBrouillonBcPec", "care-actions:supprimerBrouillonBcPec", "care-actions:confirmerBrouillonBcPec",
+    // …et le lit : l'aperçu à blanc, ses totaux, son PDF, la liste des brouillons — des lectures d'écran.
+    "care-actions:apercuBrouillonBcPec", "care-actions:previsualiserBrouillonBcPec", "care-actions:imprimerBrouillonBcPec", "care-actions:brouillonsBcPec",
   ]);
   X("LES CHARGES FIXES DES LOCAUX (Super Admin, 24/11/2026) — DEMANDER LE PAIEMENT D'UNE ÉCHÉANCE est une ATTESTATION "
     + "des Finances : « voici la facture de ce mois, ce montant est dû » ; elle émet un ordre de dépense au centre de paiement, "

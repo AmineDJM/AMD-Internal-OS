@@ -21,7 +21,8 @@ import { lireMontant, montantLisible, deviseDuPoste, versDzd } from "./domaine/p
 import { refusAchatDeLaLigne, refusPaiementDuBc, totalAPayer, type LigneAchat } from "./domaine/prise-en-charge/achats";
 import { type Scope, SPEC, isScope, revalidate, audit, loadRequest, tauxDe } from "./infra/prise-en-charge/actions-commun";
 import { ecrirePrixDuPoste, lignesDesPostes } from "./infra/prise-en-charge/achats";
-import { lancerLesAchats, libererVersLeCentre } from "./infra/prise-en-charge/bc-pec";
+import { libererVersLeCentre } from "./infra/prise-en-charge/bc-pec";
+import { lancerLesAchats } from "./infra/prise-en-charge/bc-pec-brouillon";
 import { budgetDeRepliDuBc } from "./infra/prise-en-charge/tableau";
 import { pilotePriseEnCharge, tientLesMontantsDe } from "./infra/requetes/achats-pec";
 
@@ -52,9 +53,13 @@ async function chargerBc(bcId: string | null) {
   return requestId ? { bc: { ...bc, legalDocumentId: bc.legalDocumentId }, scope, requestId } : null;
 }
 
-/** LANCER LES ACHATS — la Direction Marketing : le BC n°k de ce qui est validé et pas encore en BC. */
+/**
+ * LANCER LES ACHATS — la Direction Marketing : ce qui est validé et pas encore en BC part dans un BROUILLON de BC (recette du
+ * 20/12/2026, PN12) — relu, corrigé, puis confirmé (« Confirmer le BC », `actions-prise-en-charge-bc.ts`) : c'est la
+ * confirmation qui attribue le numéro du BC n°k. `id` : le brouillon, que l'écran ouvre aussitôt.
+ */
 export async function lancerAchatsPec(formData: FormData): Promise<ActionResult> {
-  return actionReversible("care-actions:lancerAchatsPec", "Achats de prise en charge lancés (BC numéroté)", async () => {
+  return actionReversible("care-actions:lancerAchatsPec", "Achats de prise en charge lancés (brouillon de BC)", async () => {
     const user = await requireUser();
     const scope = fdStr(formData, "scope") ?? "";
     const requestId = fdStr(formData, "requestId");
@@ -63,7 +68,7 @@ export async function lancerAchatsPec(formData: FormData): Promise<ActionResult>
     const r = await lancerLesAchats(user, scope, requestId, { fournisseur: fdStr(formData, "fournisseur"), budgetCategoryId: fdStr(formData, "budgetCategoryId") });
     if (!r.ok) return r;
     revalidate(scope, requestId);
-    return { ok: true, id: r.bcId, message: `BC n°${r.numero} (${r.reference}) lancé — ${r.lignes} poste(s), ${montantLisible(r.total)}. Signez-le pour l'envoyer au centre Ad & Pro.` };
+    return { ok: true, id: r.brouillonId, message: `Brouillon de BC préparé — ${r.lignes} poste(s), ${montantLisible(r.total)}. Relisez-le, puis « Confirmer le BC » : c'est la confirmation qui attribue le numéro.` };
   });
 }
 

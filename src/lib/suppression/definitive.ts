@@ -142,6 +142,8 @@ export const CLASSEMENT_DEFINITIF: Readonly<Record<string, { sort: Sort; raison:
   "CareChiffrage.congressInternationalId": { sort: "PART_AVEC_LA_DEMANDE", raison: "idem, à l'international." },
   "CarePecBc.congressNationalId": { sort: "PART_AVEC_LA_DEMANDE", raison: "les BC numérotés de la prise en charge." },
   "CarePecBc.congressInternationalId": { sort: "PART_AVEC_LA_DEMANDE", raison: "idem, à l'international." },
+  "CarePecBcBrouillon.congressNationalId": { sort: "PART_AVEC_LA_DEMANDE", raison: "les brouillons de BC de la prise en charge, sans numéro (recette du 20/12/2026, PN12)." },
+  "CarePecBcBrouillon.congressInternationalId": { sort: "PART_AVEC_LA_DEMANDE", raison: "idem, à l'international." },
   "CareGroupPoste.congressNationalId": { sort: "PART_AVEC_LA_DEMANDE", raison: "les postes « par personne » d'une prise en charge de groupe." },
   "CareGroupPoste.congressInternationalId": { sort: "PART_AVEC_LA_DEMANDE", raison: "idem, à l'international." },
   "PromoQuote.promoMaterialId": { sort: "PART_AVEC_LA_DEMANDE", raison: "les devis retranscrits du matériel." },
@@ -167,6 +169,8 @@ export const CLASSEMENT_DEFINITIF: Readonly<Record<string, { sort: Sort; raison:
   "CarePrixHistorique.cellId": { sort: "PART_AVEC_LA_DEMANDE", raison: "l'historique des prix chiffrés." },
   "CarePecBcLigne.bcId": { sort: "PART_AVEC_LA_DEMANDE", raison: "les lignes d'un BC de prise en charge." },
   "CarePecBcLigne.cellId": { sort: "PART_AVEC_LA_DEMANDE", raison: "idem, par la case." },
+  "CarePecBcBrouillonCase.brouillonId": { sort: "PART_AVEC_LA_DEMANDE", raison: "les cases retenues par un brouillon de BC." },
+  "CarePecBcBrouillonCase.cellId": { sort: "PART_AVEC_LA_DEMANDE", raison: "idem, par la case." },
   // ── Ce que le matériel emporte ──
   "PromoQuoteLine.quoteId": { sort: "PART_AVEC_LA_DEMANDE", raison: "les lignes d'un devis retranscrit." },
   "PromoRequestItemProduct.itemId": { sort: "PART_AVEC_LA_DEMANDE", raison: "les produits d'un article demandé." },

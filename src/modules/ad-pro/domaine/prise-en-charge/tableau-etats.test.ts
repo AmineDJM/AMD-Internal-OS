@@ -176,7 +176,11 @@ describe("le regroupement de la sélection (le contrat : un BC par fournisseur, 
       pieces: [piece("p1", "ACCEPTEE")],
     };
     const r = regrouperSelection(t, ["b1", "h1", "b2", "i1", "a1", "x1"]);
-    expect(r.bc).toEqual([{ fournisseur: "Tassili", casesIds: ["b1", "h1"], totalDzd: 457000 }, { fournisseur: "Autre agence", casesIds: ["b2"], totalDzd: 90000 }]);
+    // Sans fiche d'annuaire, le nom (plié) fait la clé du regroupement (recette du 20/12/2026, PN9).
+    expect(r.bc).toEqual([
+      { cle: "nom:tassili", fournisseur: "Tassili", fournisseurId: null, casesIds: ["b1", "h1"], totalDzd: 457000 },
+      { cle: "nom:autre agence", fournisseur: "Autre agence", fournisseurId: null, casesIds: ["b2"], totalDzd: 90000 },
+    ]);
     expect(r.direct).toEqual([{ pieceId: "p1", fournisseur: "CMCI", casesIds: ["i1", "a1"], totalDzd: 266000 }]);
     expect(r.ecartees).toEqual([{ caseId: "x1", raison: "pièce à accepter" }]);
   });

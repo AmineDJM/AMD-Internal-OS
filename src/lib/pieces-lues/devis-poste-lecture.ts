@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { annuaireDeLecture, proposerLecture } from "@/lib/pieces-lues/service";
-import { lectureDevisPromo, montantTtcDuDevis } from "@/lib/pieces-lues/prerempli-devis-promo";
+import { lectureDevisPromo, montantTtcDeLigneLue, montantTtcDuDevis, tvaImprimeeSurLaPiece } from "@/lib/pieces-lues/prerempli-devis-promo";
 import { doutesDeLaLecture, lignesDepuisLaLecture, noteDeLecture } from "@/modules/ad-pro/partage";
 import { identiteUtilisable, type IdentiteEmetteur } from "@/lib/pieces-lues/emetteur";
 import { SOURCE_NOM_DU_FICHIER, phraseFournisseurAuto, type IdentifiantsDuGroupe, GENRE_FOURNISSEUR, decisionFournisseurAuto, identiteLocaleDuDevis, noteFicheAutomatique, type IssueFournisseurAuto } from "@/lib/pieces-lues/fournisseur";
@@ -160,6 +160,12 @@ export interface DevisPourFormulaire {
   reference: string | null;
   date: string | null;
   nbLignes: number;
+  /**
+   * LES LIGNES LUES, CHACUNE AVEC SON MONTANT TTC (recette du 20/12/2026, PN9) — le HT imprimé de la ligne, sinon quantité ×
+   * prix × (1 − remise), au taux unique corroboré par le papier (`montantTtcDeLigneLue`) ; `null` illisible ou TVA sans taux unique, et toujours `null` pour une pièce en devise étrangère. La fenêtre « Joindre une pièce » d'une
+   * prise en charge les répartit sur ses cases par nom et nature (`repartirLecture`) ; le dépôt d'un poste les ignore.
+   */
+  lignes: { designation: string; montant: number | null }[];
   phrase: string;
 }
 
@@ -178,6 +184,15 @@ export async function lireDevisPourFormulaire(i: { userId: string; octets: Buffe
     const lignes = lignesDepuisLaLecture(p.lignes);
     const doutes = doutesDeLaLecture(lecture.controle, p.tvaNonImprimee ?? null);
     const montant = montantTtcDuDevis(r.proposition);
+    const enDevise = Boolean(r.proposition.piece?.devise && r.proposition.piece.devise !== "DZD");
+    const brutes = new Map((r.proposition.piece?.lignes ?? []).map((l) => [l.rang, l]));
+    // TTC, comme les cases et le total imprimé comparé (recette du 20/12/2026) : un hôtel à 9 % ne se répartit plus au HT,
+    // et une remise lue entre dans le calcul de repli.
+    const tva = { tauxPct: p.tvaRate, tvaImprimee: tvaImprimeeSurLaPiece(r.proposition.entetes) };
+    const montantDeLigne = (l: (typeof p.lignes)[number]): number | null => {
+      if (enDevise) return null;
+      return montantTtcDeLigneLue(brutes.get(l.rang) ?? { montantHt: null, quantite: l.quantity, prixUnitaire: l.unitPrice, remise: null }, tva);
+    };
     const lu = [fiche || nomLu ? "le fournisseur" : null, montant != null ? "le total TTC" : null, p.reference ? "la référence" : null]
       .filter(Boolean).join(", ");
     return {
@@ -188,6 +203,7 @@ export async function lireDevisPourFormulaire(i: { userId: string; octets: Buffe
       reference: p.reference,
       date: p.quoteDate,
       nbLignes: lignes.length,
+      lignes: p.lignes.filter((l) => l.reference.trim() !== "").map((l) => ({ designation: l.reference.trim(), montant: montantDeLigne(l) })),
       phrase: lu
         ? `Lu par l'IA : ${lu}${lignes.length ? ` et ${lignes.length} ligne${lignes.length > 1 ? "s" : ""}` : ""} — vérifiez avant de déposer.${doutes.length ? ` À vérifier : ${doutes[0]}` : ""}`
         : (lecture.sansLignes ?? "L'IA n'a rien pu lire de ce devis : remplissez les champs depuis le papier."),

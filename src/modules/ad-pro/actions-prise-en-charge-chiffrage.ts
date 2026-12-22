@@ -18,7 +18,7 @@ import { deviseDuPoste, lireMontant, montantLisible, versDzd } from "./domaine/p
 import { prixAValider, totalAPayer } from "./domaine/prise-en-charge/achats";
 import { type Scope, SPEC, isScope, revalidate, canEdit, audit, loadRequest, tauxDe, parentWhere, scopeOfBeneficiary, nameOf } from "./infra/prise-en-charge/actions-commun";
 import { ecrirePrixDuPoste, lignesDesPostes, prevenirLaDirectionMarketing, solliciterChiffrage } from "./infra/prise-en-charge/achats";
-import { lancerLesAchats } from "./infra/prise-en-charge/bc-pec";
+import { lancerLesAchats } from "./infra/prise-en-charge/bc-pec-brouillon";
 import { pilotePriseEnCharge, tientLesMontantsDe } from "./infra/requetes/achats-pec";
 import { demandePrevalidee } from "./infra/prise-en-charge/engagement";
 import { signalerPorteDgSiBesoin } from "./infra/porte-dg";
@@ -236,12 +236,12 @@ export async function validerProfessionnelsPec(formData: FormData): Promise<Acti
       const r = await lancerLesAchats(user as never, d.scope, d.requestId, { fournisseur: fdStr(formData, "fournisseur"), budgetCategoryId: fdStr(formData, "budgetCategoryId") });
       revalidate(d.scope, d.requestId);
       if (!r.ok) return noms.length ? { ok: true, message: `${message} Les achats ne sont pas lancés : ${r.error}` } : { ok: false, error: r.error };
-      bcId = r.bcId;
-      message = `${message} BC n°${r.numero} (${r.reference}) lancé — ${r.lignes} poste(s), ${montantLisible(r.total)}. Signez-le pour l'envoyer au centre Ad & Pro.`.trim();
+      bcId = r.brouillonId;
+      message = `${message} Brouillon de BC préparé — ${r.lignes} poste(s), ${montantLisible(r.total)}. Relisez-le, puis « Confirmer le BC » : c'est la confirmation qui attribue le numéro.`.trim();
     }
     revalidate(d.scope, d.requestId);
-    // Le BC né de ce geste, comme `lancerAchatsPec` : l'écran sait qu'un BC arrive et le dit jusqu'à ce qu'il s'affiche
-    // (recette 03/12/2026, `achats-tableau.tsx`) ; sans lui, des montants validés sans achats lancés.
+    // Le BROUILLON né de ce geste (recette du 20/12/2026, PN12), comme `lancerAchatsPec` : l'écran l'ouvre aussitôt ; sans lui,
+    // des montants validés sans achats lancés.
     return { ok: true, ...(bcId ? { id: bcId } : {}), message: message || "Rien à valider." };
   });
 }

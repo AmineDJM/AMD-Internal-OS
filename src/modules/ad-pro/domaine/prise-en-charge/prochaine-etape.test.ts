@@ -72,6 +72,11 @@ describe("la prochaine étape d'une case — qui agit (nommé) et quoi faire (13
 
   it("acceptée : un billet ou un hôtel part dans un BC (la Direction le prépare) ; le reste se paie directement", () => {
     expect(etapeSuivanteDeLaCase(caseDe({ etat: "ACCEPTEE", voie: "BC" }), ctx())).toMatchObject({ acteur: "DIRECTION", geste: "PREPARER_BC" });
+    // RETENUE PAR UN BROUILLON DE BC (recette du 20/12/2026, PN12) : plus « à mettre en BC » — le brouillon attend sa
+    // confirmation, compté une fois pour le brouillon.
+    const retenue = etapeSuivanteDeLaCase(caseDe({ etat: "ACCEPTEE", voie: "BC", brouillonBc: { id: "b1" } }), ctx())!;
+    expect(retenue).toMatchObject({ acteur: "DIRECTION", geste: "CONFIRMER_BC", cle: "brouillon:b1" });
+    expect(retenue.quoi).toContain("Confirmer le BC");
     const pieces: ContexteDeLaCase["pieces"] = [{ id: "q7", etat: "ACCEPTEE", fournisseur: "Hôtel Aurassi" }];
     const direct = etapeSuivanteDeLaCase(caseDe({ etat: "ACCEPTEE", voie: "DIRECT", colonne: "INSCRIPTION" }), ctx({ pieces }))!;
     expect(direct).toMatchObject({ acteur: "ASSISTANTE", geste: "DEMANDER_PAIEMENT", cle: "piece:q7" });

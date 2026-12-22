@@ -150,7 +150,10 @@ function ligneDuLot(lot: Lot, suite: Geste | null): LigneAFaire {
   if (lot.n === 1) {
     const l = lot.lignes[0];
     // Un paiement seul garde son titre « 1 paiement à régler — … » : le sous-titre du lot dit la référence et le bénéficiaire.
-    const quoi = lot.nature === "paiement" ? lot.sousTitre : joindre([l.ref, l.detail ?? NATURES[lot.nature].sousTitre]);
+    // Une décision d'information médicale seule garde le titre de sa nature : le sous-titre nomme son dossier (recette du 20/12/2026).
+    const quoi = lot.nature === "paiement" ? lot.sousTitre
+      : lot.nature === "declaration-decision" ? joindre([l.ref, l.libelle, l.detail])
+        : joindre([l.ref, l.detail ?? NATURES[lot.nature].sousTitre]);
     return { ...base, titre: lot.titre, sousTitre: joindre([quoi, delaiLigne(l)]), geste: { libelle: NATURES[lot.nature].verbe, href: lot.geste.href } };
   }
   return {

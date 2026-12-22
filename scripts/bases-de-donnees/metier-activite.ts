@@ -106,6 +106,8 @@ export const BASES_ACTIVITE: BaseDef[] = [
       CarePrixHistorique: "Historique des prix d'une prise en charge",
       CarePecBc: "Bon de commande d'une prise en charge",
       CarePecBcLigne: "Ligne du bon de commande d'une prise en charge",
+      CarePecBcBrouillon: "Brouillon du bon de commande d'une prise en charge",
+      CarePecBcBrouillonCase: "Case retenue par le brouillon d'un bon de commande de prise en charge",
     },
   },
   {

@@ -16,6 +16,7 @@ import { chercherMedecinsAnnuaire } from "../../actions-medecins";
 import { demanderChiffragePec, homonymesAnnuairePec, repondreRemboursementPec, retirerProfessionnelPec, validerProfessionnelsPec } from "../../actions-prise-en-charge-chiffrage";
 import { lancerAchatsPec, signerBcPec } from "../../actions-prise-en-charge-achats";
 import { BoutonAchatBc, type AchatOuvert } from "./achat-en-panneau";
+import { ApercuBrouillonBcPec, BrouillonsBcPec } from "./tableau/apercu-bc-pec";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -80,13 +81,17 @@ export function AchatsPriseEnCharge({ scope, requestId, vue, peutAjouter, budget
   // Un lancement revenu SANS BC (refusé, ou montants validés sans achats lancés) cesse aussitôt de le dire (`sansBc`).
   const [sansBc, setSansBc] = React.useState(false);
   const creation = busy === "lancer" && !sansBc ? bcEnCreation(prochainNumero) : null;
+  // « Lancer les achats » prépare un BROUILLON (recette du 20/12/2026, PN12) : il s'ouvre aussitôt, relu puis confirmé — c'est
+  // la confirmation qui crée le BC numéroté ; le lancement lui-même n'en annonce plus aucun (`sansBc`).
+  const [brouillon, setBrouillon] = React.useState<string | null>(null);
   const lancer = () => {
     setSansBc(false);
     return geste("lancer", async () => {
       const r = await (vue.aValider.ids.length > 0
         ? validerProfessionnelsPec(fd({ ...base, lancer: "oui", budgetCategoryId: budget }, { beneficiaryIds: vue.aValider.ids }))
         : lancerAchatsPec(fd({ ...base, budgetCategoryId: budget })));
-      if (!r.ok || !r.id) setSansBc(true);
+      setSansBc(true);
+      if (r.ok && r.id) setBrouillon(r.id);
       return r;
     });
   };
@@ -107,7 +112,7 @@ export function AchatsPriseEnCharge({ scope, requestId, vue, peutAjouter, budget
                   : `À vous : ${vue.prochainBc.postes} poste${vue.prochainBc.postes > 1 ? "s" : ""} validé${vue.prochainBc.postes > 1 ? "s" : ""} à mettre dans un BC — ${dzd(vue.prochainBc.total)}`}
             </h3>
             <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              {creation ? creation.phrase : vue.aValider.ids.length > 0 ? vue.aValider.noms.join(", ") : "« Lancer les achats » crée le bon de commande numéroté suivant."}
+              {creation ? creation.phrase : vue.aValider.ids.length > 0 ? vue.aValider.noms.join(", ") : "« Lancer les achats » prépare le brouillon du bon de commande suivant : vous le relisez, puis le confirmez."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -130,6 +135,8 @@ export function AchatsPriseEnCharge({ scope, requestId, vue, peutAjouter, budget
         </section>
       )}
 
+      {vue.peut.piloter && <BrouillonsBcPec entityType={scope === "NATIONAL" ? "CONGRESS_NATIONAL" : "CONGRESS_INTERNATIONAL"} entityId={requestId} cle={`${brouillon ?? ""}:${vue.prochainBc.postes}:${vue.bcs.length}`} />}
+      {brouillon && <ApercuBrouillonBcPec brouillonId={brouillon} onClose={() => setBrouillon(null)} />}
       {signer && <SignatureBc bc={signer} busy={busy} geste={geste} />}
 
       <section aria-labelledby="pec-pros" className="overflow-hidden rounded-xl border border-border bg-card">

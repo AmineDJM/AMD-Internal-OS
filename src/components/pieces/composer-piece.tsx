@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FileText, Plus, Trash2, ArrowUp, ArrowDown, Eye } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { BoutonDecisif } from "@/components/ui/bouton-decisif";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { formatCurrency } from "@/lib/utils";
 import { NATURES_AMONT, type ValeursComposables } from "@/lib/legal/piece-emise";
@@ -122,6 +123,18 @@ export interface BrouillonComposeur {
   retirer?: () => Promise<Retour>;
   /** Le libellé du geste d'émission (« Valider et envoyer aux Finances »). */
   libelleValider?: string;
+  /**
+   * LES MONTANTS NE SE CORRIGENT PAS (le BC d'une prise en charge, recette du 20/12/2026, PN12) : une ligne par case, au montant
+   * validé de la case. La phrase dit pourquoi ; quantités, unités, prix, remises, TVA, taxes et l'ordre des lignes sont figés —
+   * la désignation et les détails d'une ligne se réécrivent.
+   */
+  montantsFiges?: string;
+  /** Quand le numéro s'attribue : « la confirmation » (défaut : « la validation »). */
+  moment?: string;
+  /** Le libellé du retrait (« Supprimer le brouillon » ; défaut : « Retirer l'aperçu »). */
+  libelleRetirer?: string;
+  /** L'émission se confirme d'un second clic (`BoutonDecisif`) : la phrase du second clic. */
+  confirmationValider?: string;
   /** Le titre du panneau. */
   titre: string;
 }
@@ -190,6 +203,9 @@ export function ComposerPieceSheet(props: ComposerPieceProps & { onClose: () => 
   const br = props.brouillon ?? null;
   // Ce que la révision et l'aperçu d'un BC ont en commun : une pièce donnée d'avance, dont la nature et la société sont fixes.
   const pieceDonnee = Boolean(rev || br);
+  // Les montants d'un BC de prise en charge sont ceux des cases (PN12) : figés dans le composeur.
+  const fige = Boolean(br?.montantsFiges);
+  const moment = br?.moment ?? "la validation";
   const v0 = rev?.valeurs ?? br?.valeurs ?? null;
   // Le papier de l'émission, s'il est toujours proposé ; sinon celui du profil (vide).
   const [letterheadId, setLetterheadIdBrut] = React.useState<string>(() => (v0 && props.letterheads.some((l) => l.id === v0.letterheadId) ? v0.letterheadId : ""));
@@ -477,7 +493,7 @@ export function ComposerPieceSheet(props: ComposerPieceProps & { onClose: () => 
           <div className="mt-2 max-w-xs">
             <ChampReference
               valeurInitiale={br?.numeroChoisi ?? null}
-              label={br ? "Référence du BC (attribuée à la validation)" : "Référence"} name="numeroChoisi" nameSuggeree="numeroSuggere" cle={`${apercu.societe.id}:${champs.date.slice(0, 4)}`}
+              label={br ? `Référence du BC (attribuée à ${moment})` : "Référence"} name="numeroChoisi" nameSuggeree="numeroSuggere" cle={`${apercu.societe.id}:${champs.date.slice(0, 4)}`}
               annee={Number(champs.date.slice(0, 4)) || undefined}
               charger={async () => ({ ok: true, actif: true, societeId: apercu.societe.id, prochaine: apercu.numeroProchain })}
               onChange={(e) => setReference({ valeur: e.valeur, suggeree: e.suggeree ?? "", refusee: e.erreur !== null })}
@@ -565,7 +581,9 @@ export function ComposerPieceSheet(props: ComposerPieceProps & { onClose: () => 
       onClose={revisionResultat?.ok ? () => { props.onClose(); rafraichir(); } : props.onClose}
       title={br ? br.titre : rev ? `Modifier ${lib.article} ${rev.numero}` : lib.bouton}
       description={br
-        ? `Aperçu à vérifier — rien n'est numéroté ni envoyé tant que vous n'avez pas validé. Tout se corrige : fournisseur, lignes, dates, paiement, TVA, remises, taxes, livraison, contact, notes, papier, coordonnées de l'émetteur, signataire, mentions.${br.numeroExistant ? ` Le bon de commande ${br.numeroExistant} garde son numéro : la validation en produit la version suivante.` : ""}`
+        ? br.montantsFiges
+          ? `Aperçu à vérifier — rien n'est numéroté ni envoyé avant ${moment}. ${br.montantsFiges}`
+          : `Aperçu à vérifier — rien n'est numéroté ni envoyé tant que vous n'avez pas validé. Tout se corrige : fournisseur, lignes, dates, paiement, TVA, remises, taxes, livraison, contact, notes, papier, coordonnées de l'émetteur, signataire, mentions.${br.numeroExistant ? ` Le bon de commande ${br.numeroExistant} garde son numéro : la validation en produit la version suivante.` : ""}`
         : rev
         ? `Version ${rev.version} affichée — tout se modifie. L'enregistrement produit la version ${rev.version + 1} du même fichier, sous le même numéro : le Word, le PDF et la fiche restent d'accord, et l'historique garde les versions.${type === "BON_DE_COMMANDE" ? " Un bon de commande modifié repasse par son circuit de validation : la signature tombe, le centre est rouvert selon ses règles." : ""}`
         : "Au format de la société, sur son papier en-tête, en Word et en PDF — numérotée par son compteur et inscrite au registre."}
@@ -574,17 +592,23 @@ export function ComposerPieceSheet(props: ComposerPieceProps & { onClose: () => 
         br ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm text-muted-foreground">
-              {chargement ? "Calcul…" : br.numeroExistant ? `N° ${br.numeroExistant} (inchangé)` : apercu && apercu.ok ? `N° à attribuer à la validation (prochain : ${apercu.numeroProchain})` : "N° à attribuer à la validation"}
+              {chargement ? "Calcul…" : br.numeroExistant ? `N° ${br.numeroExistant} (inchangé)` : apercu && apercu.ok ? `N° à attribuer à ${moment} (prochain : ${apercu.numeroProchain})` : `N° à attribuer à ${moment}`}
             </span>
             <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
-              {br.retirer && <Button type="button" variant="ghost" onClick={retirerBrouillon} disabled={emission}>Retirer l&apos;aperçu</Button>}
+              {br.retirer && br.libelleRetirer && <BoutonDecisif type="button" variant="ghost" onClick={retirerBrouillon} disabled={emission}>{br.libelleRetirer}</BoutonDecisif>}
+              {br.retirer && !br.libelleRetirer && <Button type="button" variant="ghost" onClick={retirerBrouillon} disabled={emission}>Retirer l&apos;aperçu</Button>}
               <Button type="button" variant="outline" onClick={props.onClose}>Fermer</Button>
               {br.enregistrer && (
                 <Button type="button" variant="outline" onClick={() => gesteBrouillon(br.enregistrer, false)} disabled={!pret || emission}>
                   {emission ? "Enregistrement…" : "Enregistrer le brouillon"}
                 </Button>
               )}
-              {br.valider && (
+              {br.valider && br.confirmationValider && (
+                <BoutonDecisif type="button" confirmation={br.confirmationValider} onClick={() => gesteBrouillon(br.valider, true)} disabled={!peutValiderBrouillon}>
+                  {emission ? "Envoi…" : chargement ? "Calcul de l'aperçu…" : br.libelleValider ?? "Valider et envoyer"}
+                </BoutonDecisif>
+              )}
+              {br.valider && !br.confirmationValider && (
                 <Button type="button" onClick={() => gesteBrouillon(br.valider, true)} disabled={!peutValiderBrouillon}>
                   {/* INACTIF PENDANT LE RECALCUL DE L'APERÇU (recette du 23/11/2026), il le DIT : sous son libellé habituel, grisé, un
                       clic de la personne qui venait de corriger une ligne ne faisait rien, sans un mot. */}
@@ -748,10 +772,12 @@ export function ComposerPieceSheet(props: ComposerPieceProps & { onClose: () => 
         <section className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">Lignes</h3>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="outline" onClick={() => setLignes([...lignes, nouvelleLigne(true)])}>Titre de section</Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => setLignes([...lignes, nouvelleLigne()])}><Plus className="h-4 w-4" aria-hidden />Ligne</Button>
-            </div>
+            {!fige && (
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => setLignes([...lignes, nouvelleLigne(true)])}>Titre de section</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setLignes([...lignes, nouvelleLigne()])}><Plus className="h-4 w-4" aria-hidden />Ligne</Button>
+              </div>
+            )}
           </div>
           <div className="space-y-2">
             {lignes.map((l, i) => (
@@ -766,22 +792,22 @@ export function ComposerPieceSheet(props: ComposerPieceProps & { onClose: () => 
                   {!l.section && (
                     <>
                       {/* Au téléphone, deux champs par rangée : quatre sur un tiers de largeur ne laissaient rien lire. */}
-                      <div className="col-span-6 sm:col-span-1"><Input aria-label={`Unité de la ligne ${i + 1}`} value={l.unite} onChange={(e) => modifierLigne(l.id, { unite: e.target.value })} placeholder="Unité" /></div>
-                      <div className="col-span-6 sm:col-span-1"><Input aria-label="Quantité" inputMode="decimal" value={l.quantite} onChange={(e) => modifierLigne(l.id, { quantite: e.target.value })} placeholder="Qté" /></div>
-                      <div className="col-span-6 sm:col-span-2"><Input aria-label="Prix unitaire HT" inputMode="decimal" value={l.prix} onChange={(e) => modifierLigne(l.id, { prix: e.target.value })} placeholder="PU HT (0 = Offert)" /></div>
-                      <div className="col-span-6 sm:col-span-1"><Input aria-label="Remise %" inputMode="decimal" value={l.remise} onChange={(e) => modifierLigne(l.id, { remise: e.target.value })} placeholder="Rem. %" /></div>
+                      <div className="col-span-6 sm:col-span-1"><Input aria-label={`Unité de la ligne ${i + 1}`} disabled={fige} value={l.unite} onChange={(e) => modifierLigne(l.id, { unite: e.target.value })} placeholder="Unité" /></div>
+                      <div className="col-span-6 sm:col-span-1"><Input aria-label="Quantité" inputMode="decimal" disabled={fige} value={l.quantite} onChange={(e) => modifierLigne(l.id, { quantite: e.target.value })} placeholder="Qté" /></div>
+                      <div className="col-span-6 sm:col-span-2"><Input aria-label="Prix unitaire HT" inputMode="decimal" disabled={fige} value={l.prix} onChange={(e) => modifierLigne(l.id, { prix: e.target.value })} placeholder="PU HT (0 = Offert)" /></div>
+                      <div className="col-span-6 sm:col-span-1"><Input aria-label="Remise %" inputMode="decimal" disabled={fige} value={l.remise} onChange={(e) => modifierLigne(l.id, { remise: e.target.value })} placeholder="Rem. %" /></div>
                       <div className="col-span-6 sm:col-span-1">
-                        <Select aria-label="TVA de la ligne" value={l.tva} onChange={(e) => modifierLigne(l.id, { tva: e.target.value })}>
+                        <Select aria-label="TVA de la ligne" disabled={fige} value={l.tva} onChange={(e) => modifierLigne(l.id, { tva: e.target.value })}>
                           <option value="">TVA déf.</option><option value="19">19 %</option><option value="9">9 %</option><option value="0">0 %</option>
                         </Select>
                       </div>
                     </>
                   )}
-                  <div className={`${l.section ? "col-span-12 sm:col-span-2" : "col-span-12 sm:col-span-1"} flex items-start justify-end gap-1`}>
+                  {!fige && <div className={`${l.section ? "col-span-12 sm:col-span-2" : "col-span-12 sm:col-span-1"} flex items-start justify-end gap-1`}>
                     <button type="button" className="rounded p-2 text-muted-foreground hover:bg-secondary sm:p-1" aria-label="Monter" onClick={() => deplacer(l.id, -1)}><ArrowUp className="h-4 w-4" /></button>
                     <button type="button" className="rounded p-2 text-muted-foreground hover:bg-secondary sm:p-1" aria-label="Descendre" onClick={() => deplacer(l.id, 1)}><ArrowDown className="h-4 w-4" /></button>
                     <button type="button" className="rounded p-2 text-muted-foreground hover:bg-secondary sm:p-1" aria-label="Supprimer la ligne" onClick={() => setLignes(lignes.filter((x) => x.id !== l.id))}><Trash2 className="h-4 w-4" /></button>
-                  </div>
+                  </div>}
                 </div>
               </div>
             ))}
@@ -789,16 +815,16 @@ export function ComposerPieceSheet(props: ComposerPieceProps & { onClose: () => 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <Label htmlFor="cp-tva-defaut">TVA par défaut</Label>
-              <Select id="cp-tva-defaut" value={champs.tvaDefaut} onChange={(e) => setChamps({ ...champs, tvaDefaut: e.target.value })}>
+              <Select id="cp-tva-defaut" disabled={fige} value={champs.tvaDefaut} onChange={(e) => setChamps({ ...champs, tvaDefaut: e.target.value })}>
                 <option value="19">19 %</option><option value="9">9 %</option><option value="0">0 % (exonéré)</option>
               </Select>
             </div>
-            <div><Label htmlFor="cp-remise-globale">Remise globale (%)</Label><Input id="cp-remise-globale" inputMode="decimal" value={champs.remiseGlobale} onChange={(e) => setChamps({ ...champs, remiseGlobale: e.target.value })} /></div>
+            <div><Label htmlFor="cp-remise-globale">Remise globale (%)</Label><Input id="cp-remise-globale" inputMode="decimal" disabled={fige} value={champs.remiseGlobale} onChange={(e) => setChamps({ ...champs, remiseGlobale: e.target.value })} /></div>
           </div>
         </section>
 
-        {/* ── Taxes additionnelles ── */}
-        <section className="space-y-2">
+        {/* ── Taxes additionnelles ── (aucune sur un BC aux montants figés) */}
+        {!fige && <section className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">Taxes supplémentaires <span className="font-normal text-muted-foreground">(sur le HT, hors base de TVA)</span></h3>
             <div className="flex flex-wrap gap-2">
@@ -813,7 +839,7 @@ export function ComposerPieceSheet(props: ComposerPieceProps & { onClose: () => 
               <div className="col-span-2 flex justify-end"><button type="button" className="rounded p-2 text-muted-foreground hover:bg-secondary sm:p-1" aria-label="Retirer la taxe" onClick={() => setTaxes(taxes.length <= 1 ? [{ id: compteur++, libelle: "", taux: "" }] : taxes.filter((x) => x.id !== t.id))}><Trash2 className="h-4 w-4" /></button></div>
             </div>
           ))}
-        </section>
+        </section>}
 
         <section>
           <Label htmlFor="cp-notes">Notes (imprimées sous les totaux)</Label>

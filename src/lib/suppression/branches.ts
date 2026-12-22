@@ -244,6 +244,8 @@ export const REFERENCES_TEXTE: readonly { modele: string; champ: string; cible: 
   { modele: "ExpenseOrder", champ: "budgetCategoryId", cible: "BudgetCategoryLine" },
   { modele: "AbonnementInformatique", champ: "budgetCategoryId", cible: "BudgetCategoryLine" },
   { modele: "CarePecBc", champ: "budgetCategoryId", cible: "BudgetCategoryLine" },
+  // Le budget retenu par le brouillon d'un BC de prise en charge (recette du 20/12/2026, PN12).
+  { modele: "CarePecBcBrouillon", champ: "budgetCategoryId", cible: "BudgetCategoryLine" },
   // Le budget d'une prise en charge, choisi en tête de son tableau (08/12/2026).
   { modele: "CongressNational", champ: "budgetCategoryId", cible: "BudgetCategoryLine" },
   { modele: "CongressInternational", champ: "budgetCategoryId", cible: "BudgetCategoryLine" },
@@ -332,6 +334,9 @@ export const LIBELLE_DU_MODELE: Readonly<Record<string, [string, string]>> = {
   CarePrixHistorique: ["historique de prix", "historiques de prix"],
   CarePecBc: ["bon de commande de prise en charge", "bons de commande de prise en charge"],
   CarePecBcLigne: ["ligne de bon de commande", "lignes de bon de commande"],
+  // Le brouillon d'un BC de prise en charge et les cases qu'il retient (recette du 20/12/2026, PN12).
+  CarePecBcBrouillon: ["brouillon de BC de prise en charge", "brouillons de BC de prise en charge"],
+  CarePecBcBrouillonCase: ["case retenue par un brouillon de BC", "cases retenues par un brouillon de BC"],
   // Une prise en charge perd son budget quand l'enveloppe part à la corbeille (`REFERENCES_TEXTE`, 08/12/2026).
   CongressNational: ["prise en charge nationale", "prises en charge nationales"],
   CongressInternational: ["prise en charge internationale", "prises en charge internationales"],

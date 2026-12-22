@@ -19,7 +19,7 @@ export type ActeurPec = "CIRCUIT" | "DIRECTION" | "ASSISTANTE" | "CENTRE_AD_PRO"
 
 /** Les gestes, dans l'ordre du circuit — le résumé les range ainsi. */
 export const GESTES_SUIVANTS = [
-  "PREVALIDER", "DECIDER_PRO", "VALIDER_CASE", "DEMANDER_DEVIS", "OBTENIR_DEVIS", "ACCEPTER_PIECE", "PREPARER_BC", "REVOIR_BC",
+  "PREVALIDER", "DECIDER_PRO", "VALIDER_CASE", "DEMANDER_DEVIS", "OBTENIR_DEVIS", "ACCEPTER_PIECE", "PREPARER_BC", "CONFIRMER_BC", "REVOIR_BC",
   "SIGNER_BC_DM", "VISER_BC", "SIGNER_BC_FINANCES", "ACHETER", "FINIR_ACHATS", "PAYER_BC", "DEMANDER_PAIEMENT", "REGLER",
 ] as const;
 export type GesteSuivant = (typeof GESTES_SUIVANTS)[number];
@@ -70,7 +70,7 @@ export interface ContexteDeLaCase {
   prevalidee: boolean;
 }
 
-type CaseLue = Pick<CaseVue, "id" | "beneficiaireId" | "colonne" | "etat" | "voie" | "bc" | "etapeBc">;
+type CaseLue = Pick<CaseVue, "id" | "beneficiaireId" | "colonne" | "etat" | "voie" | "bc" | "etapeBc" | "brouillonBc">;
 
 /** CE QUI VIENT ENSUITE POUR CETTE CASE — `null` quand plus rien n'attend (payée, refusée), ou qu'on ne le sait pas. */
 export function etapeSuivanteDeLaCase(c: CaseLue, x: ContexteDeLaCase): EtapeSuivante | null {
@@ -109,9 +109,11 @@ export function etapeSuivanteDeLaCase(c: CaseLue, x: ContexteDeLaCase): EtapeSui
       return etape("DIRECTION", "ACCEPTER_PIECE", `accepter ou refuser la pièce${de}`, p ? `piece:${p.id}` : undefined);
     }
     case "ACCEPTEE":
-      return c.voie === "BC"
-        ? etape("DIRECTION", "PREPARER_BC", "mettre la case dans un bon de commande (« Préparer le BC et les paiements »)")
-        : demanderPaiement();
+      if (c.voie !== "BC") return demanderPaiement();
+      // RETENUE PAR UN BROUILLON (recette du 20/12/2026, PN12) : plus « à mettre en BC » — le brouillon attend sa confirmation,
+      // compté une fois pour le brouillon.
+      if (c.brouillonBc) return etape("DIRECTION", "CONFIRMER_BC", "relire et confirmer le brouillon de BC (« Confirmer le BC ») — c'est la confirmation qui le numérote", `brouillon:${c.brouillonBc.id}`);
+      return etape("DIRECTION", "PREPARER_BC", "mettre la case dans un bon de commande (« Préparer le BC et les paiements »)");
     case "DANS_UN_BC":
       switch (c.etapeBc) {
         case "SIGNATURE_DM": return etape("DIRECTION", "SIGNER_BC_DM", `signer et cacheter ${leBc}`, cleBc);
@@ -175,6 +177,7 @@ const LIBELLE_RESUME: Record<GesteSuivant, readonly [string, string] | string | 
   OBTENIR_DEVIS: ["devis à obtenir", "devis à obtenir"],
   ACCEPTER_PIECE: ["pièce à accepter", "pièces à accepter"],
   PREPARER_BC: ["case à mettre dans un BC", "cases à mettre dans un BC"],
+  CONFIRMER_BC: ["brouillon de BC à confirmer", "brouillons de BC à confirmer"],
   REVOIR_BC: ["BC à revoir", "BC à revoir"],
   SIGNER_BC_DM: ["BC à signer", "BC à signer"],
   VISER_BC: ["BC à viser", "BC à viser"],

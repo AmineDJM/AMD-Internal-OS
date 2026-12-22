@@ -48,6 +48,7 @@ import { addCareBeneficiary, addCareCell, setCareCellStatus } from "../actions-p
 import { enregistrerBilletEmis } from "../actions-prise-en-charge-logistique";
 import { demanderChiffragePec, enregistrerMontantsPec, modifierMontantPec, repondreRemboursementPec, retirerProfessionnelPec, validerProfessionnelsPec } from "../actions-prise-en-charge-chiffrage";
 import { acheterLignePec, demanderPaiementBcPec, signerBcPec } from "../actions-prise-en-charge-achats";
+import { confirmerBrouillonBcPec } from "../actions-prise-en-charge-bc";
 import { deciderVisaCentreAdPro } from "../actions-centre";
 import { lignesBureauPecAchat, lignesBureauPecChiffrage, pageChiffrage, vueAchatsPec } from "./requetes/achats-pec";
 import { refusAchatHorsBcPec } from "./prise-en-charge/achats";
@@ -270,12 +271,26 @@ suite("Prise en charge — circuit d'achat par BC numérotés (base réelle)", (
     await comme("dm");
     const r = await validerProfessionnelsPec(fd({ scope: "NATIONAL", requestId: pecId, lancer: "oui", budgetCategoryId: catId }));
     expect(r.ok, msg(r)).toBe(true);
-    expect(r.message).toMatch(/BC n°1/);
+    // « LANCER LES ACHATS » PRÉPARE UN BROUILLON (recette du 20/12/2026, PN12) : aucun numéro, aucune pièce — l'écran l'ouvre.
+    expect(r.message).toMatch(/Brouillon de BC préparé — 3 poste\(s\)/);
     expect((await prisma.careBeneficiary.findMany({ where: { id: { in: [P.a, P.b] } }, select: { status: true } })).every((b) => b.status === "APPROVED")).toBe(true);
+    expect(await prisma.carePecBc.count({ where: { congressNationalId: pecId } })).toBe(0);
+    expect(await prisma.carePecBcBrouillon.findUniqueOrThrow({ where: { id: r.id! } })).toMatchObject({ origine: "LANCEMENT", budgetCategoryId: catId });
+    // Les postes retenus ne sont plus « à mettre dans un BC » : ni la fiche, ni « Aujourd'hui », ni un second lancement.
+    expect((await vueAchatsPec(ACTOR!, "NATIONAL", pecId)).prochainBc.postes).toBe(0);
+    expect(await aLaLigne("dm", `pec-achat-lancer-${pecId}`)).toBeNull();
+    const encore = await validerProfessionnelsPec(fd({ scope: "NATIONAL", requestId: pecId, lancer: "oui", budgetCategoryId: catId }));
+    expect(encore.id ?? null, "rien ne part dans un second brouillon").toBeNull();
+    // « Confirmer le BC » : le BC n°1, numéroté — le brouillon disparaît.
+    await comme("dm");
+    const c = await confirmerBrouillonBcPec(fd({ brouillonId: r.id! }));
+    expect(c.ok, msg(c)).toBe(true);
+    expect(c.message).toMatch(/BC n°1/);
+    expect(await prisma.carePecBcBrouillon.count({ where: { congressNationalId: pecId } })).toBe(0);
     const bc = await prisma.carePecBc.findFirstOrThrow({ where: { congressNationalId: pecId, numero: 1 }, include: { lignes: true } });
     bc1 = { id: bc.id, legal: bc.legalDocumentId! };
-    // Le geste NOMME le BC qu'il a fait naître : l'écran le dit « en création » jusqu'à ce qu'il s'affiche (recette 03/12/2026).
-    expect(r.id, "le BC né du geste").toBe(bc.id);
+    // La confirmation NOMME le BC qu'elle a fait naître (recette 03/12/2026).
+    expect(c.id, "le BC né du geste").toBe(bc.id);
     expect(bc.lignes).toHaveLength(3);
     const doc = await prisma.legalDocument.findUniqueOrThrow({ where: { id: bc1.legal } });
     expect(doc).toMatchObject({ kind: "PURCHASE_ORDER", sourceType: "CONGRESS_NATIONAL", sourceId: pecId, companyId });
@@ -344,11 +359,13 @@ suite("Prise en charge — circuit d'achat par BC numérotés (base réelle)", (
     const m = await enregistrerMontantsPec(saisie({ scope: "NATIONAL", requestId: pecId, envoyer: "oui" }, [[C.cTransport, "20000"]]));
     expect(m.ok, msg(m)).toBe(true);
     await comme("dm");
-    const l = await validerProfessionnelsPec(fd({ scope: "NATIONAL", requestId: pecId, beneficiaryIds: P.c, lancer: "oui" }));
+    const brouillon = await validerProfessionnelsPec(fd({ scope: "NATIONAL", requestId: pecId, beneficiaryIds: P.c, lancer: "oui" }));
+    expect(brouillon.ok, msg(brouillon)).toBe(true);
+    const l = await confirmerBrouillonBcPec(fd({ brouillonId: brouillon.id! }));
     expect(l.ok, msg(l)).toBe(true);
     const bc = await prisma.carePecBc.findFirstOrThrow({ where: { congressNationalId: pecId, numero: 2 }, include: { lignes: true } });
     bc2 = { id: bc.id, legal: bc.legalDocumentId! };
-    expect(l.id, "le BC n°2 né du geste").toBe(bc.id);
+    expect(l.id, "le BC n°2 né de la confirmation").toBe(bc.id);
     expect(bc.lignes.map((x) => x.cellId)).toEqual([C.cTransport]);
     expect(await prisma.carePecBcLigne.count({ where: { bcId: bc1.id } })).toBe(3);
     expect(Number((await prisma.legalDocument.findUniqueOrThrow({ where: { id: bc1.legal } })).amount)).toBe(186_000);

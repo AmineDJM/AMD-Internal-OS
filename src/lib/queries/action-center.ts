@@ -16,7 +16,7 @@ import { ORDRES_AUTORISES_NON_REGLES } from "@/modules/finances/api";
 import { lignesJustificatifsAJoindre } from "@/lib/queries/action-center-justificatifs";
 import { lignesChargesFixesAPayer } from "@/lib/queries/action-center-charges-fixes";
 import { lignesDesCircuits } from "@/lib/queries/action-center-circuits";
-import { getPendingValidations } from "@/lib/queries/validations";
+import { lignesDesValidations } from "@/lib/queries/action-center-validations";
 import { dossiersPromoAMonTour } from "@/lib/queries/promo-circuit";
 import { clauseDemandesSecretariatVisibles } from "@/lib/queries/visibilite-listes";
 import { libelleEtape } from "@/lib/promo-material/circuit";
@@ -28,7 +28,7 @@ import type { PromoMaterialStatus } from "@prisma/client";
 import { MARCHE_N1_MISSIONS } from "@/lib/queries/missions";
 import { lienMission, LIEN_MISSIONS_A_VALIDER } from "@/lib/chemins/espace";
 import {
-  type BadgeTone, TASK_STATUS, ADMIN_REQUEST_STATUS, REGULATORY_STATUS, EXPENSE_ORDER_STATUS, CONGRESS_REQUEST_STATUS, PROMO_MATERIAL_STATUS, DIRECTIVE_STATUS, SUPPORT_STATUS, DOSSIER_STATUS, libelleNatureValidation, posteDeLOrdre,
+  type BadgeTone, TASK_STATUS, ADMIN_REQUEST_STATUS, REGULATORY_STATUS, EXPENSE_ORDER_STATUS, CONGRESS_REQUEST_STATUS, PROMO_MATERIAL_STATUS, DIRECTIVE_STATUS, SUPPORT_STATUS, DOSSIER_STATUS, posteDeLOrdre,
 } from "@/lib/labels";
 import { sansBloquer } from "@/lib/journal";
 import { MODULE_AUDIT_VISITE } from "@/modules/visite-medicale/partage";
@@ -169,34 +169,9 @@ export async function getActionCenter(user: SessionUser) {
     });
   }
 
-  // 2. Validations à faire — SEULEMENT celles où c'est MON tour. Une étape séquentielle en
-  //    attente du validateur précédent n'est pas du travail à faire : la lister gonflait la
-  //    file d'items sur lesquels aucun geste n'est possible. Elle reste visible sur l'écran
-  //    /validations, section « Qui vous reviendront » — rien n'est perdu, c'est trié.
-  if (userCan(user, "VALIDATIONS", "VIEW")) {
-    const pending = await getPendingValidations(user.id);
-    for (const v of pending) {
-      if (!v.actionable) continue;
-      items.push({
-        key: `val-${v.stepId}`, objet: `VALIDATION_REQUEST:${v.requestId}`, title: v.title,
-        // En intérim, la ligne dit pour QUI l'on tranche : signer « pour soi » une étape adressée à
-        // l'absent, sans le savoir, ferait porter la décision au mauvais nom dans la tête de chacun.
-        subtitle: [v.pourLeCompteDe ? `Intérim pour ${v.pourLeCompteDe}` : null, v.amount !== null ? formatCurrency(v.amount) : libelleNatureValidation(v.objectType)].filter(Boolean).join(" · "),
-        // LE LIEN MÈNE DANS LA VALIDATION, pas sur l'écran du module. Arriver sur une liste
-        // pour y rechercher la ligne qu'on vient de cliquer est un pas de trop — et c'est
-        // celui qu'on ne fait pas : on repart, et la validation attend un jour de plus.
-        module: "Validations", href: `/validations?focus=${v.stepId}#val-${v.stepId}`, kind: "validation", priority: v.priority,
-        // À SON TOUR depuis : le dépôt, la décision du rang précédent, ou la resoumission (07-05).
-        deadline: v.deadline, depuis: v.depuis, owner: v.requester, montant: v.amount,
-        statusLabel: "À valider",
-        statusTone: "warning",
-        actions: [
-          { libelle: "Approuver", phrase: `Approuve la validation ${v.reference}`, ton: "primaire" as const },
-          { libelle: "Refuser", phrase: `Refuse la validation ${v.reference}`, ton: "danger" as const },
-        ],
-      });
-    }
-  }
+  // 2. Validations à faire — SEULEMENT celles où c'est MON tour ; une décision d'information médicale y est nommée comme
+  //    telle (recette du 20/12/2026, PN20b) : `action-center-validations.ts`.
+  items.push(...(await lignesDesValidations(user)));
 
   // 2b. CE QUI ATTEND MA DÉCISION — EN PERSONNE, OU POUR L'ABSENT QUE JE REMPLACE (lot E2 — audit
   //     360°, N2, M09 ; §118.185, I18).

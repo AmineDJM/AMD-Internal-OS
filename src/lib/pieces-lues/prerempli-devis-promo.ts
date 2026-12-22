@@ -372,3 +372,22 @@ export function lectureDevisPromo(p: PropositionPourEcran, optionsEcran: readonl
     prerempli: preremplirDevisPromo(p, optionsEcran),
   };
 }
+
+/**
+ * LE MONTANT TTC D'UNE LIGNE LUE (recette du 20/12/2026, PN9) — ce qu'une case de prise en charge reçoit : ses montants sont
+ * TTC (le BC porte une TVA nulle, la taxe est dans le prix chiffré). Le HT imprimé de la ligne, sinon quantité × prix × (1 −
+ * remise) ; puis le taux UNIQUE corroboré par le papier (`tvaRate`, en %). Une TVA imprimée sans taux unique : `null` — rien
+ * n'est deviné, la case reste à saisir. Aucune TVA imprimée : le HT est le TTC (« pas de TVA renseignée, pas de TVA »).
+ */
+export function montantTtcDeLigneLue(
+  l: Pick<LigneLue, "montantHt" | "quantite" | "prixUnitaire" | "remise">,
+  tva: { tauxPct: number | null; tvaImprimee: boolean },
+): number | null {
+  const ht = l.montantHt ?? (l.quantite != null && l.prixUnitaire != null ? l.quantite * l.prixUnitaire * (1 - (l.remise ?? 0)) : null);
+  if (ht == null || !Number.isFinite(ht)) return null;
+  if (tva.tauxPct != null) return Math.round(ht * (1 + tva.tauxPct / 100) * 100) / 100;
+  return tva.tvaImprimee ? null : Math.round(ht * 100) / 100;
+}
+
+/** Le papier imprime-t-il une TVA (un taux ou un total de TVA non nul) ? */
+export const tvaImprimeeSurLaPiece = (e: Pick<EntetesReperes, "tva" | "totalTva">): boolean => e.tva.length > 0 || (e.totalTva?.valeur ?? 0) > 0;

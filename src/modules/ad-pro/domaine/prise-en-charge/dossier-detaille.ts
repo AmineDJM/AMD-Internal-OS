@@ -184,3 +184,39 @@ export function refusRealisationPec(f: {
   if (f.dossierDetaille) return REFUS_REALISEE_SANS_ENVOI;
   return refusDesPostes(f.postes, REFUS_SANS_POSTE);
 }
+
+/**
+ * « MARQUER RÉALISÉE » SUR LA FICHE (recette du 20/12/2026, PN21) — ce que « À vous » dit à la personne qui regarde.
+ *
+ *   • `null` : rien à dire — elle ne peut pas marquer (`peutMarquer` : ni le demandeur, ni la Direction Marketing), la
+ *     demande n'est pas validée, ou le dossier d'avant garde son geste dans son panneau (sans tableau, dossier actif) ;
+ *   • `{ peut: true, phrase }` : le bouton, et ce qui est réglé ;
+ *   • `{ peut: false, motif }` : le geste lui revient mais l'action le refuserait — le MOTIF, celui du serveur
+ *     (`refusRealisationPec`), en ligne grisée, sans bouton. Avant, la fiche ne disait rien : la Direction Marketing
+ *     cherchait le bouton sans savoir ce qui attendait.
+ * Aucune règle de date : la phrase ne parle plus d'« une fois l'événement passé » — l'action ne l'a jamais exigé.
+ */
+export type RealisationSurLaFiche = { peut: true; phrase: string } | { peut: false; motif: string } | null;
+
+export function realisationSurLaFiche(f: {
+  /** La lecture du tableau répond. */
+  tableau: boolean;
+  dossierActif: boolean;
+  requestStatus: string;
+  peutMarquer: boolean;
+  envoyeeAuxFinances: boolean;
+  postes: readonly PosteARegler[];
+  cases: readonly CaseARegler[] | null;
+}): RealisationSurLaFiche {
+  if (!(f.tableau || !f.dossierActif) || f.requestStatus !== "APPROVED" || !f.peutMarquer) return null;
+  const motif = refusRealisationPec({ envoyeeAuxFinances: f.envoyeeAuxFinances, dossierDetaille: f.dossierActif, postes: f.postes, tableau: f.cases });
+  if (motif) return { peut: false, motif };
+  return {
+    peut: true,
+    phrase: f.envoyeeAuxFinances
+      ? "Le dossier est parti aux Finances : la prise en charge peut se clore."
+      : f.cases?.length
+        ? "Chaque case du tableau est payée ou refusée : la prise en charge peut se clore."
+        : "Tous les postes sont réglés (payés ou refusés) : la prise en charge peut se clore.",
+  };
+}

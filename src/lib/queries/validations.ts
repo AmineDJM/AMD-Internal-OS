@@ -20,6 +20,9 @@ export interface PendingValidationItem {
   description: string;
   module: string;
   objectType: string;
+  /** La nature de l'objet lié (`ValidationRequest.entityType`) : une décision d'information médicale d'avant `objectType`
+   *  s'y reconnaît (« Aujourd'hui », recette du 20/12/2026). `null` sans objet lié. */
+  entityType: string | null;
   amount: number | null;
   priority: string;
   requester: string;
@@ -183,6 +186,7 @@ export async function getPendingValidations(userId: string, opts: { requestId?: 
         description: s.request.description ?? "",
         module: s.request.module,
         objectType: s.request.objectType ?? "",
+        entityType: s.request.entityType ?? null,
         amount: s.request.amount === null ? null : toNumber(s.request.amount),
         priority: s.request.priority,
         requester: s.request.requester?.name ?? "",

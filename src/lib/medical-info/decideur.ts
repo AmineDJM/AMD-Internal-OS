@@ -46,6 +46,19 @@ export const DECIDEUR_INFO_MED_LABEL = "Directeur des Opérations";
  */
 export const OBJET_DECISION_INFO_MED = "INFO_MED_DIRECTEUR_OPS";
 
+/**
+ * UNE DÉCISION D'INFORMATION MÉDICALE À TRANCHER (recette du 20/12/2026, PN20b) — la demande de validation née d'un geste
+ * du pharmacien : sa nature (`OBJET_DECISION_INFO_MED`), ou, pour les demandes d'avant cette nature, l'objet qu'elle
+ * porte (`MEDICAL_INFO_DECLARATION`, sans nature). « Mon espace / Aujourd'hui » la dit par son nom, pas « 1 validation ».
+ */
+export function estDecisionInfoMed(v: { objectType?: string | null; entityType?: string | null }): boolean {
+  if (v.objectType === OBJET_DECISION_INFO_MED) return true;
+  return !v.objectType && v.entityType === "MEDICAL_INFO_DECLARATION";
+}
+
+/** La clé de sa ligne dans le centre d'actions — `natureDe` (`espace/aujourdhui.ts`) la lit avant l'objet. */
+export const CLE_DECISION_INFO_MED = "im-decision-";
+
 interface Porteur {
   role: string;
   secondaryRole?: string | null;

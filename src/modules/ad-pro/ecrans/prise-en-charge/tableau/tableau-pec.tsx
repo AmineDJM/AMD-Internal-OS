@@ -21,6 +21,7 @@ import { BudgetDeLaPriseEnCharge } from "./budget";
 import { Cellule } from "./cellule";
 import { FenetreCase } from "./fenetre-case";
 import { FenetreBcEtPaiements, FenetreDevis, FenetrePiece } from "./fenetres-selection";
+import { BrouillonsBcPec } from "./apercu-bc-pec";
 import { PiecesDuTableau } from "./pieces";
 import { LaSuiteDuTableau } from "./prochaine-etape";
 import {
@@ -380,6 +381,12 @@ export function TableauPriseEnCharge({ tableau: t, directory, achats = [] }: {
             <Button type="button" size="sm" disabled={choisies.length === 0} onClick={() => setGeste("bc")}>Préparer le BC et les paiements</Button>
           )}
         </div>
+      )}
+
+      {/* LES BROUILLONS DE BC EN ATTENTE DE CONFIRMATION (recette du 20/12/2026, PN12) — la Direction Marketing seulement. */}
+      {t.peut.preparerBc && (
+        <BrouillonsBcPec entityType={t.entite.type} entityId={t.entite.id}
+          cle={[...new Set(t.cases.map((c) => c.brouillonBc?.id).filter(Boolean))].sort().join(",")} />
       )}
 
       {/* LES PIÈCES — jamais pour le délégué demandeur. */}

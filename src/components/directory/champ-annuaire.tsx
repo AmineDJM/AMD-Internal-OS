@@ -20,10 +20,15 @@ import { sansBloquer } from "@/lib/journal";
  *
  * \`lu\` : un nom qu'une lecture par l'IA vient de proposer — écrit dans le champ, marqué « Lu par l'IA », tant que la
  * personne ne l'a pas changé.
+ *
+ * `nameId` (recette du 20/12/2026, PN9) : le nom d'un champ caché qui porte l'IDENTIFIANT de la fiche retenue — vide dès que
+ * le nom est retapé. L'action qui le lit le revérifie (`resolveParties`) : un champ caché n'est pas une autorisation.
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
-export function ChampAnnuaire({ name, defaultValue = "", lu = null, placeholder = "Chercher dans l'annuaire, ou taper un nom", required, className }: {
+export function ChampAnnuaire({ name, nameId, defaultValue = "", lu = null, placeholder = "Chercher dans l'annuaire, ou taper un nom", required, className }: {
   name: string;
+  /** Le champ caché de l'identifiant de la fiche retenue (facultatif). */
+  nameId?: string;
   defaultValue?: string;
   /** Une proposition lue sur une pièce (\`version\` change à chaque lecture, même pour un nom identique). */
   lu?: { nom: string; version: number } | null;
@@ -75,6 +80,7 @@ export function ChampAnnuaire({ name, defaultValue = "", lu = null, placeholder 
 
   return (
     <div className={cn("relative", className)}>
+      {nameId && <input type="hidden" name={nameId} value={retenu?.id ?? ""} />}
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <input

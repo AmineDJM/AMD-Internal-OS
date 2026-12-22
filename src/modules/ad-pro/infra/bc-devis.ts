@@ -20,6 +20,7 @@ import { formatDzd } from "@/lib/promo-material/devis";
 import { ITEM_KIND_LABELS } from "../domaine/postes";
 import { enSerie } from "@/lib/refs";
 import { sansBloquer } from "@/lib/journal";
+import { tiersDeLaFiche } from "./tiers-fiche";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -86,16 +87,9 @@ export async function tiersDuDevis(
   d: Pick<DevisDePosteVue, "fournisseurId" | "fournisseur" | "fournisseurLu" | "pieceId"> & { entete: { lectureId: string | null } },
   itemSupplier: string | null,
 ) {
-  if (d.fournisseurId) {
-    const f = await prisma.companyContact.findUnique({
-      where: { id: d.fournisseurId },
-      select: { name: true, address: true, city: true, wilaya: true, rc: true, nif: true, rib: true, phone: true, email: true },
-    });
-    if (f) {
-      const adresse = [f.address, [f.city, f.wilaya].filter(Boolean).join(", ")].filter((x) => x && x.trim()).join("\n") || null;
-      return { ok: true as const, tiers: separerIdentifiants({ nom: f.name, adresse, rc: f.rc, nif: f.nif, rib: f.rib, telephone: f.phone, email: f.email }), annuaire: true };
-    }
-  }
+  // LA FICHE : la même recopie que le BC d'une prise en charge (`tiersDeLaFiche`, recette du 20/12/2026).
+  const fiche = d.fournisseurId ? await tiersDeLaFiche(d.fournisseurId) : null;
+  if (fiche) return { ok: true as const, tiers: fiche, annuaire: true };
   // SANS FICHE D'ANNUAIRE : l'identité RECOPIÉE DU DEVIS (raison sociale, adresse, NIF, RC, RIB…) — c'est ce que le
   // fournisseur a imprimé, et c'est ce que le bon de commande doit porter (Direction, 06/10).
   let lu = d.fournisseurLu;

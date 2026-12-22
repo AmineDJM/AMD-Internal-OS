@@ -283,6 +283,9 @@ export function classerExclusionsCircuits(): void {
     "payment-request-pieces-actions:lirePieceDePaiement", "payment-request-pieces-actions:documentsLegalPourDemande",
     // LE DEVIS LU AVANT SON DÉPÔT (Direction, 16/11/2026) : le formulaire du poste se remplit (fournisseur, montant, référence) — une lecture, rien n'est écrit.
     "ad-pro-item-actions:lireDevisAvantDepot",
+    // LA PIÈCE D'UNE PRISE EN CHARGE LUE AVANT D'ÊTRE JOINTE (recette du 20/12/2026, PN9) : la fenêtre du tableau se remplit
+    // (référence, émetteur, total, montant de chaque case) — une lecture, rien n'est écrit ; la pièce part par joindrePiecePec.
+    "care-actions:lirePiecePecAvantDepot",
     // LE BC MODIFIÉ EN NATIF ET LA FACTURE CONTRÔLÉE PAR LUNA (Direction, 06/10) : une révision du Word et du PDF, et un
     // fichier de facture lu puis comparé au(x) BC signé(s) — des gestes devant la carte du poste, pas des appels d'Adam.
     "ad-pro-item-actions:modifierBcDuPoste", "ad-pro-item-actions:deposerFacturePoste",

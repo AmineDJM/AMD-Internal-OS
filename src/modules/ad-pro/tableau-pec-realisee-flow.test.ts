@@ -20,7 +20,8 @@ import { cocherCasePec, joindrePiecePec } from "./actions-prise-en-charge-tablea
 import { chargerTableauPec } from "./infra/requetes/tableau-pec";
 import { envoiAuxFinances } from "./infra/prise-en-charge/realisation";
 import { faitsDuDossierDetaille } from "./infra/prise-en-charge/dossier-detaille";
-import { dossierDetaille } from "./domaine/prise-en-charge/dossier-detaille";
+import { casesARegler, dossierDetaille, realisationSurLaFiche } from "./domaine/prise-en-charge/dossier-detaille";
+import { peutMarquerRealisee } from "./domaine/prise-en-charge/fiches";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -49,7 +50,7 @@ try { await prisma.$queryRaw`SELECT 1`; dbOk = true; } catch { dbOk = false; }
 const suite = dbOk ? describe : describe.skip;
 
 const RUN = `__pecreal${Date.now().toString(36)}`;
-const ROLES = { kam: "MEDICAL_DELEGATE", dm: "PRODUCT_MANAGER" } as const;
+const ROLES = { kam: "MEDICAL_DELEGATE", dm: "PRODUCT_MANAGER", dir: "DIRECTION" } as const;
 type Qui = keyof typeof ROLES;
 
 const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
@@ -170,6 +171,27 @@ suite("Prise en charge en tableau — « Marquer réalisée » quand plus rien n
     const parLeDelegue = await marquer();
     expect(parLeDelegue.ok === false ? parLeDelegue.error : "réalisée").toBe(attendu);
     expect((await lire()).requestStatus).toBe("APPROVED");
+  });
+
+  // LA FICHE LIT LA MÊME RÈGLE (recette du 20/12/2026, PN21) : les ordres autorisés mais pas réglés, la Direction Marketing
+  // ne voyait rien — ni bouton, ni raison. « À vous » dit désormais le motif du serveur ; la Direction, qui ne marque pas, rien.
+  it("la fiche, ordres autorisés mais pas réglés : la Direction Marketing lit le motif du serveur (sans bouton) ; la Direction, rien", async () => {
+    const lecture = async (qui: Qui) => {
+      const moi = await comme(qui);
+      const t = await chargerTableauPec(moi, "CONGRESS_NATIONAL", pecId);
+      return realisationSurLaFiche({
+        tableau: Boolean(t), dossierActif: dossierDetaille(await faitsDuDossierDetaille("NATIONAL", pecId)), requestStatus: "APPROVED",
+        peutMarquer: peutMarquerRealisee({ id: moi.id, roles: [moi.role] }, { requesterId: u.kam }),
+        envoyeeAuxFinances: Boolean(await envoiAuxFinances("NATIONAL", pecId)), postes: [], cases: t ? casesARegler(t) : null,
+      });
+    };
+    const parLaDm = await lecture("dm");
+    expect(parLaDm?.peut).toBe(false);
+    expect(parLaDm && !parLaDm.peut ? parLaDm.motif : "").toContain("paiement demandé");
+    await comme("dm");
+    const refus = await marquer();
+    expect(refus.ok === false ? refus.error : "réalisée", "le motif de la fiche est celui de l'action").toBe(parLaDm && !parLaDm.peut ? parLaDm.motif : "");
+    expect(await lecture("dir")).toBeNull();
   });
 
   it("les Finances règlent l'inscription — chaque case payée : la Direction Marketing la marque réalisée → COMPLETED, sans envoi aux Finances, avec trace d'audit", async () => {

@@ -4,7 +4,8 @@ import { lireStructureModele, type PieceLue } from "./structure";
 import { candidatsFournisseur, identiteLue, type ContactAnnuaire } from "./fournisseur";
 import { controlerPiece } from "./controle";
 import {
-  designationDevis, fournisseurPropose, lectureDevisPromo, lignesPreremplies, lignesProposeesDevisPromo, preremplirDevisPromo,
+  designationDevis, fournisseurPropose, lectureDevisPromo, lignesPreremplies, lignesProposeesDevisPromo, montantTtcDeLigneLue, preremplirDevisPromo,
+  tvaImprimeeSurLaPiece,
 } from "./prerempli-devis-promo";
 
 /**
@@ -196,5 +197,22 @@ describe("Le fournisseur que le sélecteur PROPOSE — jamais un choix (recette 
     expect(fournisseurPropose({ fournisseur: f }, []).aCreer).toEqual({ nom: "Imprimerie Tassili Graphic SARL", nif: "000916019876543", rc: "09000123456B16", adresse: null });
     // Un émetteur dont le RC n'est pas celui que la lecture retient (le groupe, un autre) ne le remplace pas.
     expect(fournisseurPropose({ fournisseur: f, emetteur: { ...emetteur, rc: "16/00-1234567 B 16" } }, []).aCreer?.rc).toBe("09000123456B16");
+  });
+});
+
+describe("le montant TTC d'une ligne lue — ce qu'une case de prise en charge reçoit (recette du 20/12/2026, PN9)", () => {
+  const ligne = { montantHt: null, quantite: 2, prixUnitaire: 18000, remise: null };
+  it("un hôtel à 9 % : la case reçoit le TTC, pas le HT", () => {
+    expect(montantTtcDeLigneLue({ ...ligne, montantHt: 36000 }, { tauxPct: 9, tvaImprimee: true })).toBe(39240);
+    expect(montantTtcDeLigneLue(ligne, { tauxPct: 19, tvaImprimee: true })).toBe(42840);
+  });
+  it("la remise lue entre dans le calcul de repli ; aucune TVA imprimée : le HT est le TTC", () => {
+    expect(montantTtcDeLigneLue({ ...ligne, remise: 0.1 }, { tauxPct: null, tvaImprimee: false })).toBe(32400);
+    expect(montantTtcDeLigneLue({ ...ligne, montantHt: 26400 }, { tauxPct: null, tvaImprimee: false })).toBe(26400);
+  });
+  it("une TVA imprimée sans taux unique : rien n'est deviné", () => {
+    expect(montantTtcDeLigneLue({ ...ligne, montantHt: 36000 }, { tauxPct: null, tvaImprimee: true })).toBeNull();
+    expect(montantTtcDeLigneLue({ montantHt: null, quantite: null, prixUnitaire: 5, remise: null }, { tauxPct: 0, tvaImprimee: false })).toBeNull();
+    expect(tvaImprimeeSurLaPiece({ tva: [], totalTva: null })).toBe(false);
   });
 });

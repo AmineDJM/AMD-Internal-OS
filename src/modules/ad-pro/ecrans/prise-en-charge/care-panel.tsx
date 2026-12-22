@@ -402,7 +402,7 @@ export function CarePanel({
       )}
       {realisation && !realisation.realisee && realisation.envoyee && realisation.peutMarquer && (
         <section className="space-y-2 border-t border-border pt-4">
-          <p className="text-xs text-muted-foreground">Le dossier est parti aux Finances. Une fois l&apos;événement passé, marquez la prise en charge réalisée.</p>
+          <p className="text-xs text-muted-foreground">Le dossier est parti aux Finances : marquez la prise en charge réalisée.</p>
           <Button size="sm" variant="outline" disabled={busy !== null}
             onClick={() => void run("realisee", () => marquerPriseEnChargeRealisee(undefined, fd({ scope, requestId })))}>
             {busy === "realisee" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Marquer réalisée

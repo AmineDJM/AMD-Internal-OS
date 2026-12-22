@@ -112,7 +112,7 @@ export async function vueAchatsPec(user: SessionUser, scope: Scope, requestId: s
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       select: {
         id: true, doctorId: true, firstName: true, lastName: true, jobTitle: true, institution: true, status: true,
-        cells: { where: { kind: "SERVICE" }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { ...CELL_FICHE_SELECT, montantValideDzd: true, chiffreLe: true } },
+        cells: { where: { kind: "SERVICE" }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { ...CELL_FICHE_SELECT, montantValideDzd: true, chiffreLe: true, brouillonBc: { select: { id: true } } } },
       },
     }),
     prisma.careChiffrage.findFirst({ where: { ...parentWhere(scope, requestId), etat: { in: ["A_PRENDRE", "EN_COURS"] } }, orderBy: { demandeLe: "asc" } }),
@@ -153,7 +153,8 @@ export async function vueAchatsPec(user: SessionUser, scope: Scope, requestId: s
         aValiderPro = true;
         aValider.total += faits.prixDzd ?? 0;
       }
-      if (!retire && r.status === "APPROVED") {
+      // Un poste retenu par un brouillon de BC (recette du 20/12/2026, PN12) n'attend plus « Lancer les achats » : sa confirmation.
+      if (!retire && r.status === "APPROVED" && !c.brouillonBc) {
         const reste = resteAMettreEnBc(faits.valideDzd, ls);
         if (reste > 0) prochain = { postes: prochain.postes + 1, total: prochain.total + reste };
       }
@@ -509,7 +510,9 @@ async function tachesDirectionMarketingPec(user: SessionUser): Promise<TachePec[
   // le BC » dans « Aujourd'hui ». Pour elle, SEULS ses BC à signer : ses montants et son BC se décident dans le tableau.
   const where = {
     requestStatus: { notIn: DEMANDES_FINIES },
-    AND: [{ OR: sienne }, { OR: [{ circuitAchatAt: { not: null } }, { carePecBcs: { some: {} } }] }],
+    // … ET CELLES QUI ONT UN BROUILLON DE BC (recette du 20/12/2026, PN12) : ses cases ne sont plus « à mettre dans un BC » ;
+    // sans sa ligne « Confirmer le BC », la prise en charge restait bloquée sans rien dans « Aujourd'hui ».
+    AND: [{ OR: sienne }, { OR: [{ circuitAchatAt: { not: null } }, { carePecBcs: { some: {} } }, { carePecBcBrouillons: { some: {} } }] }],
   };
   const sel = { id: true, name: true, circuitAchatAt: true } as const;
   const [nat, inter] = await Promise.all([
@@ -524,17 +527,21 @@ async function tachesDirectionMarketingPec(user: SessionUser): Promise<TachePec[
     ...(nat.length ? [{ congressNationalId: { in: nat.map((d) => d.id) } }] : []),
     ...(inter.length ? [{ congressInternationalId: { in: inter.map((d) => d.id) } }] : []),
   ];
-  const [personnes, bcs] = await Promise.all([
+  const [personnes, bcs, brouillons] = await Promise.all([
     prisma.careBeneficiary.findMany({
       where: { OR: parents, status: { in: ["PROPOSED", "APPROVED"] } },
       select: {
         status: true, congressNationalId: true, congressInternationalId: true,
-        cells: { where: { kind: "SERVICE", status: { not: "WAIVED" } }, select: { id: true, chiffreLe: true, amountDzd: true, montantValideDzd: true, expenseOrderId: true, quoteId: true } },
+        cells: { where: { kind: "SERVICE", status: { not: "WAIVED" } }, select: { id: true, chiffreLe: true, amountDzd: true, montantValideDzd: true, expenseOrderId: true, quoteId: true, brouillonBc: { select: { id: true } } } },
       },
     }),
     prisma.carePecBc.findMany({
       where: { OR: parents, legalDocumentId: { not: null } },
       select: { id: true, numero: true, legalDocumentId: true, createdAt: true, congressNationalId: true, congressInternationalId: true },
+    }),
+    prisma.carePecBcBrouillon.findMany({
+      where: { OR: parents }, orderBy: { createdAt: "asc" },
+      select: { id: true, fournisseur: true, createdAt: true, congressNationalId: true, congressInternationalId: true, cases: { select: { montantDzd: true } } },
     }),
   ]);
   const lignes = await lignesDesPostes(personnes.flatMap((p) => p.cells.map((c) => c.id)));
@@ -552,7 +559,8 @@ async function tachesDirectionMarketingPec(user: SessionUser): Promise<TachePec[
         aValiderPro = true;
         t.aValider += prixDzd ?? 0;
       }
-      if (p.status === "APPROVED" && c.expenseOrderId == null && c.quoteId == null && valideDzd != null) {
+      // Retenu par un brouillon de BC (PN12) : plus « à mettre dans un BC » — le brouillon attend sa confirmation sur la fiche.
+      if (p.status === "APPROVED" && c.expenseOrderId == null && c.quoteId == null && valideDzd != null && !c.brouillonBc) {
         const reste = resteAMettreEnBc(valideDzd, (lignes.get(c.id) ?? []).map(toLigneAchat));
         if (reste > 0) { t.postes += 1; t.reste += reste; }
       }
@@ -580,7 +588,8 @@ async function tachesDirectionMarketingPec(user: SessionUser): Promise<TachePec[
   for (const [cle, d] of demandes) {
     const t = d.circuit ? parDemande.get(cle) : undefined;
     const bcsDeLaDemande = aSigner.filter((b) => cleDuParent(b) === cle);
-    if (!t?.pros && !t?.postes && bcsDeLaDemande.length === 0) continue;
+    const brouillonsDeLaDemande = brouillons.filter((b) => cleDuParent(b) === cle);
+    if (!t?.pros && !t?.postes && bcsDeLaDemande.length === 0 && brouillonsDeLaDemande.length === 0) continue;
     // La porte de la fiche : la Direction Marketing qui la voit.
     if (!(await pilotePriseEnCharge(user, d.scope, d.id))) continue;
     const href = `${SPEC[d.scope].path}/${d.id}`;
@@ -596,6 +605,15 @@ async function tachesDirectionMarketingPec(user: SessionUser): Promise<TachePec[
       out.push({
         key: `pec-achat-lancer-${d.id}`, objet, title: d.nom, href, statusLabel: "Lancer les achats", depuis: null, echeance: null,
         subtitle: `${pluriel(t.postes, "poste")} validé${t.postes > 1 ? "s" : ""} à mettre dans un BC — Lancer les achats`, montant: t.reste,
+      });
+    }
+    // LE BROUILLON DE BC À CONFIRMER (recette du 20/12/2026, PN12) — à la place de « Lancer les achats » pour ses cases.
+    for (const b of brouillonsDeLaDemande) {
+      const total = Math.round(b.cases.reduce((s, c) => s + (num(c.montantDzd) ?? 0) * 100, 0)) / 100;
+      out.push({
+        key: `pec-achat-confirmer-${b.id}`, objet: `CARE_PEC_BC_BROUILLON:${b.id}`, title: `${d.nom} — brouillon de BC`, href,
+        subtitle: `${b.fournisseur} · ${pluriel(b.cases.length, "case")} · à relire et confirmer — c'est la confirmation qui le numérote`,
+        statusLabel: "Confirmer le BC", depuis: b.createdAt.toISOString(), echeance: null, montant: total,
       });
     }
     for (const b of bcsDeLaDemande) {

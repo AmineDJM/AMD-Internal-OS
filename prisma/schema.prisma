@@ -4464,6 +4464,7 @@ model CongressInternational {
   careGroupPostes   CareGroupPoste[]
   careChiffrages    CareChiffrage[]
   carePecBcs        CarePecBc[]
+  carePecBcBrouillons CarePecBcBrouillon[]
 
   /// Postes (consulting, traiteur, salle…) validés un par un — voir AdProItem.
   items AdProItem[]
@@ -4550,6 +4551,7 @@ model CongressNational {
   careGroupPostes   CareGroupPoste[]
   careChiffrages    CareChiffrage[]
   carePecBcs        CarePecBc[]
+  carePecBcBrouillons CarePecBcBrouillon[]
 
   @@index([status])
   @@index([date])
@@ -4766,6 +4768,8 @@ model CareCell {
   quoteLinks         CareQuoteCell[]
   prix               CarePrixHistorique[]
   lignesBc           CarePecBcLigne[]
+  /// Le brouillon de BC qui la retient (recette du 20/12/2026, PN12) : une case n'est que dans UN brouillon à la fois.
+  brouillonBc        CarePecBcBrouillonCase?
   /// La demande de réservation de ce billet / cet hôtel chez l'assistante de direction (son état seulement).
   demandeReservation DemandeReservation?
 
@@ -4794,6 +4798,10 @@ model CareQuote {
   congressInternational   CongressInternational? @relation(fields: [congressInternationalId], references: [id], onDelete: Cascade)
 
   supplier   String
+  /// La fiche de l'annuaire du fournisseur (recette du 20/12/2026, PN9) — choisie à la pièce ; le BC en tire son bloc
+  /// fournisseur (adresse, RC, NIF, RIB…). `null` : un nom tapé, absent de l'annuaire (pièces d'avant comprises).
+  fournisseurId String?
+  fournisseur   CompanyContact? @relation("CareQuoteFournisseur", fields: [fournisseurId], references: [id], onDelete: SetNull)
   reference  String?
   amountDzd  Decimal         @db.Decimal(14, 2)
   status     CareQuoteStatus @default(PENDING)
@@ -4830,6 +4838,7 @@ model CareQuote {
   @@index([congressNationalId])
   @@index([congressInternationalId])
   @@index([status])
+  @@index([fournisseurId])
 }
 
 /// Ce qu'un devis couvre : les cases concernées.
@@ -4894,6 +4903,51 @@ model CarePrixHistorique {
   createdAt      DateTime     @default(now())
 
   @@index([cellId])
+}
+
+/// LE BROUILLON D'UN BC DE PRISE EN CHARGE (recette du 20/12/2026, PN12) — « Préparer le BC » ne numérote plus rien : il
+/// retient les cases (`CarePecBcBrouillonCase`, une case dans un seul brouillon) et garde ce que la Direction Marketing
+/// corrige dans l'aperçu (`corrections` : bloc fournisseur, date, objet, devis, paiement, livraison, notes, signataire,
+/// mentions, papier ; `lignes` : désignations et détails par case — jamais les montants, ceux des cases validées).
+/// « Confirmer le BC » prend le numéro NNN/DG/AAAA, émet le Word et le PDF et efface le brouillon ; le supprimer ne
+/// consomme rien. `empreinte` : les cases et leurs montants à la préparation — un brouillon dont elles ont bougé est périmé.
+model CarePecBcBrouillon {
+  id                      String                 @id @default(cuid())
+  congressNationalId      String?
+  congressNational        CongressNational?      @relation(fields: [congressNationalId], references: [id], onDelete: Cascade)
+  congressInternationalId String?
+  congressInternational   CongressInternational? @relation(fields: [congressInternationalId], references: [id], onDelete: Cascade)
+  /// TABLEAU (« Préparer le BC » du tableau) ou LANCEMENT (« Lancer les achats », le circuit d'avant).
+  origine                 String                 @default("TABLEAU")
+  fournisseur             String
+  /// La fiche d'annuaire du fournisseur (la pièce acceptée) : le bloc fournisseur du BC en part.
+  fournisseurId           String?
+  budgetCategoryId        String?
+  empreinte               String
+  corrections             Json?
+  lignes                  Json?
+  creeParId               String
+  modifieParId            String?
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+
+  cases CarePecBcBrouillonCase[]
+
+  @@index([congressNationalId])
+  @@index([congressInternationalId])
+}
+
+/// Une case retenue par un brouillon de BC — `cellId` unique : la case ne part ni dans un autre brouillon ni dans un BC.
+model CarePecBcBrouillonCase {
+  id          String             @id @default(cuid())
+  brouillonId String
+  brouillon   CarePecBcBrouillon @relation(fields: [brouillonId], references: [id], onDelete: Cascade)
+  cellId      String             @unique
+  cell        CareCell           @relation(fields: [cellId], references: [id], onDelete: Cascade)
+  montantDzd  Decimal            @db.Decimal(14, 2)
+  position    Int                @default(0)
+
+  @@index([brouillonId])
 }
 
 /// Où en est une ligne d'un BC de prise en charge.
@@ -5810,6 +5864,8 @@ model CompanyContact {
   directoryEntry DirectoryEntry? @relation("ContactDirectory")
   /// Les devis de matériel promotionnel où il est le fournisseur (§118.152).
   promoQuotes    PromoQuote[]    @relation("PromoQuoteSupplier")
+  /// Les pièces des prises en charge (devis, pro forma, reçu, facture) dont il est le fournisseur (20/12/2026).
+  carePieces     CareQuote[]     @relation("CareQuoteFournisseur")
 
   @@index([companyId])
   @@index([isActive])

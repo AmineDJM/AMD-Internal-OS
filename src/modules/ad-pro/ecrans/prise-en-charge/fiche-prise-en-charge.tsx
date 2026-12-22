@@ -33,7 +33,7 @@ import { budgetDesPostesAccordes, noteBudgetDesPostes } from "../../domaine/budg
 import { refusSuppressionDefinitive } from "../../domaine/suppression-definitive";
 import { MODE_LIBELLE, peutMarquerRealisee, peutTeleverserBillet, resumeDesFiches } from "../../domaine/prise-en-charge/fiches";
 import { careProgress, financeReadiness } from "../../domaine/prise-en-charge/regles";
-import { casesARegler, dossierDetaille, refusRealisationDuTableau, refusRealisationPec, resumeDuDossierDetaille } from "../../domaine/prise-en-charge/dossier-detaille";
+import { casesARegler, dossierDetaille, realisationSurLaFiche, refusRealisationDuTableau, resumeDuDossierDetaille } from "../../domaine/prise-en-charge/dossier-detaille";
 import { couvertureDesProfessionnels } from "../../domaine/prise-en-charge/couverture";
 import { etapesDuTableau, laSuite, phraseDeLaSuite } from "../../domaine/prise-en-charge/prochaine-etape";
 import { BlocHistorique } from "../bloc-historique";
@@ -50,7 +50,7 @@ import { droitsDesPostes, gesteDeLaDeclaration, gesteDuCircuit, gestesDesPostes 
 import { BandeauArgent, Chiffre, SectionTracabilite } from "../carte-demande";
 import { CarePanel } from "./care-panel";
 import { BoutonLivret } from "./bouton-livret";
-import { BoutonMarquerRealisee } from "./marquer-realisee";
+import { gesteRealisee as gesteDeRealisation } from "./geste-realisee";
 import { Professionnels, type ProfessionnelVue } from "./professionnels";
 import { TableauPriseEnCharge } from "./tableau/tableau-pec";
 import { BonsDeCommandePec } from "./achats-tableau";
@@ -291,7 +291,7 @@ export async function FichePriseEnCharge(p: {
       : achats?.circuit && achats.peut.piloter && achats.prochainBc.postes > 0 ? `${pluriel(achats.prochainBc.postes, "poste")} validé${achats.prochainBc.postes > 1 ? "s" : ""} à mettre dans un BC — « Lancer les achats ».`
         : canDecide && devisEnAttente > 0 ? `${devisEnAttente} devis attend${devisEnAttente > 1 ? "ent" : ""} votre décision.`
           : canDecide && !envoi && readiness.ready ? "Le dossier est complet : transmettez-le aux Finances."
-            : envoi && peutMarquer && requestStatus === "APPROVED" ? "Le dossier est parti aux Finances : une fois l'événement passé, marquez la prise en charge réalisée."
+            : envoi && peutMarquer && requestStatus === "APPROVED" ? "Le dossier est parti aux Finances : marquez la prise en charge réalisée."
               : canDecide ? "Cette prise en charge a commencé avant les postes par nature : elle se termine dans son dossier détaillé, sous les postes."
                 : null;
   const gesteDuDossier: GesteAVous | null = aFaireDansLeDossier ? {
@@ -301,18 +301,14 @@ export async function FichePriseEnCharge(p: {
 
   // « MARQUER RÉALISÉE » : la règle de l'action (`refusRealisationPec`). Avec le tableau, chaque case payée ou refusée et chaque
   // poste d'avant le tableau réglé — le geste vit ici, le panneau du dossier d'avant n'étant plus monté ; en postes, chaque poste
-  // réglé ; sans tableau, le dossier d'avant garde le sien, dans son panneau.
-  const gesteRealisee: GesteAVous | null = (tableau || !dossierActif) && requestStatus === "APPROVED" && peutMarquer
-    && refusRealisationPec({ envoyeeAuxFinances: Boolean(envoi), dossierDetaille: dossierActif, postes: items, tableau: casesDuTableau }) === null ? {
-      cle: "realisee", titre: "marquer la prise en charge réalisée",
-      phrase: envoi
-        ? "Le dossier est parti aux Finances : une fois l'événement passé, la prise en charge se clôt."
-        : casesDuTableau?.length
-          ? "Chaque case du tableau est payée ou refusée : une fois l'événement passé, la prise en charge se clôt."
-          : "Tous les postes sont réglés (payés ou refusés) : une fois l'événement passé, la prise en charge se clôt.",
-      contenu: <BoutonMarquerRealisee scope={scope} requestId={detail.id} />,
-    } : null;
+  // réglé ; sans tableau, le dossier d'avant garde le sien, dans son panneau. REFUSÉ alors qu'il revient à la personne qui
+  // regarde (recette du 20/12/2026, PN21) : le motif du serveur, en ligne grisée, sans bouton — et aucune règle de date.
+  const realisation = realisationSurLaFiche({
+    tableau: Boolean(tableau), dossierActif, requestStatus, peutMarquer, envoyeeAuxFinances: Boolean(envoi), postes: items, cases: casesDuTableau,
+  });
+  const gesteRealisee = gesteDeRealisation(realisation, { scope, requestId: detail.id });
 
+  // Le motif grisé (pas de bouton) ferme la carte : il ne prend jamais le titre d'un geste faisable (recette du 20/12/2026).
   const aVous = [
     gesteDuCircuit(nature, detail.id, workflow),
     ...postes.gestes,
@@ -320,8 +316,9 @@ export async function FichePriseEnCharge(p: {
     gesteDesCases,
     gesteDeLaSuite,
     gesteDuDossier,
-    gesteRealisee,
+    realisation?.peut ? gesteRealisee : null,
     gesteDeLaDeclaration(declaration, panneauDeclaration),
+    realisation && !realisation.peut ? gesteRealisee : null,
   ].filter((g): g is GesteAVous => g !== null);
 
   // ── « LA DEMANDE » : les faits, et UN chiffre — le budget, somme des postes accordés (Direction, 06/12/2026) ──

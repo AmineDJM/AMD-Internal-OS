@@ -54,8 +54,11 @@
  *   retirerCasePec      id.
  *   validerCasesPec     entityType, entityId — valide d'un clic toutes les cases cochées pas encore validées des lignes
  *                       acceptées (et du groupe) ; prévient l'assistante.
- *   joindrePiecePec     entityType, entityId, type (TypePiece), fournisseur, [reference], fichier (File),
+ *   joindrePiecePec     entityType, entityId, type (TypePiece), fournisseur, [fournisseurId — la fiche de l'annuaire, vérifiée
+ *                       dans le périmètre de la personne (20/12/2026)], [reference], fichier (File),
  *                       cases (JSON { id: string; montantDzd: number | null }[]) → `id` de la pièce.
+ *   lirePiecePecAvantDepot  entityType, entityId, fichier (File) — l'IA lit la pièce (référence, émetteur, total imprimé,
+ *                       lignes) ; rien n'est écrit (`actions-prise-en-charge-lecture.ts`, 20/12/2026).
  *   deciderPiecePec     id, decision ("ACCEPTER" | "REFUSER"), [motif — exigé pour refuser].
  *   demanderDevisPec    entityType, entityId, cases (JSON string[]), [note] — une demande à l'assistante.
  *   preparerBcPec       entityType, entityId, cases (JSON string[]), [budgetCategoryId] — un BC par fournisseur, cases BC
@@ -346,6 +349,8 @@ export interface CaseVue {
   montantDzd: number | null;
   /** null en regard sans montants. */
   fournisseur: string | null;
+  /** La fiche d'annuaire du fournisseur de sa pièce ACCEPTÉE (20/12/2026) — les BC se regroupent par elle. null : nom seul. */
+  fournisseurId?: string | null;
   voie: VoiePaiement;
   /** Ce que la fenêtre affiche, dans l'ordre. */
   details: { libelle: string; valeur: string }[];
@@ -357,6 +362,9 @@ export interface CaseVue {
   /** Les pièces qui couvrent la case (vide en regard sans montants). */
   piecesIds: string[];
   bc: { id: string; numero: number } | null;
+  /** Le brouillon de BC qui la retient (recette du 20/12/2026, PN12) — elle n'est plus « à mettre en BC » : sa suite est de
+   *  confirmer ce brouillon. Absent ou null : aucun. */
+  brouillonBc?: { id: string } | null;
   /** L'étape de son BC (signature de la Direction Marketing, centre, Finances, achat, paiement) — sans montant ni fournisseur :
    *  le délégué la lit aussi, la prochaine étape de la case la nomme (`prochaine-etape.ts`). Absente sans BC. */
   etapeBc?: EtapeCircuitBc | null;
@@ -385,6 +393,8 @@ export interface PieceVue {
   id: string;
   type: TypePiece;
   fournisseur: string;
+  /** Sa fiche d'annuaire (20/12/2026) — null : un nom tapé. */
+  fournisseurId?: string | null;
   reference: string | null;
   montantDzd: number | null;
   etat: EtatPiece;
@@ -486,8 +496,9 @@ export type EcranDeService = "VISER_BC" | "SIGNER_BC_FINANCES" | "REGLER";
 // ───────────────────────────────────────── La sélection ─────────────────────────────────────────
 
 export interface RegroupementSelection {
-  /** Un BC par fournisseur : cases BC acceptées, pas encore engagées. */
-  bc: { fournisseur: string; casesIds: string[]; totalDzd: number }[];
+  /** Un BC par fournisseur : cases BC acceptées, pas encore engagées. `cle` : la fiche d'annuaire (« fiche:<id> »), sinon le
+   *  nom (« nom:<nom> ») — deux pièces de la même agence font UN BC. */
+  bc: { cle: string; fournisseur: string; fournisseurId: string | null; casesIds: string[]; totalDzd: number }[];
   /** Un paiement par pièce : cases directes acceptées, pas encore payées. */
   direct: { pieceId: string | null; fournisseur: string | null; casesIds: string[]; totalDzd: number }[];
   /** Les cases sélectionnées qui ne partent pas, avec la raison. */
@@ -496,9 +507,16 @@ export interface RegroupementSelection {
 
 /** Ce que « Préparer le BC et les paiements » ferait de la sélection — fonction PURE, l'écran l'affiche avant d'agir et
  *  l'action applique la même règle. */
+/** Pourquoi une case retenue par un brouillon de BC est laissée de côté par « Préparer le BC et les paiements ». */
+export const RAISON_DANS_UN_BROUILLON = "dans un brouillon de BC — à confirmer";
+
 export function regrouperSelection(t: Pick<TableauPec, "cases" | "pieces">, casesIds: readonly string[]): RegroupementSelection {
   const out: RegroupementSelection = { bc: [], direct: [], ecartees: [] };
-  const parFournisseur = new Map<string, { casesIds: string[]; totalDzd: number }>();
+  // PAR FICHE D'ANNUAIRE, SINON PAR NOM (recette du 20/12/2026, PN9). Une pièce au nom seulement TAPÉ ne rejoint jamais la
+  // fiche choisie pour une autre pièce, même à lettres égales : son BC imprimerait le RIB, le NIF et le RC d'une fiche que
+  // personne n'a choisie pour elle. Deux noms identiques sans fiche font un BC.
+  const parFournisseur = new Map<string, { fournisseur: string; fournisseurId: string | null; casesIds: string[]; totalDzd: number }>();
+  const plie = (n: string) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   const parPiece = new Map<string, { pieceId: string | null; fournisseur: string | null; casesIds: string[]; totalDzd: number }>();
   for (const id of casesIds) {
     const c = t.cases.find((x) => x.id === id);
@@ -507,12 +525,19 @@ export function regrouperSelection(t: Pick<TableauPec, "cases" | "pieces">, case
       out.ecartees.push({ caseId: id, raison: LIBELLE_ETAT_CASE[c.etat].toLowerCase() });
       continue;
     }
+    // RETENUE PAR UN BROUILLON DE BC (recette du 20/12/2026, PN12) : ni un autre brouillon, ni un autre BC.
+    if (c.voie === "BC" && c.brouillonBc) {
+      out.ecartees.push({ caseId: id, raison: RAISON_DANS_UN_BROUILLON });
+      continue;
+    }
     if (c.voie === "BC") {
       const f = c.fournisseur ?? "Fournisseur à préciser";
-      const g = parFournisseur.get(f) ?? { casesIds: [], totalDzd: 0 };
+      const fiche = c.fournisseurId ?? null;
+      const cle = fiche ? `fiche:${fiche}` : `nom:${plie(f)}`;
+      const g = parFournisseur.get(cle) ?? { fournisseur: f, fournisseurId: fiche, casesIds: [], totalDzd: 0 };
       g.casesIds.push(id);
       g.totalDzd += c.montantDzd ?? 0;
-      parFournisseur.set(f, g);
+      parFournisseur.set(cle, g);
     } else {
       const pieceId = c.piecesIds.find((p) => t.pieces.find((x) => x.id === p && x.etat === "ACCEPTEE")) ?? null;
       const cle = pieceId ?? `sans-piece:${id}`;
@@ -522,7 +547,7 @@ export function regrouperSelection(t: Pick<TableauPec, "cases" | "pieces">, case
       parPiece.set(cle, g);
     }
   }
-  for (const [fournisseur, g] of parFournisseur) out.bc.push({ fournisseur, ...g });
+  for (const [cle, g] of parFournisseur) out.bc.push({ cle, ...g });
   for (const g of parPiece.values()) out.direct.push(g);
   return out;
 }
