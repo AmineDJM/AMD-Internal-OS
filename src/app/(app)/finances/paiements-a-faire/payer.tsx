@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Banknote } from "lucide-react";
+import { Loader2, Banknote, FileText, ExternalLink } from "lucide-react";
 import { useFormAction } from "@/components/shared/use-action";
 import { settleExpenseOrder } from "@/modules/finances/actions-depenses";
 import { Sheet } from "@/components/ui/sheet";
@@ -42,6 +42,7 @@ export function PayerPanneau({ ligne, comptes, budgets, onClose }: {
   const quittanceRequise = Boolean(ligne.bv && !ligne.bv.quittanceJointe);
   const budgetRequis = ligne.needsBudget && !ligne.remise;
   const especes = ligne.remise || mode === "CASH";
+  const pieces = ligne.panneau.justificatif ? [ligne.panneau.justificatif, ...ligne.panneau.autresPieces] : ligne.panneau.autresPieces;
 
   const { action: regler, busy, err, setErr } = useFormAction(settleExpenseOrder, {
     prepare: (fd) => {
@@ -91,7 +92,7 @@ export function PayerPanneau({ ligne, comptes, budgets, onClose }: {
           </fieldset>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor={`date-${ligne.id}`}>Date du paiement</Label>
             <Input id={`date-${ligne.id}`} type="date" value={date} max={aujourdhui} required onChange={(e) => setDate(e.target.value)} />
@@ -144,6 +145,24 @@ export function PayerPanneau({ ligne, comptes, budgets, onClose }: {
         )}
 
         <p className="text-xs text-muted-foreground">Justification : <span className="font-semibold text-foreground">{ligne.justification}</span> · Budget : {ligne.budget}</p>
+        {/* LES PIÈCES QUI JUSTIFIENT LE PAIEMENT (recette du 20/12/2026) : on paie en les voyant — facture, BC signé, billets… */}
+        {pieces.length > 0 && (
+          <section aria-labelledby={`pieces-${ligne.id}`} className="space-y-1.5">
+            <h3 id={`pieces-${ligne.id}`} className="text-sm font-medium">Pièces jointes ({pieces.length})</h3>
+            <ul className="divide-y divide-border rounded-lg border border-border">
+              {pieces.map((p) => (
+                <li key={p.documentId} className="flex min-w-0 items-center gap-2 px-3 py-2 text-sm">
+                  <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="shrink-0 text-xs text-muted-foreground">{p.nature}</span>
+                  <a href={`/api/documents/${encodeURIComponent(p.documentId)}`} target="_blank" rel="noreferrer" title={p.nom}
+                    className="inline-flex min-w-0 items-center gap-1 font-medium text-primary hover:underline">
+                    <span className="truncate">{p.nom}</span> <ExternalLink className="h-3 w-3 shrink-0" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <Retour ton="erreur">{err}</Retour>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="outline" className="w-full sm:w-auto" disabled={busy} onClick={onClose}>Annuler</Button>

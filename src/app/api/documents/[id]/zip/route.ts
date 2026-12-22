@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
-import { canAccessEntity } from "@/lib/entity-access";
+import { peutOuvrirDocument } from "@/lib/entity-access/ouverture-pieces";
 import { prisma } from "@/lib/prisma";
 import { ErreurZip } from "@/lib/storage/zip-lecteur";
 import { listerArchive, refusLisible, reponseEntreeZip, reponsePrechauffage, sourceDuFichierStocke } from "@/lib/storage/zip-reponse";
@@ -24,9 +24,14 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ ok: false, error: "Non authentifié." }, { status: 401 });
 
-  const doc = await prisma.document.findUnique({ where: { id: params.id }, select: { name: true, fileKey: true, entityType: true, entityId: true } });
+  const doc = await prisma.document.findUnique({
+    where: { id: params.id },
+    select: { id: true, name: true, fileKey: true, entityType: true, entityId: true, stepKey: true, confidentiality: true, uploadedById: true },
+  });
   if (!doc) return NextResponse.json({ ok: false, error: "Introuvable." }, { status: 404 });
-  if (!(await canAccessEntity(user, doc.entityType, doc.entityId, "VIEW"))) return NextResponse.json({ ok: false, error: "Accès refusé." }, { status: 403 });
+  // LA MÊME PORTE QUE LE TÉLÉCHARGEMENT (`/api/documents/[id]`) : la branche CONFIDENTIAL (F9) et les portes étroites. Lire
+  // l'entité ne suffisait pas : un ZIP confidentiel s'extrayait entrée par entrée par qui la voyait (revue du 20/12/2026).
+  if (!(await peutOuvrirDocument(user, doc))) return NextResponse.json({ ok: false, error: "Accès refusé." }, { status: 403 });
   if (!doc.fileKey) return NextResponse.json({ ok: false, error: "Aucun fichier binaire associé." }, { status: 404 });
   if (!/\.zip$/i.test(doc.name)) return NextResponse.json({ ok: false, error: "Ce fichier n'est pas une archive ZIP." }, { status: 400 });
 

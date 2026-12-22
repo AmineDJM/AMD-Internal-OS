@@ -1,3 +1,4 @@
+import type { EntityType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { PAYMENT_PIECE_KIND } from "@/lib/labels/finance";
 import {
@@ -99,6 +100,7 @@ export async function chargerDossiersDesLignes(
     // Le justificatif là où le circuit le range — la même lecture que la naissance de l'ordre et son règlement.
     justificatifsAvecFichier(ordres.map((o) => ({ id: o.id, sourceType: o.sourceType ?? null, sourceId: o.sourceId ?? null }))),
   ]);
+  const bcPec = await piecesDesBcPec(ids);
   const ribDeLaCharge = new Map(charges.filter((c) => c.charge.rib).map((c) => [c.expenseOrderId as string, c.charge.rib as string]));
   // Le premier dossier de chaque ordre : celui qu'il a ouvert en naissant.
   const dossierDe = new Map<string, (typeof dossiers)[number]>();
@@ -144,6 +146,11 @@ export async function chargerDossiersDesLignes(
         rang: (r >= 0 ? r : PRIORITE.indexOf("PROOF")) + 0.5,
       });
     }
+    // LE BC DE PRISE EN CHARGE QUE CET ORDRE PAIE (recette du 20/12/2026) : le BC signé, puis le billet ou la confirmation
+    // de chaque ligne — ce qui justifie le paiement se voit dans le panneau, après la facture.
+    for (const x of bcPec.get(o.id) ?? []) {
+      if (!pieces.some((p) => p.documentId === x.documentId)) pieces.push({ ...x, rang: PRIORITE.length + (x.nature === NATURE_BC_SIGNE ? 1 : 2) });
+    }
     const triees = [...pieces].sort((a, b) => a.rang - b.rang);
     const principal = triees[0] ?? null;
     const sesEvents = d ? events.filter((e) => e.requestId === d.id) : [];
@@ -165,6 +172,56 @@ export async function chargerDossiersDesLignes(
       relances: d ? phraseRelances(sesEvents.filter((e) => (e.kind === "NUDGE" || e.kind === "URGENT") && e.actorId === d.requesterId).map((e) => e.at)) : null,
       rib: ribDeLaCharge.get(o.id) ?? (ribs.length === 1 ? ribs[0] : null),
     });
+  }
+  return out;
+}
+
+const NATURE_BC_SIGNE = "Bon de commande signé";
+const NATURE_ACHAT = "Billet / confirmation";
+const NATURE_DEVIS = "Devis";
+/** Le dernier visa du BC fait foi : la copie signée des Finances, à défaut celle de la Direction Marketing. */
+const ETAPES_BC_SIGNE = ["BC_SIGNE", "BC_SIGNE_DM"];
+
+/**
+ * LES PIÈCES D'UN BC DE PRISE EN CHARGE, PAR ORDRE QUI LE PAIE (recette du 20/12/2026) — rangées là où le circuit d'achat
+ * les dépose : sur la DEMANDE (type du congrès, `stepKey` = la case de la ligne) pour les billets et confirmations — et
+ * le devis du chiffrage, nommé « Devis » —, sur le
+ * document Legal du BC (`stepKey` BC_SIGNE / BC_SIGNE_DM) pour les copies signées. La facture, elle, est déjà le
+ * justificatif (`justificatifsAvecFichier`). Le droit de les ouvrir : `peutLirePieceDuBcAPayer` (entity-access).
+ */
+async function piecesDesBcPec(ordreIds: readonly string[]): Promise<Map<string, PieceVue[]>> {
+  const out = new Map<string, PieceVue[]>();
+  const bcs = await prisma.carePecBc.findMany({
+    where: { expenseOrderId: { in: [...ordreIds] } },
+    select: { expenseOrderId: true, legalDocumentId: true, congressNationalId: true, congressInternationalId: true, lignes: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { cellId: true } } },
+  });
+  if (bcs.length === 0) return out;
+  const parDemande = bcs.map((b) => ({
+    entityType: (b.congressNationalId ? "CONGRESS_NATIONAL" : "CONGRESS_INTERNATIONAL") as EntityType,
+    entityId: (b.congressNationalId ?? b.congressInternationalId) as string,
+    stepKey: { in: b.lignes.map((l) => l.cellId) },
+  })).filter((w) => w.entityId && w.stepKey.in.length > 0);
+  const legaux = bcs.map((b) => b.legalDocumentId).filter((x): x is string => Boolean(x));
+  const docs = await prisma.document.findMany({
+    where: { OR: [...parDemande, ...(legaux.length ? [{ entityType: "LEGAL_DOCUMENT" as EntityType, entityId: { in: legaux }, stepKey: { in: ETAPES_BC_SIGNE } }] : [])] },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, name: true, mimeType: true, entityType: true, entityId: true, stepKey: true, category: true },
+  });
+  for (const b of bcs) {
+    const demande = b.congressNationalId ?? b.congressInternationalId;
+    const signes = docs.filter((d) => d.entityType === "LEGAL_DOCUMENT" && d.entityId === b.legalDocumentId);
+    const signe = signes.filter((d) => d.stepKey === "BC_SIGNE").at(-1) ?? signes.filter((d) => d.stepKey === "BC_SIGNE_DM").at(-1);
+    const rang = new Map(b.lignes.map((l, i) => [l.cellId, i]));
+    const achats = docs
+      .filter((d) => d.entityType !== "LEGAL_DOCUMENT" && d.entityId === demande && d.stepKey != null && rang.has(d.stepKey))
+      // Ligne par ligne ; dans une ligne, le billet / la confirmation avant le devis (tri stable : l'ordre des dépôts).
+      .sort((x, y) => (rang.get(x.stepKey!) ?? 0) - (rang.get(y.stepKey!) ?? 0) || Number(x.category === "QUOTE") - Number(y.category === "QUOTE"));
+    out.set(b.expenseOrderId!, [
+      ...(signe ? [{ documentId: signe.id, nom: signe.name, mime: signe.mimeType, nature: NATURE_BC_SIGNE }] : []),
+      // La case porte aussi le devis reçu au CHIFFRAGE (`category: "QUOTE"`, même `stepKey`) : il se nomme « Devis » — il
+      // justifie le prix, pas l'achat — et ne passe jamais pour un billet ou une confirmation.
+      ...achats.map((d) => ({ documentId: d.id, nom: d.name, mime: d.mimeType, nature: d.category === "QUOTE" ? NATURE_DEVIS : NATURE_ACHAT })),
+    ]);
   }
   return out;
 }

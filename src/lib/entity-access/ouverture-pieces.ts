@@ -59,6 +59,7 @@ export async function peutOuvrirDocument(
     // Les fichiers d'un poste (fil, BAT, réception, pièces jointes) s'ouvrent aussi à l'assistante qui le prospecte (23/11/2026).
     || (await peutLireFichierDuPosteConfie(user, doc))
     || (await peutLirePieceDeDemande(user, doc))
+    || (await peutLirePieceDuBcAPayer(user, doc))
     || (await peutLireSaPieceLegal(user, doc))
     || (await peutLireDeclarationDeLaDemande(user, doc));
 }
@@ -109,6 +110,34 @@ async function peutLirePieceDeDemande(user: SessionUser, doc: { id: string; enti
   if (doc.entityType !== "LEGAL_DOCUMENT") return false;
   const pieces = await prisma.paymentPiece.findMany({ where: { documentId: doc.id }, select: { requestId: true }, take: 20 });
   for (const p of pieces) if (await canAccessEntity(user, "PAYMENT_REQUEST", p.requestId, "VIEW")) return true;
+  return false;
+}
+
+/**
+ * LES PIÈCES DU BC DE PRISE EN CHARGE QU'UN ORDRE DE DÉPENSE PAIE (recette du 20/12/2026) — la facture, le BC signé, le
+ * billet ou la confirmation de chaque ligne (et le devis du chiffrage, rangé sur la même case) — s'ouvrent à qui voit
+ * cet ordre (Finances, centre de paiement, demandeur : `canAccessEntity(EXPENSE_ORDER, VIEW)`) : on paie pièces en main, sans recevoir la prise en charge entière. Porte
+ * ÉTROITE : ces fichiers-là, rangés où le circuit d'achat les dépose (`stepKey` = une case du BC, `BC_PEC:<bc>`, ou la copie
+ * signée sur le document Legal du BC), et seulement une fois le paiement demandé.
+ */
+async function peutLirePieceDuBcAPayer(user: SessionUser, doc: { id: string; entityType: EntityType; entityId: string; stepKey: string | null }): Promise<boolean> {
+  let bcs: { expenseOrderId: string | null }[] = [];
+  if (doc.entityType === "LEGAL_DOCUMENT") {
+    if (doc.stepKey !== "BC_SIGNE" && doc.stepKey !== "BC_SIGNE_DM") return false;
+    bcs = await prisma.carePecBc.findMany({ where: { legalDocumentId: doc.entityId, expenseOrderId: { not: null } }, select: { expenseOrderId: true } });
+  } else if (doc.entityType === "CONGRESS_NATIONAL" || doc.entityType === "CONGRESS_INTERNATIONAL") {
+    if (!doc.stepKey) return false;
+    const parent = doc.entityType === "CONGRESS_NATIONAL" ? { congressNationalId: doc.entityId } : { congressInternationalId: doc.entityId };
+    bcs = await prisma.carePecBc.findMany({
+      where: {
+        ...parent, expenseOrderId: { not: null },
+        OR: [{ factureDocumentId: doc.id }, { lignes: { some: { cellId: doc.stepKey } } }, ...(doc.stepKey.startsWith("BC_PEC:") ? [{ id: doc.stepKey.slice("BC_PEC:".length) }] : [])],
+      },
+      select: { expenseOrderId: true },
+      take: 20,
+    });
+  } else return false;
+  for (const b of bcs) if (b.expenseOrderId && (await canAccessEntity(user, "EXPENSE_ORDER", b.expenseOrderId, "VIEW"))) return true;
   return false;
 }
 
