@@ -1,2810 +1,3316 @@
-# Graph Report - src  (2026-11-04)
+# Graph Report - src  (2026-12-24)
 
 ## Corpus Check
-- 5570 files · ~6,764,257 words
+- 6383 files · ~7,765,990 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 15 file(s) not represented in the graph (top: .css 9, .gz 4, .woff 2)
+- Unclassified: 6 file(s) not represented in the graph (top: .gz 4, .woff 2)
 
 ## Summary
-- 41964 nodes · 176884 edges · 556 communities (542 shown, 14 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 1888 edges (avg confidence: 0.86)
+- 51345 nodes · 209807 edges · 669 communities (640 shown, 29 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 1997 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8dfb7daf`
+- Built from commit: `70bfb557`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- prisma.ts
 - Button
-- ref_next
-- requireUser
-- Badge
-- fil/tour.ts
-- impl-regulatory.ts
-- finances/partage.ts
-- company.ts
-- operations/index.ts
-- missions/ports.ts
-- vues-budget.tsx
-- lecture/pieces.ts
-- sfe/tournee.ts
-- assistant-ia/partage.ts
-- actions-postes.ts
-- audit-assistant.test.ts
-- regulatory/[id]/page.tsx
-- legal-actions.ts
-- actions-prise-en-charge.ts
-- runtime/store.ts
-- ad-pro/api.ts
-- notifyUser
-- toNumber
-- assistant-ia/infra/capacites.ts
-- [dossierId]/page.tsx
-- sansBloquer
-- coeur/erp.ts
-- journaliser
-- assistant-ia/api.ts
-- medical-actions.ts
-- openai-luna.ts
-- (app)/demandes/[id]/page.tsx
-- teach/store.ts
-- CommandeArtefact
-- porte
-- ref_node_crypto
-- lire.ts
-- assistant-actions.ts
-- ref_prisma_client
-- postes-luna.ts
-- pieces-lues/service.ts
-- gateway.ts
-- context/router.ts
-- horizon.ts
-- resolveDriveAccess
-- drive-storage.ts
-- conversions-atelier.ts
-- actions-congres.ts
 - ad-pro/partage.ts
-- mission-runtime-actions.ts
-- regulatory-actions.ts
-- travaux/conduite.ts
-- notes/outils.ts
-- marketing-vue.ts
-- cn
-- voix/oral.ts
-- travaux.ts
-- recruitment-actions.ts
-- segmentation/service.ts
-- object-model/model.ts
-- chantiers/conduite.ts
-- hasGlobalView
-- boucle/flux.ts
-- molecule.ts
-- candidats.ts
-- produits-360.ts
-- infra/missions/pilotage.ts
-- artifact/runtime/engine.ts
-- getCurrentUser
-- poste-carte.tsx
-- ocr-engine.ts
-- InfoBulle
+- ref_next
+- prisma.ts
+- requireUser
+- actions-prise-en-charge.ts
 - ref_node_fs
-- conversation.tsx
-- documents-depot-direct.ts
-- revue-ia.ts
-- reservation-fiche-actions.ts
-- veille.ts
-- outils/lecture.ts
-- marketing-cockpit/page.tsx
-- events/ledger.ts
-- inbox/compose.ts
-- segmentation-actions.ts
-- simple-report-editor.tsx
-- integration.ts
-- lib/fabric/entites.ts
-- cockpit-operations.ts
-- training-actions.ts
-- commun-organisations.ts
-- infra/garde.ts
-- paie/page.tsx
-- workspace/compose.ts
-- my-team-overview.ts
-- scheduled.ts
-- enrichissement/traitement.ts
-- ventes-pch/service.ts
-- skills/index.ts
-- action-center.ts
-- infra/selection.ts
-- to-pdf.ts
-- getBlob
-- action-intents.ts
-- execution-card.tsx
-- connues.ts
-- fichiers/index.ts
-- plier
-- analyse/bloc.ts
-- equipe/conduite.ts
-- qualite/banc.ts
-- adam-tools/dependances.ts
-- rapprochement-serveur.ts
-- in-process/adapter.ts
-- cas-internes.ts
-- emission.ts
-- truth-evidence.test.ts
-- queries/force-de-vente.ts
-- promo-comptage-actions.ts
-- factory/build.ts
-- graphe.test.ts
-- intelligence/index.ts
-- captation.ts
-- entetes.ts
-- domaine/doublons.ts
-- attr
-- artifacts/render.ts
-- capacites/index.ts
-- contexte-geste.ts
-- mes-taches.ts
-- planner/plan.ts
-- meeting-actions.ts
-- domaine/lecture.ts
-- analyse/outils.ts
-- visuels/service.ts
-- kpi/service.ts
-- mission-actions.ts
-- hr.ts
-- memory.ts
-- registre/index.ts
+- ModuleTabs
+- drive-storage.ts
+- fil/tour.ts
+- sansBloquer
+- ref_prisma_client
+- journaliser
+- missions/ports.ts
+- power-tools.ts
+- adventum-ia-app.tsx
+- travaux.ts
+- ouverture-pieces.ts
+- runtime.ts
+- legal-actions.ts
+- getCurrentUserPourEcrire
+- runtime/store.ts
+- operations/index.ts
+- outils-v1.ts
+- assistant-ia/partage.ts
 - attendu
+- audit-assistant.test.ts
+- assistant-ia/api.ts
+- execution-card.tsx
+- journee-delegue.tsx
+- object-model/model.ts
+- access-actions.ts
+- InfoBulle
+- cn
+- CommandeArtefact
+- voix/oral.ts
+- horizon.ts
+- promo-material-actions.ts
+- segmentation/regles.ts
+- medical-directory-actions.ts
+- promo-execution-actions.ts
+- fiche-prise-en-charge.tsx
+- assistant-ia/infra/capacites.ts
+- boucle/flux.ts
+- [dossierId]/page.tsx
 - drive/page.tsx
-- workflow/engine.ts
-- recours.ts
-- paiement/pieces-legal.ts
-- sandbox/index.ts
-- lib/ai.ts
-- commun-personnes.ts
-- domains.ts
-- aiConfigured
-- budget-depense-poste-actions.ts
-- ia/artifact/ports.ts
-- personnes/fiche.ts
-- messaging-actions.ts
-- magasin.ts
-- site-web/file.ts
+- rh/api.ts
+- ref_node_crypto
+- hasGlobalView
+- context/router.ts
+- notes/outils.ts
+- visite-medicale/api.ts
+- lecture-pieces-ia.ts
+- integration-serveur.ts
+- coeur/erp.ts
+- conversions-atelier.ts
+- rapprochement-serveur.ts
+- projecteurs.ts
+- regulatory/[id]/page.tsx
+- coaching-actions.ts
+- promo-stock.ts
+- plier
+- ia/outil.ts
+- promo-material/[id]/page.tsx
+- mission-runtime-actions.ts
+- visite-medicale/partage.ts
+- queries/validations.ts
+- ventes-pch/requetes.ts
+- emission.ts
+- produits-360.ts
+- useKeyedAction
+- candidats.ts
+- purge-de-recette.ts
+- integration.ts
+- conversation.tsx
+- workspace/protocol.ts
+- legal/[id]/page.tsx
+- messenger.tsx
+- actions-demandes.ts
+- attendreBloques
+- regulatory-workflow.ts
 - secretariat-devis-actions.ts
 - promo-stock-actions.ts
-- effets/annulation.ts
-- planificateur.tsx
-- graph/provider.ts
-- factory/commercial.ts
-- budget-campagne/regles.ts
-- blocks.tsx
-- profil.ts
-- compression/politique.ts
-- piece-emise.ts
-- in-process/events/ingestion.ts
-- google/config.ts
+- cockpit-operations.ts
+- to-pdf.ts
+- getCurrentUser
+- action-intents.ts
+- entity-access.ts
 - lib/fabric/provenance.ts
-- fenetre.ts
-- budget-campagne-actions.ts
-- workflow/types.ts
-- mail/connection.ts
-- products/identity.ts
-- build-facts.ts
-- turn.ts
-- prerempli-devis-promo.ts
-- bu-manager.tsx
-- mission-equipe.tsx
-- risks.ts
-- directive-actions.ts
-- retrieval.ts
-- gmail/ingest.ts
-- references/registre.ts
-- compat.ts
-- agent-core.ts
-- canaux/reception.ts
-- chantiers/etapes.ts
-- microsoft-mail-actions.ts
+- assistant-actions.ts
+- analyse/bloc.ts
 - outbound.ts
-- envoi-gmail.ts
-- rh/partage.ts
-- watch-schedule.ts
-- mail.ts
-- stock-vues.tsx
-- stocks/index.ts
-- adam/outils-adam.ts
-- carte-plateforme.tsx
-- ventes-pch/requetes.ts
-- cas-envois.ts
-- lib/journal.ts
-- budget-pole-actions.ts
-- webhooks.test.ts
-- promo-material-actions.ts
-- api/http.ts
-- annuaire-terrain.test.ts
-- missions/watch.ts
-- corpus-pieges.ts
-- normaliser.ts
-- segmentation/page.tsx
-- objectif/index.ts
-- sandbox-tools.ts
-- integration-2026.ts
-- zip-reponse.ts
-- create-fields.ts
-- verification/index.ts
-- attestation-travail-depot.ts
-- (app)/layout.tsx
-- monde/index.ts
-- manage.ts
-- consommation-detail.ts
-- promo-demande-actions.ts
-- extract-text.ts
-- topbar.tsx
-- lexicon.ts
-- departments.ts
-- library-actions.ts
-- kpi-actions.ts
-- process-intelligence.ts
-- audience-calc.ts
-- impl-capabilite.ts
-- stock-ecriture.ts
-- recherche.ts
-- signalement.ts
-- entities.ts
-- stock-pch.ts
-- market-360.ts
-- livret/modele.ts
-- src/auth.ts
-- assistant-integration.tsx
-- upload-manager.tsx
-- actions/contrat.ts
-- requetes/postes.ts
-- executive-brief-tools.ts
-- briques-calcul.ts
-- grille.ts
-- test-center/runner.ts
-- liaison.ts
-- propositions/reglementaire.ts
-- enrichissement/classement.ts
-- spec.ts
-- promo-material/fiche.ts
-- stock-recurrence-actions.ts
-- influence-luna.ts
-- pch/extraction.ts
-- FindingInput
-- document-modele.ts
-- dev/ports.ts
-- integration-adpro-actions.ts
-- calcul/index.ts
-- kpi-luna.ts
-- lectures-dossiers-mg.ts
-- api/canaux/canaux.test.ts
-- demandes-adpro.tsx
-- equipe-adventum.tsx
-- publication.test.ts
-- natures-depenses-ia.ts
-- sfe.ts
-- achats.ts
-- ops/catalog.ts
-- cles.ts
-- missions-equipe/serveur.ts
-- sheets/diff.ts
-- missions/catalog.ts
-- roi-adpro.ts
-- infra/ingestion.ts
-- feedback/attachments.test.ts
-- enregistrement/page.tsx
-- lib/department-budget.ts
-- fichier.ts
-- promo-devis-actions.ts
-- nl.ts
-- planche/index.ts
-- directory-sheet.ts
-- models/tarifs.ts
-- viz-figure.tsx
-- what-changed.ts
-- schema-p1.test.ts
-- coaching/serveur.ts
-- message-item.tsx
-- site-web/redaction.ts
-- verite-tools.ts
-- mail-smart.ts
-- queries/demande-stocks.ts
-- reader.ts
-- inscription.ts
+- kpi/service.ts
+- enrichissement/traitement.ts
+- visuels/service.ts
+- prefill.ts
+- artifacts/build.ts
+- google/config.ts
+- skills/index.ts
+- admin-delete-actions.ts
+- effets/annulation.ts
+- visibilite-listes.ts
+- planner/plan.ts
+- commun-organisations.ts
+- attr
+- marketing-vue.ts
+- marketing-cockpit/donnees.ts
+- planning/page.tsx
+- chaine-des-pieces.ts
+- validations/paiements/[id]/page.tsx
+- factory/build.ts
+- finances/partage.ts
+- annulerGeste
+- contexte-geste.ts
+- in-process/adapter.ts
+- pieces-lues/service.ts
+- commun-personnes.ts
+- admin-request-actions.ts
+- canonique-flow.test.ts
+- praticiens-table/tableau.tsx
 - pieces-lues/tableau.ts
-- promo-circuit.ts
-- WorkspaceBlock
-- api/auth.ts
-- bv.ts
-- integration-serveur.ts
-- donnees/contexte.ts
-- workspace/protocol.ts
-- distance.ts
-- actions-interim.ts
-- promo-stock.ts
-- regulatory-workflow.ts
-- recettes/infra/recettes.ts
-- medical-info-actions.ts
-- coordonnees.ts
-- chantiers/relais.ts
-- queries/messaging.ts
-- admin/site-web/page.tsx
-- bibliotheque/partage.ts
-- queries/validations.ts
-- action-registry.ts
-- sheets/analyse.ts
-- telemetry.ts
-- budget-operations.ts
-- juges.ts
+- domaine/doublons.ts
+- budget-marketing-rapport.ts
+- centre-contexte.ts
+- authorization.ts
 - referentiels/api.ts
-- chantiers/sondes.ts
-- audience-collecte.ts
-- onlyoffice-diagnostic-actions.ts
-- information-medicale/[id]/panels.tsx
-- montecarlo.ts
-- chantiers/regles.test.ts
-- mutation.ts
-- domaine/extraction.ts
-- contenus.ts
-- medical-info/parcours.ts
-- promo-execution.ts
-- (auth)/login/page.tsx
-- department-budget-actions.ts
-- links/store.ts
-- annulation/index.ts
-- sheets/audit.ts
-- sheets/evaluate.ts
-- pur.ts
-- recettes/partage.ts
-- livret/serveur.ts
-- pch-lecture-ao-flow.test.ts
-- calendar.ts
-- permissions.ts
-- graphe-entreprise/domaine/resolution.ts
-- media/route.ts
-- session-compte.ts
-- SocleAppelRealtime
-- conversions-mesure.ts
-- enrichissement/decision.ts
-- agent-routines.ts
+- opStr
+- revue-ia.ts
+- adam-tools/dependances.ts
+- informatique/partage.ts
+- stock-vues.tsx
+- pilotage/partage.ts
+- ocr-engine.ts
+- teach/store.ts
+- sandbox/index.ts
 - office-supply-actions.ts
-- communications.ts
-- banc-devis.test.ts
-- video-donnees.ts
-- annuaires.ts
-- recettes.test.ts
-- adam-settings-actions.ts
-- replay-viewer.tsx
-- information-medicale/[id]/page.tsx
+- regulatory-table.tsx
+- domaine/tva.ts
+- action-registry.ts
+- entetes.ts
+- regulatory-actions.ts
+- profil.ts
+- kpi-luna.ts
+- ops/index.ts
+- actions-rapports-terrain.ts
+- domaine/lecture.ts
+- incruster.ts
+- texte-ou-ocr.ts
+- in-process/media/transcription.ts
+- infra/selection.ts
+- generation.ts
+- events/router.ts
+- registre/index.ts
+- aiConfigured
+- quality/model.ts
+- impl-regulatory.ts
+- blocks.tsx
+- sandbox-tools.ts
+- sources/drive.ts
+- site-web/cles.ts
+- taches-de-fond/executer.ts
+- watch-schedule.ts
+- ops/catalog.ts
+- formatMontant
+- cleModeleRequise
+- onlyoffice.ts
+- sfe.ts
 - stock-promo.ts
-- realtime-voice/fournisseur.ts
-- grille/selection.ts
-- three-sixty.ts
-- stats.ts
-- general-means.ts
-- Dessin
-- ai/page.tsx
-- office-editor.tsx
-- feuille.tsx
-- budget-integration.ts
-- platform-audit/engine.ts
-- site-web/reprise.ts
-- medecins/doublons/page.tsx
-- tender-lines.tsx
-- coaching-actions.ts
-- brain-briefing.ts
-- terrain-donnees.ts
-- demande-devis-depot.ts
-- medical-info-argent-flow.test.ts
-- deliverables.ts
-- promo-automatismes.ts
-- influence.ts
-- medecins.ts
-- arborescence-dossier.ts
-- deadlineNatureOf
-- aretesDe
-- connecteurs.ts
-- intelligence-terrain/page.tsx
-- training-board.tsx
-- onboarding-wizard.tsx
-- call-provider.tsx
+- topbar.tsx
+- missions/watch.ts
+- mail/connection.ts
+- budget-sources.ts
+- impl-capabilite.ts
+- comptabilite.ts
+- postes-luna.ts
+- mail.ts
+- PaiementsAFairePage
+- fichiers/index.ts
+- retrieval.ts
+- analyse/outils.ts
+- rh/partage.ts
 - fabrique-actions.ts
-- actions/contrat.test.ts
-- budget-regulatory/synthese.ts
-- to-pdf-qualite.test.ts
-- regulatory-read.ts
-- drive-search.ts
+- in-process/events/ingestion.ts
+- executive-brief-tools.ts
+- graph/provider.ts
+- preparer.tsx
+- mission-equipe.tsx
+- knowledge/worker.ts
+- attestation-travail-depot.ts
+- webhooks.test.ts
+- operations/juridique.ts
+- build-facts.ts
+- general-means/rapport-solde.ts
+- envoi-gmail.ts
+- destruction.ts
+- tableau-missions.tsx
+- publication.test.ts
+- recherche.ts
+- bu-manager.tsx
+- microsoft-mail-actions.ts
+- compta.ts
+- pch-tender-line-actions.ts
+- domaine/regle.ts
+- normaliser.ts
+- connexion.ts
+- reinitialisation-mot-de-passe.ts
+- carte-plateforme.tsx
+- legal-table.tsx
+- cash-panel.tsx
+- intelligence/index.ts
+- audience-calc.ts
+- memory.ts
+- viz-figure.tsx
+- routines.ts
+- boite.tsx
+- budget-campagne/regles.ts
+- mission-actions.ts
+- objectif/index.ts
+- project.ts
+- process-intelligence.ts
+- rules/engine.ts
+- medical-info/parcours.ts
+- (app)/layout.tsx
+- task-actions.ts
+- budget-operations.ts
+- verification/index.ts
+- rag.ts
+- identite.ts
+- mes-taches.ts
+- grille.tsx
+- annuaire/lectures.ts
+- actions-impots.ts
+- site-web/file.ts
+- decision-lue.ts
+- artifact.tsx
+- lire.ts
+- manage.ts
+- coordonnees.ts
+- consommation-detail.ts
+- donnees-marche/partage.ts
+- site-web/contrat.ts
+- market-360.ts
+- telemetry.ts
+- extract-text.ts
+- produits/[id]/page.tsx
+- declaration.ts
+- infra/impots.ts
+- stocks/index.ts
+- actions/contrat.ts
+- calendar.ts
+- briques-calcul.ts
+- regles-vue.tsx
+- webmail/api.ts
+- media/lecture.ts
+- ecritures-paie.ts
+- aujourdhui.ts
+- evals/registre.ts
+- graphe-entreprise/infra/faits.ts
+- upload-manager.tsx
+- site-web/redaction.ts
+- reservation-fiche-actions.ts
+- roi-adpro.ts
+- livret/modele.ts
+- prise-en-charge/couverture.ts
+- correction-demande.ts
+- src/auth.ts
+- budget-campagne/impots.ts
+- enrichissement/classement.ts
+- molecule.ts
+- resolveOne
+- FindingInput
+- domaine/prise-en-charge/dossier-detaille.ts
+- lib/department-budget.ts
+- queries/messaging.ts
+- mistral-ocr.ts
+- monde/index.ts
+- influence-luna.ts
+- scheduled.ts
+- liste.ts
+- document-request-actions.ts
+- salles/page.tsx
+- pch/extraction.ts
+- medical-actions.ts
+- mes-missions.tsx
+- references/registre.ts
+- calcul/index.ts
+- attention.ts
+- forge-github.ts
+- enrichissement/traitement.test.ts
+- demandes-vue.ts
+- hr.ts
+- verite-tools.ts
+- my-team-overview.ts
+- meet-entreprise.ts
+- inbox/compose.ts
+- centre-ad-pro/centre-board.tsx
+- executive-read-tools.ts
+- planche/index.ts
+- agent-routines.ts
+- lectures-dossiers-mg.ts
 - queries/missions.ts
-- cycle-service.ts
-- migration-cert.ts
-- promo/index.ts
-- lib/adoption.ts
-- budget-campagne/requetes.ts
-- ml.ts
-- derive-schema.test.ts
-- menu-fichier.test.ts
-- legal/lifecycle.ts
-- sheet-import.ts
-- sfe-sweep.ts
-- calcul-tools.ts
-- inspect-record.ts
-- reseau/index.ts
-- test-center/evidence.ts
-- rattachement-produit.ts
-- update-reminder.ts
-- regulatory/export.ts
-- invariants/registry.ts
-- infra/extraction.ts
-- memory-tools.ts
-- gestes-assistant.tsx
-- workspace.tsx
-- annuaires/acces.ts
-- sheets.ts
-- arrondirAuCentime
-- series.ts
-- formats/apercu.ts
-- directory-grid.ts
-- runtime/control.ts
-- plan-tournee-pdf.ts
-- categorie-budgetaire.ts
-- hebergeur-render.ts
-- voice-tuning.ts
-- medical-info-reprise.test.ts
-- chemins.ts
-- contraintes.ts
+- what-changed.ts
+- produire.ts
+- recettes/infra/recettes.ts
+- stats.ts
+- infra/garde.ts
+- lib/fabric/entites.ts
+- graphe-entreprise/domaine/resolution.ts
+- enregistrement/page.tsx
+- use-tableur.ts
+- vue-direction.tsx
+- budget-campagne-actions.ts
+- coherence-panel.tsx
+- sheets/analyse.ts
+- distance.ts
+- vue-exacte-creation.test.ts
+- recrutement/[id]/panels.tsx
+- queries/demande-stocks.ts
+- recruitment-actions.ts
+- ctd-initiale-flow.test.ts
+- nl.ts
+- reader.ts
+- stages.ts
+- medecins.ts
+- medical-info-actions.ts
 - domaine/edition.ts
-- medical-info/circuits.ts
-- analyse/porte.ts
-- fichier-ouvert.tsx
+- annulation/index.ts
+- bureau-familles.ts
+- composants.ts
+- veilleurs.ts
+- bibliotheque/partage.ts
+- whatsapp.ts
+- paiement/pieces-legal.ts
+- conseil-pieces.ts
+- marche.ts
+- promo-demande-actions.ts
+- voix-terrain-luna.ts
+- aretesDe
+- dev/ports.ts
+- influence.ts
+- onlyoffice-diagnostic-actions.ts
+- admin/site-web/page.tsx
+- information-medicale/[id]/page.tsx
+- imputation-serveur.ts
+- budget-campagne-recettes-actions.ts
+- cas-decisions.ts
+- budget-campagne/vues.ts
+- cout/index.ts
+- juges.ts
+- pieces-lues/controle.ts
+- infra/primitives/tables.ts
+- bd-strategic-table.tsx
+- information-medicale/[id]/panels.tsx
+- test-center/runner.ts
+- intelligence/access.ts
+- communications.ts
+- Dessin
+- runner/extraction.ts
+- reservation-fiche/etat.ts
+- domaine/primitives/vues.ts
+- chantiers/relais.ts
+- audience-collecte.ts
+- links/store.ts
+- pulse.ts
+- factory/xlsx.ts
+- sheets/evaluate.ts
+- domaines.test.ts
+- enrichissement/decision.ts
+- reseau/index.ts
+- workforce-mass.ts
+- signer.ts
+- agir-comme/page.tsx
+- rappels-du-jour.tsx
+- recruitment/request-flow.ts
+- cas-envois.ts
+- callLuna
+- sheets/audit.ts
+- enveloppes-pole.ts
+- natures-depenses-ia.ts
+- meetings/index.ts
+- models/tarifs.ts
+- recettes-requetes.ts
+- product-360.ts
+- Module `assistant-ia` — l'Assistant IA (« Adventum Brain »), ouvert à chacun selon ses droits
+- payment-request.ts
+- reporting-line.ts
+- incidents-repetes.ts
+- medical-info-argent-flow.test.ts
+- actions-depart.ts
+- salles/actions.ts
+- grille/selection.ts
+- actions/contrat.test.ts
+- risks.ts
+- pieces-demande-droits.ts
+- prochaine-etape.ts
+- vue-exacte-etanche.test.ts
+- reseau-tools.ts
+- formats/tableur.ts
+- infra/recettes.test.ts
+- recettes/partage.ts
+- creerForgeGithub
+- replay-viewer.tsx
+- echeances-aujourdhui.ts
+- reservations-fiches.ts
+- postes-fichier.ts
+- ui/markdown.ts
+- workspace.tsx
+- call-provider.tsx
+- ordre-mission-depot.ts
+- decks/build.ts
+- expression.ts
+- livret/serveur.ts
+- write.ts
+- state-machines/explorer.ts
+- requetes/fractionnement.ts
+- depot-dossier/route.ts
+- session-compte.ts
+- intelligence-terrain/page.tsx
+- market-research-actions.ts
 - purchase-request.ts
-- site-web/markdown.ts
-- continuous-cash.ts
-- queries/suppression-piece.ts
-- produit-360-luna.ts
+- SocleAppelRealtime
+- lib/adoption.ts
+- ml.ts
+- clauses.ts
+- courrier/proprietaire.ts
+- site-web/reprise.ts
+- migration-cert.ts
+- infra/proactivite/mandats.ts
+- tableau-bureau.ts
+- candidatures.ts
+- (auth)/login/page.tsx
+- second-facteur.ts
+- formula.ts
+- centre-ad-pro-contexte.ts
+- contraintes.ts
+- invariants/registry.ts
+- lectures/graphe.ts
+- promo-fiche.ts
+- arborescence-dossier.ts
+- requetes/avantages.ts
+- docx/adapter/lecture.ts
+- derive-schema.test.ts
+- wilaya.ts
+- sfe-sweep.ts
+- infra/extraction.ts
+- reservation-flow.test.ts
+- messaging-attachments.ts
+- infra/compte-salarie.ts
+- queries/team-kpis.ts
+- missions/bloc.ts
+- push.ts
+- declarations-a-faire.tsx
+- onboarding-wizard.tsx
+- voice-tuning.ts
+- test-center/evidence.ts
+- enveloppe-unique.ts
+- attachment-policy.ts
+- sheet-import.ts
+- inscription.ts
+- progress/query.ts
+- masse-salariale.ts
+- drive-search.ts
+- donnees/garde.ts
+- repartition-lecture.ts
+- objectifs-vente/page.tsx
+- recrutement/[id]/page.tsx
+- calcul-tools.ts
+- suivi-diffusion.test.ts
+- library.ts
+- dossier-auto.ts
+- infra/sources.ts
+- creerHebergeurRender
+- rapport-terrain-suppression-flow.test.ts
+- ouvreLeBureauAdam
+- zip-viewer.tsx
+- directory-actions.ts
+- ref_mupdf
+- promo-budget-actions.ts
+- queries/admin-requests.ts
+- sheets.ts
+- sheets/diff.ts
+- natures-depense.ts
+- series.ts
+- domaine/proactivite/proactivite.test.ts
+- domains.ts
+- gestes-assistant.tsx
+- apercu-universel.tsx
+- promo/conformite.ts
+- stocks-view.tsx
+- OpenAIGptRealtime21Provider
+- promo-devis-lecture-flow.test.ts
+- impl-hr2.ts
+- simplexe.ts
+- mutations/empreinte.ts
+- conversions-mesure.ts
+- proposition-ligne-devis.ts
+- depot-referentiel.ts
+- infra/retenues.ts
+- faits-dates.test.ts
+- champs-preremplis.ts
+- chemins-paiement.ts
+- lien-actuel.test.ts
+- medical-info/circuits.ts
+- actions-reprises.ts
+- analyse/porte.ts
+- training-board.tsx
+- annonces.ts
+- chargerAujourdhui
+- formats/apercu.ts
+- boite.ts
+- porte-du-lien.ts
 - portfolio.ts
-- receipt-lines.tsx
-- promo-devis-course-flow.test.ts
-- notifications.ts
+- ref_bcryptjs
+- proactivite/service.ts
 - centre-ecrivains.test.ts
 - ledger-audit.ts
+- domaine/extraction.ts
+- boundary-scan.ts
+- dev/http.ts
 - ForgeGit
-- rules/admin-actions.ts
-- user-invites.ts
+- ia/frontieres.test.ts
+- actualisation-soldes.ts
+- Composer
+- realtime-voice.ts
+- site-web/markdown.ts
+- promo-devis-course-flow.test.ts
+- promo-restes-courses-flow.test.ts
+- impl-wave6b.ts
+- agences/page.tsx
+- celluleCsv
+- setTenderLineBusinessUnits
 - office-pins.tsx
-- assistant/reminders.ts
-- expression.ts
-- today.ts
-- proposition-ligne-devis.ts
-- resultat-mensuel.ts
-- primitives/espace.ts
-- lib/medical-info.ts
-- Analyseur
-- doc-request.ts
-- from-piece.ts
-- ai-interrupteur.test.ts
-- executive-tools/dependances.ts
-- reseau-tools.ts
-- cibles.ts
-- graphe/modele.ts
+- directeur-serveur.ts
+- politiques.ts
+- tableau-consommation.tsx
+- queries/pch.ts
+- product-catalog.ts
+- compare-versions.ts
+- proactivite/budget.ts
+- veille.ts
+- domaine/ingestion.ts
+- domaine/registre.ts
 - org-chart-print.ts
-- pipeline-access.test.ts
+- decideur.ts
+- ai-interrupteur.test.ts
+- parsers/sheet.ts
+- mes-decisions.test.ts
+- candidatures.test.ts
+- modules/frontieres.test.ts
+- acces-bases/actions.ts
+- montant-facture.ts
+- Messenger
 - temoins-cases.test.ts
+- impl-mail.ts
+- infra/caisse-avance.ts
 - algeria.ts
-- rendu-pdf.ts
-- etablissement-deduit.ts
+- market-presentation-pptx.ts
+- product-ranges.ts
 - box-economics.ts
 - promo/catalogue.ts
+- training/for-section.ts
+- pipeline-access.test.ts
 - temporal.ts
 - lecture-circuit.test.ts
+- domaine/processus.ts
 - domaine/decoupage.ts
 - frontiere.test.ts
-- faits-dates.test.ts
-- versEcranAdam
-- chief-workspace.tsx
-- engage.ts
-- promo-material/budget.ts
-- lignes-demande.test.ts
-- terrain/route.ts
-- src
-- ajustements-bc.test.ts
+- invariants-argent-flow.test.ts
+- platform/couverture.ts
+- expense-claim.ts
+- pickAutoCategory
+- infra/budget.ts
+- document-mirror.ts
+- payment-source.ts
+- chain.ts
+- rendu-pdf.ts
+- pch-tender-export.test.ts
+- validateurs.ts
+- regulatory/export.ts
+- secretariat/traitement.ts
+- consommation-stats.ts
+- PanneauFiche
+- bc-modifiable-a-z-flow.test.ts
 - site-web-redaction-actions.test.ts
-- MagasinSessions
-- rbac-sheet.test.ts
-- bu-department.ts
-- inscription-cliquet.test.ts
-- tresorerie.ts
-- Adventum Autonomous Test Center — architecture
-- index-lectures.test.ts
-- analyser
+- impl-legal.ts
+- lint-directives.test.ts
+- stocks/scopes.ts
+- DepotDevis
+- domaine/extrait.ts
+- workspace/sheet.ts
 - numero-seul.ts
-- client-bundle-guard.test.ts
 - comms/confirmation.ts
 - from-audit.ts
-- lint-directives.test.ts
-- creation-ui.ts
+- mon-espace-decisions-flow.test.ts
 - manufacturing-stage.ts
-- grouping.ts
-- forecast-grid.tsx
-- typecheck-production.test.ts
-- api/workflow.ts
-- pickAutoCategory
-- cle-manquante.test.ts
-- onglets-porte.test.ts
 - liaison-portes.test.ts
-- skills/affichage.ts
-- VoiceRealtimeProvider
-- integration-regle.cliquet.test.ts
-- company-defaut.ts
-- date-besoin.ts
+- grouping.ts
+- separation.ts
+- referentiels/infra/requetes.ts
+- qualite-code.ts
+- regles-panel.test.ts
+- push-activer.tsx
+- fabrique-actions.test.ts
+- certificatLocal
 - saisie-montant.test.ts
-- dialogues-natifs.test.ts
-- statut.test.ts
+- skills/affichage.ts
+- money-entity.ts
+- usage-stats.ts
+- verifier-bc/[jeton]/page.tsx
+- VoiceRealtimeProvider
+- Analyseur
+- company-defaut.ts
+- mutation.ts
+- Adventum Autonomous Test Center — architecture
+- PostesDepuisFichier
 - garde-ecrivains.test.ts
-- domaine/processus.ts
-- bons-de-commande.test.ts
-- influence/acces.test.ts
+- hr-pulse.ts
+- RichText
+- TeleverserPch
 - fingerprint.ts
-- couleurs.ts
-- remises-sources.test.ts
-- visibilite-listes.test.ts
-- dead-links.test.ts
+- email-prospection.ts
+- montant-demande.test.ts
+- payee-poste.ts
 - domaine/correspondance.ts
 - bases-de-donnees.test.ts
-- delegation/route.ts
-- [token]/route.ts
 - app/layout.tsx
-- company-docs.ts
-- prisma-take-imbrique.test.ts
-- class-collision.test.ts
 - auxDevisDemandes
-- facture-reprise.test.ts
-- territoire-kam-migration.test.ts
-- ecrivains-tresorerie.test.ts
-- taille-fichiers.test.ts
-- bookmarks/route.ts
-- DefinitionTexte
+- harness
+- company-docs.ts
+- budget-overview.integration.test.ts
+- search-redirect.ts
+- responsive-guard.test.ts
+- session-legere.test.ts
+- reseauErp
+- import/route.ts
+- BusinessUnitsManager
+- dropProps
+- connexion/page.tsx
+- apercu-isole.test.ts
+- champs
+- obeir
+- mission-runtime-actions.test.ts
+- bc-immuable.ts
 - pdf-parse.d.ts
+- finances/page.tsx
+- lectureDynamique
+- fix.ts
+- resume-circuit.ts
+- MedecinsConcernesClient
+- modeleMuet
+- modeleQuiEchoueApresOutil
+- beta/page.tsx
 - (app)/courrier/page.tsx
-- FenetrePalette
+- webmail/layout.tsx
+- Mesure
+- processus
+- processus
+- array
+- constantFrom
+- int
+- blankStep
+- DelegueAPiece
+- Redirection
 - consommation/README.md
+- informatique/README.md
+- visite-medicale/README.md
 - { GET, POST }
 
 ## God Nodes (most connected - your core abstractions)
-1. `prisma` - 1888 edges
-2. `requireUser()` - 1559 edges
-3. `sansBloquer()` - 1278 edges
-4. `userCan()` - 1205 edges
-5. `recordAudit()` - 1198 edges
-6. `fdStr()` - 1163 edges
-7. `Button` - 972 edges
-8. `CurrentUser` - 699 edges
-9. `getAccess` - 687 edges
-10. `retirerComptesEtSemis()` - 624 edges
+1. `prisma` - 2155 edges
+2. `requireUser()` - 1728 edges
+3. `sansBloquer()` - 1515 edges
+4. `fdStr()` - 1331 edges
+5. `recordAudit()` - 1324 edges
+6. `userCan()` - 1317 edges
+7. `Button` - 1153 edges
+8. `getAccess` - 873 edges
+9. `CurrentUser` - 797 edges
+10. `retirerComptesEtSemis()` - 747 edges
 
 ## Surprising Connections (you probably didn't know these)
-- ``src/platform/ia/` — le socle IA` --references--> `viz()`  [INFERRED]
-  src/platform/ia/README.md → src/components/chief/workspace/planche-viz.ts
-- `Module `recettes` — la mémoire procédurale : « comment on fait chez nous » (J10, décision 0028)` --references--> `WorkflowStep`  [INFERRED]
-  src/modules/recettes/README.md → src/lib/api/workflow.ts
+- `1. Cartographie de l'existant (réel, vérifié)` --references--> `Company`  [INFERRED]
+  src/lib/test-center/README.md → src/components/layout/company-switcher.tsx
 - `Le geste d'écran réversible — `gesteReversible`` --references--> `gesteReversible()`  [INFERRED]
   src/lib/effets/README.md → src/lib/effets/ecran.ts
 - `L'argent réversible (K10a, décision 0041)` --references--> `gesteReversible()`  [INFERRED]
   src/modules/finances/README.md → src/lib/effets/ecran.ts
-- `Les primitives — lire, produire, fichier, observer ; l'espace d'Adam (lot I3, décision 0065)` --references--> `produire()`  [INFERRED]
-  src/modules/assistant-ia/README.md → src/lib/office/conversions-atelier.ts
+- `Terrain et voix (lot J13, décision 0025)` --references--> `confirmerCarteTerrain()`  [INFERRED]
+  src/modules/assistant-ia/README.md → src/modules/assistant-ia/actions.ts
+- `« Mes notes » (décision 0026)` --references--> `outilsNotes()`  [INFERRED]
+  src/modules/assistant-ia/README.md → src/modules/assistant-ia/infra/notes/outils.ts
 
 ## Import Cycles
-- 2-file cycle: `src/lib/regulatory/intelligence/jobs/runner/extraction.ts -> src/lib/regulatory/intelligence/jobs/runner/revue-ia.ts -> src/lib/regulatory/intelligence/jobs/runner/extraction.ts`
-- 2-file cycle: `src/platform/in-process/missions/runtime/lancement.ts -> src/platform/in-process/missions/runtime/replanification.ts -> src/platform/in-process/missions/runtime/lancement.ts`
-- 2-file cycle: `src/lib/missions/chantiers/outils.ts -> src/lib/missions/equipe/outils.ts -> src/lib/missions/chantiers/outils.ts`
-- 2-file cycle: `src/lib/missions/travaux/equipe.ts -> src/lib/missions/travaux/service.ts -> src/lib/missions/travaux/equipe.ts`
-- 2-file cycle: `src/lib/missions/runtime/engine/execution.ts -> src/lib/missions/runtime/engine/recours.ts -> src/lib/missions/runtime/engine/execution.ts`
+- 2-file cycle: `src/lib/pieces-lues/emetteur-destinataire.ts -> src/lib/pieces-lues/fournisseur.ts -> src/lib/pieces-lues/emetteur-destinataire.ts`
 - 2-file cycle: `src/platform/ia/artifact/factory/emission.ts -> src/platform/ia/artifact/factory/numerotation.ts -> src/platform/ia/artifact/factory/emission.ts`
 - 2-file cycle: `src/platform/ia/artifact/factory/numerotation.ts -> src/platform/ia/artifact/factory/revision.ts -> src/platform/ia/artifact/factory/numerotation.ts`
+- 2-file cycle: `src/lib/missions/travaux/equipe.ts -> src/lib/missions/travaux/service.ts -> src/lib/missions/travaux/equipe.ts`
+- 2-file cycle: `src/lib/regulatory/intelligence/jobs/runner/extraction.ts -> src/lib/regulatory/intelligence/jobs/runner/revue-ia.ts -> src/lib/regulatory/intelligence/jobs/runner/extraction.ts`
+- 2-file cycle: `src/platform/in-process/missions/runtime/lancement.ts -> src/platform/in-process/missions/runtime/replanification.ts -> src/platform/in-process/missions/runtime/lancement.ts`
+- 2-file cycle: `src/lib/missions/runtime/engine/execution.ts -> src/lib/missions/runtime/engine/recours.ts -> src/lib/missions/runtime/engine/execution.ts`
+- 2-file cycle: `src/lib/missions/chantiers/outils.ts -> src/lib/missions/equipe/outils.ts -> src/lib/missions/chantiers/outils.ts`
 - 2-file cycle: `src/lib/payslip/docx-composition/dessins.ts -> src/lib/payslip/docx-composition/flux.ts -> src/lib/payslip/docx-composition/dessins.ts`
 - 2-file cycle: `src/lib/payslip/docx-composition/flux.ts -> src/lib/payslip/docx-composition/tableaux.ts -> src/lib/payslip/docx-composition/flux.ts`
-- 2-file cycle: `src/lib/pieces-lues/emetteur-destinataire.ts -> src/lib/pieces-lues/fournisseur.ts -> src/lib/pieces-lues/emetteur-destinataire.ts`
-- 3-file cycle: `src/platform/ia/ecrans/blocks.tsx -> src/platform/ia/ecrans/blocks/decision.tsx -> src/platform/ia/ecrans/primitives.tsx -> src/platform/ia/ecrans/blocks.tsx`
-- 3-file cycle: `src/platform/ia/ecrans/blocks.tsx -> src/platform/ia/ecrans/blocks/entity360.tsx -> src/platform/ia/ecrans/primitives.tsx -> src/platform/ia/ecrans/blocks.tsx`
-- 3-file cycle: `src/platform/ia/ecrans/blocks.tsx -> src/platform/ia/ecrans/blocks/analyse.tsx -> src/platform/ia/ecrans/primitives.tsx -> src/platform/ia/ecrans/blocks.tsx`
-- 3-file cycle: `src/platform/ia/ecrans/blocks.tsx -> src/platform/ia/ecrans/blocks/visuel.tsx -> src/platform/ia/ecrans/primitives.tsx -> src/platform/ia/ecrans/blocks.tsx`
-- 3-file cycle: `src/platform/ia/ecrans/blocks.tsx -> src/platform/ia/ecrans/blocks/artifact.tsx -> src/platform/ia/ecrans/primitives.tsx -> src/platform/ia/ecrans/blocks.tsx`
-- 3-file cycle: `src/platform/ia/ecrans/blocks.tsx -> src/platform/ia/ecrans/blocks/story.tsx -> src/platform/ia/ecrans/primitives.tsx -> src/platform/ia/ecrans/blocks.tsx`
-- 3-file cycle: `src/platform/ia/ecrans/blocks.tsx -> src/platform/ia/ecrans/blocks/viz.tsx -> src/platform/ia/ecrans/primitives.tsx -> src/platform/ia/ecrans/blocks.tsx`
-- 3-file cycle: `src/lib/assistant.ts -> src/lib/assistant/coeur/prompt.ts -> src/lib/assistant/capability-surface.ts -> src/lib/assistant.ts`
-- 3-file cycle: `src/modules/assistant-ia/infra/fil/service.ts -> src/modules/assistant-ia/infra/travaux.ts -> src/modules/assistant-ia/infra/sous-missions.ts -> src/modules/assistant-ia/infra/fil/service.ts`
-- 3-file cycle: `src/modules/assistant-ia/infra/missions/executants.ts -> src/modules/assistant-ia/infra/travaux.ts -> src/modules/assistant-ia/infra/sous-missions.ts -> src/modules/assistant-ia/infra/missions/executants.ts`
+- 3-file cycle: `src/lib/hr/stand-in-resolve.ts -> src/lib/rbac.ts -> src/lib/rbac/acces.ts -> src/lib/hr/stand-in-resolve.ts`
+- 3-file cycle: `src/lib/promo-material/statut.ts -> src/modules/ad-pro/partage.ts -> src/modules/ad-pro/domaine/edition.ts -> src/lib/promo-material/statut.ts`
+- 3-file cycle: `src/lib/pieces-lues/emetteur-destinataire.ts -> src/lib/pieces-lues/fournisseur.ts -> src/lib/pieces-lues/emetteur.ts -> src/lib/pieces-lues/emetteur-destinataire.ts`
+- 3-file cycle: `src/lib/payslip/docx-lecture/blocs.ts -> src/lib/payslip/docx-lecture/paragraphes.ts -> src/lib/payslip/docx-lecture/dessins.ts -> src/lib/payslip/docx-lecture/blocs.ts`
+- 3-file cycle: `src/lib/payslip/docx-composition/dessins.ts -> src/lib/payslip/docx-composition/flux.ts -> src/lib/payslip/docx-composition/lignes.ts -> src/lib/payslip/docx-composition/dessins.ts`
+- 3-file cycle: `src/lib/queries/visibilite-listes.ts -> src/modules/rh/api.ts -> src/modules/rh/infra/requetes/hr.ts -> src/lib/queries/visibilite-listes.ts`
+- 3-file cycle: `src/lib/queries/visibilite-listes.ts -> src/modules/rh/api.ts -> src/modules/rh/infra/requetes/demande-rh.ts -> src/lib/queries/visibilite-listes.ts`
+- 3-file cycle: `src/modules/ad-pro/infra/classement-juridique.ts -> src/modules/ad-pro/infra/postes/commun.ts -> src/modules/ad-pro/infra/pieces-poste.ts -> src/modules/ad-pro/infra/classement-juridique.ts`
+- 3-file cycle: `src/platform/ia/artifact/factory/emission.ts -> src/platform/ia/artifact/factory/numerotation.ts -> src/platform/ia/artifact/factory/revision.ts -> src/platform/ia/artifact/factory/emission.ts`
+- 3-file cycle: `src/lib/missions/runtime/engine/eventail.ts -> src/lib/missions/runtime/engine/recours.ts -> src/lib/missions/runtime/engine/execution.ts -> src/lib/missions/runtime/engine/eventail.ts`
 
-## Communities (556 total, 14 thin omitted)
+## Communities (669 total, 29 thin omitted)
 
-### Community 0 - "prisma.ts"
+### Community 0 - "Button"
 Cohesion: 0.01
-Nodes (605): dynamic, dynamic, BUCKET, ENV, ids, PLAGES, dynamic, dynamic (+597 more)
+Nodes (1004): OtherDecisionPanel(), run(), SeatHolder, AdoptionSettingsForm(), FIELD_KEY, ResetActivityTimeButton(), run(), TARGET_NAME (+996 more)
 
-### Community 1 - "Button"
+### Community 1 - "ad-pro/partage.ts"
 Cohesion: 0.01
-Nodes (852): GestesFait(), OtherDecisionPanel(), NewRequestPickerProps, PaymentCentreSeats(), SeatCandidate, SeatHolder, FIELD_KEY, ResetActivityTimeButton() (+844 more)
+Nodes (1108): dynamic, metadata, PosteAgencePage(), decider(), ReviserPieceButton(), BrouillonComposeur, RevisionComposeur, ajouter() (+1100 more)
 
 ### Community 2 - "ref_next"
 Cohesion: 0.01
-Nodes (637): GET(), AConfirmerPage(), AdProList(), EMPTY, AdProOtherPage(), dynamic, AdProPage(), dynamic (+629 more)
+Nodes (890): GET(), AConfirmerPage(), dynamic, Lignes(), metadata, pourcent(), AdamReglagesPage(), dt() (+882 more)
 
-### Community 3 - "requireUser"
+### Community 3 - "prisma.ts"
 Cohesion: 0.01
-Nodes (651): GET(), POST(), dynamic, POST(), GET(), ActiveToggle(), soumettre(), nOrNull() (+643 more)
+Nodes (520): dynamic, dynamic, envoyes, espion, PDF, dynamic, ids, dynamic (+512 more)
 
-### Community 4 - "Badge"
+### Community 4 - "requireUser"
 Cohesion: 0.01
-Nodes (528): dynamic, Lignes(), metadata, pourcent(), AccesDonneesSensiblesPage(), dynamic, MOTIFS, AccessUser (+520 more)
+Nodes (928): POST(), dynamic, POST(), run(), submit(), agir(), soumettre(), enregistrer() (+920 more)
 
-### Community 5 - "fil/tour.ts"
+### Community 5 - "actions-prise-en-charge.ts"
 Cohesion: 0.01
-Nodes (362): dynamic, FORMATS, POST(), runtime, dynamic, POST(), runtime, AiFeatureJournalisee (+354 more)
+Nodes (658): AcheterPage(), dynamic, BilletsIntlPage(), dynamic, ChiffrerPage(), dynamic, DevisIntlPage(), dynamic (+650 more)
 
-### Community 6 - "impl-regulatory.ts"
+### Community 6 - "ref_node_fs"
 Cohesion: 0.01
-Nodes (335): submit(), ecrireLEtape(), setMailDate(), restaurerDirectoryDoctors(), saveDirectoryCustomCell(), canManage(), createProductRange(), deleteProductRange() (+327 more)
+Nodes (327): client, requetes, GET, ASPECTS, GET, GET, GET, RESERVED (+319 more)
 
-### Community 7 - "finances/partage.ts"
+### Community 7 - "ModuleTabs"
 Cohesion: 0.01
-Nodes (357): CentreOrder, MoisCarte, acteurs, ids, ordre(), ordrePromo(), formulaireDeLaQuittance(), arret() (+349 more)
+Nodes (412): AdminKpiPage(), dynamic, metadata, EnTeteAnnuaires(), premierOngletOuvert(), AnnuaireEtablissementsPage(), dynamic, metadata (+404 more)
 
-### Community 8 - "company.ts"
+### Community 8 - "drive-storage.ts"
 Cohesion: 0.01
-Nodes (352): dynamic, GET(), GET(), dynamic, PersonRow, ProductOption, dynamic, Info() (+344 more)
+Nodes (372): dynamic, GET(), dynamic, POST(), SANS_CACHE, dynamic, GET(), SANS_CACHE (+364 more)
 
-### Community 9 - "operations/index.ts"
+### Community 9 - "fil/tour.ts"
 Cohesion: 0.01
-Nodes (313): octetsDuFichier(), peutVoirAuDrive(), texteDuFichierLu(), contactsDuPerimetre(), dossiersJuridiques(), partieParNom(), piecesJuridiquesLisibles(), piecesJuridiquesModifiables() (+305 more)
+Nodes (363): dynamic, FORMATS, POST(), runtime, dynamic, Fin, POST(), runtime (+355 more)
 
-### Community 10 - "missions/ports.ts"
+### Community 10 - "sansBloquer"
+Cohesion: 0.01
+Nodes (388): NO_CONTENT, POST(), POST(), POST(), dynamic, POST(), dynamic, POST() (+380 more)
+
+### Community 11 - "ref_prisma_client"
+Cohesion: 0.01
+Nodes (370): creer(), ouvrirDeclarationAdPro(), CHEMIN, DefinitionPayload, demandeurDe(), MODULE_DE, resetWorkflowDefinition(), resoumettreDemande() (+362 more)
+
+### Community 12 - "journaliser"
+Cohesion: 0.01
+Nodes (336): cerveau, chantierQuiAttendLaFusion(), conduire(), dossier(), horloge, PAS_SUSPENDU(), REGLAGES, CerveauChantier (+328 more)
+
+### Community 13 - "missions/ports.ts"
+Cohesion: 0.01
+Nodes (270): consignerMesure(), ADAM_AGENT_NAME, humainPour(), Mandat, tracerAction(), tracesPour(), verifierAvantAgir(), NiveauAttention (+262 more)
+
+### Community 14 - "power-tools.ts"
+Cohesion: 0.01
+Nodes (203): retirerNoeudsDriveEtContenu(), ADAM_TOOLS, marches, produits, vueTransverse(), ACTION_POLICY, AssistantActionPayload, CORPUS_TOOLS (+195 more)
+
+### Community 15 - "adventum-ia-app.tsx"
+Cohesion: 0.01
+Nodes (274): Fait, PAS_D_EXECUTION, confirmerActionBeta(), envoyerMessageBeta(), exigerAccesAssistant(), historiqueSur(), Tour, AssistantPage() (+266 more)
+
+### Community 16 - "travaux.ts"
+Cohesion: 0.01
+Nodes (273): ChangementInterrupteur, ClientReglages, dateFr(), ECRAN_REGLAGES_ADAM, EtatInterrupteurMissions, LecteurInterrupteur, leverSuspensionMissions(), LIBRE (+265 more)
+
+### Community 17 - "ouverture-pieces.ts"
+Cohesion: 0.01
+Nodes (275): dynamic, GET(), BUCKET, ENV, ids, PLAGES, GET(), dynamic (+267 more)
+
+### Community 18 - "runtime.ts"
 Cohesion: 0.02
-Nodes (254): RESOLVER_WRITE_NAMES, Mesure, consignerMesure(), DOSSIER_MESURES, enregistrerMesure(), MesureEnregistree, Mandat, tracerAction() (+246 more)
+Nodes (233): runAssistantReminders(), FaitRecent, reconcileTasks(), recordEvent(), RecordEventInput, timelineOf(), decider(), ArtifactSink (+225 more)
 
-### Community 11 - "vues-budget.tsx"
+### Community 19 - "legal-actions.ts"
 Cohesion: 0.02
-Nodes (248): BudgetMarketingAdProPage(), dynamic, BudgetMarketingDepensesPage(), dynamic, dynamic, IntegrationAdProPage(), CarteDepense(), CartePiecesDemande() (+240 more)
+Nodes (276): agir(), cancelAttachmentValidation(), apresLaSignature(), marketingManquante(), renvoyerBonDeCommande(), signerBonDeCommande(), signerBonDeCommandeEnLigne(), phraseAiguillage() (+268 more)
 
-### Community 12 - "lecture/pieces.ts"
+### Community 20 - "getCurrentUserPourEcrire"
 Cohesion: 0.02
-Nodes (247): confirmerActionBeta(), envoyerMessageBeta(), exigerAccesAssistant(), historiqueSur(), ReponseBetaAction, Tour, AdventumIaPage(), dynamic (+239 more)
+Nodes (251): DELETE(), dynamic, PATCH(), POST(), DELETE(), dynamic, etagsDuCorps(), GET() (+243 more)
 
-### Community 13 - "sfe/tournee.ts"
+### Community 21 - "runtime/store.ts"
+Cohesion: 0.01
+Nodes (246): ARTEFACTS, etape(), missionAvecPlanV4(), aReparer(), compteRendu(), controlerQualite(), empreinteExecution(), EtapeObservee (+238 more)
+
+### Community 22 - "operations/index.ts"
 Cohesion: 0.02
-Nodes (236): dynamic, metadata, PlanDeTourneePage(), acteurs, ids, ROLES, analyzeFieldReportAction(), deleteFieldReport() (+228 more)
+Nodes (249): peutCreerUnBC(), disponible(), MethodeLignes, peutDemanderEtatStock(), motifPorteDg(), porteDgRequise(), DemandesTerrain, JOURS (+241 more)
 
-### Community 14 - "assistant-ia/partage.ts"
+### Community 23 - "outils-v1.ts"
 Cohesion: 0.02
-Nodes (226): dynamic, GET(), AIDE_VALEURS_SENSIBLES, DOfficeParRole(), Etat, EtatEnregistrement(), LignePersonne, LigneRole (+218 more)
+Nodes (250): ouvertParDirection(), AccesAssistantIaForm(), AIDE_VALEURS_SENSIBLES, avec(), DOfficeParRole(), changer(), Enregistrer(), go() (+242 more)
 
-### Community 15 - "actions-postes.ts"
-Cohesion: 0.03
-Nodes (210): motifSousLeSeuil(), validationRequiseBC(), avecCopieSignee(), PNG_1PX, lienPosteAdPro(), moneyEntityOf(), ecrireDansLeSujet(), acteur() (+202 more)
-
-### Community 16 - "audit-assistant.test.ts"
+### Community 24 - "assistant-ia/partage.ts"
 Cohesion: 0.02
-Nodes (206): adversaire(), NON_HABILITEES, peutPas(), resultatsRecus(), sessions, annuler(), lire(), noeud() (+198 more)
+Nodes (244): dynamic, GET(), maxDuration, POST(), runtime, essayer(), lancer(), enregistrer() (+236 more)
 
-### Community 17 - "regulatory/[id]/page.tsx"
+### Community 25 - "attendu"
 Cohesion: 0.02
-Nodes (210): CatalogueArticles(), ToolbarTool, useNouvelleVersion(), PermBtn(), RichUpload(), onImportFolder(), reset(), submit() (+202 more)
+Nodes (253): aiSelfTest(), AskOptions, CallOptions, demander(), FieldAnalysisResult, FieldReportExtraction, fournisseurDeRaisonnement(), IA_COUPEE (+245 more)
 
-### Community 18 - "legal-actions.ts"
+### Community 26 - "audit-assistant.test.ts"
 Cohesion: 0.02
-Nodes (206): valideursParDefaut(), phraseAiguillage(), checkChainFrom, KINDS, parseKind(), peutEcrire(), createInvoice(), deleteInvoice() (+198 more)
+Nodes (233): lecture(), lire(), u, adversaire(), echo(), NON_HABILITEES, peutPas(), resultatsRecus() (+225 more)
 
-### Community 19 - "actions-prise-en-charge.ts"
-Cohesion: 0.03
-Nodes (213): BilletsIntlPage(), dynamic, BilletsNatPage(), dynamic, creerProfilMedecin(), envoisDePriseEnCharge(), EnvoiVue, addCongressBeneficiary() (+205 more)
-
-### Community 20 - "runtime/store.ts"
+### Community 27 - "assistant-ia/api.ts"
 Cohesion: 0.02
-Nodes (188): entrees(), NiveauAttention, attendreLaBase(), cleDuLivrable(), composerSpec(), designerAuteur(), DOSSIER_LIVRABLES, estBasePour() (+180 more)
+Nodes (252): BrainAnswer, autres, LIBELLE_ETAT, peutAnnuler(), peutPauser(), peutReprendre(), peutUtiliserAssistantIA(), REFUS_ASSISTANT_IA (+244 more)
 
-### Community 21 - "ad-pro/api.ts"
-Cohesion: 0.03
-Nodes (203): ReviserPieceButton(), RevisionComposeur, LigneCommerciale, appliquerCorrections(), BrouillonBc, brouillonCorrige(), brouillonNeuf(), brouillonPerime() (+195 more)
-
-### Community 22 - "notifyUser"
+### Community 28 - "execution-card.tsx"
 Cohesion: 0.02
-Nodes (185): addRequestComment(), annulerDemandeAuSecretariat(), assignRequest(), cancelAttachmentValidation(), champsDuTypeSaisis(), collectFields(), corrigerLaDemande(), corrigerMaDemande() (+177 more)
+Nodes (230): AdProOtherPage(), dynamic, EnTeteAdPro(), NewRequestPicker(), NewRequestPickerProps, AdProPage(), dynamic, Chip() (+222 more)
 
-### Community 23 - "toNumber"
-Cohesion: 0.03
-Nodes (192): AdProOtherDetailPage(), dynamic, AccompagnantsDeLaPriseEnCharge(), CongressDetailView(), CongressIntlDetailPage(), dynamic, CongressNatDetailPage(), dynamic (+184 more)
-
-### Community 24 - "assistant-ia/infra/capacites.ts"
+### Community 29 - "journee-delegue.tsx"
 Cohesion: 0.02
-Nodes (193): CONTRAT_PAR_ID, CONTRATS_ACTIONS, echecDeclare(), executerAction(), resoudreFonction(), ResultatGenerique, acteur(), interdictionDeLAssistantIa() (+185 more)
+Nodes (224): pct(), TableauAvantages(), MontageBu(), BusinessUnitsPage(), dynamic, SecteursPage(), SupplyArticleRow, DossierMessageItem() (+216 more)
 
-### Community 25 - "[dossierId]/page.tsx"
+### Community 30 - "object-model/model.ts"
 Cohesion: 0.02
-Nodes (179): dynamic, maxDuration, POST(), runtime, dynamic, GET(), runtime, dynamic (+171 more)
+Nodes (198): dynamic, GET(), dynamic, GET(), AdaptateurArtefact, DocumentOuvert, ImageExtraite, adaptateurDocx (+190 more)
 
-### Community 26 - "sansBloquer"
-Cohesion: 0.03
-Nodes (189): affecter(), json(), json(), seuilsEnVigueur(), sansBloquer(), causeNormalisee(), cleDeGroupe(), ExempleMort (+181 more)
+### Community 31 - "access-actions.ts"
+Cohesion: 0.01
+Nodes (214): SHEET, GuideEntry, DESTINATION_HELP, metadata, adminResetPassword(), annuairesCoches(), refusSurLaCible(), requestOnboarding() (+206 more)
 
-### Community 27 - "coeur/erp.ts"
+### Community 32 - "InfoBulle"
+Cohesion: 0.01
+Nodes (220): CatalogueKpi(), Demander(), Puce(), AdventumBrainPage(), Briefing(), dynamic, heure(), jourLong() (+212 more)
+
+### Community 33 - "cn"
 Cohesion: 0.02
-Nodes (168): TrashItem, run(), CorbeilleDesModulesPage(), dynamic, lotResume(), apercuDeSuppression(), apercuSuppressionGroupee(), CREATOR_DELETABLE (+160 more)
-
-### Community 28 - "journaliser"
-Cohesion: 0.03
-Nodes (154): recordEvent(), ChangementInterrupteur, ClientReglages, ECRAN_REGLAGES_ADAM, EtatInterrupteurMissions, leverSuspensionMissions(), LIBRE, lireInterrupteurMissions() (+146 more)
-
-### Community 29 - "assistant-ia/api.ts"
-Cohesion: 0.02
-Nodes (185): dynamic, Fin, POST(), runtime, AssistantPage(), dynamic, metadata, BrainAnswer (+177 more)
-
-### Community 30 - "medical-actions.ts"
-Cohesion: 0.03
-Nodes (168): AnnuaireSpecialitesPage(), dynamic, metadata, PeopleDirectory(), entreeDe(), EcranSpecialites(), pendantQueLActionAttend(), DIR (+160 more)
-
-### Community 31 - "openai-luna.ts"
-Cohesion: 0.02
-Nodes (168): withAttachmentContext(), AiFeature, transcribeAudio(), NodeText, nodeText(), raisonIllisible(), texteDeMedia(), MEDIA_TOOLS (+160 more)
-
-### Community 32 - "(app)/demandes/[id]/page.tsx"
-Cohesion: 0.02
-Nodes (167): ApprovalButtons(), trancher(), AvecMotif, INVITE, ExpenseAckItem, ExpenseAckList(), ack(), AjouterPiece() (+159 more)
-
-### Community 33 - "teach/store.ts"
-Cohesion: 0.02
-Nodes (171): TEACH_TOOLS, sendMail(), auMoins(), CONTENU_PAR_NIVEAU, LIBELLE_NIVEAU, niveauDepuisRegles(), niveauDepuisTexte(), niveauParDefaut() (+163 more)
+Nodes (217): AdProList(), CarteDemande(), Echeance(), EcheanceCompacte(), EnteteTriable(), jourCourt(), LigneDemande(), Montant() (+209 more)
 
 ### Community 34 - "CommandeArtefact"
-Cohesion: 0.05
-Nodes (104): EffetCommande, effetEchec(), effetOk(), Validation, DocxOuvert, echapperRegex(), MIME_DOCX, ALIGN_OOXML (+96 more)
-
-### Community 35 - "porte"
-Cohesion: 0.03
-Nodes (176): LIBELLE_ETAT, peutAnnuler(), peutPauser(), peutReprendre(), peutUtiliserAssistantIA(), annulerMonTravail(), approuverMonTravail(), ajouterDocumentsAuDossier() (+168 more)
-
-### Community 36 - "ref_node_crypto"
-Cohesion: 0.03
-Nodes (152): porteDuCoffre(), peutVoirLaValeur(), CHAMPS_SENSIBLES, champsDe(), ChampSensible, champSensible(), Classement, classerValeur() (+144 more)
-
-### Community 37 - "lire.ts"
-Cohesion: 0.02
-Nodes (175): pdfDepuisDocx(), INSTITUTION_TYPE, ValeurObservee, alignDe(), assainirHtml(), attr(), BALISES_PERMISES, BlocDocument (+167 more)
-
-### Community 38 - "assistant-actions.ts"
-Cohesion: 0.03
-Nodes (149): dynamic, maxDuration, POST(), runtime, dynamic, POST(), dynamic, EVENTS (+141 more)
-
-### Community 39 - "ref_prisma_client"
-Cohesion: 0.03
-Nodes (140): dynamic, POST(), SANS_CACHE, POST(), dynamic, POST(), dynamic, POST() (+132 more)
-
-### Community 40 - "postes-luna.ts"
-Cohesion: 0.02
-Nodes (157): creer(), ChoixFichiers(), publier(), ajouterAuChoix(), empreinte(), FichierChoisi, messageDeLaPiece(), messageRecevable() (+149 more)
-
-### Community 41 - "pieces-lues/service.ts"
-Cohesion: 0.02
-Nodes (167): AiUsageInput, OPEN(), INJECTION_PATTERNS, neutralizeBoundaries(), UntrustedScan, WrapOptions, wrapUntrusted(), conseillerParModele() (+159 more)
-
-### Community 42 - "gateway.ts"
-Cohesion: 0.03
-Nodes (149): sanitizeForModel(), AnthropicBlock, baseUrl(), buildAnthropicBody(), callAnthropic(), fromAnthropicBlocks(), headers(), notConfigured() (+141 more)
-
-### Community 43 - "context/router.ts"
-Cohesion: 0.03
-Nodes (155): MISSIONS, outilsExposes(), BenchReport, CaseResult, isWrite(), ROUTES, runCase(), runRouterBench() (+147 more)
-
-### Community 44 - "horizon.ts"
-Cohesion: 0.03
-Nodes (160): assurerCompteAgent(), agentPour(), demanderApprobation(), porteApprobation(), reouvrirSiChange(), canonique(), CHAMPS_MATERIELS, empreinteEtape() (+152 more)
-
-### Community 45 - "resolveDriveAccess"
-Cohesion: 0.03
-Nodes (150): dynamic, GET(), SANS_CACHE, derniereVersion(), dynamic, POST(), SANS_CACHE, derniereVersion() (+142 more)
-
-### Community 46 - "drive-storage.ts"
-Cohesion: 0.03
-Nodes (133): dynamic, maxDuration, POST(), runtime, dynamic, POST(), runtime, DELETE() (+125 more)
-
-### Community 47 - "conversions-atelier.ts"
-Cohesion: 0.03
-Nodes (155): dynamic, OfficeLivePage(), TextStyle, BlocVue, VueArtefact, VueContenu, VueDocx, VuePdf (+147 more)
-
-### Community 48 - "actions-congres.ts"
-Cohesion: 0.02
-Nodes (136): supprimerDemandeAdPro(), startImpersonation(), COMPANY_COOKIE, utilisateurDuGeste(), repercuterMontantSurDeclaration(), porteLeRoleQuiTranche(), estKam(), ETAT (+128 more)
-
-### Community 49 - "ad-pro/partage.ts"
-Cohesion: 0.02
-Nodes (141): AD_PRO_PARENTS, AdProParent, CHEMIN_CENTRE_AD_PRO, ColonnesParent, PARENT_COLONNE, PARENT_ENTITE, parentDuPoste(), EntreeConseil (+133 more)
-
-### Community 50 - "mission-runtime-actions.ts"
-Cohesion: 0.03
-Nodes (148): CentreDeMissionsPage(), dynamic, metadata, dynamic, MissionRuntimePage(), GENRE, Jauge(), MissionControlList() (+140 more)
-
-### Community 51 - "regulatory-actions.ts"
-Cohesion: 0.03
-Nodes (145): dciDuplicatesFor(), ensureRegSupervisor(), Existant, existantsDeLaMolecule(), normalizeDci(), parseProductChannel(), upperMolecules(), acterLaVariation() (+137 more)
-
-### Community 52 - "travaux/conduite.ts"
-Cohesion: 0.03
-Nodes (135): deposerLeRapport(), renvoyer(), enParallele(), Horloge, lancer(), PAS_SUSPENDU(), balayerTravaux(), BilanBalayageTravaux (+127 more)
-
-### Community 53 - "notes/outils.ts"
 Cohesion: 0.04
-Nodes (157): accepterPropositionNote(), annulerPropositionNote(), creerMaPage(), enregistrerMaPage(), EtatMesNotes, etatMesNotes(), id(), INTROUVABLE (+149 more)
+Nodes (136): DesignationImage, EffetCommande, effetEchec(), effetOk(), extractionEchec(), ExtractionImage, RessourceBinaire, Validation (+128 more)
 
-### Community 54 - "marketing-vue.ts"
-Cohesion: 0.03
-Nodes (155): CategoriesMarketing(), fmt(), TON, CarteGraphique(), couleurDeCategorie(), Couleurs, court(), EntreeLegende (+147 more)
-
-### Community 55 - "cn"
-Cohesion: 0.03
-Nodes (154): AggNum(), BdStrategicTable(), DATA_COLS, DataCol, DeleteBtn(), downloadCsv(), EditableCell(), fd() (+146 more)
-
-### Community 56 - "voix/oral.ts"
-Cohesion: 0.03
-Nodes (130): dynamic, GET(), runtime, accuseDeReponse(), CleAgenda, construireAgenda(), dureeDite(), estimerDureeMs() (+122 more)
-
-### Community 57 - "travaux.ts"
-Cohesion: 0.03
-Nodes (138): g, travail(), VueDossier, lireCarnet(), lireGestesAutorises(), DemandeEnvoyee, demandesDuTravail(), equipeAvecTravaux() (+130 more)
-
-### Community 58 - "recruitment-actions.ts"
-Cohesion: 0.04
-Nodes (145): annoncerLaCorrection(), annoncerLaDecision(), annoncerLAnnulation(), annoncerLaReouverture(), annoncerLeRenvoi(), annoncerLeRetrait(), Demande, AUCUN_VALIDATEUR (+137 more)
-
-### Community 59 - "segmentation/service.ts"
-Cohesion: 0.03
-Nodes (152): ApercuRegles, poserDerogation(), Rattachement, ALGERIA_WILAYAS, composeDoctorName(), ALIASES, BY_CODE, BY_FOLDED (+144 more)
-
-### Community 60 - "object-model/model.ts"
-Cohesion: 0.03
-Nodes (115): AdaptateurArtefact, DesignationImage, extractionEchec(), ExtractionImage, ImageExtraite, RessourceBinaire, adaptateurDocx, ALIGN_MODELE (+107 more)
-
-### Community 61 - "chantiers/conduite.ts"
-Cohesion: 0.03
-Nodes (127): cerveau, chantierQuiAttendLaFusion(), conduire(), dossier(), horloge, PAS_SUSPENDU(), REGLAGES, LecteurInterrupteur (+119 more)
-
-### Community 62 - "hasGlobalView"
-Cohesion: 0.03
-Nodes (126): DevisIntlPage(), dynamic, DevisNatPage(), dynamic, actorFor(), DEBUT, actorFor(), form() (+118 more)
-
-### Community 63 - "boucle/flux.ts"
-Cohesion: 0.04
-Nodes (141): nativeActionHint(), avecOutilsDeclares(), CRITIQUE_LABEL, CRITIQUE_MIN_DRAFT, CRITIQUE_SCHEMA, DECOUVERTE_LABEL, effortPourNiveau(), ELARGISSEMENT_LABEL (+133 more)
-
-### Community 64 - "molecule.ts"
-Cohesion: 0.03
-Nodes (142): analyzeMarketMolecule(), asForm(), MarketProductSearchResult, marketSuggestions(), MoleculeAnalysisResult, peutInterrogerLeMarche(), searchMarketProducts(), analyzeMoleculeSafe() (+134 more)
-
-### Community 65 - "candidats.ts"
-Cohesion: 0.03
-Nodes (121): contact(), plier(), candidat(), candidatDeCompany(), candidatDeCompanyContact(), candidatDeMedicalInstitution(), candidatDeSupplier(), candidatDeTexte() (+113 more)
-
-### Community 66 - "produits-360.ts"
-Cohesion: 0.04
-Nodes (146): Comparaison(), dynamic, metadata, ProduitsPage(), signe(), versPortefeuille(), FiltreBu(), LignePortefeuille (+138 more)
-
-### Community 67 - "infra/missions/pilotage.ts"
-Cohesion: 0.03
-Nodes (131): dateFr(), phraseSuspension(), etapes, T0, vivant, blocDeMission(), contenuDeMission(), court() (+123 more)
-
-### Community 68 - "artifact/runtime/engine.ts"
-Cohesion: 0.03
-Nodes (120): dynamic, GET(), dynamic, GET(), DocumentOuvert, blocPng(), crc32(), OptionsDocx (+112 more)
-
-### Community 69 - "getCurrentUser"
-Cohesion: 0.04
-Nodes (111): GET(), GET(), dynamic, GET(), dynamic, GET(), dynamic, GET() (+103 more)
-
-### Community 70 - "poste-carte.tsx"
-Cohesion: 0.03
-Nodes (130): alnum(), BcControle, ControleFacture, controleFactureDe(), controlerFacture(), DevisPourRetenue, dzd(), ETAPE_COPIE_SIGNEE (+122 more)
-
-### Community 71 - "ocr-engine.ts"
-Cohesion: 0.03
-Nodes (110): dynamic, GET(), runtime, Budget, BUDGETS, confianceDe(), COUT_PAGE_USD, Decision (+102 more)
-
-### Community 72 - "InfoBulle"
-Cohesion: 0.04
-Nodes (123): letter(), MissionStops(), toggle(), StopDTO, SupplyArticleRow, dynamic, GrilleCoachingPage(), metadata (+115 more)
-
-### Community 73 - "ref_node_fs"
+### Community 35 - "voix/oral.ts"
 Cohesion: 0.02
-Nodes (66): lire(), lireChat(), DOSSIER, routesSondees(), sansCommentaires(), fichiers(), SRC, fichiers() (+58 more)
+Nodes (195): court(), dynamic, maxDuration, POST(), runtime, dynamic, GET(), runtime (+187 more)
+
+### Community 36 - "horizon.ts"
+Cohesion: 0.02
+Nodes (193): agentPour(), demanderApprobation(), porteApprobation(), reouvrirSiChange(), ancetres(), CONFIANCE_MINIMALE, EtatCritere, ETATS_CRITERE (+185 more)
+
+### Community 37 - "promo-material-actions.ts"
+Cohesion: 0.03
+Nodes (200): Area(), CancelButton(), Err(), Field(), FileField(), PromoActionPanel(), PromoFlags, Props (+192 more)
+
+### Community 38 - "segmentation/regles.ts"
+Cohesion: 0.02
+Nodes (202): grilleDe(), changerEnLot(), ajouterAuPanel(), apercuImportClasseurDirection(), apercuImportSegmentation(), ApercuRegles, apercuRegles(), changerSecteur() (+194 more)
+
+### Community 39 - "medical-directory-actions.ts"
+Cohesion: 0.02
+Nodes (178): appliquerCouleur(), FeuillePraticiensHub(), lienArchives(), AnnuaireMedecinsPage(), dynamic, metadata, AnnuairePharmaciensPage(), dynamic (+170 more)
+
+### Community 40 - "promo-execution-actions.ts"
+Cohesion: 0.03
+Nodes (188): retirer(), valider(), lireAvecLuna(), demanderPaiement(), LigneBCAffichee, LigneFactureAffichee, brouillonDe(), DevisAffiche (+180 more)
+
+### Community 41 - "fiche-prise-en-charge.tsx"
+Cohesion: 0.03
+Nodes (175): AdProOtherDetailPage(), dynamic, CongressIntlDetailPage(), dynamic, CongressNatDetailPage(), dynamic, ContractTask, ConsultingContractPage() (+167 more)
+
+### Community 42 - "assistant-ia/infra/capacites.ts"
+Cohesion: 0.02
+Nodes (188): contratVuParLAssistantIa(), GESTES_DE_FICHE, CHEMINS, cliche, duPerimetre, annulationDeclaree(), GESTES_POUR_SOI, ANCIENS_OUTILS (+180 more)
+
+### Community 43 - "boucle/flux.ts"
+Cohesion: 0.03
+Nodes (190): nativeActionHint(), avecOutilsDeclares(), CRITIQUE_LABEL, CRITIQUE_MIN_DRAFT, CRITIQUE_SCHEMA, DECOUVERTE_LABEL, effortPourNiveau(), ELARGISSEMENT_LABEL (+182 more)
+
+### Community 44 - "[dossierId]/page.tsx"
+Cohesion: 0.02
+Nodes (168): POST(), POST(), PUT(), Citation, CorpusAdmin(), doImport(), run(), search() (+160 more)
+
+### Community 45 - "drive/page.tsx"
+Cohesion: 0.02
+Nodes (155): ExtraDepot, useDepotDrive(), DriveCanvas(), ITEMS, NewKind, DriveSearch(), BulkShareSheet(), submit() (+147 more)
+
+### Community 46 - "rh/api.ts"
+Cohesion: 0.02
+Nodes (168): PurgeOrphansButton(), run(), ApprovalButtons(), AttachmentValidationBlock(), resetForm(), submit(), withdraw(), BcAGenerer() (+160 more)
+
+### Community 47 - "ref_node_crypto"
+Cohesion: 0.03
+Nodes (146): PorteCoffre, porteDuCoffre(), ContexteFait, rib(), entiteDuTitulaire(), peutVoirLaValeur(), CHAMPS_SENSIBLES, champsDe() (+138 more)
+
+### Community 48 - "hasGlobalView"
+Cohesion: 0.03
+Nodes (141): dynamic, POST(), texte(), DEBUT, addDepartmentExpense(), AMEND_INCLUDE, canAmendExpense(), cashOf() (+133 more)
+
+### Community 49 - "context/router.ts"
+Cohesion: 0.03
+Nodes (160): MISSIONS, outilsExposes(), BenchReport, CaseResult, isWrite(), ROUTES, runCase(), runRouterBench() (+152 more)
+
+### Community 50 - "notes/outils.ts"
+Cohesion: 0.03
+Nodes (171): accepterPropositionNote(), annulerPropositionNote(), creerMaPage(), enregistrerMaPage(), EtatMesNotes, etatMesNotes(), id(), INTROUVABLE (+163 more)
+
+### Community 51 - "visite-medicale/api.ts"
+Cohesion: 0.03
+Nodes (156): save(), ouvrir(), dynamic, metadata, PlanDeTourneePage(), retardDe(), Planificateur(), basculer() (+148 more)
+
+### Community 52 - "lecture-pieces-ia.ts"
+Cohesion: 0.02
+Nodes (152): OPEN(), INJECTION_PATTERNS, neutralizeBoundaries(), UntrustedScan, wrapAttachmentText(), WrapOptions, wrapUntrusted(), conseillerParModele() (+144 more)
+
+### Community 53 - "integration-serveur.ts"
+Cohesion: 0.02
+Nodes (163): AssistantIntegration(), formulaire(), lire(), valider(), verifier(), ChoixAbsente(), dzd(), ETAPES (+155 more)
+
+### Community 54 - "coeur/erp.ts"
+Cohesion: 0.03
+Nodes (139): submit(), linkHospital(), createCalendarEvent(), deleteCalendarEvent(), INVITE_STATUSES, parseKind(), updateCalendarEvent(), createStockHospital() (+131 more)
+
+### Community 55 - "conversions-atelier.ts"
+Cohesion: 0.02
+Nodes (162): derniereVersionLisible(), ouvrirOffice(), vueDe(), VueContenu, choisirVoie(), conversionsPossibles(), convertirParLibreOffice(), EXT (+154 more)
+
+### Community 56 - "rapprochement-serveur.ts"
+Cohesion: 0.03
+Nodes (158): CarteDepense(), CartePiecesDemande(), Decider, DZD(), EcranRapprochement(), agir(), decider(), lire() (+150 more)
+
+### Community 57 - "projecteurs.ts"
+Cohesion: 0.02
+Nodes (150): ReponseBetaAction, isObj(), tableauxDe(), visiter(), MemoireProposee, etapes, T0, vivant (+142 more)
+
+### Community 58 - "regulatory/[id]/page.tsx"
+Cohesion: 0.02
+Nodes (141): AnppExchanges(), Bar(), BvEtape(), ChecklistPanel(), toggle(), Dot(), fmtJour(), RegulatoryProcess() (+133 more)
+
+### Community 59 - "coaching-actions.ts"
+Cohesion: 0.03
+Nodes (144): dynamic, GrilleCoachingPage(), metadata, dynamic, FicheCoachingPage(), metadata, dynamic, metadata (+136 more)
+
+### Community 60 - "promo-stock.ts"
+Cohesion: 0.03
+Nodes (149): fd(), envoyer(), envoyer(), LigneRecurrence(), annulerComptage(), chargerRecurrence(), corrigerComptage(), debutDuJour() (+141 more)
+
+### Community 61 - "plier"
+Cohesion: 0.03
+Nodes (145): ChampIdentifiant, chiffres(), decouperValeur(), ETIQUETTES, formeCourteEnMinuscules(), identifiantsDuTexte(), IdentifiantsTiers, Marque (+137 more)
+
+### Community 62 - "ia/outil.ts"
+Cohesion: 0.02
+Nodes (129): ACCUSE_WHATSAPP, attentePourCanal(), attenteRattachable(), ATTENTES_EN_CONSIGNE_MAX, AttenteVue, CanalEntrant, canauxAttendus(), categorieProposee() (+121 more)
+
+### Community 63 - "promo-material/[id]/page.tsx"
+Cohesion: 0.02
+Nodes (142): BudgetPromoCard(), ChantierAffiche, StatutProps, NatureAffichee, dynamic, Info(), PromoMaterialDetailPage(), Fleche() (+134 more)
+
+### Community 64 - "mission-runtime-actions.ts"
+Cohesion: 0.03
+Nodes (139): CentreDeMissionsPage(), dynamic, metadata, dynamic, MissionRuntimePage(), GENRE, Jauge(), MissionControlList() (+131 more)
+
+### Community 65 - "visite-medicale/partage.ts"
+Cohesion: 0.03
+Nodes (137): bulle(), epingle(), BandeauHorsLigne(), ecrire(), enLigneMaintenant(), formulaireDe(), relire(), useBrouillonsVisite() (+129 more)
+
+### Community 66 - "queries/validations.ts"
+Cohesion: 0.03
+Nodes (139): dynamic, CentreValidations(), annulerDecision(), choisir(), copierLien(), decider(), fermerGestes(), poserQuestion() (+131 more)
+
+### Community 67 - "ventes-pch/requetes.ts"
+Cohesion: 0.03
+Nodes (151): LIBELLE_RAISON_ND, LigneLivree, lotsParProduit(), normaliserLot(), partDeNosLots(), PartLotsProduit, RaisonNd, LigneLotsEtablissement (+143 more)
+
+### Community 68 - "emission.ts"
+Cohesion: 0.04
+Nodes (140): construireDocumentCommercial(), ACCENT_MAISON, BaseDeCalcul, CoordonneesEmetteur, dateIso(), DEPART_MAX, departDe(), DepartsNumerotation (+132 more)
+
+### Community 69 - "produits-360.ts"
+Cohesion: 0.03
+Nodes (143): Comparaison(), dynamic, metadata, ProduitsPage(), lien(), requete(), signe(), versPortefeuille() (+135 more)
+
+### Community 70 - "useKeyedAction"
+Cohesion: 0.03
+Nodes (132): dynamic, GammesPage(), PALETTE, PeoplePanel(), PersonRow, PersonSheet(), save(), ProductOption (+124 more)
+
+### Community 71 - "candidats.ts"
+Cohesion: 0.03
+Nodes (113): defaireFusionOrganisation(), ecarterDoublonOrganisation(), fusionnerOrganisations(), REFUS, refus(), reglerDoubleEcritureOrganisations(), revalider(), superAdmin() (+105 more)
+
+### Community 72 - "purge-de-recette.ts"
+Cohesion: 0.03
+Nodes (133): lancer(), annulerGesteAgirComme(), annulerGestesDeRecette(), annulerToutAgirComme(), cloreLaRecette(), nettoyerLIndexDeLaRecette(), purgerLaRecette(), retablirLaPurge() (+125 more)
+
+### Community 73 - "integration.ts"
+Cohesion: 0.03
+Nodes (82): agentDe(), alias(), lancer(), ordre(), relaisVivant(), session(), sessionReelle(), deploiementDe() (+74 more)
 
 ### Community 74 - "conversation.tsx"
 Cohesion: 0.03
-Nodes (110): CarteMoteur(), confirmerGeste(), Demander(), Proposition(), Puce(), AdventumBrainPage(), Briefing(), dynamic (+102 more)
+Nodes (108): AccueilVide(), MessageBubble(), turnTime(), ActionCard(), AssistantChat(), appendResult(), cancel(), confirm() (+100 more)
 
-### Community 75 - "documents-depot-direct.ts"
-Cohesion: 0.03
-Nodes (111): DELETE(), dynamic, etagsDuCorps(), GET(), POST(), dynamic, POST(), mimeOf() (+103 more)
-
-### Community 76 - "revue-ia.ts"
-Cohesion: 0.03
-Nodes (117): Classification, classifyDocument(), ClassifyInput, codeHay(), dots(), norm(), sanitizeBase(), squash() (+109 more)
-
-### Community 77 - "reservation-fiche-actions.ts"
+### Community 75 - "workspace/protocol.ts"
 Cohesion: 0.05
-Nodes (122): BureauAdPro(), BandeauEnvois(), EnvoiFiche(), fd(), Resultat, RunEnvoi, dateHeure(), jour() (+114 more)
+Nodes (141): blocGantt(), blocCarte(), apercuDesSources(), POIDS_APERCU, SourceLue, SOURCES_MIN, TITRE_PAR_DEFAUT, COMPOSABLE_TOOLS (+133 more)
 
-### Community 78 - "veille.ts"
+### Community 76 - "legal/[id]/page.tsx"
 Cohesion: 0.03
-Nodes (122): ajusterFacteur(), Candidat, CIBLE_UTILE, debutDuJourAlger(), ECART_MIN_INTERRUPTIONS_MS, entier(), estCalme(), estDiscret() (+114 more)
+Nodes (122): dynamic, GET(), MailRow, CourriersPage(), dynamic, metadata, dynamic, metadata (+114 more)
 
-### Community 79 - "outils/lecture.ts"
-Cohesion: 0.04
-Nodes (113): actionsForUser(), DEFAULT_MAIL_SUBJECT, defaultMailBody(), firstNameOf(), inferMailSubject(), AssistantActionKind, AssistantMetrics, AssistantResult (+105 more)
-
-### Community 80 - "marketing-cockpit/page.tsx"
-Cohesion: 0.04
-Nodes (122): LigneLien(), MessageEcran, dynamic, marcheDe(), MarketingCockpitPage(), MenuLien(), metadata, produitParDefaut() (+114 more)
-
-### Community 81 - "events/ledger.ts"
+### Community 77 - "messenger.tsx"
 Cohesion: 0.03
-Nodes (109): eteindreRappelsSurEvenement(), FaitRecent, reconcileTasks(), RecordEventInput, timelineOf(), ADAM_EMAIL, CompteAgent, estCompteSysteme() (+101 more)
+Nodes (114): Props, SendPayload, ConvAvatar(), ConversationList(), Filter, Props, EMOJI_PALETTE, QUICK_REACTIONS (+106 more)
 
-### Community 82 - "inbox/compose.ts"
-Cohesion: 0.04
-Nodes (113): dynamic, InboxPage(), metadata, dateCourte(), Etat, InboxView(), Props, TON (+105 more)
-
-### Community 83 - "segmentation-actions.ts"
-Cohesion: 0.04
-Nodes (116): analyser(), AjoutPanel(), EditeurChoix(), EditeurTexte(), FormMotif(), touchesDeSortie(), ListeFiltre(), PanneauFiltre() (+108 more)
-
-### Community 84 - "simple-report-editor.tsx"
+### Community 78 - "actions-demandes.ts"
 Cohesion: 0.03
-Nodes (96): AncienneFicheRapport(), AncienneFicheCasPv(), BlocMaterielRemis(), nombre(), DoctorPicker(), dynamic, AUCUN_PRODUIT, AUCUN_PRODUIT (+88 more)
+Nodes (129): demandeDuLot(), estType(), ficheHistoriqueIntegration(), joindrePiecesIntegration(), rattacherPieceIntegration(), relierEcritureIntegration(), revaliderDemande(), TYPES (+121 more)
 
-### Community 85 - "integration.ts"
-Cohesion: 0.04
-Nodes (77): agentDe(), deploiementDe(), erreur(), forgeDe(), forgeIntegrationDe(), hebergeurDe(), nom(), nonPrisEnCharge() (+69 more)
+### Community 79 - "attendreBloques"
+Cohesion: 0.02
+Nodes (99): pendantQueLActionAttend(), croises(), attendreBloques(), compterBloques(), comptesDeBanc(), enMotif(), exclusifEntreBancs(), poserBarriere() (+91 more)
 
-### Community 86 - "lib/fabric/entites.ts"
-Cohesion: 0.04
-Nodes (106): INVESTIGATION_TOOLS, searchTokens(), contientUnJeton(), fournisseurs(), institutions(), jetonsRequete(), medecins(), noter() (+98 more)
+### Community 80 - "regulatory-workflow.ts"
+Cohesion: 0.03
+Nodes (113): avancerJusquAuJalon(), synchroniserLesDossiersDrive(), AvailableAction, label(), regulatoryWorkflow(), WorkflowView, fichierALire(), FichierLivrable (+105 more)
 
-### Community 87 - "cockpit-operations.ts"
-Cohesion: 0.04
-Nodes (116): aujourdhui(), CarteSimple(), CetteSemaine(), CockpitOperationsPage(), dynamic, EquipeDuJour(), LigneBu(), ListeATraiter() (+108 more)
+### Community 81 - "secretariat-devis-actions.ts"
+Cohesion: 0.03
+Nodes (127): ApercuBcDemande(), valider(), Retour, BcAGenererVue, CarteDevis(), DevisVue, enRangee(), LIBELLE_NATURE (+119 more)
 
-### Community 88 - "training-actions.ts"
-Cohesion: 0.04
-Nodes (97): archiveDossier(), assignDossier(), createDossier(), createDossierFromTask(), deleteDossierMessage(), DossierMembers, dossierVisible(), editDossierMessage() (+89 more)
-
-### Community 89 - "commun-organisations.ts"
+### Community 82 - "promo-stock-actions.ts"
 Cohesion: 0.05
-Nodes (107): ATTRIBUT_IDENTIFIANT, ChampIdentifiant, CompteLu, comptesDans(), CONFIANCE, DateLue, datesDans(), estEtiquetteSeule() (+99 more)
+Nodes (128): champProduits(), champsCibleComptage(), champSociete(), dansJours(), definition(), NOTE, optionsCatalogue(), envoyer() (+120 more)
 
-### Community 90 - "infra/garde.ts"
-Cohesion: 0.05
-Nodes (98): AccesParBasePage(), dynamic, comme(), prismaBrut, dateDe(), poserReglageBase(), reglerAccesBasesStrict(), reglerPropresDonneesBase() (+90 more)
-
-### Community 91 - "paie/page.tsx"
+### Community 83 - "cockpit-operations.ts"
 Cohesion: 0.04
-Nodes (102): AdoptionSettingsForm(), AdoptionTable(), badgeTone, TONE_BAR, TONE_TEXT, AdoptionPage(), dynamic, metadata (+94 more)
+Nodes (129): analyser(), lieuDe(), ATraiter, aTraiterAvenants(), aTraiterBcEnRetard(), aTraiterBrain(), aTraiterFichiersPch(), aTraiterHopitauxEnRupture() (+121 more)
 
-### Community 92 - "workspace/compose.ts"
+### Community 84 - "to-pdf.ts"
+Cohesion: 0.04
+Nodes (90): Boite, boites(), ajouterTexte(), vide(), metriques(), TypeBoite, Abs, borne() (+82 more)
+
+### Community 85 - "getCurrentUser"
+Cohesion: 0.05
+Nodes (103): GET(), GET(), GET(), dynamic, GET(), dynamic, GET(), dynamic (+95 more)
+
+### Community 86 - "action-intents.ts"
+Cohesion: 0.03
+Nodes (112): confirmer(), DEMANDES_AU3, DOUBLONS_RETIRES_I2, mesures, NON_DOUBLONS_GARDES_I2, PERSONAS, sessions, confirmer() (+104 more)
+
+### Community 87 - "entity-access.ts"
+Cohesion: 0.04
+Nodes (109): CentreAdProPage(), dynamic, metadata, addConsultingTask(), audit(), billingOf(), closeConsultingContract(), createConsultingContract() (+101 more)
+
+### Community 88 - "lib/fabric/provenance.ts"
+Cohesion: 0.03
+Nodes (110): Calibration, calibrer(), Certitude, certitudeDuFait(), chiffres(), Conduite, CONDUITE_PAR_CERTITUDE, Contradiction (+102 more)
+
+### Community 89 - "assistant-actions.ts"
+Cohesion: 0.04
+Nodes (109): dynamic, maxDuration, POST(), runtime, dynamic, POST(), dynamic, EVENTS (+101 more)
+
+### Community 90 - "analyse/bloc.ts"
+Cohesion: 0.04
+Nodes (118): classeurDAnalyse(), ClasseurDemande, json(), lignesJugees(), OUTIL_EXPORTER_DONNEES, ContexteAnalyseTour, OptionsCatalogue, GESTE_EXPORT_FICHIER (+110 more)
+
+### Community 91 - "outbound.ts"
+Cohesion: 0.04
+Nodes (110): RFC-2045, RFC-2047, RFC-3834, RFC-5322, sentMessages, transport, prepare(), ACTION_PATTERNS (+102 more)
+
+### Community 92 - "kpi/service.ts"
+Cohesion: 0.04
+Nodes (121): fd(), luna(), valider(), Revue(), fd(), rediger(), signer(), enregistrer() (+113 more)
+
+### Community 93 - "enrichissement/traitement.ts"
+Cohesion: 0.03
+Nodes (112): signaler(), ouvrirConflit(), ResolutionSujet, borne(), ChargePieceDeposee, cleRattachement(), clesDeCharge(), composerCharge() (+104 more)
+
+### Community 94 - "visuels/service.ts"
+Cohesion: 0.04
+Nodes (117): arrondi(), borne(), CHARTE_ADVENTUM, CONSIGNE_MAX, consigneAvecCharte(), ConsigneFiltree, coutImageUsd(), coutVideoUsd() (+109 more)
+
+### Community 95 - "prefill.ts"
+Cohesion: 0.04
+Nodes (103): Bloquant, demanderLeBvAuCentre(), Refus, refusDuPaiementBv(), refusDesPieces(), EN_COURS_REG, EntreePrefill, LIBELLE_NATURE_DEPT (+95 more)
+
+### Community 96 - "artifacts/build.ts"
+Cohesion: 0.03
+Nodes (102): SpecDeck, SpecDiapo, ArtifactDeps, attendreLaBase(), cleDuLivrable(), composerSpec(), designerAuteur(), DOSSIER_LIVRABLES (+94 more)
+
+### Community 97 - "google/config.ts"
+Cohesion: 0.04
+Nodes (107): dynamic, GET(), dynamic, GET(), dynamic, POST(), CHOICES, Policy (+99 more)
+
+### Community 98 - "skills/index.ts"
+Cohesion: 0.04
+Nodes (107): declarerDomaineDynamique(), SKILL_TOOLS, declarerMetaDynamique(), recordPermissionRefusal(), EcartDeContrat, ecartDeContrat(), lireChemin(), remplir() (+99 more)
+
+### Community 99 - "admin-delete-actions.ts"
+Cohesion: 0.04
+Nodes (97): purger(), confirmer(), formulaire(), ouvrir(), apercuDeSuppression(), apercuSuppressionGroupee(), CREATOR_DELETABLE, CREATOR_DELETE_PERMISSION (+89 more)
+
+### Community 100 - "effets/annulation.ts"
+Cohesion: 0.04
+Nodes (99): composer(), classerGeste(), natureDe(), ACTE_NATURE, charger(), Client, compenserPublicationPartie(), conclure() (+91 more)
+
+### Community 101 - "visibilite-listes.ts"
+Cohesion: 0.03
+Nodes (101): GET(), FiltresListe, CompanyLite, dansLaPorteeAdPro(), cheminDeClassement(), MOTS_NATURE, natureDuMot(), nomDeDossier() (+93 more)
+
+### Community 102 - "planner/plan.ts"
+Cohesion: 0.03
+Nodes (99): APPROVAL_STRATEGIES, COMPLEXITIES, SCALES, Candidat, capacitesDeRecherche(), capacitesPourFamilles(), cheminDirect(), formesConnues() (+91 more)
+
+### Community 103 - "commun-organisations.ts"
+Cohesion: 0.05
+Nodes (101): ATTRIBUT_IDENTIFIANT, ChampIdentifiant, CompteLu, comptesDans(), CONFIANCE, DateLue, datesDans(), estEtiquetteSeule() (+93 more)
+
+### Community 104 - "attr"
 Cohesion: 0.07
-Nodes (112): blocGantt(), blocCarte(), COMPOSABLE_TOOLS, composeWorkspace(), declaredBlocks(), fromCalendar(), fromDeclaredRows(), fromDirectoryList() (+104 more)
+Nodes (103): Diapo, lireEmu(), Feuille, attr(), makeElement(), parseXml(), unescapeXml(), XmlNode (+95 more)
 
-### Community 93 - "my-team-overview.ts"
+### Community 105 - "marketing-vue.ts"
 Cohesion: 0.04
-Nodes (108): FileAFaire(), Ligne(), LotCarte(), Pourquoi(), TON_PILE, algiersYmd(), joursCivilsDepuis(), isOutstanding() (+100 more)
+Nodes (104): CarteGraphique(), Couleurs, court(), EntreeLegende, exporterPng(), fmtM(), GraphiquesMarketing(), couleurRep() (+96 more)
 
-### Community 94 - "scheduled.ts"
+### Community 106 - "marketing-cockpit/donnees.ts"
+Cohesion: 0.04
+Nodes (104): MessageEcran, MedecinDuPanel, InfoPraticien, PraticienVue, CibleHorsPanel, bcEnRetard(), bcNonSigneRisks(), coutIaRisks() (+96 more)
+
+### Community 107 - "planning/page.tsx"
+Cohesion: 0.04
+Nodes (104): lienFdv(), BandeauDetectionPv(), FileActionsEquipe(), joursDepuis(), LigneAction(), PILLE, POINT, RapportARelire (+96 more)
+
+### Community 108 - "chaine-des-pieces.ts"
 Cohesion: 0.03
-Nodes (91): dynamic, GET(), register(), AiHealthResult, AiHealthRun, performAiHealthCheck(), analyserInfluenceSiDu(), messageErreur() (+83 more)
+Nodes (93): LegalAccessPanel(), submit(), impayee(), peutSurLaPiece(), empreinteNavigateur(), FichierVerifie, fmtTaille(), NouveauDocumentLegal() (+85 more)
 
-### Community 95 - "enrichissement/traitement.ts"
-Cohesion: 0.04
-Nodes (105): basculerEnrichissement(), CHEMINS, confirmerFait(), IssueGeste, lancerPassageEnrichissement(), porteDuFait(), rejeterFait(), relancerTachesEnEchec() (+97 more)
-
-### Community 96 - "ventes-pch/service.ts"
-Cohesion: 0.04
-Nodes (111): apercuFichiersVentesPch(), appliquerFichiersVentesPch(), enregistrerDrVentesPch(), exiger(), fichiersDe(), periodesChoisies(), rattacherEtablissementVentesPch(), ResultatApercu (+103 more)
-
-### Community 97 - "skills/index.ts"
-Cohesion: 0.04
-Nodes (100): declarerDomaineDynamique(), SKILL_TOOLS, declarerMetaDynamique(), EcartDeContrat, ecartDeContrat(), lireChemin(), remplir(), Remplissage (+92 more)
-
-### Community 98 - "action-center.ts"
-Cohesion: 0.04
-Nodes (103): path(), readTracks(), refusePromoStep(), RefusEtape, relancerPromo(), renvoyerPromoStep(), SELECT_ETAPE, validatePromoStep() (+95 more)
-
-### Community 99 - "infra/selection.ts"
+### Community 109 - "validations/paiements/[id]/page.tsx"
 Cohesion: 0.03
-Nodes (95): CATALOGUE_EXPORTS, DOSSIER_EXPORTS, FicheExport, ProprieteExport, exportOuvert(), OUTILS_OUVERTS, OUTILS_PRODUITS, produireExport() (+87 more)
+Nodes (95): AiSettings, AiSettingsForm(), save(), FeatureKey, FEATURES, Toggle(), AiHealthCheckButton(), run() (+87 more)
 
-### Community 100 - "to-pdf.ts"
+### Community 110 - "factory/build.ts"
+Cohesion: 0.04
+Nodes (99): ALIGN, BlocW, docxDepuisBlocs(), FormatOffice, frag(), MorceauW, TAILLE_TITRE, VerificationDeck (+91 more)
+
+### Community 111 - "finances/partage.ts"
 Cohesion: 0.05
-Nodes (81): Boite, boites(), metriques(), TypeBoite, Abs, borne(), Ctx, deplacer() (+73 more)
+Nodes (101): CHEMIN_INFORMATIONS_SOCIETE, lienEcheanceChargeFixe(), lignesChargesFixesAPayer(), dansLePerimetre(), demanderPaiementChargeFixe(), enregistrerChargeFixe(), estFinances(), libererReserveImprevus() (+93 more)
 
-### Community 101 - "getBlob"
+### Community 112 - "annulerGeste"
 Cohesion: 0.04
-Nodes (89): dynamic, GET(), GET(), GET(), GET(), GET(), GET(), GET() (+81 more)
+Nodes (97): annulerGeste(), bloquantsDe(), GesteListe, gestesDeLAssistant(), planDAnnulation(), annuler(), GesteEcranVu, gestesDeLaFiche() (+89 more)
 
-### Community 102 - "action-intents.ts"
+### Community 113 - "contexte-geste.ts"
+Cohesion: 0.05
+Nodes (96): requete(), VUE, horsGesteParent(), geste(), extensionCapture(), finaliserCapture(), clientCapturant(), construire() (+88 more)
+
+### Community 114 - "in-process/adapter.ts"
 Cohesion: 0.04
-Nodes (99): executerIntention(), executerHorsRequete(), confirmer(), confirmerOperation(), confirmer(), confirmer(), recitDeProjection(), estChargeOperationIA() (+91 more)
+Nodes (95): MetricDef, metricDef(), METRICS, MetricValue, PAR_NOM, Portee, Unite, valeurDe() (+87 more)
 
-### Community 103 - "execution-card.tsx"
+### Community 115 - "pieces-lues/service.ts"
 Cohesion: 0.03
-Nodes (97): EnTeteAnnuaires(), AnnuaireEtablissementsPage(), dynamic, metadata, EtablissementsParWilaya(), AnnuaireFournisseursPage(), dynamic, metadata (+89 more)
+Nodes (95): lirePieceParLuna(), EntreeDevisFacture, LectureDeFacture, apparierLignes(), estMot(), Evaluation, jetons(), LigneAApparier (+87 more)
 
-### Community 104 - "connues.ts"
+### Community 116 - "commun-personnes.ts"
+Cohesion: 0.05
+Nodes (92): extraireCarteVisite(), Ligne, MOTEUR_CARTE_VISITE, R, tous(), un(), CarteIdentiteLue, chiffres() (+84 more)
+
+### Community 117 - "admin-request-actions.ts"
+Cohesion: 0.05
+Nodes (94): addRequestComment(), annulerDemandeAuSecretariat(), assignRequest(), collectFields(), corrigerLaDemande(), corrigerMaDemande(), createRequest(), decideApproval() (+86 more)
+
+### Community 118 - "canonique-flow.test.ts"
+Cohesion: 0.05
+Nodes (95): ajouterAliasProduitCanonique(), peutVerifierToutLeCatalogue(), produitVisible(), rattacherDossierCanonique(), renommerProduitCanonique(), retirerAliasProduitCanonique(), revalider(), verifierProduitsDesDossiers() (+87 more)
+
+### Community 119 - "praticiens-table/tableau.tsx"
+Cohesion: 0.05
+Nodes (86): AjoutPanel(), EditeurChoix(), EditeurTexte(), FormMotif(), touchesDeSortie(), ListeFiltre(), PanneauFiltre(), Flottant() (+78 more)
+
+### Community 120 - "pieces-lues/tableau.ts"
 Cohesion: 0.03
-Nodes (104): CibleRelance, descriptionDeLaPiece(), DossierConnu, dzd(), MarqueDoublonPossible, phraseDeBlocage(), phraseDoublonPossible(), phraseMarque() (+96 more)
+Nodes (91): CONTEXTE, DEST, GROUPE, lectureFautiveInsigne(), l(), t(), modele, octets (+83 more)
 
-### Community 105 - "fichiers/index.ts"
+### Community 121 - "domaine/doublons.ts"
 Cohesion: 0.05
-Nodes (93): Acteur, FICHIERS_TOOLS, mo(), canEditDrive(), Categorie, CONFIANCE_MAX_SANS_CONTENU, extraireEntites(), gestesDeClassement() (+85 more)
+Nodes (89): auPlus(), BASE_SCORE, cleComparable(), ComparaisonDoublon, comparerOrganisations(), comparerPersonnes(), ContexteOrganisations, ContextePersonnes (+81 more)
 
-### Community 106 - "plier"
+### Community 122 - "budget-marketing-rapport.ts"
 Cohesion: 0.04
-Nodes (94): EntreeContrat, identiteDepuisLecture(), CibleLecture, Champ, cle(), emetteurEtDestinataire(), estDuGroupe(), ficheDuGroupe() (+86 more)
+Nodes (93): bornesDeLecture(), cleMois(), dansLaPeriode(), dateChoisie(), dateDeLaDepense(), DatesDepense, engagementDuPoste(), EngagementPoste (+85 more)
 
-### Community 107 - "analyse/bloc.ts"
-Cohesion: 0.05
-Nodes (97): classeurDAnalyse(), ClasseurDemande, enClair(), estNumerique(), filtrerLignes(), NF0, NF1, NF2 (+89 more)
-
-### Community 108 - "equipe/conduite.ts"
+### Community 123 - "centre-contexte.ts"
 Cohesion: 0.04
-Nodes (97): correspond(), globsSeRecouvrent(), horsPerimetre(), perimetresSeRecouvrent(), prefixeLitteral(), BORNES_CHANTIER, BRANCHE, BudgetChantier (+89 more)
+Nodes (85): existingSources(), Lookup, TABLE, apportsBonsDeCommande(), apportsRegulatory(), apportsSecretariat(), BRIQUES_DU_CENTRE, budgetDesOrdres() (+77 more)
 
-### Community 109 - "qualite/banc.ts"
+### Community 124 - "authorization.ts"
 Cohesion: 0.04
-Nodes (91): appliquerModeleRole(), enregistrerCalendrierBanc(), lancerBancAB(), lancerBancMaintenant(), REFUS, revenirModeleRole(), superAdmin(), autorisationChangement() (+83 more)
+Nodes (84): decider(), repondre(), bandeauDeDecision(), DecisionLocale, DecisionsLocales, DerniereDecision, referenceDeLOrdre(), repereFicheSuivante() (+76 more)
 
-### Community 110 - "adam-tools/dependances.ts"
+### Community 125 - "referentiels/api.ts"
+Cohesion: 0.05
+Nodes (82): GesteDoublon(), agir(), basculerDoubleEcriturePersonnes(), defaireFusionPersonne(), ecarterDoublonPersonne(), fusionnerDoublonPersonne(), PATHS, refus() (+74 more)
+
+### Community 126 - "opStr"
+Cohesion: 0.05
+Nodes (62): ActionResultLike, Fd1, Fd2, fieldsOf(), isoDate(), runFd(), runFd2(), RunOpts (+54 more)
+
+### Community 127 - "revue-ia.ts"
 Cohesion: 0.04
-Nodes (92): RFC-822, OUTILS_AGENDA_DRIVE, OUTILS_BUREAUTIQUE_CONTACTS, activeOrMessage(), EXEC(), fr(), NOT_CONNECTED, num() (+84 more)
+Nodes (82): BatchRequest, lunaCostUsd(), LunaUsage, parseBatchOutput(), readUsage(), regulatoryKnowledgeDigest(), aiChunkChars(), aiChunkPages() (+74 more)
 
-### Community 111 - "rapprochement-serveur.ts"
+### Community 128 - "adam-tools/dependances.ts"
 Cohesion: 0.04
-Nodes (102): ANNEE_INTEGRATION, attendueCouverte(), aUnSignalFort(), certitudeDe(), cibleDemande(), CibleEvaluee, ciblePoste(), cleFournisseur() (+94 more)
+Nodes (82): RFC-822, OUTILS_AGENDA_DRIVE, OUTILS_BUREAUTIQUE_CONTACTS, activeOrMessage(), EXEC(), fr(), NOT_CONNECTED, num() (+74 more)
 
-### Community 112 - "in-process/adapter.ts"
-Cohesion: 0.04
-Nodes (91): MetricDef, metricDef(), METRICS, MetricValue, PAR_NOM, Portee, Unite, valeurDe() (+83 more)
-
-### Community 113 - "cas-internes.ts"
-Cohesion: 0.04
-Nodes (78): GestesCandidature(), classerCandidatureSite(), effacerCandidatureSite(), rattacherCandidatureSite(), remettreCandidatureATrier(), revalider(), CasReversible, AUTRES (+70 more)
-
-### Community 114 - "emission.ts"
-Cohesion: 0.08
-Nodes (92): construireDocumentCommercial(), departDe(), formaterNumero(), LIBELLE_TYPE, NATURE_LEGALE, prochaineSequence(), SpecDocumentCommercial, titreDocument() (+84 more)
-
-### Community 115 - "truth-evidence.test.ts"
-Cohesion: 0.05
-Nodes (82): argsSortieStructuree(), candidatUnique(), clePourComparer(), ContexteReglesPlan, criteresQuiSurvivent(), declasser(), LECTURES, Partition (+74 more)
-
-### Community 116 - "queries/force-de-vente.ts"
-Cohesion: 0.05
-Nodes (90): NomTerritoire(), enregistrer(), Chip(), EnteteFdv(), lienFdv(), lireParametres(), ATraiter(), Couverture() (+82 more)
-
-### Community 117 - "promo-comptage-actions.ts"
-Cohesion: 0.06
-Nodes (91): fd(), FormulaireSaisie(), LigneRecurrence(), quiCompte(), TON_STATUT, VueComptages(), champsCibleComptage(), annulerComptage() (+83 more)
-
-### Community 118 - "factory/build.ts"
-Cohesion: 0.05
-Nodes (89): ALIGN, BlocW, docxDepuisBlocs(), FormatOffice, frag(), MorceauW, TAILLE_TITRE, accentDe() (+81 more)
-
-### Community 119 - "graphe.test.ts"
-Cohesion: 0.06
-Nodes (85): faitsVisibles(), piecesOuvrables(), AreteDatee, cleArete(), estTypeNoeud(), LIBELLE_TYPE_NOEUD, lireRef(), phraseRelation() (+77 more)
-
-### Community 120 - "intelligence/index.ts"
-Cohesion: 0.05
-Nodes (82): Acteur, GRAVITES, INTELLIGENCE_TOOLS, proprietesCommunes, CODE, SRC, Changement, Clause (+74 more)
-
-### Community 121 - "captation.ts"
-Cohesion: 0.05
-Nodes (80): POST(), confirmerCarteTerrain(), BORNES_CR, chaine(), CompteRenduStructure, CONSIGNE_STRUCTURATION, DemandeDictee, extraireObjetJson() (+72 more)
-
-### Community 122 - "entetes.ts"
-Cohesion: 0.04
-Nodes (82): MOTEUR_DEVIS_FACTURE, de(), DEVIS_IMPRIMEUR, GROUPE, proposition(), SORTIE_MODELE, un(), lire() (+74 more)
-
-### Community 123 - "domaine/doublons.ts"
-Cohesion: 0.05
-Nodes (83): auPlus(), BASE_SCORE, cleComparable(), ComparaisonDoublon, comparerOrganisations(), comparerPersonnes(), ContexteOrganisations, ContextePersonnes (+75 more)
-
-### Community 124 - "attr"
-Cohesion: 0.10
-Nodes (84): attr(), makeElement(), parseXml(), XmlNode, XmlNodeType, CONDITIONS, lireBande(), lireBlocs() (+76 more)
-
-### Community 125 - "artifacts/render.ts"
-Cohesion: 0.04
-Nodes (77): SpecDiapo, diapoTableau(), morceaux(), mots(), paquets(), titreCourt(), titreSuite(), versDeckExecutif() (+69 more)
-
-### Community 126 - "capacites/index.ts"
-Cohesion: 0.06
-Nodes (75): colorerCellulesAnnuaire(), FeuilleAnnuaire, refus(), ResultatColoration, addConsultingTask(), audit(), billingOf(), closeConsultingContract() (+67 more)
-
-### Community 127 - "contexte-geste.ts"
-Cohesion: 0.04
-Nodes (68): Cycle, annulerGeste(), bloquantsDe(), charger(), CompteRenduAnnulation, GesteListe, gestesDeLAssistant(), planDAnnulation() (+60 more)
-
-### Community 128 - "mes-taches.ts"
-Cohesion: 0.05
-Nodes (84): ALGIERS_TZ, clauseQuiMAttendent(), clauseTerminees(), compteTachesQuiMAttendent(), enLigne(), inclure, lienModule(), LigneMissionAAccepter (+76 more)
-
-### Community 129 - "planner/plan.ts"
-Cohesion: 0.03
-Nodes (74): APPROVAL_STRATEGIES, COMPLEXITIES, SCALES, enregistrerFormeReussie(), EtapeDeForme, formeDuPlan(), indicesDeFormes(), profilDeComplexite() (+66 more)
-
-### Community 130 - "meeting-actions.ts"
-Cohesion: 0.05
-Nodes (73): act(), ProposalActions(), run(), dynamic, PublicMeetPage(), PublicJoin(), definirModeleDePiece(), televerserModele() (+65 more)
-
-### Community 131 - "domaine/lecture.ts"
-Cohesion: 0.05
-Nodes (80): EtablissementConnu, certainMatch(), ProductCandidate, annulerImportConso(), confirmerCorrespondanceConso(), enregistrerAffiniteConfig(), exiger(), ignorerLigneConso() (+72 more)
-
-### Community 132 - "analyse/outils.ts"
-Cohesion: 0.04
-Nodes (76): COLONNES_MASQUEES, DELAI_MS, executerSqlLectureSeule(), LIMITE_LIGNES, messageCourt(), nommerLeRemede(), relationsDuPlan(), ResultatSql (+68 more)
-
-### Community 133 - "visuels/service.ts"
-Cohesion: 0.06
-Nodes (87): arrondi(), borne(), CHARTE_ADVENTUM, CONSIGNE_MAX, consigneAvecCharte(), ConsigneFiltree, coutImageUsd(), coutVideoUsd() (+79 more)
-
-### Community 134 - "kpi/service.ts"
-Cohesion: 0.05
-Nodes (86): Proposee, Brique, BRIQUE_IDS, BriqueId, Dimension, estBrique(), FREQUENCE_LABELS, FrequenceRevue (+78 more)
-
-### Community 135 - "mission-actions.ts"
+### Community 129 - "informatique/partage.ts"
 Cohesion: 0.07
-Nodes (85): CarteMission(), Champ(), Etape(), Executer, FormulaireDeLEtape(), FormulaireEtape(), Invitation(), MesMissions() (+77 more)
+Nodes (86): imputerCoutIa(), choisirEnveloppe(), CLE_LIGNE_ABONNEMENTS, CLE_LIGNE_IA, CLE_LIGNE_MATERIEL, CLES_LIGNES_INFORMATIQUE, CODE_ENVELOPPE_INFORMATIQUE, LIGNES_INFORMATIQUE (+78 more)
 
-### Community 136 - "hr.ts"
-Cohesion: 0.05
-Nodes (72): deciderFor(), applyChainDecision(), arriveeALaMarche(), canDecideChain(), CHAIN_STAGE_LABELS, ChainDecider, ChainState, ChainStatus (+64 more)
-
-### Community 137 - "memory.ts"
-Cohesion: 0.05
-Nodes (65): IdentifiedMessage, messagesApres(), ArtifactDeps, Assemblage, BUDGET_MEMOIRE_DEFAUT, composer(), Couche, COUCHES (+57 more)
-
-### Community 138 - "registre/index.ts"
-Cohesion: 0.05
-Nodes (72): Exigence, ChampEntree, LatencyClass, Primitive, Contrat, classeDe(), ClasseRessource, CLASSES_RESSOURCE (+64 more)
-
-### Community 139 - "attendu"
-Cohesion: 0.06
-Nodes (80): DELETE(), dynamic, PATCH(), POST(), dynamic, POST(), dynamic, GET() (+72 more)
-
-### Community 140 - "drive/page.tsx"
-Cohesion: 0.06
-Nodes (70): DriveCanvas(), ITEMS, NewKind, DriveSearch(), BulkShareSheet(), DriveRow, DriveTable(), DropCategory (+62 more)
-
-### Community 141 - "workflow/engine.ts"
-Cohesion: 0.08
-Nodes (79): ParentAdPro, DefinitionAdminView, advanceWorkflowInstance(), appliquerLeGeste(), apresModificationDeLaDemande(), clotureDuCircuit(), evenementDeCloture(), fermerInstance() (+71 more)
-
-### Community 142 - "recours.ts"
-Cohesion: 0.05
-Nodes (71): ActionRecours, champRequete(), CHAMPS_FENETRE, CHAMPS_LIMITE, CHAMPS_REQUETE, elargirEntree(), Entree, memeAppel() (+63 more)
-
-### Community 143 - "paiement/pieces-legal.ts"
-Cohesion: 0.05
-Nodes (74): documentsLegalPourPaiement(), extension(), identiteImprimee(), inscrireAuRegistre(), joindreLesPieces(), jour(), lirePourLaDemande(), lisible() (+66 more)
-
-### Community 144 - "sandbox/index.ts"
+### Community 130 - "stock-vues.tsx"
 Cohesion: 0.07
-Nodes (78): Agregat, agreger(), anomalies(), cohortes(), Colonne, croiser(), croissance(), cumul() (+70 more)
+Nodes (84): BatAControler(), CarteBat(), Decision(), decider(), Fichiers(), jours(), ConformitePage(), dynamic (+76 more)
 
-### Community 145 - "lib/ai.ts"
-Cohesion: 0.05
-Nodes (67): aiSelfTest(), analyzeFieldReport(), askClaudeCheap(), AskOptions, CallOptions, demander(), extractJson(), FieldAnalysisResult (+59 more)
+### Community 131 - "pilotage/partage.ts"
+Cohesion: 0.06
+Nodes (82): DependancesConseil, DependancesPostes, instantaneQuotidienSiDu(), dimensionsDeVentePch(), dimensionsDeVisite(), DimensionsVentePch, DimensionsVisite, VentePchADeriver (+74 more)
 
-### Community 146 - "commun-personnes.ts"
-Cohesion: 0.07
-Nodes (74): extraireCarteVisite(), Ligne, MOTEUR_CARTE_VISITE, R, tous(), un(), CarteIdentiteLue, chiffres() (+66 more)
-
-### Community 147 - "domains.ts"
+### Community 132 - "ocr-engine.ts"
 Cohesion: 0.04
-Nodes (68): etat(), fichiersDeProduction(), sansCommentaires(), CARTE, NomModule, SOCLE_METIER, Arete, aretes (+60 more)
+Nodes (72): LunaCallInput, LunaImage, cadreDeLEncre(), imagePourVision(), pagesPourVision(), recadrerSurLaPiece(), defaultOcrLangs(), ensureLangData() (+64 more)
 
-### Community 148 - "aiConfigured"
+### Community 133 - "teach/store.ts"
+Cohesion: 0.05
+Nodes (82): TEACH_TOOLS, lireHeuresSilence(), BUDGET_REGLES_DEFAUT, composerBlocRegles(), estimerJetons(), filtrerParDomaine(), ligneRegle(), lignesPourPlanificateur() (+74 more)
+
+### Community 134 - "sandbox/index.ts"
 Cohesion: 0.06
-Nodes (72): recoverFromThread(), send(), Msg, ReserveChatPanel(), send(), SUGGESTIONS, aiConfigured(), AiTextResult (+64 more)
+Nodes (83): JeuDeDonnees, Agregat, agreger(), anomalies(), cohortes(), Colonne, croiser(), croissance() (+75 more)
 
-### Community 149 - "budget-depense-poste-actions.ts"
-Cohesion: 0.06
-Nodes (77): CelluleAction(), CelluleImputation(), DepensesMarketing(), dzd(), jourMois(), Lien(), PanneauConsommer(), pc() (+69 more)
+### Community 135 - "office-supply-actions.ts"
+Cohesion: 0.05
+Nodes (79): empty(), nomCourt(), ReceiptLines(), patch(), pickArticle(), Row, applyCatalogNormalization(), canManageCatalog() (+71 more)
 
-### Community 150 - "ia/artifact/ports.ts"
+### Community 136 - "regulatory-table.tsx"
+Cohesion: 0.05
+Nodes (75): AssignableUser, CATEGORY_OPTS, Col, COLS, Comportement, COMPORTEMENTS, lbl(), PRIORITY_CLASS (+67 more)
+
+### Community 137 - "domaine/tva.ts"
+Cohesion: 0.05
+Nodes (80): champsTva(), Repere, TotauxReperes, arrondi(), autresTaxes(), fr(), MarqueTva, ou() (+72 more)
+
+### Community 138 - "action-registry.ts"
 Cohesion: 0.04
-Nodes (53): MIME_PPTX, formatDeFichier(), B, CapaciteArtefact, CAPACITES_ARTEFACT, I, LIBELLE_CAPACITE, N (+45 more)
+Nodes (78): CORE_ERP_ACTIONS, actionsForUser(), CATALOG_ERP_ACTIONS, ActionClassification, classify(), G(), ParityStatus, X() (+70 more)
 
-### Community 151 - "personnes/fiche.ts"
-Cohesion: 0.06
-Nodes (67): doubleEcriturePersonnesActive(), relierCommeLaLigne(), relierLesPersonnes(), AffiliationFiche, ENTITES, FichePersonne, joindre(), LectureFiche (+59 more)
-
-### Community 152 - "messaging-actions.ts"
-Cohesion: 0.05
-Nodes (73): dynamic, NO_CONTENT, POST(), dynamic, POST(), accorderPiecesDuFil(), addMembers(), archiveConversation() (+65 more)
-
-### Community 153 - "magasin.ts"
-Cohesion: 0.05
-Nodes (75): horsGesteParent(), capturer(), Client, compterCascades(), Delegue, ECRITURES, elargir(), extensionCapture() (+67 more)
-
-### Community 154 - "site-web/file.ts"
-Cohesion: 0.06
-Nodes (79): configurationEnVigueur(), ArticleDuDepot, booleen(), chaine(), CHEMIN_API, classerReponse(), CorpsSuppression, DEFAUTS_SITE (+71 more)
-
-### Community 155 - "secretariat-devis-actions.ts"
-Cohesion: 0.07
-Nodes (74): chargerDemande(), deposerBonDeCommandeDemande(), deposerDevisDemande(), enregistrerLignesDevisDemande(), fichierDe(), fournisseurChoisi(), genererBonDeCommandeDemande(), imprimerApercuBcDemande() (+66 more)
-
-### Community 156 - "promo-stock-actions.ts"
-Cohesion: 0.10
-Nodes (71): champProduits(), champSociete(), dansJours(), definition(), NOTE, optionsCatalogue(), annulerDemande(), annulerMouvement() (+63 more)
-
-### Community 157 - "effets/annulation.ts"
-Cohesion: 0.07
-Nodes (73): composer(), classerGeste(), natureDe(), ACTE_NATURE, Metier, Client, compenserPublicationPartie(), conclure() (+65 more)
-
-### Community 158 - "planificateur.tsx"
-Cohesion: 0.06
-Nodes (71): BesoinVue, EmploiDuTemps(), Executer, FeuilleNonTenue(), FeuilleRapportVisite(), FeuilleVisiteImprevue(), GammeVue, LigneVue (+63 more)
-
-### Community 159 - "graph/provider.ts"
-Cohesion: 0.06
-Nodes (53): FOLDER_LABEL, GRAPH_WELL_KNOWN, ORDER, wellKnownFromGraph(), buildUrl(), correlationId(), DELTA_EXPIRED, graphBinary() (+45 more)
-
-### Community 160 - "factory/commercial.ts"
+### Community 139 - "entetes.ts"
 Cohesion: 0.04
-Nodes (60): ChoixDeLaPiece, ACCENT_MAISON, ajouterJours(), arrondirCentimes(), BaseDeCalcul, calculerTotaux(), CoordonneesEmetteur, dateIso() (+52 more)
+Nodes (80): scanForInjection(), MOTEUR_DEVIS_FACTURE, de(), DEVIS_IMPRIMEUR, GROUPE, proposition(), SORTIE_MODELE, un() (+72 more)
 
-### Community 161 - "budget-campagne/regles.ts"
+### Community 140 - "regulatory-actions.ts"
 Cohesion: 0.05
-Nodes (73): ouvrirEnveloppeDeLaProposition(), appeler(), brouillonJustification(), EntreeJustification, FONCTION, justificationDeRepli(), resumerVersions(), SCHEMA (+65 more)
+Nodes (75): run(), demanderAcces(), save(), destroyDeletedRecord(), deleteCustomFieldDef(), dciDuplicatesFor(), ensureRegSupervisor(), Existant (+67 more)
 
-### Community 162 - "blocks.tsx"
-Cohesion: 0.06
-Nodes (70): deballerUntrusted(), AgendaBlock(), CANAL_ICON, DashboardBlock(), Alerte, ALERTE_ICON, AlerteBlock(), Comparison (+62 more)
-
-### Community 163 - "profil.ts"
-Cohesion: 0.06
-Nodes (70): Champ(), DepartsNumerotation, PLURIEL_TYPE, TAUX_TVA_ADMIS, TypeDocumentCommercial, TYPES_DOCUMENT, validerDepart(), validerMotifNumero() (+62 more)
-
-### Community 164 - "compression/politique.ts"
+### Community 141 - "profil.ts"
 Cohesion: 0.05
-Nodes (71): avecParam(), ouvrir(), Etat, Panneau(), pourTelecharger(), brotliAsync, compresserFichierSiUtile(), decider() (+63 more)
+Nodes (74): Champ(), PartieCommerciale, TYPES_DOCUMENT, ACCENT_DEFAUT, Charte, charteDe(), contraste(), CoordonneesPiece (+66 more)
 
-### Community 165 - "piece-emise.ts"
+### Community 142 - "kpi-luna.ts"
 Cohesion: 0.04
-Nodes (56): acteur(), ANNEE, contacts, deuxEnsemble(), docsHorsSociete, facture(), LIGNES, T0 (+48 more)
+Nodes (83): Proposee, Brique, BRIQUE_IDS, BRIQUES, Dimension, estBrique(), FREQUENCE_LABELS, LETTRES_KPI (+75 more)
 
-### Community 166 - "in-process/events/ingestion.ts"
-Cohesion: 0.06
-Nodes (69): dynamic, POST(), runtime, INBOUND_TOOLS, CATALOGUE, catalogueDe(), estTypeConnu(), normaliserType() (+61 more)
+### Community 143 - "ops/index.ts"
+Cohesion: 0.04
+Nodes (62): ADPRO_FR, ADPRO_OPS_IMPL, AdProKind, BD_OPS_IMPL, BD_STATUS_FR, resolvePromoDossier(), STOCK_OPS_IMPL, DRIVE_OPS_IMPL (+54 more)
 
-### Community 167 - "google/config.ts"
-Cohesion: 0.06
-Nodes (64): dynamic, GET(), dynamic, GET(), Env, GMAIL_BASE, GOOGLE_AUTHORIZE_URL, GOOGLE_REVOKE_URL (+56 more)
-
-### Community 168 - "lib/fabric/provenance.ts"
+### Community 144 - "actions-rapports-terrain.ts"
 Cohesion: 0.05
-Nodes (68): provenance(), provenance(), blocSignaux(), num(), reponse(), provenance(), provenanceCalcul(), SOURCE_MAP_TOOLS (+60 more)
+Nodes (72): AncienneFicheRapport(), DELAI_ENVOI_MS, envoyerVisite(), actorFor(), nettoyer(), anneeDuBesoin(), BesoinLigne, BesoinLu (+64 more)
 
-### Community 169 - "fenetre.ts"
-Cohesion: 0.06
-Nodes (64): dynamic, GET(), DELETE(), dynamic, POST(), EXECUTEURS, annulerEffetSortant(), auditer() (+56 more)
+### Community 145 - "domaine/lecture.ts"
+Cohesion: 0.05
+Nodes (76): normalizeHeader(), annulerImportConso(), confirmerCorrespondanceConso(), enregistrerAffiniteConfig(), exiger(), ignorerLigneConso(), importerFichierConsommation(), R (+68 more)
 
-### Community 170 - "budget-campagne-actions.ts"
-Cohesion: 0.09
-Nodes (68): Action, BarreCadrage(), btn, btnPrimaire, champ, Ecart(), m(), num (+60 more)
+### Community 146 - "incruster.ts"
+Cohesion: 0.05
+Nodes (57): dynamic, GET(), chargerMupdf(), ECHELLE_DEFAUT, PageRendue, rendrePagePdf(), qrPng(), apercuAnnote() (+49 more)
 
-### Community 171 - "workflow/types.ts"
-Cohesion: 0.06
-Nodes (54): aPrevenirPourLaGamme(), laGammeEstConcernee(), ReferentMarketing, referentsMontes(), referentsWhy(), referentUnique(), ROLES_QUI_TRANCHENT, estDirectionMarketing() (+46 more)
+### Community 147 - "texte-ou-ocr.ts"
+Cohesion: 0.04
+Nodes (66): addFiles(), runQueue(), worker(), onCreate(), DependancesChaine, lireDocumentAo(), A4, BASE_OF (+58 more)
 
-### Community 172 - "mail/connection.ts"
+### Community 148 - "in-process/media/transcription.ts"
+Cohesion: 0.05
+Nodes (69): withAttachmentContext(), MEDIA_TOOLS, estMedia(), estVideo(), extensionDe(), EXTENSIONS_VIDEO, MIMES_MEDIA, DELAI_STT_MS (+61 more)
+
+### Community 149 - "infra/selection.ts"
+Cohesion: 0.04
+Nodes (74): CATALOGUE_EXPORTS, DOSSIER_EXPORTS, FicheExport, ProprieteExport, exportOuvert(), OUTILS_OUVERTS, OUTILS_PRODUITS, produireExport() (+66 more)
+
+### Community 150 - "generation.ts"
 Cohesion: 0.07
-Nodes (56): dynamic, GET(), dynamic, GET(), logFailure(), Stage, dynamic, GET() (+48 more)
+Nodes (78): ReferenceProchaine, Civilite, dateCourteFr(), dateLongueFr(), estDateIso(), CHAMPS_DOCUMENT_CONGE, ChampsDocumentConge, champsDuConge() (+70 more)
 
-### Community 173 - "products/identity.ts"
+### Community 151 - "events/router.ts"
+Cohesion: 0.05
+Nodes (72): idCompteAgent(), borne(), conduire(), Conduite, CONDUITES, Decision, Facteurs, facteursRelance() (+64 more)
+
+### Community 152 - "registre/index.ts"
+Cohesion: 0.05
+Nodes (67): REGISTRE_TOOLS, ChampEntree, LatencyClass, Contrat, classeDe(), ClasseRessource, CLASSES_RESSOURCE, DOMAINES_EXTERNES (+59 more)
+
+### Community 153 - "aiConfigured"
 Cohesion: 0.06
-Nodes (66): RattachementProduit, aliasKey(), cleDci(), Dose, dosesDe(), FORME_PAR_ECRITURE, formeMentionnee(), FORMES_CHERCHEES (+58 more)
+Nodes (72): Msg, ReserveChatPanel(), send(), SUGGESTIONS, aiConfigured(), AiTextResult, callClaude(), askDossierAgentAction() (+64 more)
 
-### Community 174 - "build-facts.ts"
+### Community 154 - "quality/model.ts"
+Cohesion: 0.06
+Nodes (69): estGesteValide(), Geste, ID(), QUALITY_TOOLS, corrigerConstat(), ignorerConstat(), IssueDecision, peutAgir() (+61 more)
+
+### Community 155 - "impl-regulatory.ts"
+Cohesion: 0.04
+Nodes (62): DocHit, MARKET360_OPS_IMPL, resolveContractLine(), resolveLegalDoc(), resolveOrderLine(), RESULT_STATUS_FR, CHECKLIST_ENTRIES, DOSSIER_STEP_ENTRIES (+54 more)
+
+### Community 156 - "blocks.tsx"
+Cohesion: 0.05
+Nodes (71): deballerUntrusted(), AgendaBlock(), CANAL_ICON, DashboardBlock(), Alerte, ALERTE_ICON, AlerteBlock(), Comparison (+63 more)
+
+### Community 157 - "sandbox-tools.ts"
+Cohesion: 0.04
+Nodes (72): provenance(), provenance(), provenance(), Acteur, blocTableau(), Chargement, chargerLignes(), fold() (+64 more)
+
+### Community 158 - "sources/drive.ts"
+Cohesion: 0.06
+Nodes (75): capLength(), chunkText(), chunkUnits(), looksLikeHeading(), MAX_CHUNK_CHARS, MIN_CHUNK_CHARS, renumber(), splitParagraphs() (+67 more)
+
+### Community 159 - "site-web/cles.ts"
+Cohesion: 0.04
+Nodes (67): CleGeneree, CleOuverte, clesIllisibles(), configurationEnVigueur(), constatDuSite(), genererCle(), IssuePresentation, LigneCle (+59 more)
+
+### Community 160 - "taches-de-fond/executer.ts"
+Cohesion: 0.05
+Nodes (57): dynamic, GET(), messageErreur(), NiveauJournal, BAIL_TACHE_MS, INTERVALLE_MIN_MS, IssueTache, OptionsBail (+49 more)
+
+### Community 161 - "watch-schedule.ts"
+Cohesion: 0.05
+Nodes (68): CorpusPanel(), one(), run(), wave(), IngestResults, Src, WatchFindings, ANPP_WATCH_PAGES (+60 more)
+
+### Community 162 - "ops/catalog.ts"
+Cohesion: 0.06
+Nodes (50): OPS_AD_PRO, OPS_ADMINISTRATION, OPS_BUSINESS_DEV_SUIVI, OPS_COMMERCIAL, OPS_CONSULTING_PRISES_EN_CHARGE, OPS_DEMANDES_ADMINISTRATIVES, OPS_FICHIERS, OPS_FINANCES (+42 more)
+
+### Community 163 - "formatMontant"
+Cohesion: 0.06
+Nodes (73): AvantagesPage(), dynamic, dzd(), FicheProfessionnel(), Filtres(), Lettre_(), metadata, Params (+65 more)
+
+### Community 164 - "cleModeleRequise"
+Cohesion: 0.05
+Nodes (67): AgentItem, AgentsPanel(), run(), RunState, summarizeMeeting(), analyzeFieldReport(), askClaude(), askClaudeCheap() (+59 more)
+
+### Community 165 - "onlyoffice.ts"
+Cohesion: 0.07
+Nodes (67): dynamic, entetesServis(), GET(), dynamic, GET(), DocumentEditPage(), dynamic, ENTITY_ROUTE (+59 more)
+
+### Community 166 - "sfe.ts"
+Cohesion: 0.06
+Nodes (65): Draft, fmtDZD(), ForecastGrid(), save(), nOr0(), Row, toDraft(), dynamic (+57 more)
+
+### Community 167 - "stock-promo.ts"
+Cohesion: 0.04
+Nodes (59): AncienStockPromo(), CHEMIN_CATALOGUE_PROMO, CHEMIN_CONFORMITE_SUPPORTS, CHEMIN_STOCK_PROMO, MENU_CATALOGUE_PROMO, MENU_STOCK_PROMO, ANCIENNES, citationsAnciennes() (+51 more)
+
+### Community 168 - "topbar.tsx"
+Cohesion: 0.06
+Nodes (59): FenetrePalette(), go(), onInputKey(), Item, SearchResult, getCtx(), MessagesIndicator(), notifyDesktop() (+51 more)
+
+### Community 169 - "missions/watch.ts"
+Cohesion: 0.05
+Nodes (70): algiersToUtc(), formatAlgiersDue(), nextMonthlyWeekday(), nextOccurrence(), RECURRENCE_LABEL, REMINDER_RECURRENCES, ReminderRecurrence, snoozeReminder() (+62 more)
+
+### Community 170 - "mail/connection.ts"
+Cohesion: 0.06
+Nodes (61): dynamic, GET(), dynamic, GET(), logFailure(), Stage, dynamic, GET() (+53 more)
+
+### Community 171 - "budget-sources.ts"
+Cohesion: 0.05
+Nodes (73): CelluleAction(), CelluleImputation(), DepensesMarketing(), agir(), choixDe(), demanderAnnulation(), demanderImputation(), nomOption() (+65 more)
+
+### Community 172 - "impl-capabilite.ts"
+Cohesion: 0.06
+Nodes (56): CONTRAT_PAR_ID, CONTRATS_ACTIONS, ContratAction, echecDeclare(), executerAction(), resoudreFonction(), ResultatGenerique, acteur() (+48 more)
+
+### Community 173 - "comptabilite.ts"
+Cohesion: 0.05
+Nodes (70): usagesDesDocumentsLegal(), LIBELLE_NATURE, GroupeRecense, membre(), MembreRecense, Recensement, recenserDoublonsFactures(), signatureDuGroupe() (+62 more)
+
+### Community 174 - "postes-luna.ts"
+Cohesion: 0.05
+Nodes (66): proposerPostesDepuisDescription(), SaisieHebergement, ABSTENTIONS, badgePieceAttendue(), chaine(), commun(), CONSIGNE_POSTES, DESCRIPTION_MAX (+58 more)
+
+### Community 175 - "mail.ts"
+Cohesion: 0.05
+Nodes (72): GET(), dynamic, GET(), dynamic, GET(), acquirePooled(), acquireSlot(), addrStr() (+64 more)
+
+### Community 176 - "PaiementsAFairePage"
+Cohesion: 0.06
+Nodes (65): ComptabilitePage(), PaiementsAFairePage(), autoOf(), toLigne(), engagementsBruts(), etatHistorique(), EtatQuestion, etatQuestion() (+57 more)
+
+### Community 177 - "fichiers/index.ts"
+Cohesion: 0.06
+Nodes (65): Acteur, FICHIERS_TOOLS, mo(), canEditDrive(), Categorie, CONFIANCE_MAX_SANS_CONTENU, extraireEntites(), gestesDeClassement() (+57 more)
+
+### Community 178 - "retrieval.ts"
+Cohesion: 0.05
+Nodes (61): FREE_TEXT_WORTH_EMBEDDING, QueueHealth, AUTHORITY, CACHE, CACHE_TTL_MS, CacheEntry, cacheGet(), cacheKey() (+53 more)
+
+### Community 179 - "analyse/outils.ts"
+Cohesion: 0.05
+Nodes (56): contexte(), outil(), personne, COURTS, estColonneConfidentielle(), EXPRESSIONS, LONGS, MASQUE_COLONNE (+48 more)
+
+### Community 180 - "rh/partage.ts"
+Cohesion: 0.06
+Nodes (62): DepartVue, setCategoryAndVisibility(), upload(), VALIDATION_OBJECT_TYPE, refusDecisionSurSoi(), ChampsCertificat, lireCertificatSaisi(), CATEGORIES_TACHE (+54 more)
+
+### Community 181 - "fabrique-actions.ts"
+Cohesion: 0.05
+Nodes (67): emettre(), enregistrerMotif(), reviser(), voirImpression(), acteur(), ANNEE, contacts, deuxEnsemble() (+59 more)
+
+### Community 182 - "in-process/events/ingestion.ts"
+Cohesion: 0.07
+Nodes (68): dynamic, POST(), runtime, INBOUND_TOOLS, CATALOGUE, catalogueDe(), estTypeConnu(), normaliserType() (+60 more)
+
+### Community 183 - "executive-brief-tools.ts"
+Cohesion: 0.04
+Nodes (47): EXECUTIVE_BRIEF_TOOLS, frDate(), alertesExecutivesChaudes(), ETAT_ALERTES, fraicheurDeLecture(), rechaufferAlertes(), AlertCriticality, days() (+39 more)
+
+### Community 184 - "graph/provider.ts"
+Cohesion: 0.07
+Nodes (49): GET(), wellKnownFromGraph(), buildUrl(), correlationId(), DELTA_EXPIRED, graphBinary(), graphJson(), graphRaw() (+41 more)
+
+### Community 185 - "preparer.tsx"
+Cohesion: 0.07
+Nodes (59): dynamic, ImpotsCotisationsPage(), metadata, libelleLigneBudget(), CompositionFiscale, decomposer(), arrondi(), declaree() (+51 more)
+
+### Community 186 - "mission-equipe.tsx"
+Cohesion: 0.06
+Nodes (69): Cloture(), doc(), Etape(), Executer, LIBELLE_STATUT, LigneFrais(), MaMission(), montant() (+61 more)
+
+### Community 187 - "knowledge/worker.ts"
+Cohesion: 0.06
+Nodes (67): causeNormalisee(), cleDeGroupe(), ExempleMort, EXEMPLES_PAR_GROUPE, extensionDe(), GroupeMort, hrefDe(), MOTIF_ABSENT (+59 more)
+
+### Community 188 - "attestation-travail-depot.ts"
+Cohesion: 0.06
+Nodes (65): attribuerAuRegistre(), accords(), champPersonnalise(), CHAMPS_ATTESTATION, champsAChercherDansLeContrat(), ChampsAttestation, civiliteDe(), DATE_TEXTE (+57 more)
+
+### Community 189 - "webhooks.test.ts"
+Cohesion: 0.05
+Nodes (53): dynamic, POST(), runtime, EtatChecks, FaitDev, Hebergeur, PasDeSondage, Resultat (+45 more)
+
+### Community 190 - "operations/juridique.ts"
+Cohesion: 0.07
+Nodes (64): et(), octetsDuFichier(), peutVoirAuDrive(), texteDuFichierLu(), contactsDuPerimetre(), dossiersJuridiques(), partieParNom(), piecesJuridiquesLisibles() (+56 more)
+
+### Community 191 - "build-facts.ts"
 Cohesion: 0.05
 Nodes (59): extractLooseJson(), repairAndParse(), TEXTUAL_EXTRACTION_STATUSES, AiFactDoc, AiFactSchema, AiFactsOutputSchema, AiFn, buildPrompt() (+51 more)
 
-### Community 175 - "turn.ts"
+### Community 192 - "general-means/rapport-solde.ts"
 Cohesion: 0.06
-Nodes (56): MessageBubble(), turnTime(), ActionCard(), cleanReply(), ReponseEnCours(), LinkifiedText(), AdamTurn(), Avatar() (+48 more)
+Nodes (49): PartDeNature, Annexe, BonDuRapport, cents(), DepenseDuRapport, DonneesRapportSolde, dzd(), etatDansLeRapport() (+41 more)
 
-### Community 176 - "prerempli-devis-promo.ts"
-Cohesion: 0.05
-Nodes (62): ttcFiable(), apparierLignes(), estMot(), Evaluation, jetons(), LigneAApparier, LigneAttendue, memePrix() (+54 more)
-
-### Community 177 - "bu-manager.tsx"
-Cohesion: 0.06
-Nodes (60): Action, btnCls, Config, EtapeKams(), EtapeProduits(), EtapeSecteurs(), inputCls, KamLine() (+52 more)
-
-### Community 178 - "mission-equipe.tsx"
-Cohesion: 0.06
-Nodes (69): Champ(), ChampsFiche(), Cloture(), Decliner(), doc(), Etape(), Executer, FicheARemplir() (+61 more)
-
-### Community 179 - "risks.ts"
-Cohesion: 0.05
-Nodes (60): BriefingLu, LigneRisque, QuestionLue, BriefingRef, donneesDe(), histoire(), BRAIN_STATUS_LABEL, BrainStatus (+52 more)
-
-### Community 180 - "directive-actions.ts"
-Cohesion: 0.08
-Nodes (58): DirectiveDetailPage(), dynamic, poids(), PUBLICATION_TONE, MessageForm(), PublishPanel(), ResendButton(), set() (+50 more)
-
-### Community 181 - "retrieval.ts"
-Cohesion: 0.05
-Nodes (61): AUTHORITY, CACHE, CACHE_TTL_MS, cacheClear(), CacheEntry, cacheGet(), cacheKey(), cacheSet() (+53 more)
-
-### Community 182 - "gmail/ingest.ts"
-Cohesion: 0.06
-Nodes (63): RFC-2045, RFC-2047, RFC-3834, RFC-5322, ACTION_PATTERNS, analyzeEmail(), AnalyzeInput, COMMITMENT_SENDER (+55 more)
-
-### Community 183 - "references/registre.ts"
-Cohesion: 0.07
-Nodes (55): VerificationReference, verifierReferenceRegistre(), inscrireNumeroBcDepose(), refusNumeroBcDepose(), refusTraitementRh(), attribuerReference(), DemandeReference, EntreeRegistre (+47 more)
-
-### Community 184 - "compat.ts"
-Cohesion: 0.06
-Nodes (52): calibrer(), Certitude, certitudeDuFait(), chiffres(), Conduite, CONDUITE_PAR_CERTITUDE, Contradiction, contradictionsDe() (+44 more)
-
-### Community 185 - "agent-core.ts"
-Cohesion: 0.05
-Nodes (50): ensureNodeIndexed(), driveIngestionEnabled(), runDriveIngestionSweep(), CachedVec, driveSemanticCandidates(), DriveSemanticHit, embedDriveBacklog(), EmbedFn (+42 more)
-
-### Community 186 - "canaux/reception.ts"
-Cohesion: 0.06
-Nodes (63): dansLaPorteeAdPro(), scopeCongressIntl(), scopeCongressNational(), scopePromoMaterial(), scopeSponsoring(), lignesDepensesAdPro(), ACCUSE_WHATSAPP, attentePourCanal() (+55 more)
-
-### Community 187 - "chantiers/etapes.ts"
-Cohesion: 0.10
-Nodes (59): composerRapport(), court(), jugerPreuves(), sessionParlable(), ajouterLivrable(), apresEchecPort(), attendre(), avertissementMigrations() (+51 more)
-
-### Community 188 - "microsoft-mail-actions.ts"
-Cohesion: 0.07
-Nodes (50): AttachmentBar(), Composer(), Field(), listStamp(), MailWorkspace(), Pane, Props, ToolButton() (+42 more)
-
-### Community 189 - "outbound.ts"
-Cohesion: 0.08
-Nodes (49): prepare(), approveAndExecuteIntent(), MailExecutionResult, PENDING_MAIL_WINDOW_MS, solePendingMailIntent(), authorizeIdentity(), formatIdentity(), IdentityRefusal (+41 more)
-
-### Community 190 - "envoi-gmail.ts"
+### Community 193 - "envoi-gmail.ts"
 Cohesion: 0.06
 Nodes (62): enregistrerExecuteurGmail(), apercuTexte(), BlocMail, blocsDeLAncienContenu(), BORNES_MAIL, chaine(), chaines(), CharteMail (+54 more)
 
-### Community 191 - "rh/partage.ts"
+### Community 194 - "destruction.ts"
 Cohesion: 0.06
-Nodes (55): mesuresDuMetier(), commonCountsOf(), getTeamMemberKpis(), jobCountsOf(), TeamMemberKpis, CIVILITES, LIBELLE_PROVENANCE, defaultVisibleToEmployee() (+47 more)
+Nodes (55): apercuDuPerimetre(), SANS_FIN, ApercuDefinitif, ATTACHES_TEXTE, CLASSEMENT_DEFINITIF, composerApercu(), dzd(), enCircuit() (+47 more)
 
-### Community 192 - "watch-schedule.ts"
+### Community 195 - "tableau-missions.tsx"
 Cohesion: 0.06
-Nodes (57): ANPP_WATCH_PAGES, BINDING, CATALOG, CatalogSource, findSource(), FIRST_WAVE, INGESTIBLE, SourceAuthority (+49 more)
+Nodes (58): avancement(), duree(), gestesPermis(), ISSUE, IssueSousMission, LIBELLE_ETAPE, LIBELLE_MISSION, lienTelechargement() (+50 more)
 
-### Community 193 - "mail.ts"
-Cohesion: 0.05
-Nodes (61): dynamic, GET(), dynamic, GET(), dynamic, GET(), acquirePooled(), acquireSlot() (+53 more)
+### Community 196 - "publication.test.ts"
+Cohesion: 0.06
+Nodes (54): dynamic, POST(), runtime, dynamic, GET(), runtime, supprimer(), agir() (+46 more)
 
-### Community 194 - "stock-vues.tsx"
-Cohesion: 0.11
-Nodes (63): BadgeFamille(), BadgeNiveau(), BadgeValidite(), Chiffre(), date(), depuis(), distribuable(), enLotPerime() (+55 more)
+### Community 197 - "recherche.ts"
+Cohesion: 0.06
+Nodes (61): BibliothequePage(), dynamic, metadata, STATUTS, un(), Piece, lienDe(), lireCle() (+53 more)
 
-### Community 195 - "stocks/index.ts"
+### Community 198 - "bu-manager.tsx"
+Cohesion: 0.06
+Nodes (54): Action, btnCls, Config, EtapeIdentite(), EtapeKams(), EtapeProduits(), EtapeSecteurs(), inputCls (+46 more)
+
+### Community 199 - "microsoft-mail-actions.ts"
+Cohesion: 0.06
+Nodes (49): AttachmentBar(), save(), Composer(), submit(), Field(), listStamp(), MailWorkspace(), act() (+41 more)
+
+### Community 200 - "compta.ts"
+Cohesion: 0.06
+Nodes (57): etatDe(), envoyer(), MoisCarte, sendDuePayrollNotifications(), CHOIX_PERIODE, ChoixPeriode, construire(), debutDuMoisAlger() (+49 more)
+
+### Community 201 - "pch-tender-line-actions.ts"
 Cohesion: 0.07
-Nodes (56): StocksPage(), SnapshotDTO, dzd(), EXECUTIVE_READ_TOOLS, getProductOptions(), Acteur, chargerHopitauxStock(), chargerPorteeStock() (+48 more)
+Nodes (63): prefillResearchRow(), analyzeTenderDocument(), analyzeTenderText(), dominantOrigin(), enrichirLesLignes(), enrichLineById(), int(), matchOurProduct() (+55 more)
 
-### Community 196 - "adam/outils-adam.ts"
-Cohesion: 0.05
-Nodes (56): ChargeAdamSA, estChargeAdamSA(), KIND_ADAM_SA, canalAdamOuvert(), CONSIGNE_BOITE_ADAM, MOTS_DU_CANAL_ADAM, OU_RELIER_GMAIL_ADAM, CanalEnvoi (+48 more)
+### Community 202 - "domaine/regle.ts"
+Cohesion: 0.08
+Nodes (58): AccesParBasePage(), dynamic, CATALOGUE_BASES, FICHES_TABLES, BASE_CONSOLE, baseDe(), droitEffectif(), droitParModules() (+50 more)
 
-### Community 197 - "carte-plateforme.tsx"
+### Community 203 - "normaliser.ts"
+Cohesion: 0.06
+Nodes (58): ARABE, code2(), CodeWilaya, CommuneRef, formeCommune(), FORMES, MERES, MOTS_VIDES (+50 more)
+
+### Community 204 - "connexion.ts"
 Cohesion: 0.07
+Nodes (46): adresseAutorisee(), controlerSaisie(), COOKIE_WEBMAIL, doitRafraichirActivite(), DOMAINES_WEBMAIL, DUREE_SESSION_MS, ENTETE_WEBMAIL, INACTIVITE_MAX_MS (+38 more)
+
+### Community 205 - "reinitialisation-mot-de-passe.ts"
+Cohesion: 0.06
+Nodes (56): dynamic, POST(), runtime, submit(), dynamic, metadata, ReinitialiserPage(), sendMail() (+48 more)
+
+### Community 206 - "carte-plateforme.tsx"
+Cohesion: 0.06
 Nodes (54): Bloc(), CartePlateforme(), correspond(), FicheModule(), INITIALE_NIVEAU, NOM_DOMAINE, PAR_ID, Props (+46 more)
 
-### Community 198 - "ventes-pch/requetes.ts"
+### Community 207 - "legal-table.tsx"
 Cohesion: 0.06
-Nodes (61): contexteVentesPch(), LIBELLE_RAISON_ND, LigneLivree, lotsParProduit(), normaliserLot(), partDeNosLots(), PartLotsProduit, RaisonNd (+53 more)
+Nodes (47): DocumentsCourrier(), MAIL_DOC_CATEGORIES, Bloc(), FicheCourrierPanneau(), Info(), AncienneFicheCourrier(), dynamic, champsRepliesCourrier() (+39 more)
 
-### Community 199 - "cas-envois.ts"
+### Community 208 - "cash-panel.tsx"
 Cohesion: 0.05
-Nodes (51): aLEcran(), couvertes, cycle(), fd(), nettoyer(), outilsDeTest, personneDeTest(), alea() (+43 more)
+Nodes (53): BoutonVerser(), CashPanel(), run(), RemisesSoldees(), DemandeStocksPage(), rendreCellule(), GestesDemande(), KamSuivi (+45 more)
 
-### Community 200 - "lib/journal.ts"
+### Community 209 - "intelligence/index.ts"
+Cohesion: 0.07
+Nodes (55): Acteur, blocSignaux(), GRAVITES, num(), proprietesCommunes, reponse(), CODE, SRC (+47 more)
+
+### Community 210 - "audience-calc.ts"
 Cohesion: 0.06
-Nodes (52): dynamic, GET(), SANS_CACHE, getCtx(), MessagesIndicator(), notifyDesktop(), playPing(), unlockAudio() (+44 more)
+Nodes (65): articles(), AgentAnalyse, analyserAgent(), Bornes, bornesPeriode(), cleDeSeau(), ClePeriode, DUREE_MAX_MS (+57 more)
 
-### Community 201 - "budget-pole-actions.ts"
+### Community 211 - "memory.ts"
+Cohesion: 0.07
+Nodes (48): IdentifiedMessage, messagesApres(), Assemblage, BUDGET_MEMOIRE_DEFAUT, composer(), jetonsDe(), Couche, COUCHES (+40 more)
+
+### Community 212 - "viz-figure.tsx"
+Cohesion: 0.07
+Nodes (49): blocs, HTML, rendre(), Viz, Arbre(), Barres(), titreDe(), Bloc (+41 more)
+
+### Community 213 - "routines.ts"
+Cohesion: 0.06
+Nodes (57): Calendrier, dateLongue(), DECALAGE_ALGER_H, decrireCalendrier(), dernierJour(), Frequence, FUSEAU, hhmm() (+49 more)
+
+### Community 214 - "boite.tsx"
+Cohesion: 0.06
+Nodes (50): dynamic, WebmailPage(), CHEMIN_CONNEXION_WEBMAIL, badgeDossier(), DossierAffiche, DossierImap, dossiersAffiches(), LIBELLE_ROLE (+42 more)
+
+### Community 215 - "budget-campagne/regles.ts"
+Cohesion: 0.05
+Nodes (58): geste(), DejaLieeAilleurs, appeler(), brouillon(), brouillonJustification(), EntreeJustification, FONCTION, justificationDeRepli() (+50 more)
+
+### Community 216 - "mission-actions.ts"
+Cohesion: 0.09
+Nodes (59): chargerAssignation(), dates(), dernierOrdre(), maMissionConfirmee(), revalider(), tracesDe(), Assignation, deposerPiece() (+51 more)
+
+### Community 217 - "objectif/index.ts"
+Cohesion: 0.07
+Nodes (53): OBJECTIF_TOOLS, auditer(), visiter(), chemins(), marcher(), confianceEffective(), Direction, DIRECTIONS (+45 more)
+
+### Community 218 - "project.ts"
 Cohesion: 0.08
-Nodes (58): categorieBv(), completerCategoriesPole(), createPoleEnvelope(), deletePoleEnvelope(), enveloppeDuPole(), imputerBv(), natureDuFormulaire(), poleDuFormulaire() (+50 more)
+Nodes (52): ALIAS_WEIGHT, AliasSource, DECISIVE_GAP, DECISIVE_SCORE, EntityCandidate, EntityKind, EntityResolution, isDecisive() (+44 more)
 
-### Community 202 - "webhooks.test.ts"
+### Community 219 - "process-intelligence.ts"
 Cohesion: 0.06
-Nodes (46): FaitDev, Hebergeur, PasDeSondage, STATUTS_DEPLOIEMENT_FINAUX, Brut, cleChecks(), cleDeploiement(), clePush() (+38 more)
+Nodes (58): analyzeCircuit(), AnalyzeOptions, CircuitStats, CORRECTION_LABEL, CORRECTION_STEP, DAY_MS, days(), EventKind (+50 more)
 
-### Community 203 - "promo-material-actions.ts"
-Cohesion: 0.13
-Nodes (60): Area(), CancelButton(), Err(), Field(), FileField(), PromoActionPanel(), PromoFlags, Props (+52 more)
-
-### Community 204 - "api/http.ts"
-Cohesion: 0.09
-Nodes (45): ASPECTS, GET, GET, GET, RESERVED, blockOf(), GET, SCALARS (+37 more)
-
-### Community 205 - "annuaire-terrain.test.ts"
-Cohesion: 0.07
-Nodes (57): CHAMPS_LOT, CibleLot, CompteRenduLot, GroupeFusion, LigneLot, annuaireOuvertParConsole(), lecture(), lire() (+49 more)
-
-### Community 206 - "missions/watch.ts"
+### Community 220 - "rules/engine.ts"
 Cohesion: 0.06
-Nodes (59): WatchState, IssueCondition, ISSUES_CONDITION, OperateurCondition, OPERATEURS_CONDITION, AmontObserve, comparerValeurs(), estVide() (+51 more)
+Nodes (52): RulePacksAdmin(), run(), seed(), test(), canManage(), PackTestReport, Result, runRulePackTests() (+44 more)
 
-### Community 207 - "corpus-pieges.ts"
-Cohesion: 0.05
-Nodes (56): CONSIGNE_CONTENU_NON_FIABLE, encadrerNonFiable(), extraireNonFiables(), neutraliser(), NOM_EVOQUANT_UN_TIERS, OUTILS_A_CONTENU_TIERS, OUTILS_INTERNES_NOMMES, sortiePourModele() (+48 more)
-
-### Community 208 - "normaliser.ts"
+### Community 221 - "medical-info/parcours.ts"
 Cohesion: 0.07
-Nodes (55): ARABE, code2(), CodeWilaya, CommuneRef, formeCommune(), FORMES, MERES, MOTS_VIDES (+47 more)
+Nodes (54): LigneDossier, Registre(), HiddenByScope, hiddenByScopeMessage(), hiddenCount(), circuitStatesOf(), isDeclarationKind(), chezDecideur() (+46 more)
 
-### Community 209 - "segmentation/page.tsx"
-Cohesion: 0.07
-Nodes (57): CyclesSection(), dynamic, exceptionDuSecteur(), Historique(), MenuLien(), metadata, norme(), ONGLETS (+49 more)
-
-### Community 210 - "objectif/index.ts"
-Cohesion: 0.07
-Nodes (51): OBJECTIF_TOOLS, auditer(), chemins(), confianceEffective(), Direction, DIRECTIONS, Fondement, fondement() (+43 more)
-
-### Community 211 - "sandbox-tools.ts"
-Cohesion: 0.05
-Nodes (51): Acteur, blocTableau(), Chargement, chargerLignes(), fold(), formaterCellule(), graphiqueEtAlertes(), isObj() (+43 more)
-
-### Community 212 - "integration-2026.ts"
-Cohesion: 0.05
-Nodes (54): ALIAS_CATEGORIES, ALIAS_SOUS_CATEGORIES, c(), CATEGORIES_2026, controlerFichier(), DecisionLigne, DECISIONS_LIGNES, DemandePrevue (+46 more)
-
-### Community 213 - "zip-reponse.ts"
-Cohesion: 0.09
-Nodes (51): dynamic, GET(), dynamic, GET(), apercuDisponible(), assurerApercu(), enAttente, EtatApercu (+43 more)
-
-### Community 214 - "create-fields.ts"
+### Community 222 - "(app)/layout.tsx"
 Cohesion: 0.06
-Nodes (53): Filters, NewRequestPicker(), wilayaOptions(), PROMO_MATERIAL_STATUS, DossierPromoStatut, etatAdProDuDossier(), etatDuCircuit(), statutDuDossier() (+45 more)
+Nodes (46): AppLayout(), ActivityTracker(), Geo, send(), UAData, BackgroundUploadProvider(), BgCancelled, estUnRefus() (+38 more)
 
-### Community 215 - "verification/index.ts"
+### Community 223 - "task-actions.ts"
+Cohesion: 0.08
+Nodes (54): send(), basculer(), addTaskComment(), annulerDemandeTache(), deleteTask(), PRIORITES, relanceTaskRequest(), reopenTaskWork() (+46 more)
+
+### Community 224 - "budget-operations.ts"
+Cohesion: 0.06
+Nodes (48): aImputerDeLEnveloppe(), jAutorise(), rapprochementDesAImputer(), agregerMasseSalariale(), BuFdv, CategorieMs, CATEGORIES_OPERATIONS, CLE_MASSE_SALARIALE (+40 more)
+
+### Community 225 - "verification/index.ts"
 Cohesion: 0.07
 Nodes (53): Action, ACTIONS, apprendre(), cleDe(), DE_LA_CAUSE, Echec, feuille(), Lecon (+45 more)
 
-### Community 216 - "attestation-travail-depot.ts"
-Cohesion: 0.08
-Nodes (56): ReferenceProchaine, accords(), champPersonnalise(), CHAMPS_ATTESTATION, champsAChercherDansLeContrat(), ChampsAttestation, Civilite, civiliteDe() (+48 more)
-
-### Community 217 - "(app)/layout.tsx"
+### Community 226 - "rag.ts"
 Cohesion: 0.06
-Nodes (41): ImpersonateButton(), AppLayout(), ActivityTracker(), Geo, send(), UAData, ChromeMetrics(), usePublishedHeight() (+33 more)
+Nodes (44): AgentDoc, AgentFinding, AgentFindingSchema, AgentOutputSchema, AgentResult, AiFn, ragQuery(), runAgent() (+36 more)
 
-### Community 218 - "monde/index.ts"
-Cohesion: 0.08
-Nodes (49): direCouverture(), jour(), MONDE_TOOLS, AUDIT_SELECT, fr(), line(), parseTimeTravelDate(), ResolvedRecord (+41 more)
+### Community 227 - "identite.ts"
+Cohesion: 0.05
+Nodes (55): identiteStockee(), jumellesAuRegistre(), aucun(), aUnCaracterePres(), ACOMPTE_1, ACOMPTE_2, ACOMPTE_SANS_N_1, ACOMPTE_SANS_N_2 (+47 more)
 
-### Community 219 - "manage.ts"
+### Community 228 - "mes-taches.ts"
+Cohesion: 0.07
+Nodes (53): isLinkableSource(), LINKABLE_SOURCES, sourceCaption(), sourceHref(), sourceLabel(), clauseQuiMAttendent(), clauseTerminees(), compteTachesQuiMAttendent() (+45 more)
+
+### Community 229 - "grille.tsx"
+Cohesion: 0.07
+Nodes (47): Cellule(), GrilleTournee(), jourLisible(), LigneDuPlan, LISERE, PASTILLE, RapportLu(), repereDe() (+39 more)
+
+### Community 230 - "annuaire/lectures.ts"
+Cohesion: 0.07
+Nodes (55): CHAMPS_LOT, CibleLot, CompteRenduLot, GroupeFusion, LigneLot, annuaireOuvertParConsole(), agregerDepenses(), retenues() (+47 more)
+
+### Community 231 - "actions-impots.ts"
+Cohesion: 0.07
+Nodes (53): ORDRES_VUS, validateDocumentUpload(), corrigerImpotRefuse(), enregistrerBrouillonImpot(), envoyerImpotAuCentre(), envoyerLaLigne(), envoyerPaiementPonctuel(), estRefus() (+45 more)
+
+### Community 232 - "site-web/file.ts"
+Cohesion: 0.06
+Nodes (56): chaine(), CHEMIN_API, classerReponse(), CorpsSuppression, EtatFile, IssueRequete, JobInput, LIBELLE_NATURE (+48 more)
+
+### Community 233 - "decision-lue.ts"
+Cohesion: 0.07
+Nodes (53): ValiditeVue, TypePrix, TYPES_PRIX, lignesRenouvellements(), avecExtrait(), chaine(), ChampPropose, dateIso() (+45 more)
+
+### Community 234 - "artifact.tsx"
+Cohesion: 0.06
+Nodes (46): B, CapaciteArtefact, CAPACITES_ARTEFACT, I, LIBELLE_CAPACITE, N, S, SCHEMA_CIBLE (+38 more)
+
+### Community 235 - "lire.ts"
+Cohesion: 0.06
+Nodes (54): INSTITUTION_TYPE, clauseDeFiltre(), libelliser(), phraseDEssai(), plierNom(), schemaDeTable(), champsDemandes(), ChampVue (+46 more)
+
+### Community 236 - "manage.ts"
 Cohesion: 0.07
 Nodes (49): ALGIERS_OFFSET_HOURS, clamp(), DAY_NAMES, daysInMonth(), nextRunAt(), RECURRENCE_LABEL, RECURRENCES, RUN_HISTORY_KEEP (+41 more)
 
-### Community 220 - "consommation-detail.ts"
-Cohesion: 0.08
-Nodes (51): dynamic, GET(), fichiers(), POINTS_PAYANTS, SANS_JOURNAL_ICI, additionner(), AppelDetaille, CleResume (+43 more)
-
-### Community 221 - "promo-demande-actions.ts"
-Cohesion: 0.08
-Nodes (53): acteur(), audit(), chargerDossier(), chemin(), Dossier, enregistrerArticleDemandePromo(), ETATS_ASSISTANTE, ETATS_COMPOSABLES (+45 more)
-
-### Community 222 - "extract-text.ts"
+### Community 237 - "coordonnees.ts"
 Cohesion: 0.06
-Nodes (37): dynamic, maxDuration, POST(), runtime, extractPdf(), extractPdfPages(), ExtractResult, extractText() (+29 more)
+Nodes (43): AdresseCandidate, adresseDepuisFiche(), ChampsAdresse, ChampsContact, cleTitulaire(), hoteDuSite(), NATURE_TEL, nettoyer() (+35 more)
 
-### Community 223 - "topbar.tsx"
+### Community 238 - "consommation-detail.ts"
 Cohesion: 0.09
-Nodes (44): isActive(), MobileTabBar(), PRIMARY, ASSISTANT, ESPACE, liens(), Tile(), MessagesNavBadge() (+36 more)
+Nodes (51): dynamic, GET(), fichiers(), POINTS_PAYANTS, SANS_JOURNAL_ICI, additionner(), CleResume, COLONNES_EXPORT (+43 more)
 
-### Community 224 - "lexicon.ts"
-Cohesion: 0.05
-Nodes (53): matchNativeAction(), resolveNativeAction(), Cas, CORPUS, NON_ACTIONS, PROCHE_DU_DESTRUCTEUR, BUSINESS_SYNONYMS, CIRCUMSTANTIALS (+45 more)
+### Community 239 - "donnees-marche/partage.ts"
+Cohesion: 0.10
+Nodes (43): dynamic, GET(), runtime, dateIso(), dateValide(), Feuille, ligneEntete(), nombre() (+35 more)
 
-### Community 225 - "departments.ts"
+### Community 240 - "site-web/contrat.ts"
+Cohesion: 0.08
+Nodes (55): supprimer(), enregistrerOffre(), Intention, INTENTIONS, phraseOffre(), revalider(), supprimerOffre(), enregistrerArticle() (+47 more)
+
+### Community 241 - "market-360.ts"
+Cohesion: 0.08
+Nodes (47): assistantDirectIntent(), invoiceSettlementState(), linksOfMany(), attributionPartielle(), AvenantFaits, ControleCommande, controlerCommande(), deriverNiveau() (+39 more)
+
+### Community 242 - "telemetry.ts"
+Cohesion: 0.08
+Nodes (46): dynamic, maxDuration, POST(), runtime, AssistantRunOptions, routeOf(), runAssistant(), runAssistantStream() (+38 more)
+
+### Community 243 - "extract-text.ts"
+Cohesion: 0.06
+Nodes (35): dynamic, maxDuration, POST(), runtime, extractPdf(), extractPdfPages(), ExtractResult, extractText() (+27 more)
+
+### Community 244 - "produits/[id]/page.tsx"
+Cohesion: 0.08
+Nodes (52): Chronologie(), Dl(), dynamic, entier(), EssentielLuna(), jj(), jour(), Lettres() (+44 more)
+
+### Community 245 - "declaration.ts"
+Cohesion: 0.09
+Nodes (47): alerterEcheancesPv(), declarantDuCasPv(), lienCasPvRegulatory(), responsablesReglementaires(), TITRES, ajouterJoursPv(), attendDeclarationPv(), AVERTISSEMENT_DELAIS_PV (+39 more)
+
+### Community 246 - "infra/impots.ts"
 Cohesion: 0.07
-Nodes (45): buildTree(), DepartmentNode, DepartmentOption, getDepartmentMembers(), getDepartmentPath(), getDepartmentSubtreeIds(), getDepartmentTree(), loadReportingLine (+37 more)
+Nodes (48): enregistrerCalendrierFiscal(), LigneLue, realignerEcheances(), COMPOSITIONS_FISCALES, dateEcheance(), Decomposition, echeanceDeLaPeriode(), estCompositionFiscale() (+40 more)
 
-### Community 226 - "library-actions.ts"
-Cohesion: 0.07
-Nodes (47): PrecedentSearch(), ReserveLibraryPanel(), Risk, Similar, LunaCallInput, enrichFinding(), Enrichment, EnrichmentContext (+39 more)
+### Community 247 - "stocks/index.ts"
+Cohesion: 0.10
+Nodes (44): JOURS, RecurrencesPanel(), Res, createStockRecurrence(), deleteStockRecurrence(), hopitauxValides(), saisie(), setStockRecurrenceStatus() (+36 more)
 
-### Community 227 - "kpi-actions.ts"
+### Community 248 - "actions/contrat.ts"
 Cohesion: 0.11
-Nodes (55): Revue(), apercuKpi(), archiverKpi(), catalogueKpi(), clePeriodeLue(), commentaireLunaKpi(), contexteGestion(), creerKpi() (+47 more)
-
-### Community 228 - "process-intelligence.ts"
-Cohesion: 0.06
-Nodes (54): delaiEtapeRisks(), analyzeCircuit(), AnalyzeOptions, CircuitStats, CORRECTION_LABEL, CORRECTION_STEP, DAY_MS, days() (+46 more)
-
-### Community 229 - "audience-calc.ts"
-Cohesion: 0.07
-Nodes (54): articles(), AgentAnalyse, Bornes, bornesPeriode(), cleDeSeau(), ClePeriode, CORPS_MAX, DUREE_MAX_MS (+46 more)
-
-### Community 230 - "impl-capabilite.ts"
-Cohesion: 0.06
-Nodes (45): direContrat(), ContratAction, ACTIONS_HUMAINES, argumentsDAppel(), CapaciteTrouvee, chercherCapacites(), contratVuParLAssistantIa(), enArguments() (+37 more)
-
-### Community 231 - "stock-ecriture.ts"
-Cohesion: 0.08
-Nodes (51): ArticleAComptabiliser, corrigerSaisieComptage(), enregistrerSaisieComptage(), LigneCorrigee, LigneEnregistree, RefusComptage, JOURS_ALERTE_EN_ROUTE, LigneSaisie (+43 more)
-
-### Community 232 - "recherche.ts"
-Cohesion: 0.07
-Nodes (48): fusionner(), K_RRF, PieceClassee, Touche, VOIES, extraire(), extraitAPlat(), LONGUEUR_EXTRAIT (+40 more)
-
-### Community 233 - "signalement.ts"
-Cohesion: 0.08
-Nodes (45): borne(), ChargePieceDeposee, cleRattachement(), clesDeCharge(), composerCharge(), ConfidentialitePiece, CONFIDENTIALITES, correlationPiece() (+37 more)
-
-### Community 234 - "entities.ts"
-Cohesion: 0.09
-Nodes (42): GET, documentLisibleParApi(), BY_NAME, canReadEntity(), ENTITIES, EntityDef, entityNames(), entityScopeWhere() (+34 more)
-
-### Community 235 - "stock-pch.ts"
-Cohesion: 0.07
-Nodes (49): analyser(), lireReleveStockPch(), accesAuReleveStockPch(), DirectionPch, EtatPchDTO, LigneChaine, NiveauDate, ProduitPch (+41 more)
-
-### Community 236 - "market-360.ts"
-Cohesion: 0.09
-Nodes (47): assistantDirectIntent(), linksOfMany(), attributionPartielle(), AvenantFaits, ControleCommande, controlerCommande(), deriverNiveau(), doitRappelerDepot() (+39 more)
-
-### Community 237 - "livret/modele.ts"
-Cohesion: 0.11
-Nodes (53): actif(), aEmporter(), celluleVol(), Civilite, contacts(), dateLettre(), dateUtc(), deNature() (+45 more)
-
-### Community 238 - "src/auth.ts"
-Cohesion: 0.09
-Nodes (38): NO_CONTENT, POST(), lastAlertByUser, NO_CONTENT, POST(), auth, credentialsSchema, handlers (+30 more)
-
-### Community 239 - "assistant-integration.tsx"
-Cohesion: 0.07
-Nodes (46): AssistantIntegration(), lire(), valider(), verifier(), ChoixAbsente(), dzd(), ETAPES, LigneChoix() (+38 more)
-
-### Community 240 - "upload-manager.tsx"
-Cohesion: 0.07
-Nodes (37): BackgroundUploadProvider(), BgCancelled, BgUploadWidget(), estUnRefus(), humanSize(), postFormXhr(), humanSize(), postJsonWithRetry() (+29 more)
-
-### Community 241 - "actions/contrat.ts"
-Cohesion: 0.13
 Nodes (44): decouperParametres(), LectureArguments, lireArguments(), lireObjetUnique(), lireUnParametre(), litterauxUnion(), TYPES_SIMPLES, contratsDuFichier() (+36 more)
 
-### Community 242 - "requetes/postes.ts"
-Cohesion: 0.08
-Nodes (45): statuerTotalDg(), lienDemandeAdPro(), lienLigneCentreAdPro(), DecisionDg, dzd(), EtatPorteDg, etatPorteDg(), phrasePorteDg() (+37 more)
-
-### Community 243 - "executive-brief-tools.ts"
+### Community 249 - "calendar.ts"
 Cohesion: 0.07
-Nodes (33): EXECUTIVE_BRIEF_TOOLS, alertesExecutivesChaudes(), ETAT_ALERTES, fraicheurDeLecture(), rechaufferAlertes(), AlertCriticality, days(), detectExecutiveAlerts() (+25 more)
+Nodes (47): CalendarEventDTO, CalendarInviteeDTO, EventRow, getCalendarEvents(), getScheduledMeetingsAsEvents(), getUpcomingEvents(), includeRel, NewCalendarEvent (+39 more)
 
-### Community 244 - "briques-calcul.ts"
-Cohesion: 0.10
-Nodes (37): realiseRequis(), BRIQUE_PAR_ID, ChargeurBriques, PanelLu, ResultatBrique, VisiteLue, LettreKpi, bornesPch() (+29 more)
+### Community 250 - "briques-calcul.ts"
+Cohesion: 0.09
+Nodes (37): BriqueId, ChargeurBriques, PanelLu, ResultatBrique, VisiteLue, LettreKpi, bornesPch(), busDe() (+29 more)
 
-### Community 245 - "grille.ts"
+### Community 251 - "regles-vue.tsx"
+Cohesion: 0.07
+Nodes (45): Synthese(), AjoutException(), COLONNES, depart(), Freq(), nb(), Nombre(), produitVide() (+37 more)
+
+### Community 252 - "webmail/api.ts"
+Cohesion: 0.14
+Nodes (43): dynamic, POST(), dynamic, POST(), dynamic, GET(), dynamic, POST() (+35 more)
+
+### Community 253 - "media/lecture.ts"
 Cohesion: 0.08
-Nodes (42): ValeursFiche, construireClasseurFiche(), construireClasseurSuivi(), FichePourClasseur, filet(), FOND_NIVEAU, hauteur(), LARGEUR_TOTALE (+34 more)
+Nodes (45): MIME_PPTX, chercherDansPdf(), Doc, EntreePlanPdf, extrairePages(), LecturePdf, lireTextePdf(), Occurrence (+37 more)
 
-### Community 246 - "test-center/runner.ts"
-Cohesion: 0.08
-Nodes (37): MODES, PHASE1_MODES, Severity, getTestCenterDashboard(), fingerprintFindings(), guardMode(), GuardResult, resolveEnvironment() (+29 more)
-
-### Community 247 - "liaison.ts"
+### Community 254 - "ecritures-paie.ts"
 Cohesion: 0.06
-Nodes (37): Presentation, presenterCleEnAttente(), hoteLocal(), BilanLiaison, chaine(), entretenirLiaison(), INTERVALLE_SANTE_MS, lireEtGarderSante() (+29 more)
+Nodes (37): dzd(), monthOf(), CATEGORY_FR, categoryOf(), directionOf(), FINANCE_OPS_IMPL, IN_CATEGORIES, InvoiceHit (+29 more)
 
-### Community 248 - "propositions/reglementaire.ts"
-Cohesion: 0.10
-Nodes (43): describeChange(), parseRegFieldValue(), ParseResult, parseSettingValue(), RegFieldSpec, regFieldSpec(), renderSettingValue(), resolveByLabel() (+35 more)
+### Community 255 - "aujourdhui.ts"
+Cohesion: 0.07
+Nodes (51): joursCivilsDepuis(), jour(), CIRCUIT_ARRETE, CleGroupe, delaiLigne(), delaiLot(), groupeDe(), grouperAFaire() (+43 more)
 
-### Community 249 - "enrichissement/classement.ts"
+### Community 256 - "evals/registre.ts"
+Cohesion: 0.07
+Nodes (39): Cible, cibleDe(), CIBLES, formaterCible(), formaterValeur(), Mesure, mesurer(), Observation (+31 more)
+
+### Community 257 - "graphe-entreprise/infra/faits.ts"
+Cohesion: 0.08
+Nodes (43): AreteDatee, cleArete(), Provenance, TypeNoeud, valideA(), ARETES_MAX, cheminVers(), NOEUDS_PAR_SAUT_MAX (+35 more)
+
+### Community 258 - "upload-manager.tsx"
+Cohesion: 0.07
+Nodes (36): BgUploadWidget(), humanSize(), postJsonWithRetry(), putPartXhr(), readJsonSafe(), UploadCancelled, UploadContext, UploadContextValue (+28 more)
+
+### Community 259 - "site-web/redaction.ts"
+Cohesion: 0.09
+Nodes (46): redigerIA(), redigerIA(), redigerArticleAvecIA(), redigerOffreAvecIA(), AiUsageInput, DependancesLecture, DependancesRedaction, rediger() (+38 more)
+
+### Community 260 - "reservation-fiche-actions.ts"
+Cohesion: 0.11
+Nodes (42): auditer(), chargerDemande(), deposerBillet(), envoyerFiche(), envoyerFichesPretes(), envoyerUne(), fdDe(), joindreDevisAgence() (+34 more)
+
+### Community 261 - "roi-adpro.ts"
+Cohesion: 0.09
+Nodes (48): cleNom(), ActionRoi, EffetLettres, lireDemandes(), put(), MedecinTouche, NatureRoi, NATURES_ROI (+40 more)
+
+### Community 262 - "livret/modele.ts"
+Cohesion: 0.11
+Nodes (53): actif(), aEmporter(), celluleVol(), Civilite, contacts(), dateLettre(), dateUtc(), delegation() (+45 more)
+
+### Community 263 - "prise-en-charge/couverture.ts"
+Cohesion: 0.07
+Nodes (45): ajouter(), CleCouverture, cleParLesMots(), Couverture, couvertureDesProfessionnels(), LIBELLE, NATURES_COUVRANTES, nomme() (+37 more)
+
+### Community 264 - "correction-demande.ts"
+Cohesion: 0.06
+Nodes (43): ChampCorrigeable, CHAMPS_DU_BROUILLON, CHEZ_LE_DEMANDEUR, CLOS, Ecart, ecartsDeCorrection(), EtatPourCorrection, EtatPourRetrait (+35 more)
+
+### Community 265 - "src/auth.ts"
+Cohesion: 0.08
+Nodes (39): auth, credentialsSchema, handlers, signIn, signOut, authenticate(), changePassword(), doSignOut() (+31 more)
+
+### Community 266 - "budget-campagne/impots.ts"
+Cohesion: 0.07
+Nodes (48): BlocSociete(), CHAMP_TVA, COLONNES, Enveloppe(), envoyer(), Parametres(), Rangee(), Run (+40 more)
+
+### Community 267 - "enrichissement/classement.ts"
 Cohesion: 0.06
 Nodes (47): chiffres(), classerPiece(), Commerciale, commercialeDe(), compter(), confianceDe(), controle(), estMrzVisa() (+39 more)
 
-### Community 250 - "spec.ts"
+### Community 268 - "molecule.ts"
+Cohesion: 0.10
+Nodes (46): analyzeMarketMolecule(), asForm(), MarketProductSearchResult, marketSuggestions(), MoleculeAnalysisResult, peutInterrogerLeMarche(), searchMarketProducts(), analyzeMoleculeSafe() (+38 more)
+
+### Community 269 - "resolveOne"
+Cohesion: 0.04
+Nodes (44): resolveOne(), resolvePeopleList(), resolveCategory(), resolveDept(), resolveEnvelope(), resolvePerson(), resolveDeptLocal(), resolveShipment() (+36 more)
+
+### Community 270 - "FindingInput"
+Cohesion: 0.11
+Nodes (38): accrualStep(), monthsBetweenYm(), FlakyReport, runFlakyDetection(), EXECUTABLE, FuzzReport, runFuzzing(), SAFE (+30 more)
+
+### Community 271 - "domaine/prise-en-charge/dossier-detaille.ts"
 Cohesion: 0.07
-Nodes (41): CALCULEE, COLONNE, FEUILLE, GRAPHIQUE, LIGNE, SCHEMA_ARTEFACT, SECTION, TOTAL (+33 more)
+Nodes (43): barreDesEtapes(), CleBarre, EntreeBarre, EtapeBarre, etapeCircuit(), EtapeLue, ETAT, EtatBarre (+35 more)
 
-### Community 251 - "promo-material/fiche.ts"
-Cohesion: 0.06
-Nodes (41): StatutProps, ASSISTANTE, DEMANDEUR, BcFaits, ChiffresDuDossier, CleEtapeFiche, CleGeste, CleGesteCommande (+33 more)
-
-### Community 252 - "stock-recurrence-actions.ts"
-Cohesion: 0.11
-Nodes (42): JOURS, RecurrencesPanel(), Res, createStockRecurrence(), deleteStockRecurrence(), hopitauxValides(), saisie(), setStockRecurrenceStatus() (+34 more)
-
-### Community 253 - "influence-luna.ts"
-Cohesion: 0.09
-Nodes (46): citationVerifiee(), CONSIGNE_INFLUENCE, enteteRapport(), espaces(), lireReponseInfluence(), MentionLue, RapportAnalyse, rapportPorteur() (+38 more)
-
-### Community 254 - "pch/extraction.ts"
-Cohesion: 0.09
-Nodes (46): BilanLecture, BUDGET_CARACTERES, DecoupeLecture, decouperPourLecture(), empreinteDe(), empreinteLigneExtraite(), entierLu(), EtatLigne (+38 more)
-
-### Community 255 - "FindingInput"
-Cohesion: 0.12
-Nodes (36): accrualStep(), monthsBetweenYm(), FlakyReport, runFlakyDetection(), EXECUTABLE, FuzzReport, runFuzzing(), SAFE (+28 more)
-
-### Community 256 - "document-modele.ts"
+### Community 272 - "lib/department-budget.ts"
 Cohesion: 0.08
-Nodes (43): controlerLivrable(), LectureDeMission, observerLecture(), VerdictLivrable, jourDe(), limitesDuJeu(), verificationDe(), vide() (+35 more)
+Nodes (39): Consumption(), DepartmentBudgetsPage(), allocatedOf(), BudgetHealth, budgetHealth(), BudgetSetter, canDecideDepartmentBudgetRequest(), canEditAnyKind() (+31 more)
 
-### Community 257 - "dev/ports.ts"
+### Community 273 - "queries/messaging.ts"
 Cohesion: 0.07
-Nodes (44): appeler(), codePourStatut(), CODES_AVANT_ENVOI, ConfigHttp, construireUrl(), delaiDeQuota(), erreurDeReponse(), erreurReseau() (+36 more)
+Nodes (43): dynamic, GET(), dynamic, GET(), dynamic, GET(), dynamic, GET() (+35 more)
 
-### Community 258 - "integration-adpro-actions.ts"
-Cohesion: 0.09
-Nodes (43): apercuIntegrationAdPro(), demandeDuLot(), enveloppeGeree(), estType(), ficheHistoriqueIntegration(), fichierDuFormulaire(), joindrePiecesIntegration(), json() (+35 more)
-
-### Community 259 - "calcul/index.ts"
-Cohesion: 0.06
-Nodes (46): DetectionAnomalies, Segmentation, Correlation, ENTREES_MAX, FORMULES_MAX, OptionsSimulation, PERCENTILES_DEFAUT, Probabilite (+38 more)
-
-### Community 260 - "kpi-luna.ts"
+### Community 274 - "mistral-ocr.ts"
 Cohesion: 0.08
-Nodes (45): BRIQUES, arrondi1(), arrondirCible(), chiffresFournis(), CibleLuna, CONSIGNE_CIBLE, entreePourLuna(), HistoriqueCible (+37 more)
+Nodes (36): dynamic, GET(), runtime, backoffMs(), blankPages(), chunkConcurrency(), chunkPageSize(), clampInt() (+28 more)
 
-### Community 261 - "lectures-dossiers-mg.ts"
-Cohesion: 0.09
-Nodes (41): lectures(), nombre(), OUTIL_DOSSIERS_SUIVI, OUTIL_SALLES, OUVERTS, texte(), ymd(), borne() (+33 more)
-
-### Community 262 - "api/canaux/canaux.test.ts"
-Cohesion: 0.08
-Nodes (39): envoyes, espion, PDF, poster(), dynamic, POST(), runtime, dynamic (+31 more)
-
-### Community 263 - "demandes-adpro.tsx"
-Cohesion: 0.08
-Nodes (44): CategorieFiltre, DemandesAdPro(), fmt(), MOIS, moisDe(), ORIGINES, Pastille(), Puce() (+36 more)
-
-### Community 264 - "equipe-adventum.tsx"
-Cohesion: 0.10
-Nodes (40): EquipeAdventum(), executer(), FraisEquipe(), Pastille(), Resultat, transportCourt(), Imputation(), choisirBudgetMission() (+32 more)
-
-### Community 265 - "publication.test.ts"
-Cohesion: 0.09
-Nodes (36): Geste, GesteIntegration(), Icone(), LIBELLE, abandonnerCleSite(), enregistrerArticle(), genererCleSite(), Intention (+28 more)
-
-### Community 266 - "natures-depenses-ia.ts"
+### Community 275 - "monde/index.ts"
 Cohesion: 0.11
-Nodes (37): classerDepensesNonClassees(), estSuperAdmin(), proposerNaturesLignes(), PropositionLigne, ResultatPropositions, finaliserNatures(), ReceiptDraft, CategorieConnue (+29 more)
+Nodes (42): direCouverture(), jour(), MONDE_TOOLS, auMoment(), avantLeReleve(), Changement, changements(), chronologie() (+34 more)
 
-### Community 267 - "sfe.ts"
+### Community 276 - "influence-luna.ts"
 Cohesion: 0.08
-Nodes (39): Etape, ETAPES, MontageBu(), BusinessUnitsPage(), dynamic, dynamic, SecteursPage(), MyFieldDay (+31 more)
+Nodes (44): citationVerifiee(), CONSIGNE_INFLUENCE, enteteRapport(), espaces(), lireReponseInfluence(), MentionLue, RapportAnalyse, rapportPorteur() (+36 more)
 
-### Community 268 - "achats.ts"
-Cohesion: 0.09
-Nodes (41): LigneBCAffichee, LigneFactureAffichee, ArticleDemandeValide, CatalogueAValider, EcartFacture, ecartsAuBC(), ecartTotalImprime(), ETAT_RECEPTION_LABEL (+33 more)
-
-### Community 269 - "ops/catalog.ts"
-Cohesion: 0.13
-Nodes (23): OPS_AD_PRO, OPS_ADMINISTRATION, OPS_BUSINESS_DEV_SUIVI, OPS_COMMERCIAL, OPS_CONSULTING_PRISES_EN_CHARGE, OPS_DEMANDES_ADMINISTRATIVES, OPS_FICHIERS, OPS_FINANCES (+15 more)
-
-### Community 270 - "cles.ts"
+### Community 277 - "scheduled.ts"
 Cohesion: 0.07
-Nodes (41): dynamic, POST(), runtime, REQUETE_TAILLE_MAX, ACTIVE, ATTENTE, cleActive(), cleEnAttente() (+33 more)
+Nodes (38): dynamic, maxDuration, POST(), runtime, register(), nettoyerDepotsDirectsPerimes(), AiCatchupState, BATCH_EXPIRE_MS (+30 more)
 
-### Community 271 - "missions-equipe/serveur.ts"
-Cohesion: 0.09
-Nodes (41): dynamic, metadata, MissionEquipePage(), DepotReservation(), Assignation, contexteParticipation(), deposerPiece(), porteReservation() (+33 more)
+### Community 278 - "liste.ts"
+Cohesion: 0.07
+Nodes (41): trierPar(), estAVous(), Faits, idsDe(), iso(), lignesAvecAttente(), lignesPourLaListe(), lireCircuits() (+33 more)
 
-### Community 272 - "sheets/diff.ts"
-Cohesion: 0.09
-Nodes (41): formuleAttendue(), alignerLignes(), bornes(), Changement, ComparaisonClasseurs, comparerClasseurs(), GenreChangement, indexer() (+33 more)
-
-### Community 273 - "missions/catalog.ts"
-Cohesion: 0.09
-Nodes (35): Champ, CHAMPS_MAX, champsDe(), cheminPlausible(), direForme(), estObjet(), FORME_INCONNUE, formeDe() (+27 more)
-
-### Community 274 - "roi-adpro.ts"
-Cohesion: 0.12
-Nodes (41): ActionRoi, EffetLettres, lireDemandes(), MedecinTouche, NatureRoi, NATURES_ROI, PARENT, PRIORITE_STATUT (+33 more)
-
-### Community 275 - "infra/ingestion.ts"
+### Community 279 - "document-request-actions.ts"
 Cohesion: 0.10
-Nodes (39): compte(), deposer(), embed, lireTout(), miennes(), pieces, extensionPourLecture(), issueApresEchec() (+31 more)
+Nodes (39): envoyer(), actorFor(), DEBUT, cancelDocumentRequest(), classerDansLegal(), dateOf(), decideDocumentRequest(), nextRef() (+31 more)
 
-### Community 276 - "feedback/attachments.test.ts"
-Cohesion: 0.08
-Nodes (35): dynamic, GET(), dynamic, GET(), dynamic, GET(), canReadFeedback(), canRemoveFeedbackAttachment() (+27 more)
+### Community 280 - "salles/page.tsx"
+Cohesion: 0.16
+Nodes (42): EtatMaintenant(), GestesEnCours(), JourDeLaSemaine(), Journee(), Params, SalleDeReunion(), ValeursCreneau, decalerJour() (+34 more)
 
-### Community 277 - "enregistrement/page.tsx"
-Cohesion: 0.08
-Nodes (35): OrgCanvas(), OrgNode, OrgWorkspace(), Action, ChoixLigne(), CoherencePanel(), run(), Ligne() (+27 more)
-
-### Community 278 - "lib/department-budget.ts"
-Cohesion: 0.12
-Nodes (37): DepartmentBudgetsPage(), dynamic, refusAnnulationRallonge(), allocatedOf(), BudgetHealth, budgetHealth(), BudgetSetter, canDecideDepartmentBudgetRequest() (+29 more)
-
-### Community 279 - "fichier.ts"
+### Community 281 - "pch/extraction.ts"
 Cohesion: 0.09
-Nodes (41): derniereVersionLisible(), ouvrirOffice(), vueDe(), mimeDe(), occurrences(), appliquer(), executerFichier(), json() (+33 more)
+Nodes (45): BilanLecture, BUDGET_CARACTERES, DecoupeLecture, decouperPourLecture(), empreinteDe(), empreinteLigneExtraite(), entierLu(), EtatLigne (+37 more)
 
-### Community 280 - "promo-devis-actions.ts"
-Cohesion: 0.14
-Nodes (43): acteur(), audit(), chargerDossier(), chemin(), choisirLignesPromo(), demanderCorrectionDevisPromo(), demanderDevisPromo(), Dossier (+35 more)
+### Community 282 - "medical-actions.ts"
+Cohesion: 0.07
+Nodes (36): ajouter(), executer(), renommer(), supprimer(), DIR, SQL_REQUALIF, SQL_TYPES, TYPES_DU_GRAPHE (+28 more)
 
-### Community 281 - "nl.ts"
-Cohesion: 0.09
-Nodes (37): cibleId(), cibleIndex(), cibleRole(), amplitude(), cibleDe(), ContexteDecodage, decoder(), estAccord() (+29 more)
-
-### Community 282 - "planche/index.ts"
-Cohesion: 0.11
-Nodes (35): Acteur, KINDS_RENDUS, PLANCHE_TOOLS, Angle, ANGLES, anglesUtiles(), date(), Demande (+27 more)
-
-### Community 283 - "directory-sheet.ts"
+### Community 283 - "mes-missions.tsx"
 Cohesion: 0.10
-Nodes (39): applyMapping(), canonicalHeaderRow(), columnKeyFrom(), ColumnKind, CUS, CustomColumn, customKeyOf(), echantillon() (+31 more)
+Nodes (44): CarteMission(), Champ(), Etape(), Executer, FormulaireDeLEtape(), FormulaireEtape(), Invitation(), MesMissions() (+36 more)
 
-### Community 284 - "models/tarifs.ts"
-Cohesion: 0.11
-Nodes (38): coutDeLAppel(), dollarsArrondis(), dollarsExacts(), enMicro(), entier(), Facture, facturer(), FournisseurIa (+30 more)
-
-### Community 285 - "viz-figure.tsx"
-Cohesion: 0.14
-Nodes (41): blocs, HTML, rendre(), Viz, Arbre(), Barres(), Bloc, Carte() (+33 more)
-
-### Community 286 - "what-changed.ts"
-Cohesion: 0.09
-Nodes (35): sequence(), ChangeEntry, ChangeQuery, feed, FeedHealth, feedHealth(), labelOf(), recentChanges() (+27 more)
-
-### Community 287 - "schema-p1.test.ts"
-Cohesion: 0.06
-Nodes (28): argumentsDe(), designeUnCompte(), emprunts(), FICHIERS, sansCommentaires(), whereDe(), ECARTS_CONNUS, MIGRATIONS_FIGEES (+20 more)
-
-### Community 288 - "coaching/serveur.ts"
-Cohesion: 0.08
-Nodes (38): clauseFichesVisibles(), dansLePerimetre(), FaitsFiche, LecteurCoaching, PerimetreCoaching, peutAdministrerLeCoaching(), peutCoacher(), peutLireFiche() (+30 more)
-
-### Community 289 - "message-item.tsx"
+### Community 284 - "references/registre.ts"
 Cohesion: 0.10
-Nodes (36): EMOJI_PALETTE, QUICK_REACTIONS, buildInlineRegex(), escapeRegExp(), inlineNoCode(), renderRich(), timeOf(), ActionBtn() (+28 more)
+Nodes (35): inscrireNumeroBcDepose(), refusNumeroBcDepose(), attribuerReference(), DemandeReference, EntreeRegistre, estMotifDg(), formaterReference(), KIND_REGISTRE (+27 more)
 
-### Community 290 - "site-web/redaction.ts"
+### Community 285 - "calcul/index.ts"
 Cohesion: 0.12
-Nodes (36): redigerArticleAvecIA(), rediger(), redigerArticle(), redigerOffre(), REELLES, ARTICLE, banc(), OFFRE (+28 more)
+Nodes (41): betaIncompleteReguliere(), betaInverse(), cholesky(), departBeta(), esperance(), logGamma(), Loi, LOIS (+33 more)
+
+### Community 286 - "attention.ts"
+Cohesion: 0.08
+Nodes (35): personneDuGeste(), base, Cas, CAS, ALIAS_CANAL, cadenceMs(), CanalPrefere, Canaux (+27 more)
+
+### Community 287 - "forge-github.ts"
+Cohesion: 0.09
+Nodes (40): aliasDeRoutines(), BASE_GITHUB, BASE_MIMO, BASE_RENDER, BASE_ROUTINES, baseRoutines(), ConfigGithub, configGithub() (+32 more)
+
+### Community 288 - "enrichissement/traitement.test.ts"
+Cohesion: 0.09
+Nodes (40): GestesFait(), agir(), basculerEnrichissement(), CHEMINS, confirmerFait(), IssueGeste, lancerPassageEnrichissement(), porteDuFait() (+32 more)
+
+### Community 289 - "demandes-vue.ts"
+Cohesion: 0.08
+Nodes (40): CategorieFiltre, DemandesAdPro(), fmt(), MOIS, moisDe(), ORIGINES, Pastille(), Puce() (+32 more)
+
+### Community 290 - "hr.ts"
+Cohesion: 0.08
+Nodes (36): applyChainDecision(), arriveeALaMarche(), canDecideChain(), CHAIN_STAGE_LABELS, ChainDecider, ChainStage, ChainState, ChainStatus (+28 more)
 
 ### Community 291 - "verite-tools.ts"
-Cohesion: 0.11
-Nodes (30): Acteur, VERITE_TOOLS, AUTORITE_CLAUSE, AUTORITE_DEFAUT, Candidat, direVerdict(), Ecartee, jours() (+22 more)
-
-### Community 292 - "mail-smart.ts"
-Cohesion: 0.12
-Nodes (34): dynamic, POST(), runtime, sendMail(), SendResult, SmartMailStatus, smartMailStatus(), courriel() (+26 more)
-
-### Community 293 - "queries/demande-stocks.ts"
 Cohesion: 0.09
-Nodes (38): Hopital, CouvertureKams, DemandeDetailDTO, DemandeResumeDTO, DestinataireDTO, HopitalCandidat, HopitalDTO, LigneDTO (+30 more)
+Nodes (33): Acteur, VERITE_TOOLS, AUTORITE_CLAUSE, AUTORITE_DEFAUT, Candidat, direVerdict(), Ecartee, jours() (+25 more)
 
-### Community 294 - "reader.ts"
+### Community 292 - "my-team-overview.ts"
+Cohesion: 0.09
+Nodes (38): MARCHE_N1_MISSIONS(), ChevauchementDeConge, ChevauchementDEquipe, CongeADecider, getMyTeam(), iso(), MyTeam, AlerteEquipe (+30 more)
+
+### Community 293 - "meet-entreprise.ts"
+Cohesion: 0.09
+Nodes (35): dynamic, peutGenererLienMeet(), POST(), repondre(), utcToAlgiersInput(), creerReunionMeet(), LienMeetAbsent, CreneauGoogle (+27 more)
+
+### Community 294 - "inbox/compose.ts"
 Cohesion: 0.10
-Nodes (29): FeuilleIndexee, classeur(), classeurVentes(), f(), classeur(), Cellule, Feuille, feuilleParNom() (+21 more)
+Nodes (41): dynamic, InboxPage(), metadata, dateCourte(), Etat, InboxView(), executer(), Props (+33 more)
 
-### Community 295 - "inscription.ts"
-Cohesion: 0.10
-Nodes (34): sourcePieceDe(), Piece, cleAcces(), estFamille(), Famille, FAMILLES, famillesDe(), lienDe() (+26 more)
+### Community 295 - "centre-ad-pro/centre-board.tsx"
+Cohesion: 0.11
+Nodes (39): CentreAdProBoard(), enAttente(), Decide, Mode, Coche(), FicheCentre(), Titre(), VOIE (+31 more)
 
-### Community 296 - "pieces-lues/tableau.ts"
-Cohesion: 0.10
-Nodes (37): Glyphe, rangeesDesGlyphes(), rangeesDuPdf(), c2(), Cellule, cellulesChiffrees(), chiffresDeFin(), colonneDe() (+29 more)
-
-### Community 297 - "promo-circuit.ts"
-Cohesion: 0.12
-Nodes (32): ContexteCircuit, cents(), dzd(), ecartDeRetranscription(), formatDzd(), lignesDuBonDeCommande(), manquesDeRetranscription(), totalLigneHT() (+24 more)
-
-### Community 298 - "WorkspaceBlock"
+### Community 296 - "executive-read-tools.ts"
 Cohesion: 0.08
-Nodes (31): chiffresNonSources(), decimales(), libre(), noteChiffresNonSources(), prouve(), ComposantRetire, COMPOSANTS_PRIS_EN_CHARGE, composantsEnBlocs() (+23 more)
+Nodes (39): dzd(), EXECUTIVE_READ_TOOLS, getProductOptions(), Acteur, chargerHopitauxStock(), chargerPorteeStock(), chargerProduitsStock(), clauseRelevesDePortee() (+31 more)
 
-### Community 299 - "api/auth.ts"
+### Community 297 - "planche/index.ts"
 Cohesion: 0.10
-Nodes (30): GET, GET, GET(), POST, authenticate(), generateApiKey(), hashApiKey(), readBearer() (+22 more)
+Nodes (37): Acteur, KINDS_RENDUS, PLANCHE_TOOLS, Angle, ANGLES, anglesUtiles(), date(), Demande (+29 more)
 
-### Community 300 - "bv.ts"
-Cohesion: 0.10
-Nodes (34): calculerPrefill(), cle(), EN_COURS_REG, EntreePrefill, LIBELLE_NATURE_DEPT, prefillAdPro(), prefillBv(), STAGES_RECRUTEMENT_OUVERTS (+26 more)
-
-### Community 301 - "integration-serveur.ts"
+### Community 298 - "agent-routines.ts"
 Cohesion: 0.09
-Nodes (39): Categorie2026, categorieCorrespond(), dateDeLaDepense(), montantDeLaDemande(), SousCategorie2026, sousCategorieCorrespond(), AbsenteVue, annulerLot() (+31 more)
+Nodes (37): noterEffetExterne(), jetonRelais(), echec(), DemandeLancement, DemandeRelancePr, MoyenAgent, OrdreCli, SessionLancee (+29 more)
 
-### Community 302 - "donnees/contexte.ts"
+### Community 299 - "lectures-dossiers-mg.ts"
+Cohesion: 0.09
+Nodes (39): lectures(), nombre(), OUTIL_DOSSIERS_SUIVI, OUTIL_SALLES, OUVERTS, texte(), ymd(), ChangementApplique (+31 more)
+
+### Community 300 - "queries/missions.ts"
+Cohesion: 0.09
+Nodes (42): dynamic, metadata, MissionEquipePage(), contexteParticipation(), versionsCourantes(), Etat, etatDemandeMateriel(), etatDemandeSecretariat() (+34 more)
+
+### Community 301 - "what-changed.ts"
 Cohesion: 0.08
-Nodes (36): C, Fn, SQL, clientGarde(), extensionGarde(), caseDeRequete, ConstructeurAls, constructeurAls() (+28 more)
+Nodes (35): sequence(), ChangeEntry, ChangeQuery, feed, FeedHealth, feedHealth(), labelOf(), recentChanges() (+27 more)
 
-### Community 303 - "workspace/protocol.ts"
+### Community 302 - "produire.ts"
 Cohesion: 0.08
-Nodes (32): apercuDesSources(), POIDS_APERCU, SourceLue, SOURCES_MIN, TITRE_PAR_DEFAUT, cellText(), extOf(), parseCsv() (+24 more)
+Nodes (41): FichierEcrit, pdfDepuisDocx(), alignDe(), assainirHtml(), attr(), BALISES_PERMISES, BlocDocument, blocsDuHtml() (+33 more)
 
-### Community 304 - "distance.ts"
-Cohesion: 0.13
-Nodes (34): aireKm2(), autour(), barycentre(), cap(), cardinal(), CARDINAUX, coordonneesValides(), dansLaZone() (+26 more)
-
-### Community 305 - "actions-interim.ts"
-Cohesion: 0.13
-Nodes (31): actorFor(), comme(), DEBUT, nettoyer(), pendantLeGeste(), actsFor(), annonceDeValidation(), bandeauInterim() (+23 more)
-
-### Community 306 - "promo-stock.ts"
-Cohesion: 0.08
-Nodes (38): PromoFamille, CibleComptage, FrequenceComptage, GenreAlerte, JOURS_TABLEAU, peutVoirComptage(), peutVoirTableauDeBord(), StatutComptage (+30 more)
-
-### Community 307 - "regulatory-workflow.ts"
-Cohesion: 0.08
-Nodes (34): BV_PAIRS, DerivedStatus, deriveStatus(), explainStatus(), hasBlockedStep(), MILESTONES, STATUS_LADDER, statusFromWorkflow() (+26 more)
-
-### Community 308 - "recettes/infra/recettes.ts"
-Cohesion: 0.13
-Nodes (35): outilRecettePour(), proposerLesRecettesSiDu(), estResponsable(), peutDesigner(), StatutRecette, Validation, estProcessus(), Processus (+27 more)
-
-### Community 309 - "medical-info-actions.ts"
-Cohesion: 0.13
-Nodes (29): DEJA_TRANCHE, PATH, qualiteDuDecideur(), refusDecideur(), demanderAuDecideur(), laDepenseEstPorteeParLesPostes(), refusDepotAutorites(), refusSansVersement() (+21 more)
-
-### Community 310 - "coordonnees.ts"
-Cohesion: 0.09
-Nodes (28): AdresseCandidate, adresseDepuisFiche(), ChampsAdresse, ChampsContact, cleTitulaire(), hoteDuSite(), NATURE_TEL, nettoyer() (+20 more)
-
-### Community 311 - "chantiers/relais.ts"
-Cohesion: 0.11
-Nodes (31): dynamic, GET(), POST(), refus(), runtime, OrdreCli, DELAI_ORDRE_EN_COURS_MS, DUREE_VIE_ORDRE_MS (+23 more)
-
-### Community 312 - "queries/messaging.ts"
-Cohesion: 0.09
-Nodes (32): dynamic, GET(), dynamic, GET(), dynamic, MessagesPage(), messagingUserSelect, touchPresence() (+24 more)
-
-### Community 313 - "admin/site-web/page.tsx"
-Cohesion: 0.11
-Nodes (34): CarteLiaison(), Constat(), AdminSiteWebPage(), dynamic, Etape(), metadata, ORIGINE_COURTE, BlocCle() (+26 more)
-
-### Community 314 - "bibliotheque/partage.ts"
-Cohesion: 0.11
-Nodes (31): BibliothequePage(), dynamic, metadata, STATUTS, un(), Voie, Segment, estFormat() (+23 more)
-
-### Community 315 - "queries/validations.ts"
+### Community 303 - "recettes/infra/recettes.ts"
 Cohesion: 0.12
-Nodes (32): SupervisionBoard(), CONG_STAGE, CrossValidationItem, getCrossModuleValidations(), getMyValidationRequests(), getMyValidations(), getPendingValidations(), getSupervisedValidations() (+24 more)
+Nodes (41): WorkflowStep, corrigerRecetteAction(), issue(), rejeterRecetteAction(), retirerRecetteAction(), validerRecetteAction(), lireContenu(), estResponsable() (+33 more)
 
-### Community 316 - "action-registry.ts"
-Cohesion: 0.12
-Nodes (26): clesDesActions(), liveActionKeys(), ACTION_CLASSIFICATION, CORE_ERP_ACTIONS, CATALOG_ERP_ACTIONS, ActionClassification, CLASSIFICATION, classify() (+18 more)
-
-### Community 317 - "sheets/analyse.ts"
-Cohesion: 0.14
-Nodes (34): Analyse, CelluleTracee, lirePlage(), resoudreRef(), StructureFeuille, texteValeur(), Trace, tracee() (+26 more)
-
-### Community 318 - "telemetry.ts"
+### Community 304 - "stats.ts"
 Cohesion: 0.11
-Nodes (30): AssistantRunOptions, routeOf(), runAssistant(), runAssistantStream(), ADAM_PROMPT_VERSION, ModelUsage, currentTurn(), enAttente (+22 more)
+Nodes (41): mediane(), moyenne(), pearson(), percentile(), rangs(), spearman(), trie(), variance() (+33 more)
 
-### Community 319 - "budget-operations.ts"
+### Community 305 - "infra/garde.ts"
+Cohesion: 0.09
+Nodes (36): C, Fn, SQL, appliqueeSur(), empreinteRefus(), radia(), RELATIONS, brancherGardeDonnees() (+28 more)
+
+### Community 306 - "lib/fabric/entites.ts"
+Cohesion: 0.12
+Nodes (39): contientUnJeton(), fournisseurs(), institutions(), jetonsRequete(), medecins(), noter(), partenaires(), ajouter() (+31 more)
+
+### Community 307 - "graphe-entreprise/domaine/resolution.ts"
 Cohesion: 0.10
-Nodes (33): agregerMasseSalariale(), BuFdv, CategorieMs, CATEGORIES_OPERATIONS, CLE_MASSE_SALARIALE, cleMois(), DepartementFdv, DetailPersonne (+25 more)
+Nodes (38): CandidatEntite, CandidatNote, clesDe(), distance(), forme(), FormeNom, GENERIQUES, identifiantDe() (+30 more)
 
-### Community 320 - "juges.ts"
-Cohesion: 0.09
-Nodes (34): MONDE, obs(), capaciteDuCorpus(), engendrer(), Exigence, EXIGENCES, Famille, FAMILLES (+26 more)
-
-### Community 321 - "referentiels/api.ts"
-Cohesion: 0.11
-Nodes (29): defaireFusionOrganisation(), ecarterDoublonOrganisation(), fusionnerOrganisations(), REFUS, refus(), reglerDoubleEcritureOrganisations(), revalider(), superAdmin() (+21 more)
-
-### Community 322 - "chantiers/sondes.ts"
-Cohesion: 0.11
-Nodes (31): aliasDeRoutines(), BASE_GITHUB, BASE_MIMO, BASE_RENDER, BASE_ROUTINES, baseRoutines(), ConfigGithub, configGithub() (+23 more)
-
-### Community 323 - "audience-collecte.ts"
-Cohesion: 0.11
-Nodes (31): dynamic, GET(), runtime, dynamic, OPTIONS(), POST(), runtime, analyserAgent() (+23 more)
-
-### Community 324 - "onlyoffice-diagnostic-actions.ts"
-Cohesion: 0.15
-Nodes (32): essayerDansLeNavigateur(), Icone(), OnlyofficePanel(), hoteDe(), pointReseau(), Sonde, sonder(), testerEditeurOffice() (+24 more)
-
-### Community 325 - "information-medicale/[id]/panels.tsx"
-Cohesion: 0.17
-Nodes (30): AuthorityForm(), DeclareDecisionCard(), Err(), FulfillForm(), Ok(), ProduitDeclarationForm(), SlipsCard(), UserOpt (+22 more)
-
-### Community 326 - "montecarlo.ts"
-Cohesion: 0.16
-Nodes (31): betaIncompleteReguliere(), betaInverse(), cholesky(), departBeta(), esperance(), logGamma(), Loi, LOIS (+23 more)
-
-### Community 327 - "chantiers/regles.test.ts"
-Cohesion: 0.09
-Nodes (30): cerveauReel, IssueCerveau, plan(), compilerChantier(), etapesParDefaut(), migrationDestructive(), app, base (+22 more)
-
-### Community 328 - "mutation.ts"
-Cohesion: 0.11
-Nodes (27): BusinessObjectCoverage, businessObjectCoverage(), Matrix, RbacCoverage, rbacCoverage(), deepAudit(), DeepAuditResult, MutationOp (+19 more)
-
-### Community 329 - "domaine/extraction.ts"
-Cohesion: 0.09
-Nodes (34): EtapeRecette, SeuilRecette, cleMotif(), duree(), EtapeDefinie, EvenementDossier, extraireRecetteTravail(), formeDuPlan() (+26 more)
-
-### Community 330 - "contenus.ts"
-Cohesion: 0.12
-Nodes (32): dynamic, GET(), runtime, enregistrerOffre(), Intention, INTENTIONS, phraseOffre(), revalider() (+24 more)
-
-### Community 331 - "medical-info/parcours.ts"
-Cohesion: 0.09
-Nodes (32): SlipView, declareStage(), BLOC_DE_L_ETAPE, BlocAction, BonLu, bonsEnPaiement(), CarteAction, chezPieces() (+24 more)
-
-### Community 332 - "promo-execution.ts"
-Cohesion: 0.13
-Nodes (30): ChantierAffiche, chantierBCClos(), LIBELLE_ETAPE_BC, cloreLeDossierPromoSiSolde(), faitsDeCloture(), refusDuChantierPromo(), reglementsDuDossierPromo(), LigneBC (+22 more)
-
-### Community 333 - "(auth)/login/page.tsx"
-Cohesion: 0.09
-Nodes (25): ConnexionAdventumIa(), dynamic, generateMetadata(), generateViewport(), LoginPage(), modeApp(), metadata, viewport (+17 more)
-
-### Community 334 - "department-budget-actions.ts"
-Cohesion: 0.14
-Nodes (30): addDepartmentExpense(), AMEND_INCLUDE, canAmendExpense(), grantFor(), headedDepartmentIds(), isMyDepartment(), requestDepartmentBudget(), setDepartmentBudget() (+22 more)
-
-### Community 335 - "links/store.ts"
-Cohesion: 0.14
-Nodes (30): addEntityLink(), linkCandidatesFor(), removeEntityLink(), canonicalPair(), DETOURS, isLinkType(), LINK_PAIRS, LINK_TYPE_LABELS (+22 more)
-
-### Community 336 - "annulation/index.ts"
-Cohesion: 0.10
-Nodes (30): chg(), jour(), Changement, CompteRendu, conclure(), Ecarte, EtatActuel, Geste (+22 more)
-
-### Community 337 - "sheets/audit.ts"
-Cohesion: 0.11
-Nodes (27): AGREGATS, auditerClasseur(), CodeConstat, Collecteur, constantesSuspectes(), Constat, estFormule(), estNombreConstant() (+19 more)
-
-### Community 338 - "sheets/evaluate.ts"
-Cohesion: 0.15
-Nodes (33): ALIAS_FR, aplatir(), appeler(), binaire(), chercherIndex(), comparer(), critere(), dateDeSerie() (+25 more)
-
-### Community 339 - "pur.ts"
-Cohesion: 0.12
-Nodes (31): classerParLuna(), ecrireCache(), FONCTION, lireCache(), voixDuTerrain(), assembler(), CATEGORIES_VOIX, categoriesParMotsCles() (+23 more)
-
-### Community 340 - "recettes/partage.ts"
-Cohesion: 0.15
-Nodes (30): corrigerContenu(), empreinte(), EtapePlanRecette, jours(), lireContenu(), montantLisible(), obj(), pourcent() (+22 more)
-
-### Community 341 - "livret/serveur.ts"
-Cohesion: 0.09
-Nodes (29): dynamic, POST(), texte(), A_CONFIRMER, CaseLue, civiliteDuGrade(), ContactLivret, delegation() (+21 more)
-
-### Community 342 - "pch-lecture-ao-flow.test.ts"
-Cohesion: 0.09
-Nodes (22): AllocationsPanel(), toggle(), AllocBu, AllocLine, affecter(), acteur(), attendreBloques(), fd() (+14 more)
-
-### Community 343 - "calendar.ts"
-Cohesion: 0.12
-Nodes (30): CalendarInviteeDTO, EventRow, getCalendarEvents(), getScheduledMeetingsAsEvents(), getUpcomingEvents(), includeRel, NewCalendarEvent, scopeWhere() (+22 more)
-
-### Community 344 - "permissions.ts"
-Cohesion: 0.09
-Nodes (32): AD_PRO_OPERATIONS, ALL, BC_LECTEUR, BC_SIGNATAIRE, CONTRIBUTE, DIRECTIVES_USER, DOSSIERS_USER, DRIVE_USER (+24 more)
-
-### Community 345 - "graphe-entreprise/domaine/resolution.ts"
-Cohesion: 0.13
-Nodes (30): CandidatEntite, CandidatNote, clesDe(), distance(), forme(), FormeNom, GENERIQUES, identifiantDe() (+22 more)
-
-### Community 346 - "media/route.ts"
-Cohesion: 0.13
-Nodes (24): dynamic, POST(), dynamic, GET(), dynamic, PATCH(), dynamic, GET() (+16 more)
-
-### Community 347 - "session-compte.ts"
-Cohesion: 0.11
-Nodes (25): client, requetes, dynamic, GET(), dynamic, GET(), reécriteLienNotification(), getSync() (+17 more)
-
-### Community 348 - "SocleAppelRealtime"
-Cohesion: 0.13
-Nodes (3): ProviderOptions, VoiceUsageTotals, SocleAppelRealtime
-
-### Community 349 - "conversions-mesure.ts"
-Cohesion: 0.11
-Nodes (25): fini(), ImageLue, lireImage(), lireJpeg(), lireTiff(), MIMES, TypeImage, TYPES_IMAGE (+17 more)
-
-### Community 350 - "enrichissement/decision.ts"
-Cohesion: 0.10
-Nodes (29): CandidatFiche, ContexteDecision, COORDONNEES_EMETTEUR, deciderFait(), faitFoi(), fmt(), FoiDePiece, homonymes() (+21 more)
-
-### Community 351 - "agent-routines.ts"
-Cohesion: 0.09
-Nodes (29): DemandeLancement, DemandeRelancePr, MoyenAgent, SessionLancee, BETA_ROUTINES, creerAgentDeveloppeur(), fire(), ordre() (+21 more)
-
-### Community 352 - "office-supply-actions.ts"
-Cohesion: 0.15
-Nodes (29): applyCatalogNormalization(), canManageCatalog(), CatalogRewrite, createSupplyArticle(), DENIED, LABELS, previewCatalogNormalization(), readArticle() (+21 more)
-
-### Community 353 - "communications.ts"
+### Community 308 - "enregistrement/page.tsx"
 Cohesion: 0.07
-Nodes (19): ANNULATIONS_DECLAREES, BOITE, COURRIEL, COURRIER, DECISION, DECLARATIONS_COMMUNICATIONS, INTERNE, PIECE (+11 more)
+Nodes (34): OrgCanvas(), onUp(), OrgWorkspace(), Coherence(), dynamic, metadata, OrganigrammePage(), dynamic (+26 more)
 
-### Community 354 - "banc-devis.test.ts"
+### Community 309 - "use-tableur.ts"
 Cohesion: 0.10
-Nodes (30): CONTEXTE, DEST, GROUPE, lectureFautiveInsigne(), modele, octets, USER, vision (+22 more)
+Nodes (30): FiltreColonne(), valider(), libelleValeur(), PoigneeLargeur(), LARGEUR_MIN, PiloteTableur, useTableur(), Acces (+22 more)
 
-### Community 355 - "video-donnees.ts"
-Cohesion: 0.13
-Nodes (28): barresHorizontales(), barresVerticales(), COULEURS, courbe(), fenetre(), FORMES_VIDEO_DONNEES, FormeVideoDonnees, grouper() (+20 more)
+### Community 310 - "vue-direction.tsx"
+Cohesion: 0.11
+Nodes (32): Action, BarreCadrage(), btn, btnPrimaire, champ, Ecart(), m(), num (+24 more)
 
-### Community 356 - "annuaires.ts"
-Cohesion: 0.12
-Nodes (25): FeuillePraticiensHub(), AnnuaireMedecinsPage(), dynamic, metadata, AnnuairePharmaciensPage(), dynamic, metadata, annuairesParSpecialite() (+17 more)
+### Community 311 - "budget-campagne-actions.ts"
+Cohesion: 0.15
+Nodes (42): Examen(), autoriserRevisionProposition(), CAMPAGNE_SELECT, changerStatutCampagne(), commenterProposition(), contexte(), deciderLigneProposition(), enregistrerLigneProposition() (+34 more)
 
-### Community 357 - "recettes.test.ts"
-Cohesion: 0.10
-Nodes (27): acteur(), attendu, CIRCUITS_ATTENDUS, compte(), definitionDe(), derniereSortie(), ENTITE_WF, fauxModeleQuiSuitLaRecette() (+19 more)
+### Community 312 - "coherence-panel.tsx"
+Cohesion: 0.11
+Nodes (36): Action, ChoixLigne(), CoherencePanel(), run(), Ligne(), Opt, Rubrique(), alignerCompteSurFiche() (+28 more)
 
-### Community 358 - "adam-settings-actions.ts"
+### Community 313 - "sheets/analyse.ts"
+Cohesion: 0.11
+Nodes (37): Analyse, CelluleTracee, lirePlage(), resoudreRef(), StructureFeuille, texteValeur(), Trace, tracee() (+29 more)
+
+### Community 314 - "distance.ts"
+Cohesion: 0.11
+Nodes (36): aireKm2(), autour(), barycentre(), cap(), cardinal(), CARDINAUX, coordonneesValides(), dansLaZone() (+28 more)
+
+### Community 315 - "vue-exacte-creation.test.ts"
+Cohesion: 0.07
+Nodes (30): EtatPorte, LIGNE, porte(), ETAT, formSponsoring(), ids, kam(), Page (+22 more)
+
+### Community 316 - "recrutement/[id]/panels.tsx"
 Cohesion: 0.14
-Nodes (26): dynamic, POST(), CHOICES, Policy, ReglagesForm(), disconnectAdamGoogle(), renewAdamWatch(), requireChief() (+18 more)
+Nodes (35): AnswerInfoForm(), BesoinAffiche, CancelRequestButton(), CandidateActions(), move(), ChainDecisionPanel(), accord(), CloseRequestButton() (+27 more)
 
-### Community 359 - "replay-viewer.tsx"
+### Community 317 - "queries/demande-stocks.ts"
+Cohesion: 0.08
+Nodes (39): remplie(), Hopital, CouvertureKams, DemandeDetailDTO, DemandeResumeDTO, DestinataireDTO, HopitalCandidat, HopitalDTO (+31 more)
+
+### Community 318 - "recruitment-actions.ts"
+Cohesion: 0.11
+Nodes (35): etapesDeLaChaine(), annoncerLaDesignation(), designesDuSommet(), ficheDeLaRecrue(), ficheDuFuturManager(), phraseDuSuivi(), questionDeLaDemande(), refusAnnulationEmbauche() (+27 more)
+
+### Community 319 - "ctd-initiale-flow.test.ts"
+Cohesion: 0.10
+Nodes (32): ActionResult, arborescenceCtd(), noeud(), cheminRenomme(), cheminSur(), cibleCtd(), documentsDeLaCtd(), mettreLaCtdALaCorbeille() (+24 more)
+
+### Community 320 - "nl.ts"
+Cohesion: 0.08
+Nodes (34): CIBLE_VIDE, cibleId(), cibleRole(), amplitude(), cibleDe(), decoder(), IntentionDirecte, motVise() (+26 more)
+
+### Community 321 - "reader.ts"
+Cohesion: 0.10
+Nodes (30): FeuilleIndexee, classeur(), classeurVentes(), f(), traduireFormulePartagee(), classeur(), Cellule, Feuille (+22 more)
+
+### Community 322 - "stages.ts"
+Cohesion: 0.09
+Nodes (33): INVESTIGATION_TOOLS, searchTokens(), advances(), Amount, currencyOf(), detectLanguage(), documentDateOf(), extractAmounts() (+25 more)
+
+### Community 323 - "medecins.ts"
+Cohesion: 0.08
+Nodes (32): ActionAdPro360, Demande, DetailMedecinRoi, CHEMIN_DEMANDE, demandeAbandonnee(), estRoleMedecin(), LIBELLE_NATURE_DEMANDE, LIBELLE_ROLE_MEDECIN (+24 more)
+
+### Community 324 - "medical-info-actions.ts"
+Cohesion: 0.13
+Nodes (34): DeclareDecisionCard(), PATH, refusDepotAutorites(), refusSansVersement(), reporterOrdreSurLaSource(), resumeDArchive(), clorePrecedente(), tientLaDeclarationAdPro() (+26 more)
+
+### Community 325 - "domaine/edition.ts"
+Cohesion: 0.06
+Nodes (35): dynamic, InscriptionPage(), AD_PRO_OTHER_STATUS, CONSULTING_BILLING, CONSULTING_BILLING_OPTIONS, CONSULTING_STATUS, DOCTOR_TITLE_PREFIX, EVENT_FORMAT (+27 more)
+
+### Community 326 - "annulation/index.ts"
+Cohesion: 0.08
+Nodes (32): chg(), jour(), Changement, CompteRendu, conclure(), Ecarte, EtatActuel, Geste (+24 more)
+
+### Community 327 - "bureau-familles.ts"
+Cohesion: 0.11
+Nodes (34): Bureau, FamilleBureau, FAMILLES_BUREAU, champ(), CHEMIN_PRISE_EN_CHARGE, iso(), lignesBcDePoste(), lignesDemandesSecretariat() (+26 more)
+
+### Community 328 - "composants.ts"
+Cohesion: 0.08
+Nodes (30): chiffresNonSources(), decimales(), libre(), noteChiffresNonSources(), prouve(), ComposantRetire, COMPOSANTS_PRIS_EN_CHARGE, composantsEnBlocs() (+22 more)
+
+### Community 329 - "veilleurs.ts"
+Cohesion: 0.10
+Nodes (37): bcNonSignes(), budgetsAuSeuil(), CODES_VEILLEUR, Constat, contratsAFin(), demandesBloquees(), doublonsDeFactures(), echeancesReglementaires() (+29 more)
+
+### Community 330 - "bibliotheque/partage.ts"
+Cohesion: 0.10
+Nodes (32): fusionner(), K_RRF, PieceClassee, Touche, Voie, VOIES, Segment, estFamille() (+24 more)
+
+### Community 331 - "whatsapp.ts"
+Cohesion: 0.10
+Nodes (36): poster(), dynamic, POST(), runtime, dynamic, GET(), POST(), runtime (+28 more)
+
+### Community 332 - "paiement/pieces-legal.ts"
+Cohesion: 0.11
+Nodes (36): PieceLegale, annuaireDeLaPiece(), documentsLegalPourPaiement(), extension(), identiteImprimee(), jour(), lireFichierPourLaDemande(), lirePourLaDemande() (+28 more)
+
+### Community 333 - "conseil-pieces.ts"
+Cohesion: 0.09
+Nodes (35): EntreeConseil, appliquerRegles(), caseExiste(), CasePoste, CASES_POSTE, composerContexte(), ConseilGeste, CONSIGNE_CONSEIL (+27 more)
+
+### Community 334 - "marche.ts"
+Cohesion: 0.09
+Nodes (35): ClassCompetition, ClassCompetitionSummary, classList(), clean(), CompLabRow, CompProductRow, getClassCompetition(), getLabPortfolio() (+27 more)
+
+### Community 335 - "promo-demande-actions.ts"
+Cohesion: 0.12
+Nodes (35): acteur(), audit(), chargerDossier(), chemin(), Dossier, enregistrerArticleDemandePromo(), ETATS_ASSISTANTE, ETATS_COMPOSABLES (+27 more)
+
+### Community 336 - "voix-terrain-luna.ts"
+Cohesion: 0.10
+Nodes (34): remonteesDuTerrain(), classerParLuna(), ecrireCache(), FONCTION, lireCache(), voixDuTerrain(), assembler(), CATEGORIES_VOIX (+26 more)
+
+### Community 337 - "aretesDe"
+Cohesion: 0.10
+Nodes (16): lireRef(), ref(), typeDe(), aretesDe(), parties(), poser(), jour(), Partie (+8 more)
+
+### Community 338 - "dev/ports.ts"
+Cohesion: 0.06
+Nodes (29): construireConsigne(), LIMITE_CONSIGNE, liste(), AgentDeveloppeur, CheckRun, Commit, Comparaison, CompteForge (+21 more)
+
+### Community 339 - "influence.ts"
+Cohesion: 0.10
+Nodes (32): disposer(), NEUTRE, TON, base, BilanAnalyse, CLE_EXECUTION, libelleCourt(), TypeRelation (+24 more)
+
+### Community 340 - "onlyoffice-diagnostic-actions.ts"
+Cohesion: 0.13
+Nodes (33): essayerDansLeNavigateur(), Icone(), OnlyofficePanel(), lancer(), hoteDe(), pointReseau(), Sonde, sonder() (+25 more)
+
+### Community 341 - "admin/site-web/page.tsx"
+Cohesion: 0.10
+Nodes (31): CarteLiaison(), Constat(), AdminSiteWebPage(), dynamic, Etape(), metadata, ORIGINE_COURTE, BlocCle() (+23 more)
+
+### Community 342 - "information-medicale/[id]/page.tsx"
+Cohesion: 0.10
+Nodes (30): DeclarationDetailPage(), dynamic, Repli(), Row(), AuthorityLocked(), DemanderPieceBouton(), PostesDeclares(), laDepenseEstPorteeParLesPostes() (+22 more)
+
+### Community 343 - "imputation-serveur.ts"
+Cohesion: 0.12
+Nodes (29): choisirBudgetMission(), CATEGORIE_EQUIPE_PAR_DEFAUT, CategorieCandidate, categorieParDefaut(), categoriesImputables(), etatBudgetaireNoteFrais(), acteur(), AU (+21 more)
+
+### Community 344 - "budget-campagne-recettes-actions.ts"
+Cohesion: 0.13
+Nodes (33): ajusterImpotCampagne(), enregistrerRecetteCampagne(), fmt(), Garde, garde(), lirePct(), lireTaux(), reglerParametresImpotsCampagne() (+25 more)
+
+### Community 345 - "cas-decisions.ts"
+Cohesion: 0.08
+Nodes (32): CasReversible, couvertes, Cycle, fd(), nettoyer(), outilsDeTest, personneDeTest(), alea() (+24 more)
+
+### Community 346 - "budget-campagne/vues.ts"
+Cohesion: 0.09
+Nodes (33): campagnePourPole(), DecisionLigne, GesteProposition, LIBELLE_STATUT_PROPOSITION, ouChezQui(), StatutCampagne, StatutProposition, valideursEnAttente() (+25 more)
+
+### Community 347 - "cout/index.ts"
+Cohesion: 0.12
+Nodes (30): Bilan, Candidate, choisir(), Choix, cle(), Ecarte, escalader(), FRAICHEUR_MAX_JOURS (+22 more)
+
+### Community 348 - "juges.ts"
+Cohesion: 0.09
+Nodes (33): MONDE, capaciteDuCorpus(), engendrer(), Exigence, EXIGENCES, Famille, FAMILLES, Gabarit (+25 more)
+
+### Community 349 - "pieces-lues/controle.ts"
+Cohesion: 0.11
+Nodes (36): centimes(), controlerPiece(), causeTaxes(), comparer(), conflitSur(), recouper(), loin(), somme() (+28 more)
+
+### Community 350 - "infra/primitives/tables.ts"
+Cohesion: 0.09
+Nodes (34): baseDuModele(), COLONNES_REFERENCE, droitDeLireTable(), aplatir(), champ(), ChampModele, champsDeTable(), COLONNE_SECRETE (+26 more)
+
+### Community 351 - "bd-strategic-table.tsx"
+Cohesion: 0.09
+Nodes (30): AggNum(), BdStrategicTable(), DATA_COLS, DataCol, DeleteBtn(), EditableCell(), fd(), InlineAddRow() (+22 more)
+
+### Community 352 - "information-medicale/[id]/panels.tsx"
+Cohesion: 0.15
+Nodes (34): ligneDemande(), AuthorityForm(), CancelRequestButton(), CreateDeclarationButton(), DirectionValidateButton(), Err(), FulfillForm(), Ok() (+26 more)
+
+### Community 353 - "test-center/runner.ts"
+Cohesion: 0.11
+Nodes (26): MODES, PHASE1_MODES, resumeTestCleanup(), runTestCenter(), Severity, getTestCenterDashboard(), guardMode(), GuardResult (+18 more)
+
+### Community 354 - "intelligence/access.ts"
+Cohesion: 0.11
+Nodes (31): AccessBearer, AccessGrant, allowedCompanyIds(), canEditCompany(), canViewCompany(), chosenCompanyId(), companyAccessWhere(), GROUP_WIDE_ROLES (+23 more)
+
+### Community 355 - "communications.ts"
+Cohesion: 0.06
+Nodes (23): ANNULATIONS_DECLAREES, ARGENT, DECLARATIONS_ARGENT, LECTURE, RETOUR, BOITE, COURRIEL, COURRIER (+15 more)
+
+### Community 356 - "Dessin"
+Cohesion: 0.15
+Nodes (12): Bloc, LigneInfo, Livret, contactsDe(), Dessin, hauteur(), para(), entete() (+4 more)
+
+### Community 357 - "runner/extraction.ts"
+Cohesion: 0.14
+Nodes (34): enqueueFacts(), ExtractDoc, extractOne(), handleExtract(), handleFacts(), handleOcr(), handleVision(), ocrOne() (+26 more)
+
+### Community 358 - "reservation-fiche/etat.ts"
+Cohesion: 0.12
+Nodes (35): DELAI_RELANCE_MS, DemandeLue, DEPUIS, depuisLisible(), diffEmpreintes(), empreinteBillet(), empreinteHotel(), estChezElle() (+27 more)
+
+### Community 359 - "domaine/primitives/vues.ts"
+Cohesion: 0.11
+Nodes (34): n(), NOV, VUE, bornes(), compareUne(), contientTolerant(), deux(), estVide() (+26 more)
+
+### Community 360 - "chantiers/relais.ts"
+Cohesion: 0.12
+Nodes (30): dynamic, GET(), POST(), refus(), runtime, DELAI_ORDRE_EN_COURS_MS, DUREE_VIE_ORDRE_MS, empreinte() (+22 more)
+
+### Community 361 - "audience-collecte.ts"
+Cohesion: 0.11
+Nodes (30): dynamic, GET(), runtime, dynamic, OPTIONS(), POST(), runtime, CORPS_MAX (+22 more)
+
+### Community 362 - "links/store.ts"
+Cohesion: 0.13
+Nodes (31): ouvrir(), addEntityLink(), linkCandidatesFor(), removeEntityLink(), canonicalPair(), DETOURS, isLinkType(), LINK_PAIRS (+23 more)
+
+### Community 363 - "pulse.ts"
+Cohesion: 0.09
+Nodes (30): LigneRisque, donneesDe(), histoire(), BRAIN_STATUS_LABEL, BrainStatus, DUREE_GRACE_RESOLUTION_MS, ExistingRisk, HISTORY_LABEL (+22 more)
+
+### Community 364 - "factory/xlsx.ts"
+Cohesion: 0.09
+Nodes (26): arrondirCentimes(), calculerTotaux(), fraction(), LIBELLE_MODE, Devise, DINAR, DIZAINES, moinsDeCent() (+18 more)
+
+### Community 365 - "sheets/evaluate.ts"
+Cohesion: 0.14
+Nodes (31): ALIAS_FR, aplatir(), appeler(), binaire(), chercherIndex(), comparer(), critere(), dateDeSerie() (+23 more)
+
+### Community 366 - "domaines.test.ts"
+Cohesion: 0.09
+Nodes (30): bornesAnnee(), DomaineBudget, domaineDe(), domaineRegulatoryParDefaut(), DOMAINES, DOMAINES_POLE, FicheDomaine, LigneTotal (+22 more)
+
+### Community 367 - "enrichissement/decision.ts"
+Cohesion: 0.09
+Nodes (29): CandidatFiche, ContexteDecision, COORDONNEES_EMETTEUR, deciderFait(), pourquoiPas(), versFile(), faitFoi(), fmt() (+21 more)
+
+### Community 368 - "reseau/index.ts"
+Cohesion: 0.14
+Nodes (30): FACTEUR_DETOUR_ROUTIER, Centralite, centralites(), Communaute, communautes(), intermediarite(), NOEUDS_BRANDES_MAX, pagerank() (+22 more)
+
+### Community 369 - "workforce-mass.ts"
+Cohesion: 0.12
+Nodes (25): basisLabel(), CostBasis, coutNetMasseSalariale(), defaultEmployerCost(), entryBasis(), entryCost(), num(), PayrollCostInput (+17 more)
+
+### Community 370 - "signer.ts"
+Cohesion: 0.14
+Nodes (31): aSignerParLui(), CHAMP_DESIGNATION_SIGNATAIRE_RH, CHAMP_SIGNATURE_RH, DesignationSignataireRh, ecrireDesignation(), enSuppleanceRh(), estSigneEnLigne(), EtatSignatureRh (+23 more)
+
+### Community 371 - "agir-comme/page.tsx"
+Cohesion: 0.10
+Nodes (29): DefaireRecette(), lancer(), nommer(), DemandesDeRecette(), ListeAgirComme(), quand(), Bilan, Etat (+21 more)
+
+### Community 372 - "rappels-du-jour.tsx"
+Cohesion: 0.10
+Nodes (29): RappelCree, RappelRapide(), envoyer(), demainNeufHeures(), lienUtile(), RappelsDuJour(), act(), demainNeufHeures() (+21 more)
+
+### Community 373 - "recruitment/request-flow.ts"
+Cohesion: 0.10
+Nodes (29): RecruitmentViewer, ApprovalState, BesoinPese, CANDIDATE_LABEL, CANDIDATE_ORDER, canSelectCandidate(), ChainDecider, ChainOutcome (+21 more)
+
+### Community 374 - "cas-envois.ts"
+Cohesion: 0.08
+Nodes (23): aLEcran(), cycle(), adresseBoite(), boiteSmtp(), connecterMicrosoft(), COURRIELS, DIRECTIVES, enAttente() (+15 more)
+
+### Community 375 - "callLuna"
+Cohesion: 0.12
+Nodes (30): BRIEFING_SCHEMA, BriefingContent, briefingDeRegles(), briefingDu(), BriefingParagraph, BriefingSentence, BriefRisk, depuis() (+22 more)
+
+### Community 376 - "sheets/audit.ts"
+Cohesion: 0.11
+Nodes (29): lu(), AGREGATS, auditerClasseur(), CodeConstat, Collecteur, constantesSuspectes(), Constat, estFormule() (+21 more)
+
+### Community 377 - "enveloppes-pole.ts"
+Cohesion: 0.11
+Nodes (30): CategorieModele, categoriesModele(), completerCategoriesDuPole(), enveloppeDuPolePour(), nomEnveloppeAnnuelle(), ouvrirEnveloppeAnnuelle(), TrouAdPro, ancetresDe() (+22 more)
+
+### Community 378 - "natures-depenses-ia.ts"
+Cohesion: 0.12
+Nodes (26): sansNouvelle(), CategorieConnue, categorieDuMemeNom(), cleDeComparaison(), CONSIGNE_NATURES, devinerParMotsCles(), LIBELLE_MAX, LIGNES_MAX_PAR_APPEL (+18 more)
+
+### Community 379 - "meetings/index.ts"
+Cohesion: 0.11
+Nodes (29): auMoins(), CONTENU_PAR_NIVEAU, LIBELLE_NIVEAU, niveauDepuisRegles(), niveauDepuisTexte(), niveauParDefaut(), NiveauReunion, NIVEAUX (+21 more)
+
+### Community 380 - "models/tarifs.ts"
+Cohesion: 0.12
+Nodes (28): coutDeLAppel(), dollarsArrondis(), enMicro(), entier(), Facture, facturer(), ajouter(), parJetons() (+20 more)
+
+### Community 381 - "recettes-requetes.ts"
+Cohesion: 0.12
+Nodes (29): CampagneBudgetairePage(), dynamic, metadata, ReglagesCampagne(), montantPrevuDeLaLigne(), natureDeLaDepense(), DroitsRecettes, droitsRecettes() (+21 more)
+
+### Community 382 - "product-360.ts"
+Cohesion: 0.09
+Nodes (27): AnomalieRattachement, AO_STATUTS_CLOS, AO_STATUTS_CONNUS, aoStatutLu(), Couverture, COUVERTURE_LABELS, GenreAnomalie, LIGNE_STATUTS_CLOS (+19 more)
+
+### Community 383 - "Module `assistant-ia` — l'Assistant IA (« Adventum Brain »), ouvert à chacun selon ses droits"
+Cohesion: 0.08
+Nodes (28): borner(), remplacerReperes(), reperesDe(), prelude(), Revelateur, remplacer(), visiter(), visiter() (+20 more)
+
+### Community 384 - "payment-request.ts"
+Cohesion: 0.11
+Nodes (28): RubriqueNature, canSubmitDossier(), DossierGate, dossierHint(), DossierPiece, GateResult, hasJustifyingPiece(), isBonDeVersement() (+20 more)
+
+### Community 385 - "reporting-line.ts"
+Cohesion: 0.09
+Nodes (20): EcheanceRh, echeancesDeLaFiche(), FicheEcheances, finDEssai(), GenreEcheanceRh, LIBELLE_FIN, AUJOURDHUI, HORIZON (+12 more)
+
+### Community 386 - "incidents-repetes.ts"
+Cohesion: 0.10
+Nodes (26): dynamic, GET(), SANS_CACHE, alerterIncidentsRepetes(), FENETRE_MS, IncidentAAlerter, IncidentDiagnostic, incidentsAAlerter() (+18 more)
+
+### Community 387 - "medical-info-argent-flow.test.ts"
+Cohesion: 0.13
+Nodes (26): SlipView, actorFor(), nettoyer(), DeclarationLike, MedicalCircuitState, SlipRow, MedicalCircuit, DeclareInput (+18 more)
+
+### Community 388 - "actions-depart.ts"
+Cohesion: 0.15
+Nodes (29): enregistrer(), annulerFinDeContrat(), cocherLigneDeSortie(), corrigerFinDeContrat(), creerCompteSalarie(), ecrireLigneDeSortie(), enregistrerCertificatDeTravail(), enregistrerSoldeDeToutCompte() (+21 more)
+
+### Community 389 - "salles/actions.ts"
+Cohesion: 0.15
+Nodes (26): annuler(), enregistrer(), envoyer(), versDonnees(), annulerReservationMoyenGeneral(), archiverMoyenGeneral(), creerMoyenGeneral(), dateOuNull() (+18 more)
+
+### Community 390 - "grille/selection.ts"
+Cohesion: 0.17
+Nodes (27): OptionsSelectionGrille, PropsCellule, TOUCHE_DIRECTION, useSelectionGrille(), borner(), Bornes, cle(), clesDePlage() (+19 more)
+
+### Community 391 - "actions/contrat.test.ts"
+Cohesion: 0.11
+Nodes (23): direContrat(), PREFIXE_INTERNES, HELPERS_PARTAGES, enumsDuSchema(), fichiersDActions(), lireAvecReexports(), RACINE_SRC, relationsDuSchema() (+15 more)
+
+### Community 392 - "risks.ts"
+Cohesion: 0.10
+Nodes (29): DEFAULT_THRESHOLDS, RiskThresholds, THRESHOLD_FIELDS, ThresholdField, adminRequestRisks(), AttenteSponsoring, attenteSponsoring(), AutopilotPayload (+21 more)
+
+### Community 393 - "pieces-demande-droits.ts"
+Cohesion: 0.14
+Nodes (28): accesAuxPiecesLegal(), capitaliser(), e(), enumerer(), FaitsPieceASupprimer, Il(), motifDEngagement(), natureDe() (+20 more)
+
+### Community 394 - "prochaine-etape.ts"
+Cohesion: 0.11
+Nodes (28): achat(), ActeurPec, ACTEURS_SANS_NOM, CaseLue, ContexteDeLaCase, estAVous(), EtapeSuivante, etapeSuivanteDeLaCase() (+20 more)
+
+### Community 395 - "vue-exacte-etanche.test.ts"
+Cohesion: 0.10
+Nodes (22): AgirCommeButton(), ImpersonateButton(), annoncerBasculeDeVue(), annulerBasculeDeVue(), Ctx, IdentiteEcran, ImpersonationBanner(), QuitterVueBouton() (+14 more)
+
+### Community 396 - "reseau-tools.ts"
+Cohesion: 0.11
+Nodes (24): Acteur, blocReseau(), RESEAU_TOOLS, resoudre(), Chemin, CHEMINS_MAX, cheminsMultiples(), composantes() (+16 more)
+
+### Community 397 - "formats/tableur.ts"
+Cohesion: 0.14
+Nodes (28): decouperLigne(), detecterEncodage(), detecterEntete(), detecterLocale(), detecterSeparateur(), DetectionEncodage, DetectionLocale, DetectionSeparateur (+20 more)
+
+### Community 398 - "infra/recettes.test.ts"
+Cohesion: 0.09
+Nodes (26): acteur(), attendu, CIRCUITS_ATTENDUS, compte(), definitionDe(), derniereSortie(), ENTITE_WF, fauxModeleQuiSuitLaRecette() (+18 more)
+
+### Community 399 - "recettes/partage.ts"
+Cohesion: 0.15
+Nodes (27): ContenuRecette, corrigerContenu(), empreinte(), EtapePlanRecette, EtapeRecette, jours(), montantLisible(), obj() (+19 more)
+
+### Community 400 - "creerForgeGithub"
+Cohesion: 0.18
+Nodes (13): pageSuivante(), chemin(), commitDe(), creerForgeGithub(), lire(), noterQuota(), tout(), n() (+5 more)
+
+### Community 401 - "replay-viewer.tsx"
 Cohesion: 0.15
 Nodes (24): NO_CONTENT, POST(), asCaptured(), ICON, ReplayEvent, ReplaySession, ReplayViewer(), labelOf() (+16 more)
 
-### Community 360 - "information-medicale/[id]/page.tsx"
+### Community 402 - "echeances-aujourdhui.ts"
+Cohesion: 0.12
+Nodes (24): SOURCES_ECHEANCES, dateLisible(), DroitResponsable, Echeance, ECHEANCE_PROCHE_JOURS, ECHEANCE_RAPPEL_JOURS, ECHEANCES_PAR_MODULE, echeanceVisible() (+16 more)
+
+### Community 403 - "reservations-fiches.ts"
+Cohesion: 0.10
+Nodes (28): DEMANDE_SELECT, DemandeLueBureau, depuisJ(), devisAgenceDes(), documentsDe(), LigneFiche, lignesDesDemandes(), ficheDe() (+20 more)
+
+### Community 404 - "postes-fichier.ts"
+Cohesion: 0.12
+Nodes (28): cahierDuPoste(), chaine(), CONSIGNE_POSTES_FICHIER, HORS_FICHIER, INDICES, initialDuPoste(), LecturePostes, LIGNE_VIDE (+20 more)
+
+### Community 405 - "ui/markdown.ts"
+Cohesion: 0.13
+Nodes (28): analyserBlocs(), analyserEnLigne(), vider(), analyserListe(), analyserMarkdown(), cellules(), CHEMIN_INTERNE_RE, debutDeBloc() (+20 more)
+
+### Community 406 - "workspace.tsx"
 Cohesion: 0.15
-Nodes (27): DeclarationDetailPage(), dynamic, Repli(), Row(), AuthorityLocked(), CancelRequestButton(), DemanderPieceBouton(), DirectionValidateButton() (+19 more)
+Nodes (23): DocumentWorkspace(), Body(), bringToFront(), maximize(), startDrag(), onMove(), tile(), toggleEdit() (+15 more)
 
-### Community 361 - "stock-promo.ts"
+### Community 407 - "call-provider.tsx"
+Cohesion: 0.13
+Nodes (21): VoiceCallState, SdpRejection, CallScreen(), CallScreenProps, fmt(), STATE_LABEL, CallCard, CallContext (+13 more)
+
+### Community 408 - "ordre-mission-depot.ts"
+Cohesion: 0.13
+Nodes (24): VerificationReference, verifierReferenceRegistre(), refusTraitementRh(), ordreDeMission(), anneeDuRegistre(), MODES_TRANSPORT_MISSION, VALEURS_DU_MODELE, CHEMIN_MODELE (+16 more)
+
+### Community 409 - "decks/build.ts"
+Cohesion: 0.10
+Nodes (14): construireDeckVerifie(), DeckConstruit, mots(), verifierSpecDeck(), STYLE_NEUTRE, compterMots(), controlerAvantLivraison(), controlerVisuel() (+6 more)
+
+### Community 410 - "expression.ts"
+Cohesion: 0.15
+Nodes (14): Analyseur, compiler(), compilerSysteme(), CONSTANTES, Evaluateur, evaluer(), Fn, FONCTIONS (+6 more)
+
+### Community 411 - "livret/serveur.ts"
+Cohesion: 0.10
+Nodes (25): A_CONFIRMER, CaseLue, civiliteDuGrade(), ContactLivret, EntreeLivret, MembreLivret, nomDuLivret(), PersonneLivret (+17 more)
+
+### Community 412 - "write.ts"
+Cohesion: 0.14
+Nodes (25): CorrectionSuivie, correctionSuivie(), dossierAccepteLePli(), origineInvalide(), texte(), TYPES_D_ENTITE, describeMailChanges(), diffMailAssignments() (+17 more)
+
+### Community 413 - "state-machines/explorer.ts"
+Cohesion: 0.14
+Nodes (21): BusinessObjectCoverage, businessObjectCoverage(), Matrix, RbacCoverage, rbacCoverage(), deepAudit(), DeepAuditResult, InvariantsReport (+13 more)
+
+### Community 414 - "requetes/fractionnement.ts"
+Cohesion: 0.13
+Nodes (26): DemandeComparable, DemandeLiee, detecterFractionnement(), dossierDOrigine(), FENETRE_FRACTIONNEMENT_JOURS, franchit(), lien(), origineDeLaPiece() (+18 more)
+
+### Community 415 - "depot-dossier/route.ts"
+Cohesion: 0.15
+Nodes (21): dynamic, POST(), dynamic, GET(), dynamic, PATCH(), dynamic, GET() (+13 more)
+
+### Community 416 - "session-compte.ts"
 Cohesion: 0.12
-Nodes (20): AncienStockPromo(), CHEMIN_CATALOGUE_PROMO, lienStockPromo(), MENU_CATALOGUE_PROMO, MENU_STOCK_PROMO, ANCIENNES, citationsAnciennes(), fichiers() (+12 more)
+Nodes (24): dynamic, GET(), CentreDeValidationsPage(), ouvrir(), suivi, CHEMIN_CENTRE_BC, clauseOuvrablesDe(), reécriteLienNotification() (+16 more)
 
-### Community 362 - "realtime-voice/fournisseur.ts"
-Cohesion: 0.11
-Nodes (18): cumulerUsage(), PendingDelivery, RealtimeEvent, RealtimeUsage, usageVide(), VoiceProviderCallbacks, VoiceSessionGrant, VoiceToolUi (+10 more)
+### Community 417 - "intelligence-terrain/page.tsx"
+Cohesion: 0.13
+Nodes (20): GrapheService(), Carte(), dynamic, EffetCellule(), IntelligenceTerrainPage(), jour(), Lettre_(), metadata (+12 more)
 
-### Community 363 - "grille/selection.ts"
-Cohesion: 0.20
-Nodes (27): OptionsSelectionGrille, PropsCellule, TOUCHE_DIRECTION, useSelectionGrille(), borner(), Bornes, cle(), clesDePlage() (+19 more)
+### Community 418 - "market-research-actions.ts"
+Cohesion: 0.13
+Nodes (25): nOrNull(), PlayerEditor(), save(), ResearchTable(), run(), RowEditor(), saveRow(), STATUS_COLOR (+17 more)
 
-### Community 364 - "three-sixty.ts"
-Cohesion: 0.09
-Nodes (18): daysSince(), paymentExecutiveState(), PaymentStateInput, RegStepInput, regulatoryExecutiveState(), RegulatoryStateInput, stepLabel(), NOW (+10 more)
-
-### Community 365 - "stats.ts"
-Cohesion: 0.20
-Nodes (28): arrondi(), pearson(), rangs(), rigueurVide(), spearman(), aberrantesDe(), correlations(), decrireColonnes() (+20 more)
-
-### Community 366 - "general-means.ts"
+### Community 419 - "purchase-request.ts"
 Cohesion: 0.12
-Nodes (24): natureDeLaDepense(), partsParNature(), ETAT_REMISE_LABEL, EtatRemise, etatRemise(), refusConfirmationRemise(), RemiseBrute, remiseEnAttente() (+16 more)
+Nodes (22): trancher(), canWithdraw(), cleanLines(), estimatedTotal(), phraseDeDecision(), PurchaseLine, PurchaseStage, purchaseStage() (+14 more)
 
-### Community 367 - "Dessin"
-Cohesion: 0.21
-Nodes (7): Bloc, LigneInfo, Livret, Dessin, propre(), rendreLivretPdf(), siteDe()
+### Community 421 - "lib/adoption.ts"
+Cohesion: 0.10
+Nodes (27): ADOPTION_TARGET_FIELDS, ADOPTION_THRESHOLD_FIELDS, ADOPTION_WEIGHT_FIELDS, AdoptionBadge, AdoptionComponent, AdoptionHistoryPoint, AdoptionResult, AdoptionScore (+19 more)
 
-### Community 368 - "ai/page.tsx"
+### Community 422 - "ml.ts"
+Cohesion: 0.15
+Nodes (25): generateur(), Acp, acp(), Anomalie, Composante, detecterAnomalies(), DIMENSIONS_MAX, distance2() (+17 more)
+
+### Community 423 - "clauses.ts"
 Cohesion: 0.11
-Nodes (27): AiSettingsForm(), save(), Toggle(), runAiHealthCheckNow(), AiHealthCheckButton(), run(), ADAM_LABEL, ADAM_TONE (+19 more)
+Nodes (25): Changement, comparerClauses(), Confiance, detecter(), estTitre(), extraireClauses(), fenetre(), iso() (+17 more)
 
-### Community 369 - "office-editor.tsx"
-Cohesion: 0.19
-Nodes (23): ApercuHorsEditeur(), ApercuSecours, Window, CSP_APERCU, documentApercuIsole(), SANDBOX_APERCU, ApercuUniversel(), Attente() (+15 more)
+### Community 424 - "courrier/proprietaire.ts"
+Cohesion: 0.13
+Nodes (23): ENSEMBLE, estNatureAutonome(), NatureAutonome, natureDuSignal(), NATURES_AUTONOMES, normaliser(), sansConfirmation(), MOI (+15 more)
 
-### Community 370 - "feuille.tsx"
-Cohesion: 0.20
-Nodes (22): colonnesDeLaFeuille(), ColonneVue, Edition, GroupeOptions, groupesDeLaCellule(), libelleEtab(), SPECIALTY_LIST_ID, valeurAffichee() (+14 more)
-
-### Community 371 - "budget-integration.ts"
-Cohesion: 0.11
-Nodes (26): consommationHistorique(), DecisionAbsente, LIBELLE_RAISON, plusAncienne(), PosteHistorique, RaisonVerdict, regleDuLot(), RegleIntegration (+18 more)
-
-### Community 372 - "platform-audit/engine.ts"
-Cohesion: 0.12
-Nodes (27): buildPrompt(), fmtFinding(), IdeasResult, DesignSignals, Finding, FORMAT_PANEL, groupByViewSignature(), HealthProbe (+19 more)
-
-### Community 373 - "site-web/reprise.ts"
+### Community 425 - "site-web/reprise.ts"
 Cohesion: 0.14
 Nodes (25): ArticleSaisi, EnregistrementSite, OffreSaisie, BilanRapprochement, BilanReprise, ContenuRepris, donneesOffre(), ArticleDuDepotComplet (+17 more)
 
-### Community 374 - "medecins/doublons/page.tsx"
-Cohesion: 0.15
-Nodes (25): dynamic, fiche(), metadata, RATTACHE, rattaches(), ChampFusion, chiffres(), cleDeNom() (+17 more)
-
-### Community 375 - "tender-lines.tsx"
-Cohesion: 0.11
-Nodes (26): fmt(), LINE_STATUS, LineCard(), save(), MarketBadges(), Res, SalesBlock(), addOrder() (+18 more)
-
-### Community 376 - "coaching-actions.ts"
-Cohesion: 0.18
-Nodes (27): REFUS_MODULE(), avisDeFinalisation(), chargerFaits(), creerFicheCoaching(), designerManager(), enregistrerGrilleCoaching(), finaliserFicheCoaching(), lireJson() (+19 more)
-
-### Community 377 - "brain-briefing.ts"
-Cohesion: 0.16
-Nodes (24): BRIEFING_SCHEMA, BriefingContent, briefingDeRegles(), briefingDu(), BriefingParagraph, BriefingSentence, BriefRisk, depuis() (+16 more)
-
-### Community 378 - "terrain-donnees.ts"
-Cohesion: 0.15
-Nodes (24): chargerBesoins(), BuCockpit, ProduitCockpit, affiniteMoyenneAu(), conversions(), decideursEngages(), chargerAffinite(), chargerLots() (+16 more)
-
-### Community 379 - "demande-devis-depot.ts"
-Cohesion: 0.15
-Nodes (25): blocsDeLaLettre(), ContenuDemandeDevis, deposerLettreDevis(), majuscule(), nomDeFichier(), redigerLettreDevis(), SCHEMA, ArticleADeviser (+17 more)
-
-### Community 380 - "medical-info-argent-flow.test.ts"
+### Community 426 - "migration-cert.ts"
 Cohesion: 0.17
-Nodes (20): nettoyer(), circuitStatesOf(), DeclarationLike, MedicalCircuitState, SlipRow, MedicalCircuit, DeclareInput, ParcoursInput (+12 more)
+Nodes (22): assertEphemeralName(), countInEphemeral(), createEphemeralSchema(), destroyEphemeralSchema(), ephemeralSchemaName(), execInEphemeral(), schemaExists(), infraChecks() (+14 more)
 
-### Community 381 - "deliverables.ts"
-Cohesion: 0.10
-Nodes (22): fichierALire(), FichierLivrable, fichiersDe(), ReferenceLivrable, referenceLivrable(), clean(), DELIVERABLE_FORMATS, DELIVERABLE_TOOLS (+14 more)
+### Community 427 - "infra/proactivite/mandats.ts"
+Cohesion: 0.09
+Nodes (23): debutDuJourAlger(), INTERRUPTIONS_MAX_CONSOLE, INTERRUPTIONS_PAR_DEFAUT, verifierGeste(), approuverMandat(), BilanGestes, executerGestesSousMandat(), FENETRE_GESTES_MS (+15 more)
 
-### Community 382 - "promo-automatismes.ts"
-Cohesion: 0.11
-Nodes (25): DepotLettreDevis, ApercuBcPromo, articlesPourLeDevis(), avisDemandeDeDevis(), BilanGeneration, chemin(), demandeDuBcPromo(), DevisBrutBC (+17 more)
-
-### Community 383 - "influence.ts"
+### Community 428 - "tableau-bureau.ts"
 Cohesion: 0.15
-Nodes (25): BilanAnalyse, chargerContexteInfluence(), chefsDuService(), libelleCourt(), TypeRelation, CodeRaison, dirigeLeService(), EtapeEntree (+17 more)
+Nodes (23): TableauBureau(), ACTION_SIGNATURE, BlocDemande, blocsDeLaDemande(), blocsEtCles(), Champs, champsRestants(), MODE_ENVOI (+15 more)
 
-### Community 384 - "medecins.ts"
-Cohesion: 0.13
-Nodes (24): ActionAdPro360, Demande, DetailMedecinRoi, CHEMIN_DEMANDE, demandeAbandonnee(), estRoleMedecin(), LIBELLE_NATURE_DEMANDE, LIBELLE_ROLE_MEDECIN (+16 more)
+### Community 429 - "candidatures.ts"
+Cohesion: 0.16
+Nodes (26): GestesCandidature(), agir(), effacer(), classerCandidatureSite(), effacerCandidatureSite(), rattacherCandidatureSite(), remettreCandidatureATrier(), revalider() (+18 more)
 
-### Community 385 - "arborescence-dossier.ts"
+### Community 430 - "(auth)/login/page.tsx"
+Cohesion: 0.12
+Nodes (20): ConnexionAdventumIa(), dynamic, generateMetadata(), generateViewport(), LoginPage(), modeApp(), metadata, viewport (+12 more)
+
+### Community 431 - "second-facteur.ts"
+Cohesion: 0.14
+Nodes (24): RFC-4226, chiffrerSecret(), cleSignature(), cleTotp(), commencerEnrolement(), confirmerEnrolement(), dechiffrerSecret(), EtatSecondFacteur (+16 more)
+
+### Community 432 - "formula.ts"
+Cohesion: 0.12
+Nodes (21): arbreDe(), afficherRef(), analyser(), BP, citerFeuille(), decaler(), ERREURS_EXCEL, FONCTIONS_VOLATILES (+13 more)
+
+### Community 433 - "centre-ad-pro-contexte.ts"
+Cohesion: 0.11
+Nodes (22): Cumul, cumulerSousCategories(), NoeudCategorie, SanteCumulee, santeCumulee(), contexteDuCentreAdPro(), choisir(), DemandeLue (+14 more)
+
+### Community 434 - "contraintes.ts"
+Cohesion: 0.10
+Nodes (25): chercher(), ContrainteCsp, EchecCsp, NOEUDS_CSP_MAX, nomDe(), ProblemeCsp, Recherche, reduireDomaines() (+17 more)
+
+### Community 435 - "invariants/registry.ts"
+Cohesion: 0.11
+Nodes (15): InvariantOutcome, checkReference(), checkRows(), Delegate, delegate(), INVARIANTS, KNOWN_MODULES, KNOWN_ROLES (+7 more)
+
+### Community 436 - "lectures/graphe.ts"
+Cohesion: 0.16
+Nodes (19): estTypeNoeud(), LIBELLE_TYPE_NOEUD, phraseRelation(), RELATIONS, texteProvenance(), TYPES_NOEUD, Cible, cible() (+11 more)
+
+### Community 437 - "promo-fiche.ts"
+Cohesion: 0.15
+Nodes (20): bilanDetenteur(), ColonneBilan, colonneDe(), COLONNES_BILAN, colonnesUtiles(), GenreMouvement, LIBELLE_COLONNE, LigneBilan (+12 more)
+
+### Community 438 - "arborescence-dossier.ts"
 Cohesion: 0.18
 Nodes (25): ARBORESCENCE_DOSSIER, blocReponses(), cheminDrivePourDepot(), cyclesDeLaFrise(), DepotARanger, EtapeFriseRangement, ETAPES_FIXES, FICHIERS_MODELES (+17 more)
 
-### Community 386 - "deadlineNatureOf"
-Cohesion: 0.15
-Nodes (22): DEADLINE_NATURE_LABEL, DEADLINE_NATURE_OPTIONS, DeadlineNature, deadlineNatureOf(), deadlineNatureRank(), deferralNeedsReason(), deferralWarning(), NATURES (+14 more)
-
-### Community 387 - "aretesDe"
-Cohesion: 0.17
-Nodes (11): ref(), aretesDe(), jour(), Partie, prov(), requeteParties(), Canoniseur, entitesDe() (+3 more)
-
-### Community 388 - "connecteurs.ts"
+### Community 439 - "requetes/avantages.ts"
 Cohesion: 0.14
-Nodes (17): dynamic, POST(), runtime, configRender(), echec(), pageSuivante(), AgentDeveloppeur, ConnecteursDev (+9 more)
+Nodes (25): NatureAvantage, NATURES_POSTE_HORS_AVANTAGE, argentDesDemandes(), argentDuPoste(), ArgentLu, arrondi(), avantagesAdPro(), avantagesDesDemandes() (+17 more)
 
-### Community 389 - "intelligence-terrain/page.tsx"
-Cohesion: 0.15
-Nodes (24): disposer(), GrapheService(), NEUTRE, TON, Carte(), dynamic, EffetCellule(), IntelligenceTerrainPage() (+16 more)
-
-### Community 390 - "training-board.tsx"
-Cohesion: 0.17
-Nodes (21): dynamic, FormationsPage(), metadata, TrainingBoard(), TrainingParticipantRow, TrainingRow, refusAnnulationFormation(), ChainStage (+13 more)
-
-### Community 391 - "onboarding-wizard.tsx"
-Cohesion: 0.16
-Nodes (23): AssistantPreview(), CourrierPreview(), DossierPreview(), Frame(), SearchPreview(), Footer(), GROUP_ORDER, GuideEntry (+15 more)
-
-### Community 392 - "call-provider.tsx"
-Cohesion: 0.15
-Nodes (20): VoiceCallState, CallScreen(), CallScreenProps, fmt(), STATE_LABEL, CallCard, CallContext, CallContextValue (+12 more)
-
-### Community 393 - "fabrique-actions.ts"
-Cohesion: 0.19
-Nodes (25): BrouillonComposeur, apercuAvantImpressionPiece(), ApercuImpression, emettreAvoir(), emettrePieceCommerciale(), emissionDeLaPiece(), formaterTtc(), fraction() (+17 more)
-
-### Community 394 - "actions/contrat.test.ts"
-Cohesion: 0.15
-Nodes (19): PREFIXE_INTERNES, enumsDuSchema(), fichiersDActions(), lireAvecReexports(), RACINE_SRC, relationsDuSchema(), scannerContrats(), sourcesImportees() (+11 more)
-
-### Community 395 - "budget-regulatory/synthese.ts"
-Cohesion: 0.13
-Nodes (24): CelluleBv, NatureBv, avancementPeriode(), CompteMontant, courbeProjection(), CourbeProjetee, DossierSimple, estPaye() (+16 more)
-
-### Community 396 - "to-pdf-qualite.test.ts"
-Cohesion: 0.10
-Nodes (15): nbPagesEtTexte(), Aplat, dessins(), images(), LigneLue, lignes(), MODELE, ordreDeMission() (+7 more)
-
-### Community 397 - "regulatory-read.ts"
-Cohesion: 0.10
-Nodes (19): canReadDirectory(), regulatoryKnowledgeDigest(), EchecCapacite, ECHECS_CAPACITE, resultatIndisponible(), CONFIDENCE_LABEL, DIRECTORY_TOOLS, AssigneeLoad (+11 more)
-
-### Community 398 - "drive-search.ts"
-Cohesion: 0.15
-Nodes (21): describePath(), fold(), matchesQuery(), MIN_QUERY, normalizeQuery(), rankHit(), SearchHit, searchSummary() (+13 more)
-
-### Community 399 - "queries/missions.ts"
-Cohesion: 0.13
-Nodes (25): Etat, etatDemandeMateriel(), etatDemandeSecretariat(), etatNoteFrais(), EtatOM, libelleOrdreMission(), ImputationEquipe, fraisIntegres() (+17 more)
-
-### Community 400 - "cycle-service.ts"
-Cohesion: 0.18
-Nodes (22): avancement(), AvancementKam, CapaciteKam, capaciteKam(), Duree, DUREE_LABELS, DUREES, finDuCycle() (+14 more)
-
-### Community 401 - "migration-cert.ts"
-Cohesion: 0.20
-Nodes (21): assertEphemeralName(), countInEphemeral(), createEphemeralSchema(), destroyEphemeralSchema(), ephemeralSchemaName(), execInEphemeral(), schemaExists(), InfraChecksResult (+13 more)
-
-### Community 402 - "promo/index.ts"
-Cohesion: 0.15
-Nodes (18): DevisAffiche, resolvePromoDossier(), devisEnExecution(), dossierALEtape(), ETAPE_REQUISE, PATH, Utilisateur, resolvePromo() (+10 more)
-
-### Community 403 - "lib/adoption.ts"
-Cohesion: 0.10
-Nodes (24): ADOPTION_TARGET_FIELDS, ADOPTION_THRESHOLD_FIELDS, ADOPTION_WEIGHT_FIELDS, AdoptionBadge, AdoptionComponent, AdoptionHistoryPoint, AdoptionResult, AdoptionScore (+16 more)
-
-### Community 404 - "budget-campagne/requetes.ts"
+### Community 440 - "docx/adapter/lecture.ts"
 Cohesion: 0.14
-Nodes (22): campagnePourPole(), droitsCampagne(), peutVoirProposition(), vuePoleSansCadrage(), CHAMPS_CAMPAGNE, chargerCampagne(), chargerPropositions(), entreeDroits() (+14 more)
+Nodes (24): ALIGN_MODELE, construireEtat(), twip(), dansTableau(), estimerPages(), EtatDocx, fusionDe(), lireImages() (+16 more)
 
-### Community 405 - "ml.ts"
-Cohesion: 0.17
-Nodes (23): generateur(), Acp, acp(), Anomalie, Composante, detecterAnomalies(), DIMENSIONS_MAX, distance2() (+15 more)
-
-### Community 406 - "derive-schema.test.ts"
+### Community 441 - "derive-schema.test.ts"
 Cohesion: 0.13
 Nodes (20): clauses(), Ecart, ecartAlterTable(), ecarts(), Exception, FamilleEcart, ident, instructions() (+12 more)
 
-### Community 407 - "menu-fichier.test.ts"
-Cohesion: 0.11
-Nodes (14): ContexteMenu, dossierDuFichier(), EntreeMenu, entreesMenu(), iconesLigne(), libellePartage(), pastilleCompteur(), base (+6 more)
+### Community 442 - "wilaya.ts"
+Cohesion: 0.18
+Nodes (21): ALGERIA_WILAYAS, acceptAiWilaya(), inferWilayas(), ALIASES, BY_CODE, BY_FOLDED, canonicalWilaya(), foldText() (+13 more)
 
-### Community 408 - "legal/lifecycle.ts"
-Cohesion: 0.20
-Nodes (17): LegalSweepResult, runLegalExpirySweep(), canRenew(), daysBetween(), daysLeft(), effectiveStatus(), ExpiryLevel, expiryLevel() (+9 more)
+### Community 443 - "sfe-sweep.ts"
+Cohesion: 0.15
+Nodes (21): alerteDejaEnvoyee(), alertKey(), alertsForRep(), AlertThresholds, DEFAULT_THRESHOLDS, FieldAlert, FieldAlertKind, fieldAlerts() (+13 more)
 
-### Community 409 - "sheet-import.ts"
+### Community 444 - "infra/extraction.ts"
+Cohesion: 0.12
+Nodes (21): proposerLesRecettesSiDu(), decisionExtraction(), Designation, LIBELLE_STATUT_RECETTE, LIBELLE_STATUT_VERSION, SEUIL_OCCURRENCES_DEFAUT, SEUIL_OCCURRENCES_MIN, statutDeLaRecette() (+13 more)
+
+### Community 445 - "reservation-flow.test.ts"
+Cohesion: 0.14
+Nodes (23): Creneau, ReservationLue, seChevauchent(), sallesEtReservations(), annulationsDeLaSalle(), avecNoms(), conflitsDetailles(), ecrireReservation() (+15 more)
+
+### Community 446 - "messaging-attachments.ts"
+Cohesion: 0.16
+Nodes (21): ouvrir(), versVisionnee(), DOSSIER_MESSAGERIE, driveRefHref(), driveRefLabel(), estImageAffichable(), EtatLot, folderZipName() (+13 more)
+
+### Community 447 - "infra/compte-salarie.ts"
+Cohesion: 0.14
+Nodes (20): redeemInviteAction(), dynamic, InvitePage(), metadata, REASON_TEXT, submit(), AVATAR_COLORS, createAccountWithInvite() (+12 more)
+
+### Community 448 - "queries/team-kpis.ts"
+Cohesion: 0.17
+Nodes (22): commonCountsOf(), getTeamMemberKpis(), jobCountsOf(), TeamMemberKpis, avecLiens(), CleKpi, CommonCounts, commonKpis() (+14 more)
+
+### Community 449 - "missions/bloc.ts"
+Cohesion: 0.13
+Nodes (22): blocDeMission(), contenuDeMission(), court(), DetailMission, EtapeDetaillee, ETAPES_MAX, etapesBornees(), EtatAffiche (+14 more)
+
+### Community 450 - "push.ts"
+Cohesion: 0.14
+Nodes (18): dynamic, GET(), DELETE(), dynamic, POST(), endpointPushAutorise(), HOTES_EXACTS, LONGUEUR_MAX_ENDPOINT (+10 more)
+
+### Community 451 - "declarations-a-faire.tsx"
+Cohesion: 0.14
+Nodes (19): AncreBatVersConformite(), DeclarationsAFaire(), Fichiers(), Geste(), LigneDeclaration(), OuvrirDeclaration(), TON, ValidateButton() (+11 more)
+
+### Community 452 - "onboarding-wizard.tsx"
+Cohesion: 0.17
+Nodes (20): AssistantPreview(), CourrierPreview(), DossierPreview(), Frame(), SearchPreview(), Footer(), GROUP_ORDER, MailboxStep() (+12 more)
+
+### Community 453 - "voice-tuning.ts"
+Cohesion: 0.18
+Nodes (18): Sent, BARGE_IN_NOISE_MS, BARGE_IN_SUSTAIN_MS, bargeInDecision(), BargeInVerdict, buildTurnDetection(), DELIVERY_MAX_ATTEMPTS, DELIVERY_WATCHDOG_GRACE_MS (+10 more)
+
+### Community 454 - "test-center/evidence.ts"
+Cohesion: 0.12
+Nodes (20): sttConfigured(), base, Certification, CertificationInput, CertificationResult, computeCertification(), BETTER, classify() (+12 more)
+
+### Community 455 - "enveloppe-unique.ts"
+Cohesion: 0.14
+Nodes (19): anneeDe(), choisirEnveloppe(), CleEnveloppe, CODES_DIRECTION, directionDe(), DOMAINES_DIRECTION, EnveloppePourCle, estDomaineDirection() (+11 more)
+
+### Community 456 - "attachment-policy.ts"
+Cohesion: 0.10
+Nodes (19): ACCEPT_ATTRIBUTE, ALLOWED, ALLOWED_EXTENSIONS, AttachmentRejection, AttachmentVerdict, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_FEEDBACK, sanitizeFileName() (+11 more)
+
+### Community 457 - "sheet-import.ts"
 Cohesion: 0.22
 Nodes (21): channelOf(), dosageFrom(), fixTypedZero(), FORM_RULES, formOf(), importComments(), isProductRow(), manufacturingOf() (+13 more)
 
-### Community 410 - "sfe-sweep.ts"
-Cohesion: 0.15
-Nodes (20): alertKey(), alertsForRep(), AlertThresholds, DEFAULT_THRESHOLDS, FieldAlert, FieldAlertKind, fieldAlerts(), FieldAlertSeverity (+12 more)
-
-### Community 411 - "calcul-tools.ts"
-Cohesion: 0.11
-Nodes (16): Acteur, blocHistogramme(), CALCUL_TOOLS, Ligne, LOIS_TEXTE, TIRAGES_DEFAUT, Ordonnancement, ordonnancer() (+8 more)
-
-### Community 412 - "inspect-record.ts"
-Cohesion: 0.19
-Nodes (18): auditOf(), DOC_TEXT_CAP, docKindFromName(), documentsOf(), EXEC(), fr(), noteDeMethode(), renderTimeline() (+10 more)
-
-### Community 413 - "reseau/index.ts"
-Cohesion: 0.18
-Nodes (20): Centralite, centralites(), Communaute, communautes(), intermediarite(), NOEUDS_BRANDES_MAX, pagerank(), proximite() (+12 more)
-
-### Community 414 - "test-center/evidence.ts"
+### Community 458 - "inscription.ts"
 Cohesion: 0.12
-Nodes (19): input(), base, Certification, CertificationInput, CertificationResult, computeCertification(), BETTER, classify() (+11 more)
+Nodes (19): cleAcces(), Famille, FAMILLES, famillesDe(), NOMS_FAMILLES, VERSION_INGESTION, Contenu, empreinteDuBlob() (+11 more)
 
-### Community 415 - "rattachement-produit.ts"
+### Community 459 - "progress/query.ts"
 Cohesion: 0.13
-Nodes (19): AnomalieRattachement, AO_STATUTS_CLOS, AO_STATUTS_CONNUS, aoStatutLu(), Couverture, COUVERTURE_LABELS, GenreAnomalie, LIGNE_STATUTS_CLOS (+11 more)
+Nodes (19): dynamic, GET(), runtime, AnalysisProgress, AnalysisProgressInput, clamp01(), computeAnalysisProgress(), pctFrac() (+11 more)
 
-### Community 416 - "update-reminder.ts"
-Cohesion: 0.17
-Nodes (16): defaultStage(), REG_STAGES, regStage(), StageInput, visibleStages(), daysSince(), isStaleDossier(), remindedRecently() (+8 more)
-
-### Community 417 - "regulatory/export.ts"
-Cohesion: 0.17
-Nodes (17): DOSSIER_RECEIVED_HINT, DOSSIER_RECEIVED_NO, DOSSIER_RECEIVED_YES, DossierReceipt, dossierReceived(), dossierReceivedLabel(), dossierReceivedOptions(), buildRegulatoryWorkbook() (+9 more)
-
-### Community 418 - "invariants/registry.ts"
-Cohesion: 0.13
-Nodes (13): InvariantOutcome, runInvariants(), checkReference(), checkRows(), Delegate, delegate(), KNOWN_MODULES, KNOWN_ROLES (+5 more)
-
-### Community 419 - "infra/extraction.ts"
-Cohesion: 0.15
-Nodes (20): ContenuRecette, decisionExtraction(), Designation, LIBELLE_STATUT_RECETTE, LIBELLE_STATUT_VERSION, SEUIL_OCCURRENCES_DEFAUT, SEUIL_OCCURRENCES_MIN, statutDeLaRecette() (+12 more)
-
-### Community 420 - "memory-tools.ts"
-Cohesion: 0.14
-Nodes (14): excerptAround(), tokensOf(), aliasOf(), AliasPair, expandQueryWithAliases(), foldText(), isMemoryType(), MEMORY_TYPE_LABEL (+6 more)
-
-### Community 421 - "gestes-assistant.tsx"
-Cohesion: 0.17
-Nodes (17): dynamic, GestesAssistantPage(), metadata, annulerGestesAssistant(), apercevoirAnnulation(), listerGestesAssistant(), Gestes, PanneauGestes() (+9 more)
-
-### Community 422 - "workspace.tsx"
-Cohesion: 0.28
-Nodes (16): DocumentWorkspace(), OpenDoc, Bounds, cascade(), clampToBounds(), focus(), MIN_H, MIN_W (+8 more)
-
-### Community 423 - "annuaires/acces.ts"
-Cohesion: 0.21
-Nodes (13): AnnuaireAccordable, ANNUAIRES_ACCORDABLES, estAnnuaireAccordable(), FaitsAnnuaire, GesteAnnuaire, LECTURE_POUR_TOUS, LIBELLE_ANNUAIRE, lireSections() (+5 more)
-
-### Community 424 - "sheets.ts"
-Cohesion: 0.18
-Nodes (18): analyserClasseur(), comparerFichiersXlsx(), structureDe(), resumerAudit(), analyseDe(), auditerClasseurDrive(), cache, CibleClasseur (+10 more)
-
-### Community 425 - "arrondirAuCentime"
-Cohesion: 0.17
-Nodes (15): consumptionByCategory(), ImputableExpense, ImputableLine, Imputation, imputationsOf(), isFullyClassified(), unclassifiedTotal(), EMPTY (+7 more)
-
-### Community 426 - "series.ts"
+### Community 460 - "masse-salariale.ts"
 Cohesion: 0.16
+Nodes (21): CLE_MS_CNAS, CLE_MS_IRG, cnasDeLaFiche(), ControleCoutEmployeur, controleCoutEmployeur(), FicheRetenues, PaieDuMois, positif() (+13 more)
+
+### Community 461 - "drive-search.ts"
+Cohesion: 0.18
+Nodes (19): describePath(), fold(), matchesQuery(), MIN_QUERY, normalizeQuery(), rankHit(), SearchHit, searchSummary() (+11 more)
+
+### Community 462 - "donnees/garde.ts"
+Cohesion: 0.15
+Nodes (21): clientGarde(), extensionGarde(), contexteDonnees(), evaluateurDonnees(), AccesBaseRefuse, appliquerAuResultat(), colonnesDemandees(), erreur() (+13 more)
+
+### Community 463 - "repartition-lecture.ts"
+Cohesion: 0.16
+Nodes (21): arrondi(), CaseARepartir, ecartAuTotal(), LIBELLE_NATURE, LigneLuePec, lisible(), motDistinctif(), motsDe() (+13 more)
+
+### Community 464 - "objectifs-vente/page.tsx"
+Cohesion: 0.22
+Nodes (18): dynamic, metadata, ObjectifsVentePage(), atteinte(), CIBLE_MAX_DZD, cleMois(), couvertureDesEtablissements(), LigneObjectif (+10 more)
+
+### Community 465 - "recrutement/[id]/page.tsx"
+Cohesion: 0.13
+Nodes (18): EtatCanalAffiche, APPROVAL_ICON, APPROVAL_TEXT, Block(), DOC_CATEGORIES, dynamic, Info(), nomCourt() (+10 more)
+
+### Community 466 - "calcul-tools.ts"
+Cohesion: 0.12
+Nodes (15): Acteur, blocHistogramme(), CALCUL_TOOLS, Ligne, LOIS_TEXTE, Ordonnancement, ordonnancer(), ordreTopologique() (+7 more)
+
+### Community 467 - "suivi-diffusion.test.ts"
+Cohesion: 0.17
+Nodes (17): borner(), Canal, CANAL_LABEL, CANAUX, ContenuPostLinkedIn, emploiticConfigure(), LIMITE_POST_LINKEDIN, motDiese() (+9 more)
+
+### Community 468 - "library.ts"
+Cohesion: 0.12
+Nodes (17): enrichFinding(), Enrichment, EnrichmentContext, QualityCheck, FULL, findSimilarReserves(), proposeRules(), ReserveRisk (+9 more)
+
+### Community 469 - "dossier-auto.ts"
+Cohesion: 0.15
+Nodes (19): canDecideFromDossier(), canNudge(), companionNotice(), companionPayee(), DOSSIER_ORIGINS, DossierOrigin, dossierOriginOf(), needsCompanionDossier() (+11 more)
+
+### Community 470 - "infra/sources.ts"
+Cohesion: 0.13
+Nodes (21): DossierObserve, EtapeDefinie, EvenementDossier, formeDuPlan(), IssueDossier, NatureEvenement, CircuitLu, circuitRecrutement() (+13 more)
+
+### Community 471 - "creerHebergeurRender"
+Cohesion: 0.22
+Nodes (10): creerHebergeurRender(), lire(), noter(), tout(), deploiementDe(), ligneDe(), label(), o() (+2 more)
+
+### Community 472 - "rapport-terrain-suppression-flow.test.ts"
+Cohesion: 0.16
+Nodes (16): dynamic, actorFor(), blob(), nettoyer(), rapport(), SUFFIXE, FieldReportAttachmentDTO, FieldReportListItem (+8 more)
+
+### Community 473 - "ouvreLeBureauAdam"
+Cohesion: 0.18
+Nodes (12): EcranAdamLayout(), AncienneAdresseBoiteAdam(), dynamic, ChiefOfStaffLayout(), AncienneAdresseChiefOfStaff(), dynamic, AncienneAdresseReglagesAdam(), dynamic (+4 more)
+
+### Community 474 - "zip-viewer.tsx"
+Cohesion: 0.13
+Nodes (14): chargerScript(), EditeurEnLigne(), Etat, prechargerEditeur(), SessionPrete, Window, childrenOf(), humanSize() (+6 more)
+
+### Community 475 - "directory-actions.ts"
+Cohesion: 0.24
+Nodes (17): CHANNEL_ICON, CONFIDENCE_LABEL, InfosPersonne(), PeopleDirectory(), entreeDe(), addDirectoryEndpoint(), deactivateDirectoryEndpoint(), ensureDirectoryEntry() (+9 more)
+
+### Community 476 - "ref_mupdf"
+Cohesion: 0.11
+Nodes (12): pagesDe(), nbPagesEtTexte(), pdf(), Aplat, dessins(), pts(), images(), LigneLue (+4 more)
+
+### Community 477 - "promo-budget-actions.ts"
+Cohesion: 0.20
+Nodes (17): imputerBudgetMaterielPromo(), BcDuDossierPromo, EN_CIRCUIT, engageDuDossierPromo(), ordreCouvre(), OrdreDuDossierPromo, ordreEnCircuitPromo(), peutImputerMaterielPromo() (+9 more)
+
+### Community 478 - "queries/admin-requests.ts"
+Cohesion: 0.14
+Nodes (15): acteur(), fichiersDeProduction(), nettoyer(), clauseDemandeLisible(), getRequestList(), LISTE_INCLUDE, REQ_INCLUDE, TERMINAUX (+7 more)
+
+### Community 479 - "sheets.ts"
+Cohesion: 0.17
+Nodes (19): analyserClasseur(), comparerFichiersXlsx(), structureDe(), resumerAudit(), SpecClasseur, analyseDe(), auditerClasseurDrive(), cache (+11 more)
+
+### Community 480 - "sheets/diff.ts"
+Cohesion: 0.16
+Nodes (19): alignerLignes(), bornes(), Changement, ComparaisonClasseurs, comparerClasseurs(), r1c1(), GenreChangement, indexer() (+11 more)
+
+### Community 481 - "natures-depense.ts"
+Cohesion: 0.17
+Nodes (18): natureDeLaDemande(), FAMILLES_NATURE, LIBELLE_POLE, libelleNatureDepense(), NATURE_NON_PRECISEE, NatureDepense, natureDepense(), NATURES_DEMANDE (+10 more)
+
+### Community 482 - "series.ts"
+Cohesion: 0.15
 Nodes (18): analyserSerie(), autocorrelation(), calibrer(), detecterPeriode(), Etat, holtWinters(), HORIZON_MAX, instantTexte() (+10 more)
 
-### Community 427 - "formats/apercu.ts"
-Cohesion: 0.16
-Nodes (18): apercuPossible(), AUDIO, CONVERTI, CSV, extensionDe(), EXTENSIONS_CONVERTIBLES, HTML, IMAGE (+10 more)
-
-### Community 428 - "directory-grid.ts"
-Cohesion: 0.17
-Nodes (16): ANNUAIRE_COLUMNS, annuaireCell(), AnnuaireColumn, annuaireHeaderRow(), AnnuaireRow, BY_FIELD, CellEditor, gradeDuTexte() (+8 more)
-
-### Community 429 - "runtime/control.ts"
-Cohesion: 0.16
-Nodes (13): compteDuBanc(), creees, missionAJalons(), arreterBloquees(), compterPourLesGestesDeMasse(), FamilleMission, introuvable, mettreEnPauseToutes() (+5 more)
-
-### Community 430 - "plan-tournee-pdf.ts"
-Cohesion: 0.17
-Nodes (15): capitale(), date(), DonneesPlanPdf, JOUR(), LETTRE, POTENTIEL, rendrePlanTourneePdf(), EtatVisitePdf (+7 more)
-
-### Community 431 - "categorie-budgetaire.ts"
-Cohesion: 0.17
-Nodes (16): CategoriePourControle, DemandePourControle, fr(), jour(), LIBELLE_MODULE, LIBELLE_NATURE_DEMANDE, libelleModule(), MODULE_BUDGET_DE_LA_NATURE (+8 more)
-
-### Community 432 - "hebergeur-render.ts"
+### Community 483 - "domaine/proactivite/proactivite.test.ts"
 Cohesion: 0.14
-Nodes (19): Env, DeclencheurAutoDeploy, Deploiement, LigneJournal, PageJournal, ServiceHeberge, OptionsAgent, OptionsForge (+11 more)
+Nodes (18): PREFERENCES_PAR_DEFAUT, CAPACITE, CAPACITES_MANDAT, consoleRequise(), DemandeMandat, ECHEANCE_MAX_JOURS, GesteMandat, GESTES_PAR_JOUR_MAX (+10 more)
 
-### Community 433 - "voice-tuning.ts"
-Cohesion: 0.23
-Nodes (15): Sent, BARGE_IN_NOISE_MS, BARGE_IN_SUSTAIN_MS, BargeInVerdict, DELIVERY_MAX_ATTEMPTS, DELIVERY_WATCHDOG_GRACE_MS, DELIVERY_WATCHDOG_TICK_MS, deliveryFallbackText() (+7 more)
-
-### Community 434 - "medical-info-reprise.test.ts"
+### Community 484 - "domains.ts"
 Cohesion: 0.15
-Nodes (15): actorFor(), demanderModification(), form(), nettoyer(), canFileWithAuthorities(), canValidateEvent(), DECLARE_INTENT_LABEL, DeclareIntent (+7 more)
+Nodes (19): BRIDGE, Couche, cycleEdges(), DomainReport, DOMAINS, DomainViolation, FACADES, findCycles() (+11 more)
 
-### Community 435 - "chemins.ts"
-Cohesion: 0.19
-Nodes (17): blocReseau(), Chemin, CHEMINS_MAX, cheminsMultiples(), composantes(), cout(), cycles(), Etape (+9 more)
+### Community 485 - "gestes-assistant.tsx"
+Cohesion: 0.15
+Nodes (17): dynamic, GestesAssistantPage(), metadata, annulerGestesAssistant(), listerGestesAssistant(), Detail, Details(), Geste (+9 more)
 
-### Community 436 - "contraintes.ts"
+### Community 486 - "apercu-universel.tsx"
+Cohesion: 0.29
+Nodes (18): ApercuHorsEditeur(), Attente(), EditeurTexte(), enregistrer(), messageDErreur(), Rendu(), SansApercu(), useTexte() (+10 more)
+
+### Community 487 - "promo/conformite.ts"
 Cohesion: 0.16
-Nodes (17): chercher(), ContrainteCsp, EchecCsp, NOEUDS_CSP_MAX, nomDe(), ProblemeCsp, Recherche, reduireDomaines() (+9 more)
+Nodes (15): TON, conformiteAttendue(), ETAT_CONFORMITE_LABEL, ETAT_CONFORMITE_TON, EtatConformite, etatConformite(), jourAlger(), lireStatutConformiteSupport() (+7 more)
 
-### Community 437 - "domaine/edition.ts"
-Cohesion: 0.14
-Nodes (15): CONSULTING_BILLING_OPTIONS, SPONSORING_TYPES, AdProEditor, AdProEditTarget, DECIDED_STATUS, describeChanges(), EDITABLE_FIELDS, EditableField (+7 more)
+### Community 488 - "stocks-view.tsx"
+Cohesion: 0.13
+Nodes (15): HospitalDTO, InstitutionOpt, LocationDTO, PerimetreDTO, ProductOpt, StocksView(), removeAnnex(), removeHospital() (+7 more)
 
-### Community 438 - "medical-info/circuits.ts"
-Cohesion: 0.22
-Nodes (17): CIRCUIT_HINT, CIRCUIT_LABEL, circuitOf(), circuitOfDeclaration(), circuitOfKind(), DECLARATION_KIND_HINT, DECLARATION_KIND_LABEL, DECLARATION_KINDS (+9 more)
+### Community 489 - "OpenAIGptRealtime21Provider"
+Cohesion: 0.13
+Nodes (9): OpenAIGptRealtime21Provider, harness(), Sent, harness(), feed(), flush(), parle(), tour() (+1 more)
 
-### Community 439 - "analyse/porte.ts"
-Cohesion: 0.18
-Nodes (16): Attente, DemandePorte, Etape, ExecutionBac, finis(), inspecter(), INTERDITS, Langage (+8 more)
+### Community 490 - "promo-devis-lecture-flow.test.ts"
+Cohesion: 0.13
+Nodes (14): actorFor(), DEVIS(), form(), formulaireConfirme(), lire(), modele, ocr, reussi() (+6 more)
 
-### Community 440 - "fichier-ouvert.tsx"
+### Community 491 - "impl-hr2.ts"
+Cohesion: 0.13
+Nodes (15): toFd(), ACCESS_ACTIONS, ACCESS_OPS_IMPL, CONTRACT_FR, day(), employeeArgs(), dec(), EmployeeRow (+7 more)
+
+### Community 492 - "simplexe.ts"
+Cohesion: 0.13
+Nodes (18): Comparateur, Contrainte, ContrainteResolue, CONTRAINTES_MAX, Modele, NOEUDS_MAX, optimiser(), OptionsOptimisation (+10 more)
+
+### Community 493 - "mutations/empreinte.ts"
+Cohesion: 0.15
+Nodes (18): Cardinalite, cardinaliteDeLaTete(), CHAMPS_EXPLICITES, CHAMPS_POSSESSIFS, Empreinte, empreinteDeLOutil(), empreinteDemandee(), empreinteDuGroupe() (+10 more)
+
+### Community 494 - "conversions-mesure.ts"
+Cohesion: 0.16
+Nodes (16): AnalyseDocx, analyserDocx(), parties(), Attendu, caracteresInterdits(), distance(), estArabe(), Mesure (+8 more)
+
+### Community 495 - "proposition-ligne-devis.ts"
 Cohesion: 0.19
-Nodes (14): FichierOuvert(), FileViewer(), chargerScript(), EditeurEnLigne(), Etat, prechargerEditeur(), SessionPrete, Window (+6 more)
+Nodes (17): actionRetenue(), ACTIONS_D_OBJET, ArticlePourRapprochement, devinerAction(), estVerbe(), LignePourProposition, memeQuantite(), mots() (+9 more)
 
-### Community 441 - "purchase-request.ts"
+### Community 496 - "depot-referentiel.ts"
+Cohesion: 0.19
+Nodes (15): AccesDonneeSensibleJournal, aUnTitulaire(), cleVersionDe(), Client, creerDepotReferentiel(), depuisColonnes(), enColonnes(), idCleDe() (+7 more)
+
+### Community 497 - "infra/retenues.ts"
+Cohesion: 0.19
+Nodes (17): calculerRetenue(), CalculRetenue, dzd(), LIBELLE_REGIME_RETENUE, LIBELLE_STATUT_RETENUE, libelleTaux(), lireTauxSaisi(), MENTION_A_CONFIRMER (+9 more)
+
+### Community 498 - "faits-dates.test.ts"
+Cohesion: 0.16
+Nodes (17): etatA(), EtatALaDate, FaitDate, histoire(), telQuOnLeSavait(), tenuA(), d(), f() (+9 more)
+
+### Community 499 - "champs-preremplis.ts"
+Cohesion: 0.12
+Nodes (12): CHAMPS_LUS, champsPreremplis(), Gardes, marquesAffichees(), BASE, LIBELLES_FACTURE, MarqueDeChamp, LectureDocumentLegal (+4 more)
+
+### Community 500 - "chemins-paiement.ts"
+Cohesion: 0.17
+Nodes (17): blocageParLeBC(), canSendToSettlement(), CentrePath, horsCentre(), invoiceSettlementLabel(), memeJour(), MoneyDirection, nonSettlingPaths() (+9 more)
+
+### Community 501 - "lien-actuel.test.ts"
+Cohesion: 0.14
+Nodes (16): CHEMIN_TACHES, ANCRE_CONGES_A_TRANCHER, ANCRE_INTERIMAIRES, ANCRE_MES_CONGES, ANCRE_MES_DEMANDES_RH, ancreDemandeRh(), CHEMIN_DEMANDES_RH, CHEMIN_MON_DOSSIER (+8 more)
+
+### Community 502 - "medical-info/circuits.ts"
 Cohesion: 0.22
-Nodes (13): PurchaseLines(), FIELDS, canWithdraw(), cleanLines(), estimatedTotal(), lireLignesDAchat(), phraseDeDecision(), PurchaseLine (+5 more)
+Nodes (17): CIRCUIT_LABEL, circuitOf(), circuitOfDeclaration(), circuitOfKind(), DECLARATION_KIND_HINT, DECLARATION_KIND_LABEL, DECLARATION_KINDS, DeclarationKind (+9 more)
 
-### Community 442 - "site-web/markdown.ts"
-Cohesion: 0.24
-Nodes (15): ApercuMarkdown(), Bloc(), Segments(), apercu(), BlocApercu, estParagraphe(), lecture(), lienSur() (+7 more)
+### Community 503 - "actions-reprises.ts"
+Cohesion: 0.16
+Nodes (15): apercuReprise(), executerReprise(), ResultatReprise, resume(), superAdmin(), cleManquante(), compterIssues(), creerRepriseCoffre() (+7 more)
 
-### Community 443 - "continuous-cash.ts"
+### Community 504 - "analyse/porte.ts"
+Cohesion: 0.18
+Nodes (14): DemandePorte, Etape, ExecutionBac, finis(), inspecter(), INTERDITS, Langage, lireChemin() (+6 more)
+
+### Community 505 - "training-board.tsx"
 Cohesion: 0.20
-Nodes (13): cashOf(), canSpendFromFund(), CashExpense, CashRemittance, continuousCash(), enMain(), fundExcluding(), fundHandle() (+5 more)
+Nodes (16): TrainingBoard(), run(), TrainingParticipantRow, TrainingRow, ancreFormation(), ATTENDANCE_LABELS, countParticipants(), ETAPE_FINALE_FORMATION (+8 more)
 
-### Community 444 - "queries/suppression-piece.ts"
-Cohesion: 0.27
-Nodes (15): capitaliser(), e(), enumerer(), FaitsPieceASupprimer, Il(), motifDEngagement(), natureDe(), NATURES (+7 more)
+### Community 506 - "annonces.ts"
+Cohesion: 0.16
+Nodes (15): annoncerLaDecision(), annoncerLaReouverture(), Demande, AUCUN_VALIDATEUR, buildChain(), DEJA_CHANGE, MOTIF_REFUS, prevenirLaSuite() (+7 more)
 
-### Community 445 - "produit-360-luna.ts"
-Cohesion: 0.22
-Nodes (16): CONSIGNE_ESSENTIEL, empreinteFaits(), Essentiel360, essentielDeterministe(), faitsPourLuna(), lireReponseEssentiel(), nombresDe(), PointEssentiel (+8 more)
+### Community 507 - "chargerAujourdhui"
+Cohesion: 0.15
+Nodes (16): actorFor(), lignesDuDossier(), composerEquipe(), estReste(), MembreLu, natureDe(), regrouperFile(), base() (+8 more)
 
-### Community 446 - "portfolio.ts"
+### Community 508 - "formats/apercu.ts"
+Cohesion: 0.16
+Nodes (16): apercuPossible(), AUDIO, CONVERTI, CSV, extensionDe(), EXTENSIONS_CONVERTIBLES, HTML, IMAGE (+8 more)
+
+### Community 509 - "boite.ts"
+Cohesion: 0.17
+Nodes (16): classifyMailError(), getAttachment(), MailAttachment, MailboxAccess, SendOptions, enregistrerBrouillon(), envoyer(), ErreurBoite (+8 more)
+
+### Community 510 - "porte-du-lien.ts"
+Cohesion: 0.16
+Nodes (15): lienOuvrable(), lienOuvrablePour(), admisParLaPorte(), Adresse, cheminDuLien(), clauseLiensFermes(), correspond(), GenrePorte (+7 more)
+
+### Community 511 - "portfolio.ts"
 Cohesion: 0.20
 Nodes (14): currentCycle(), EMPTY, getMyPortfolio(), Row, SELECT, teamMemberIds(), toProducts(), byPosition() (+6 more)
 
-### Community 447 - "receipt-lines.tsx"
-Cohesion: 0.30
-Nodes (14): empty(), ExistingLine, nomCourt(), ReceiptLines(), Row, readReceipt(), normalizeLines(), parseAmount() (+6 more)
+### Community 512 - "ref_bcryptjs"
+Cohesion: 0.16
+Nodes (11): envoi, notifs, CleanupResult, deleteOne(), DELETERS, EXISTS, isNotFound(), recordArtifact() (+3 more)
 
-### Community 448 - "promo-devis-course-flow.test.ts"
+### Community 513 - "proactivite/service.ts"
+Cohesion: 0.22
+Nodes (16): ajusterFacteur(), entier(), estDiscret(), normaliserPreferences(), phraseUtilite(), tauxUtile(), estCodeVeilleur(), capacitesOuvertes() (+8 more)
+
+### Community 514 - "centre-ecrivains.test.ts"
+Cohesion: 0.14
+Nodes (15): arguments_(), ECRIVAINS_AUTORISATION, ECRIVAINS_MONTANT, ECRIVAINS_OPAQUES, ECRIVAINS_PAIEMENT, fichiersDeProduction(), marcher(), Fonction (+7 more)
+
+### Community 515 - "ledger-audit.ts"
+Cohesion: 0.25
+Nodes (14): auditLedger(), auditSummary(), CashRemittance, doubleSettledSources(), duplicateEntries(), jour(), LedgerAudit, LedgerEntry (+6 more)
+
+### Community 516 - "domaine/extraction.ts"
+Cohesion: 0.19
+Nodes (15): SeuilRecette, cleMotif(), duree(), extraireRecette(), extraireRecetteTravail(), mediane(), MOUVEMENTS, OptionsExtraction (+7 more)
+
+### Community 517 - "boundary-scan.ts"
+Cohesion: 0.17
+Nodes (12): ADAM_PATHS, BoundaryReport, BRIDGE_PATHS, estSocleIA(), isAdam(), isBridge(), NEUTRAL, scanBoundary() (+4 more)
+
+### Community 518 - "dev/http.ts"
+Cohesion: 0.18
+Nodes (17): appeler(), codePourStatut(), CODES_AVANT_ENVOI, construireUrl(), delaiDeQuota(), erreurDeReponse(), erreurReseau(), FORMES_DE_JETON (+9 more)
+
+### Community 520 - "ia/frontieres.test.ts"
+Cohesion: 0.16
+Nodes (12): etat(), fichiersDeProduction(), sansCommentaires(), ADAM, Arete, aretes(), ASSISTANT_IA, fichiers() (+4 more)
+
+### Community 521 - "actualisation-soldes.ts"
+Cohesion: 0.16
+Nodes (15): envoyer(), LigneEcran, lireMontant(), EtatDemande, EtatLigne, jourFr(), LectureReponse, LIBELLE_ETAT_DEMANDE (+7 more)
+
+### Community 522 - "Composer"
+Cohesion: 0.17
+Nodes (14): Composer(), aDesFichiers(), deposer(), fichiersChoisis(), onChange(), onDragOver(), onDrop(), onKeyDown() (+6 more)
+
+### Community 523 - "realtime-voice.ts"
+Cohesion: 0.16
+Nodes (11): cumulerUsage(), PendingDelivery, ProviderOptions, RealtimeEvent, RealtimeUsage, usageVide(), VoiceProviderCallbacks, VoiceSessionGrant (+3 more)
+
+### Community 524 - "site-web/markdown.ts"
+Cohesion: 0.25
+Nodes (14): ApercuMarkdown(), Bloc(), Segments(), apercu(), vider(), BlocApercu, estParagraphe(), lienSur() (+6 more)
+
+### Community 525 - "promo-devis-course-flow.test.ts"
 Cohesion: 0.21
-Nodes (13): actorFor(), auChoix(), auxDevisDemandes(), devisComplet(), form(), formulaireDevis(), lignesDe(), pdf() (+5 more)
+Nodes (12): actorFor(), auChoix(), auxDevisDemandes(), devisComplet(), form(), formulaireDevis(), lignesDe(), pdf() (+4 more)
 
-### Community 449 - "notifications.ts"
-Cohesion: 0.24
-Nodes (13): horsDeSaGamme(), porte(), Porteur, ROLE_LIE_A_LA_GAMME, rolesAPrevenir(), superviseurQuiTientLEtape(), NS, nsA (+5 more)
+### Community 526 - "promo-restes-courses-flow.test.ts"
+Cohesion: 0.12
+Nodes (6): actorFor(), { appelsFile }, DEBUT, lancer(), nettoyer(), Verrou
 
-### Community 450 - "centre-ecrivains.test.ts"
-Cohesion: 0.15
-Nodes (13): arguments_(), ECRIVAINS_AUTORISATION, ECRIVAINS_MONTANT, ECRIVAINS_OPAQUES, ECRIVAINS_PAIEMENT, Fonction, ligne(), PARC (+5 more)
+### Community 527 - "impl-wave6b.ts"
+Cohesion: 0.12
+Nodes (12): FIELD_REPORT_OPS_IMPL, FieldReportHit, PRIORITY6_FR, resolveFieldReport(), resolvePendingStep(), resolveSupplyArticle(), resolveValidationRule6(), ROLE6_PAIRS (+4 more)
 
-### Community 451 - "ledger-audit.ts"
-Cohesion: 0.26
-Nodes (13): auditLedger(), auditSummary(), CashRemittance, doubleSettledSources(), duplicateEntries(), jour(), LedgerAudit, LedgerEntry (+5 more)
+### Community 528 - "agences/page.tsx"
+Cohesion: 0.22
+Nodes (11): AncrePosteVersSaPage(), AutresTaches(), ListeAgences(), AgencesPage(), dynamic, metadata, autresTachesAssistante(), AutreTache (+3 more)
 
-### Community 453 - "rules/admin-actions.ts"
-Cohesion: 0.23
-Nodes (14): RulePacksAdmin(), run(), seed(), test(), canManage(), PackTestReport, Result, runRulePackTests() (+6 more)
+### Community 529 - "celluleCsv"
+Cohesion: 0.17
+Nodes (13): exportCsv(), downloadCsv(), esc(), csvDepensesMarketing(), cel(), celluleCsv(), neutraliserFormuleCsv(), OptionsCellule (+5 more)
 
-### Community 454 - "user-invites.ts"
-Cohesion: 0.21
-Nodes (12): redeemInviteAction(), dynamic, InvitePage(), metadata, REASON_TEXT, AVATAR_COLORS, createAccountWithInvite(), CreatedInvite (+4 more)
+### Community 530 - "setTenderLineBusinessUnits"
+Cohesion: 0.25
+Nodes (13): AllocationsPanel(), toggle(), AllocBu, AllocLine, affecter(), setTenderLineBusinessUnits(), AllocationChange, allocationChange() (+5 more)
 
-### Community 455 - "office-pins.tsx"
+### Community 531 - "office-pins.tsx"
 Cohesion: 0.29
 Nodes (13): lireStockagePersonnel(), useIdentiteEcran(), OfficePins(), appOfFile(), OFFICE_APPS, OFFICE_PINS_KEY, OfficeApp, officeApp() (+5 more)
 
-### Community 456 - "assistant/reminders.ts"
-Cohesion: 0.23
-Nodes (12): algiersToUtc(), formatAlgiersDue(), nextMonthlyWeekday(), nextOccurrence(), RECURRENCE_LABEL, REMINDER_RECURRENCES, ReminderRecurrence, runAssistantReminders() (+4 more)
+### Community 532 - "directeur-serveur.ts"
+Cohesion: 0.27
+Nodes (12): annee(), cleDuBudget(), DepartementDuDirecteur, dirigeLeBudget(), domaineDuDepartement(), EnveloppeDeBudget, refusReallocationEntreEnveloppes(), refusTotalBudget() (+4 more)
 
-### Community 457 - "expression.ts"
-Cohesion: 0.17
-Nodes (14): Compilee, compiler(), compilerSysteme(), CONSTANTES, Evaluateur, evaluer(), Fn, FONCTIONS (+6 more)
-
-### Community 458 - "today.ts"
-Cohesion: 0.19
-Nodes (12): CalendarEventDTO, ActionItem, getToday(), greetingFor(), rankToday(), reasonOf(), REASONS, score() (+4 more)
-
-### Community 459 - "proposition-ligne-devis.ts"
-Cohesion: 0.23
-Nodes (13): ArticlePourRapprochement, devinerAction(), LignePourProposition, memeQuantite(), mots(), normaliser(), OBJETS, premierePosition() (+5 more)
-
-### Community 460 - "resultat-mensuel.ts"
-Cohesion: 0.23
-Nodes (14): CHOIX_PERIODE, ChoixPeriode, construire(), debutDuMoisAlger(), decaler(), ecart(), EcritureReglee, finDeLaPeriodeAlger() (+6 more)
-
-### Community 461 - "primitives/espace.ts"
+### Community 533 - "politiques.ts"
 Cohesion: 0.22
-Nodes (13): deposerDansLEspace(), dossierDansEspace(), dossierDeLEspace(), EspaceAdam, espaceDAdam(), FichierEcrit, nomSur(), DOSSIERS_ESPACE_ADAM (+5 more)
+Nodes (10): Metier, DetailEffet, EffetLu, chaine(), factureGardee(), Metier, objet(), METIERS (+2 more)
 
-### Community 462 - "lib/medical-info.ts"
-Cohesion: 0.19
-Nodes (13): createMedicalInfoItem(), CreateDeclarationInput, ROLE_DECIDEUR_INFO_MED, nextDeclarationRef(), pharmacienAssigne(), mentionsProduits(), produitDeLaSource(), ProduitDossier (+5 more)
+### Community 534 - "tableau-consommation.tsx"
+Cohesion: 0.32
+Nodes (14): dollarsExacts(), lireConsommationIa(), AppelDetaille, jetonsDe(), VueConsommation, Appel(), C, duree() (+6 more)
 
-### Community 464 - "doc-request.ts"
-Cohesion: 0.22
-Nodes (12): canCancel(), canDecide(), canSubmit(), DocRequestActor, DocRequestMove, DocRequestState, docRequestSummary(), MOVES (+4 more)
+### Community 535 - "queries/pch.ts"
+Cohesion: 0.20
+Nodes (15): NiveauDerive, dec(), fetchTenders(), getPchTenderDetail(), getPchTenders(), LectureAoDTO, LECTURES_AFFICHEES, LineRow (+7 more)
 
-### Community 465 - "from-piece.ts"
-Cohesion: 0.29
-Nodes (12): classerDansLegal(), filesInLegal(), filingNotice(), LEGAL_KIND_OF_PIECE, legalKindOfPiece(), legalTitleFromPiece(), PIECE_KIND_LABEL, PIECE_KINDS (+4 more)
+### Community 536 - "product-catalog.ts"
+Cohesion: 0.23
+Nodes (13): bestMatches(), isConfident(), MatchProposal, matchScore(), ProductIdentity, STRONG_MATCH, REG, CatalogReconciliation (+5 more)
 
-### Community 466 - "ai-interrupteur.test.ts"
-Cohesion: 0.16
-Nodes (11): callClaudeStream(), base, EXCEPTIONS_NOMMEES, MESSAGES, passerelle, portesSansInterrupteur(), REFUS, registre (+3 more)
-
-### Community 467 - "executive-tools/dependances.ts"
-Cohesion: 0.25
-Nodes (10): amountDrift(), CHAIN_KIND_LABEL, CHAIN_KINDS, ChainDoc, ChainKind, chainOf(), delayDays(), delayLabel() (+2 more)
-
-### Community 468 - "reseau-tools.ts"
+### Community 537 - "compare-versions.ts"
 Cohesion: 0.18
-Nodes (7): Acteur, RESEAU_TOOLS, Graphe, LieuxErp, lieuxErp(), ReseauErp, TOUT
+Nodes (11): buildVersionDiff(), DiffDoc, DiffFact, diffFacts(), diffFiles(), FactDiffEntry, FactStatus, FileDiffEntry (+3 more)
 
-### Community 469 - "cibles.ts"
+### Community 538 - "proactivite/budget.ts"
+Cohesion: 0.18
+Nodes (15): Candidat, CIBLE_UTILE, ECART_MIN_INTERRUPTIONS_MS, estCalme(), estMomentDuMatin(), estWeekend(), FACTEUR_MAX, instantAlger() (+7 more)
+
+### Community 539 - "veille.ts"
+Cohesion: 0.22
+Nodes (15): repartir(), seuilEffectif(), lireConsoleProactivite(), veilleurOuvert(), BilanVeille, CONSIGNE_MATIN, constater(), executerVeilles() (+7 more)
+
+### Community 540 - "domaine/ingestion.ts"
+Cohesion: 0.22
+Nodes (14): issueApresEchec(), Lecture, lectureDe(), messageErreur(), OCTETS_MAX_LECTURE, OCTETS_MAX_TRANSCRIPTION, PAGES_MAX, prochainEssai() (+6 more)
+
+### Community 541 - "domaine/registre.ts"
+Cohesion: 0.19
+Nodes (12): chevauche(), LIBELLE_TYPE_MOYEN, libelleInstant(), lireCreneau(), lireInstant(), lireTypeMoyen(), MOTS, replier() (+4 more)
+
+### Community 542 - "org-chart-print.ts"
+Cohesion: 0.24
+Nodes (11): exportPdf(), buildOrgChartSvg(), buildPrintDocument(), clip(), escapeXml(), OrgSvg, PRINT_BOX_H, PRINT_BOX_W (+3 more)
+
+### Community 543 - "decideur.ts"
 Cohesion: 0.26
-Nodes (12): Cible, cibleDe(), CIBLES, formaterCible(), formaterValeur(), mesurer(), Observation, rendreTableau() (+4 more)
+Nodes (10): DEJA_TRANCHE, refusDecideur(), demanderAuDecideur(), AUCUN_DECIDEUR, DecideursInfoMed, estDecideurInfoMed(), noteDecideurs(), OBJET_DECISION_INFO_MED (+2 more)
 
-### Community 470 - "graphe/modele.ts"
-Cohesion: 0.30
-Nodes (11): Arete, ARETES_MAX, auMoment(), ConstructionGraphe, construire(), estTemporel(), filtrerRelations(), instant() (+3 more)
+### Community 544 - "ai-interrupteur.test.ts"
+Cohesion: 0.15
+Nodes (13): callClaudeStream(), base, EXCEPTIONS_NOMMEES, fichiersDeProduction(), marcher(), MESSAGES, passerelle, portesSansInterrupteur() (+5 more)
 
-### Community 471 - "org-chart-print.ts"
+### Community 545 - "parsers/sheet.ts"
+Cohesion: 0.31
+Nodes (13): chunkTable(), chunksFromTables(), detectSeparator(), score(), emptyCell(), findHeaderRow(), MAX_SHEET_ROWS, parseCsv() (+5 more)
+
+### Community 546 - "mes-decisions.test.ts"
 Cohesion: 0.25
-Nodes (10): buildOrgChartSvg(), buildPrintDocument(), clip(), escapeXml(), OrgSvg, PRINT_BOX_H, PRINT_BOX_W, PrintNode (+2 more)
+Nodes (10): dedoublonner(), instant(), LigneAttente, parAnciennete(), PREFIXE_CONGE, PREFIXE_DEMANDE_ADMIN, PREFIXE_RESTE, sectionsMonEspace() (+2 more)
 
-### Community 472 - "pipeline-access.test.ts"
-Cohesion: 0.25
-Nodes (11): canManagePipeline(), canViewPipeline(), describePipelineAudience(), hasRole(), pipelineAccessFor(), PipelineAccessSettings, PipelinePerson, asst (+3 more)
+### Community 547 - "candidatures.test.ts"
+Cohesion: 0.15
+Nodes (11): CV_TAILLE_MAX, SOURCE_SITE, actorFor(), candidature(), DOC, DOCX, EXE, idSite() (+3 more)
 
-### Community 473 - "temoins-cases.test.ts"
+### Community 548 - "modules/frontieres.test.ts"
+Cohesion: 0.18
+Nodes (13): CARTE, NomModule, SOCLE_METIER, Arete, aretesModules, DETTE_HERITEE, DOSSIERS, moduleDe() (+5 more)
+
+### Community 549 - "acces-bases/actions.ts"
+Cohesion: 0.31
+Nodes (10): comme(), dateDe(), poserReglageBase(), reglerAccesBasesStrict(), reglerPropresDonneesBase(), Resultat, revoquerReglageBase(), superAdminReel() (+2 more)
+
+### Community 550 - "montant-facture.ts"
+Cohesion: 0.26
+Nodes (11): centimes(), dzd(), LectureMontant, LIBELLE_CONFIRMATION_ECART, noteEcartAssume(), PHRASE_MONTANT_NON_LU, phraseEcartMontant(), refusEcartMontant() (+3 more)
+
+### Community 551 - "Messenger"
+Cohesion: 0.22
+Nodes (10): bumpConversation(), EmptyState(), Messenger(), handleBookmark(), handleDelete(), handleReact(), handleSaveEdit(), handleSend() (+2 more)
+
+### Community 552 - "temoins-cases.test.ts"
 Cohesion: 0.27
 Nodes (12): attribut(), balisesInput(), echapper(), fichiers(), lecturesFautives(), litParFdCase(), modulesActions(), NEGATIFS (+4 more)
 
-### Community 474 - "algeria.ts"
+### Community 553 - "impl-mail.ts"
+Cohesion: 0.19
+Nodes (10): dirLabel(), EntryHit, kindFromWords(), MAIL_OPS_IMPL, MAIL_REVALIDATE, MAIL_TARGETS, MailTarget, resolveLinkTarget() (+2 more)
+
+### Community 554 - "infra/caisse-avance.ts"
+Cohesion: 0.22
+Nodes (8): cashWarning(), GeneralMeansView, caisseDe(), dzd(), lectureCaisseAvance(), OUTIL_CAISSE, resultatListe(), resultatVide()
+
+### Community 555 - "algeria.ts"
 Cohesion: 0.32
 Nodes (11): AVERTISSEMENT_CHEF_LIEU, BORNES_ALGERIE, BY_FOLD, COORDONNEES_WILAYAS, coordonneesDe(), findWilaya(), fold(), isKnownWilaya() (+3 more)
 
-### Community 475 - "rendu-pdf.ts"
-Cohesion: 0.15
-Nodes (11): CelluleTable, CoordonneesLivret, Section, AssetsLivret, chargerAssetsLivret(), contactsDe(), Doc, DOSSIER (+3 more)
+### Community 556 - "market-presentation-pptx.ts"
+Cohesion: 0.26
+Nodes (11): buildPresentationPptx(), fmtNum(), fmtPrice(), fmtUsd(), footer(), header(), STATUS_FR, analysis (+3 more)
 
-### Community 476 - "etablissement-deduit.ts"
-Cohesion: 0.28
-Nodes (9): complementDeFiche(), Deduction, deduireEtablissement(), EtablissementPourDeduction, hopitauxDeLaWilaya(), serviceDeLaSpecialite(), REF, TYPES_HOSPITALIERS (+1 more)
+### Community 557 - "product-ranges.ts"
+Cohesion: 0.27
+Nodes (10): buildRangeTree(), canSeeProduct(), companyIdsFromRanges(), CompanyRangeTree, describeAttachment(), productRangeWhere(), RangeBearer, RangeGrant (+2 more)
 
-### Community 477 - "box-economics.ts"
+### Community 558 - "box-economics.ts"
 Cohesion: 0.32
 Nodes (11): arrondi(), AwardInput, AwardResult, awardResult(), boxCount(), boxFromUnitPrice(), LineEconomics, lineEconomics() (+3 more)
 
-### Community 478 - "promo/catalogue.ts"
+### Community 559 - "promo/catalogue.ts"
 Cohesion: 0.23
 Nodes (11): ArticleValide, DURABLES, FAMILLE_AIDE, familleDuType(), NUMERIQUES, numeroDeReference(), PREFIXE_REFERENCE, prochaineReference() (+3 more)
 
-### Community 479 - "temporal.ts"
+### Community 560 - "training/for-section.ts"
+Cohesion: 0.19
+Nodes (8): CaseExtract, OUTCOME_WEIGHT, RankableCaseDoc, rankCaseDocs(), base, OUTCOME_LABELS, OUTCOME_ORDER, OUTCOME_TONES
+
+### Community 561 - "pipeline-access.test.ts"
+Cohesion: 0.27
+Nodes (10): canManagePipeline(), canViewPipeline(), hasRole(), pipelineAccessFor(), PipelineAccessSettings, PipelinePerson, asst, boss (+2 more)
+
+### Community 562 - "temporal.ts"
 Cohesion: 0.28
 Nodes (11): alger(), demiJournee(), heureDite(), instant(), InterpretationTemporelle, interpreterExpressionTemporelle(), JOURS, MOIS (+3 more)
 
-### Community 480 - "lecture-circuit.test.ts"
-Cohesion: 0.23
-Nodes (9): CircuitLu, enumerer(), EtapeDuCircuit, etatDe(), EtatEtape, libelleDuMode(), LigneDuCircuit, lireCircuit() (+1 more)
+### Community 563 - "lecture-circuit.test.ts"
+Cohesion: 0.22
+Nodes (8): CircuitLu, enumerer(), EtapeDuCircuit, etatDe(), EtatEtape, LigneDuCircuit, lireCircuit(), le
 
-### Community 481 - "domaine/decoupage.ts"
+### Community 564 - "domaine/processus.ts"
+Cohesion: 0.17
+Nodes (9): outilRecettePour(), CATEGORIES_AD_PRO, DescriptionCircuit, LIBELLE_PROCESSUS, MODULES_VALIDATION, MOTS_DES_CIRCUITS, PROCESSUS, PROCESSUS_DES_FAMILLES (+1 more)
+
+### Community 565 - "domaine/decoupage.ts"
 Cohesion: 0.24
 Nodes (10): CARACTERES_MAX_PIECE, CARACTERES_PAR_JETON, couperVers(), COUPES, decouper(), estimerJetons(), JETONS_CHEVAUCHEMENT, JETONS_CIBLE (+2 more)
 
-### Community 482 - "frontiere.test.ts"
+### Community 566 - "frontiere.test.ts"
 Cohesion: 0.19
 Nodes (10): cheminVersCoffre(), importsOf(), isServerAction(), PORTES_ECRITURE, PURS, resolve(), SANS_DECHIFFREMENT, SRC (+2 more)
 
-### Community 483 - "faits-dates.test.ts"
-Cohesion: 0.24
-Nodes (11): etatA(), EtatALaDate, FaitDate, histoire(), telQuOnLeSavait(), tenuA(), d(), f() (+3 more)
-
-### Community 484 - "versEcranAdam"
-Cohesion: 0.29
-Nodes (7): AncienneAdresseBoiteAdam(), dynamic, AncienneAdresseChiefOfStaff(), dynamic, AncienneAdresseReglagesAdam(), dynamic, versEcranAdam()
-
-### Community 485 - "chief-workspace.tsx"
-Cohesion: 0.23
-Nodes (9): AdamMark(), ChiefHeader(), ChiefHeaderProps, ChiefHome(), ChiefHomeProps, QUICK_ACTIONS, QuickAction, ChiefWorkspaceProps (+1 more)
-
-### Community 486 - "engage.ts"
-Cohesion: 0.32
-Nodes (10): dateChoisie(), dateDeLaDepense(), DatesDepense, engagementDuPoste(), EngagementPoste, ordreEngage(), positif(), surplusDuBc() (+2 more)
-
-### Community 487 - "promo-material/budget.ts"
-Cohesion: 0.30
-Nodes (10): EN_CIRCUIT, engageDuDossierPromo(), ordreCouvre(), OrdreDuDossierPromo, ordreEnCircuitPromo(), peutImputerMaterielPromo(), positif(), REFUS_IMPUTATION_PROMO (+2 more)
-
-### Community 488 - "lignes-demande.test.ts"
-Cohesion: 0.27
-Nodes (9): LigneDemandeSaisie, LIGNES_MAX, ligneVide(), lireLignesDemande(), REFUS_SANS_LIGNE, RETIRES, vide, texte() (+1 more)
-
-### Community 489 - "terrain/route.ts"
-Cohesion: 0.27
-Nodes (9): dynamic, GET(), maxDuration, runtime, dynamic, metadata, TerrainPage(), lireCaptations() (+1 more)
-
-### Community 490 - "src"
-Cohesion: 0.18
-Nodes (3): DRIVE_DIR, NODE_ACTIONS, src()
-
-### Community 491 - "ajustements-bc.test.ts"
+### Community 567 - "invariants-argent-flow.test.ts"
 Cohesion: 0.22
-Nodes (6): fabrique(), lire(), sansCommentaires(), lire(), RACINE, sansCommentaires()
+Nodes (7): EcritureInvariant, memeMontant(), OrdreInvariant, RegleArgent, totauxReglements(), ViolationArgent, violationsArgent()
 
-### Community 492 - "site-web-redaction-actions.test.ts"
+### Community 568 - "platform/couverture.ts"
+Cohesion: 0.27
+Nodes (11): aretes, Couverture, estTest(), mesurerCouverture(), mesure, PLAFONDS, walk(), coucheDe() (+3 more)
+
+### Community 569 - "expense-claim.ts"
+Cohesion: 0.22
+Nodes (10): asDate(), canEditExpenseClaim(), ETATS_TRANCHES, EXPENSE_AMOUNT_MAX, expenseEditDeadline(), ExpenseEditReason, ExpenseEditState, ExpenseEditVerdict (+2 more)
+
+### Community 570 - "pickAutoCategory"
+Cohesion: 0.27
+Nodes (8): CategoryCandidate, ContexteAttribution, EnvelopeCandidate, envelopeCovers(), pickAutoCategory(), rang(), premiereCategorie(), time()
+
+### Community 571 - "infra/budget.ts"
+Cohesion: 0.41
+Nodes (9): trouverOuCreerEnveloppe(), lignesManquantes(), nomEnveloppeInformatique(), EnveloppeInformatique, enveloppeInformatique(), assurerDepartementInformatique(), codeLibre(), responsablesInformatique() (+1 more)
+
+### Community 572 - "document-mirror.ts"
+Cohesion: 0.35
+Nodes (9): MirrorFile, referenceFieldFor(), resolveReference(), COPIE_AU_DRIVE, copieAuDriveAutorisee(), IMPORT_DRIVE_ROOT, importFolderPath(), safeFolderName() (+1 more)
+
+### Community 573 - "payment-source.ts"
+Cohesion: 0.30
+Nodes (10): cashAvailable(), defaultSource(), resolveSource(), SOURCE_HINT, SOURCE_LABEL, sourceChange(), sourceOf(), SourceResolution (+2 more)
+
+### Community 574 - "chain.ts"
+Cohesion: 0.26
+Nodes (9): amountDrift(), CHAIN_KIND_LABEL, CHAIN_KINDS, ChainDoc, ChainKind, delayDays(), delayLabel(), missingKinds() (+1 more)
+
+### Community 575 - "rendu-pdf.ts"
+Cohesion: 0.17
+Nodes (10): CelluleTable, CoordonneesLivret, Section, AssetsLivret, chargerAssetsLivret(), Doc, DOSSIER, MOSAIQUES (+2 more)
+
+### Community 576 - "pch-tender-export.test.ts"
+Cohesion: 0.27
+Nodes (8): boxesNeeded(), buildTenderWorkbook(), concentrationLabel(), ORIGIN_LABEL, tenderExportFilename(), TenderExportHeader, TenderExportLine, header
+
+### Community 577 - "validateurs.ts"
+Cohesion: 0.41
+Nodes (11): AU_DESSUS, chaineUtile(), cheffesMarketing(), directriceMarketingDe(), estAuDessusDuPlafond(), estAuPlafond(), estCheffeMarketing(), Personne (+3 more)
+
+### Community 578 - "regulatory/export.ts"
+Cohesion: 0.32
+Nodes (9): buildRegulatoryWorkbook(), dosageLabel(), EXPORT_COLUMNS, exportRowValues(), frDate(), label(), PRIORITY_FILL, RegulatoryExportRow (+1 more)
+
+### Community 579 - "secretariat/traitement.ts"
+Cohesion: 0.29
+Nodes (10): chezQui(), gestesDuTraitement(), INTERMEDIAIRES_RETIRES, lireParticipants(), refusFinApresDecision(), refusFinDevisPromo(), statutAffiche(), STATUTS_FILTRABLES (+2 more)
+
+### Community 580 - "consommation-stats.ts"
+Cohesion: 0.26
+Nodes (10): FEATURE_ASSISTANT_IA, Agregat, agregat(), Brut, ConsommationAssistantIa, consommationAssistantIa(), LigneJour, LigneModele (+2 more)
+
+### Community 581 - "PanneauFiche"
+Cohesion: 0.22
+Nodes (9): dynamic, FicheVoyagePage(), metadata, Carte(), fd(), jour(), PanneauFiche(), run() (+1 more)
+
+### Community 582 - "bc-modifiable-a-z-flow.test.ts"
+Cohesion: 0.22
+Nodes (8): acteur(), ANNEE, BC_INITIAL(), composeur(), documentsCrees, emettreBC(), Spec, texteDuWord()
+
+### Community 583 - "site-web-redaction-actions.test.ts"
 Cohesion: 0.20
 Nodes (9): acteur(), Appel, APPELS, ARTICLE, code(), JOURNAL, lire(), OFFRE (+1 more)
 
-### Community 494 - "rbac-sheet.test.ts"
-Cohesion: 0.33
-Nodes (9): sheet(), actionsOfModule(), buildAccessSheet(), isRowScoped(), ModuleSheetSpec, PermissionMatrix, rolesReaching(), matrix (+1 more)
+### Community 584 - "impl-legal.ts"
+Cohesion: 0.18
+Nodes (8): ActeurOp, FicheHit, LEGAL_OPS_IMPL, LEGAL_REVALIDATE, LegalHit, NATURES_RATTACHABLES, resolveFicheAdPro(), resolveLegalDoc()
 
-### Community 495 - "bu-department.ts"
-Cohesion: 0.31
-Nodes (8): BuBudgetLine, buBudgetNotice(), BuBudgetView, buBudgetView(), BuDepartmentCheck, buDepartmentCode(), canAttachBuDepartment(), consumptionPct()
-
-### Community 496 - "inscription-cliquet.test.ts"
+### Community 585 - "lint-directives.test.ts"
 Cohesion: 0.25
-Nodes (10): appels(), corpsDe(), EXCEPTIONS, INSCRIPTION, INSCRIPTIONS, mesurer(), PORTES_QUI_INSCRIVENT, RACINE (+2 more)
+Nodes (8): Directive, directives(), { ESLint }, fichiers(), paquetDe(), pluginDe(), reglesConnues(), req
 
-### Community 497 - "tresorerie.ts"
-Cohesion: 0.35
-Nodes (8): compteDuFlux(), compteParDefaut(), CompteTresorerie, FluxTresorerie, normaliser(), SoldesTresorerie, soldesTresorerie(), a()
+### Community 586 - "stocks/scopes.ts"
+Cohesion: 0.25
+Nodes (9): regleDemandeEtatStock(), canRequestStockState(), ScopedSnapshot, STOCK_SCOPE_LABEL, StockScope, StockViewer, direction, kam (+1 more)
 
-### Community 498 - "Adventum Autonomous Test Center — architecture"
-Cohesion: 0.20
-Nodes (9): Company, 1. Cartographie de l'existant (réel, vérifié), 2. Risques identifiés (et parades), 3. Architecture (modulaire, typée), 4. Schéma Prisma (phase 1), 5. Plan de phases, 6. Preuve de couverture, 7. Protocole de nettoyage (garanti) (+1 more)
+### Community 587 - "DepotDevis"
+Cohesion: 0.24
+Nodes (10): appliquerLecture(), DepotDevis(), ajouter(), deposerChacun(), maj(), retirer(), soumettre(), empreinte() (+2 more)
 
-### Community 499 - "index-lectures.test.ts"
-Cohesion: 0.22
-Nodes (5): Point, POINTS, appelFindMany(), modele(), sansCommentaires()
+### Community 588 - "domaine/extrait.ts"
+Cohesion: 0.36
+Nodes (9): extraire(), extraitAPlat(), LONGUEUR_EXTRAIT, MOTS_VIDES, plierAligne(), plierCar(), positions(), racine() (+1 more)
 
-### Community 501 - "numero-seul.ts"
+### Community 589 - "workspace/sheet.ts"
+Cohesion: 0.42
+Nodes (7): cellText(), extOf(), parseCsv(), SheetPreview, sheetPreview(), toSheet(), WorkspaceColumn
+
+### Community 590 - "numero-seul.ts"
 Cohesion: 0.31
 Nodes (8): CHAMPS_SAISIS_PIECE, champsDifferents(), changementDeNumeroSeul(), MENTION_NUMERO_SEUL, normaliserPourComparer(), spec, VerdictNumeroSeul, ZERO_VAUT_RIEN
 
-### Community 502 - "client-bundle-guard.test.ts"
-Cohesion: 0.29
-Nodes (8): estPaquetNode(), importsOf(), isServerAction(), NODE_ONLY_PACKAGES, nodeOnlyPath(), resolve(), SRC, walk()
-
-### Community 503 - "comms/confirmation.ts"
+### Community 591 - "comms/confirmation.ts"
 Cohesion: 0.31
 Nodes (8): classifyReply(), CONFIRM, FILLERS, isSendConfirmation(), REJECT, ReplyIntent, stripAccents(), words()
 
-### Community 504 - "from-audit.ts"
+### Community 592 - "from-audit.ts"
 Cohesion: 0.24
 Nodes (8): ACTIONS, AuditFait, CREATIONS, faitDepuisAudit(), FaitMetier, FAITS_CONNUS, STATUTS, TACHE_FAITE
 
-### Community 505 - "lint-directives.test.ts"
-Cohesion: 0.29
-Nodes (8): Directive, directives(), { ESLint }, fichiers(), paquetDe(), pluginDe(), reglesConnues(), req
+### Community 593 - "mon-espace-decisions-flow.test.ts"
+Cohesion: 0.27
+Nodes (7): achat(), actorFor(), form(), nettoyer(), sansCommentaires(), source(), T0
 
-### Community 506 - "creation-ui.ts"
-Cohesion: 0.33
-Nodes (8): avecDelai(), DELAI_CREATION_OFFICE_MS, DELAI_EDITEUR_OFFICE_MS, DelaiDepasse, executerCreationOffice(), IssueCreation, MESSAGE_DELAI_CREATION, messageEchecCreation()
-
-### Community 507 - "manufacturing-stage.ts"
+### Community 594 - "manufacturing-stage.ts"
 Cohesion: 0.33
 Nodes (7): EffectiveStage, effectiveStage(), STAGE_ORDER, stageRank(), StageSource, time(), VariationLike
 
-### Community 508 - "grouping.ts"
-Cohesion: 0.38
-Nodes (7): GroupableValidation, groupStatus(), groupValidations(), norm(), pieceSummary(), ValidationGroup, ValidationStatusLike
-
-### Community 509 - "forecast-grid.tsx"
-Cohesion: 0.31
-Nodes (7): Draft, fmtDZD(), ForecastGrid(), save(), nOr0(), Row, toDraft()
-
-### Community 510 - "typecheck-production.test.ts"
+### Community 595 - "liaison-portes.test.ts"
 Cohesion: 0.22
-Nodes (3): Decoupage, decoupe, RACINE
+Nodes (6): fichiers(), parcourir(), lire(), PUBLIQUES, RACINE, sansCommentaires()
 
-### Community 511 - "api/workflow.ts"
+### Community 596 - "grouping.ts"
 Cohesion: 0.31
-Nodes (8): AvailableAction, availableActionsFor(), genericWorkflow(), label(), regulatoryWorkflow(), workflowOf(), WorkflowStep, WorkflowView
+Nodes (7): GroupableValidation, groupStatus(), norm(), pieceSummary(), count(), ValidationGroup, ValidationStatusLike
 
-### Community 512 - "pickAutoCategory"
+### Community 597 - "separation.ts"
 Cohesion: 0.33
-Nodes (5): CategoryCandidate, EnvelopeCandidate, envelopeCovers(), pickAutoCategory(), time()
+Nodes (8): GesteDArgent, OrdreAuxMains, REFUS_AUTORISER_SA_DEMANDE, REFUS_AUTORISER_SON_APPROBATION, REFUS_REGLER_SA_DEMANDE, REFUS_REGLER_SON_AUTORISATION, REFUS_VERSER_SA_PROPRE_REMISE, refusVersementRemise()
 
-### Community 513 - "cle-manquante.test.ts"
+### Community 598 - "referentiels/infra/requetes.ts"
+Cohesion: 0.24
+Nodes (6): ordreDeRevue(), RANG_NIVEAU, SELECTION_ORGANISATION, SELECTION_PERSONNE, vivantesOrganisations, vivantesPersonnes
+
+### Community 599 - "qualite-code.ts"
+Cohesion: 0.31
+Nodes (8): ATTEINTS_PAR_LES_TESTS_SEULS, knip(), MesureCodeMort, MesureDoublons, mesurerCodeMort(), mesurerDoublons(), PLAFONDS, RACINE
+
+### Community 600 - "regles-panel.test.ts"
+Cohesion: 0.33
+Nodes (6): Filtrable, FiltreLettre, filtrerPanel(), homonymesDansLePanel(), phraseDernierPassage(), sansAccent()
+
+### Community 601 - "push-activer.tsx"
+Cohesion: 0.56
+Nodes (7): EnablePushButton(), enable(), getKey(), PushRegister(), subscribe(), supported(), urlB64ToUint8Array()
+
+### Community 602 - "fabrique-actions.test.ts"
 Cohesion: 0.28
-Nodes (7): EXCLUS, lectureRetiree(), RACINES, RACINES_SERVEUR, recopieLeNom(), rel(), sources()
+Nodes (6): AA, actorFor(), ANNEE, BON_DE_COMMANDE(), FACTURE(), form()
 
-### Community 514 - "onglets-porte.test.ts"
-Cohesion: 0.33
-Nodes (7): APP, Lecteur, lireSurDisque(), montreOnglets(), pageDe(), pageMontreOnglets(), sansCommentaires()
+### Community 603 - "certificatLocal"
+Cohesion: 0.31
+Nodes (9): avecEnv(), avecImapLocal(), avecSiteLocal(), certificatLocal(), der(), seq(), temps(), ecouter() (+1 more)
 
-### Community 515 - "liaison-portes.test.ts"
-Cohesion: 0.25
-Nodes (4): lire(), PUBLIQUES, RACINE, sansCommentaires()
+### Community 604 - "saisie-montant.test.ts"
+Cohesion: 0.28
+Nodes (6): attribut(), ecrans(), marche(), estUnMontant(), pasGrossier(), RACINES
 
-### Community 516 - "skills/affichage.ts"
+### Community 605 - "skills/affichage.ts"
 Cohesion: 0.39
 Nodes (7): Affichage, compterLignes(), DeclarationLignes, estObjet(), lignesDeclarees(), RIEN, suivreChemin()
 
-### Community 518 - "integration-regle.cliquet.test.ts"
-Cohesion: 0.25
-Nodes (7): AUTO_CATEGORIE, fichiers(), HORS_REGLE, LECTEURS, LIT_UNE_CONSOMMATION, RACINE, SRC
+### Community 606 - "money-entity.ts"
+Cohesion: 0.31
+Nodes (7): canOverrideEntity(), EntityBucket, EntityCheck, EntitySources, firstNonEmpty(), resolveMoneyEntity(), LABELS
 
-### Community 519 - "company-defaut.ts"
+### Community 607 - "usage-stats.ts"
+Cohesion: 0.39
+Nodes (8): agreger(), CoutParCle, Ligne, ligneVersCle(), n(), StatistiquesCout, statistiquesCout(), totalDepuis()
+
+### Community 608 - "verifier-bc/[jeton]/page.tsx"
+Cohesion: 0.36
+Nodes (5): ComparerEmpreinte(), dynamic, metadata, VerifierBcPage(), verificationDuJeton()
+
+### Community 611 - "company-defaut.ts"
 Cohesion: 0.39
 Nodes (6): ADVENTUM_COMPANY_ID, entiteParDefaut(), Societe, adventum, pharmagene, trouverAdventum()
 
-### Community 520 - "date-besoin.ts"
-Cohesion: 0.43
-Nodes (6): debutDuJour(), EtatBesoin, etatDuBesoin(), lireDateBesoin(), SEUIL_BESOIN_JOURS, auj
+### Community 612 - "mutation.ts"
+Cohesion: 0.25
+Nodes (6): MutationOp, MutationOpReport, OPS, Predicate, predicatesFor(), Row
 
-### Community 521 - "saisie-montant.test.ts"
-Cohesion: 0.32
-Nodes (4): attribut(), estUnMontant(), pasGrossier(), RACINES
+### Community 613 - "Adventum Autonomous Test Center — architecture"
+Cohesion: 0.25
+Nodes (7): 2. Risques identifiés (et parades), 3. Architecture (modulaire, typée), 4. Schéma Prisma (phase 1), 5. Plan de phases, 6. Preuve de couverture, 7. Protocole de nettoyage (garanti), Adventum Autonomous Test Center — architecture
 
-### Community 522 - "dialogues-natifs.test.ts"
-Cohesion: 0.32
-Nodes (7): fichiers(), MOTIFS, PLAFONDS, PRIMITIVES, releve(), sansCommentaires(), SRC
+### Community 614 - "PostesDepuisFichier"
+Cohesion: 0.36
+Nodes (6): PostesDepuisFichier(), ajouter(), lire(), nouvelle(), recommencer(), saisirALaMain()
 
-### Community 523 - "statut.test.ts"
-Cohesion: 0.43
-Nodes (5): estStatutManuel(), StatutManuel, statutManuelOuRien(), STATUTS_DU_CIRCUIT, STATUTS_MANUELS
-
-### Community 524 - "garde-ecrivains.test.ts"
+### Community 615 - "garde-ecrivains.test.ts"
 Cohesion: 0.29
 Nodes (6): COLONNES, DELEGUE(), ECRIT, EXCEPTIONS, SRC, walk()
 
-### Community 525 - "domaine/processus.ts"
-Cohesion: 0.25
-Nodes (7): CATEGORIES_AD_PRO, DescriptionCircuit, LIBELLE_PROCESSUS, MODULES_VALIDATION, MOTS_DES_CIRCUITS, PROCESSUS, PROCESSUS_DES_FAMILLES
+### Community 616 - "hr-pulse.ts"
+Cohesion: 0.32
+Nodes (7): AbsenceRow, days(), DeadlineRow, getHrPulse(), HrPulse, startOfToday(), UpcomingAbsence
 
-### Community 528 - "fingerprint.ts"
+### Community 617 - "RichText"
+Cohesion: 0.52
+Nodes (6): inline(), MdTable(), RichText(), flush(), flushList(), flushTable()
+
+### Community 618 - "TeleverserPch"
+Cohesion: 0.48
+Nodes (7): periodeParDefaut(), TeleverserPch(), analyser(), appliquer(), choisir(), choixDe(), formulaire()
+
+### Community 619 - "fingerprint.ts"
 Cohesion: 0.62
 Nodes (5): FINGERPRINT_MAX_BYTES, FINGERPRINT_MIN_BYTES, fingerprintFile(), shouldFingerprint(), toHex()
 
-### Community 529 - "couleurs.ts"
+### Community 620 - "email-prospection.ts"
+Cohesion: 0.48
+Nodes (5): emailDeProspection(), EntreeEmailProspection, EvenementDuPoste, jour(), periodeDeLEvenement()
+
+### Community 621 - "montant-demande.test.ts"
 Cohesion: 0.43
-Nodes (5): CibleCellule, CLES, COULEURS_CELLULE, libelleCouleur(), lireCleCellule()
+Nodes (3): estRallongeAccordee(), montantDeLaDemande(), PostePourMontant
 
-### Community 530 - "remises-sources.test.ts"
-Cohesion: 0.33
-Nodes (4): fichiers(), PRODUCTION, sansCommentaires(), SRC
+### Community 622 - "payee-poste.ts"
+Cohesion: 0.52
+Nodes (5): distincts(), nom(), payeeDuPoste(), SourcesPayee, vide
 
-### Community 531 - "visibilite-listes.test.ts"
-Cohesion: 0.33
-Nodes (6): CLAUSES, code(), fichiersDeProduction(), LECTEURS_DU_COOKIE, lire(), RACINE
-
-### Community 532 - "dead-links.test.ts"
-Cohesion: 0.33
-Nodes (4): APP, fichiers(), RACINE, routesConnues()
-
-### Community 533 - "domaine/correspondance.ts"
+### Community 623 - "domaine/correspondance.ts"
 Cohesion: 0.38
 Nodes (6): CandidatRecette, correspondance(), mots(), racine(), SCORE_MIN, VIDES
 
-### Community 534 - "bases-de-donnees.test.ts"
+### Community 624 - "bases-de-donnees.test.ts"
 Cohesion: 0.29
 Nodes (6): BaseJson, catalogue, NIVEAUX, schema, TableJson, toutes
 
-### Community 535 - "delegation/route.ts"
-Cohesion: 0.40
-Nodes (5): court(), dynamic, maxDuration, POST(), runtime
-
-### Community 536 - "[token]/route.ts"
-Cohesion: 0.47
-Nodes (3): dynamic, GET(), qrPng()
-
-### Community 537 - "app/layout.tsx"
+### Community 625 - "app/layout.tsx"
 Cohesion: 0.33
 Nodes (3): inter, metadata, viewport
 
-### Community 539 - "company-docs.ts"
+### Community 627 - "auxDevisDemandes"
+Cohesion: 0.40
+Nodes (6): auxDevisDemandes(), devisComplet(), etape(), form(), pdf(), reussi()
+
+### Community 628 - "harness"
+Cohesion: 0.47
+Nodes (4): harness(), feed(), flush(), tour()
+
+### Community 629 - "company-docs.ts"
 Cohesion: 0.53
 Nodes (4): COMPANY_DOC_CATEGORIES, CompanyDocCategory, isCompanyDocCategory(), suggestDocumentName()
 
-### Community 540 - "prisma-take-imbrique.test.ts"
-Cohesion: 0.47
-Nodes (4): fichiers(), RACINE, recenser(), takesImbriques()
+### Community 630 - "budget-overview.integration.test.ts"
+Cohesion: 0.33
+Nodes (4): DAY, PERIOD_END, PERIOD_START, SUPER
 
-### Community 541 - "class-collision.test.ts"
+### Community 631 - "search-redirect.ts"
+Cohesion: 0.60
+Nodes (4): emptySearchHint(), emptySearchNote(), norm(), REDIRECTS
+
+### Community 632 - "responsive-guard.test.ts"
 Cohesion: 0.40
-Nodes (4): familleDeLargeur(), famillesDe(), fichiersTsx(), RACINE
+Nodes (3): FILES, ROOTS, tsxFiles()
 
-### Community 542 - "auxDevisDemandes"
+### Community 633 - "session-legere.test.ts"
+Cohesion: 0.33
+Nodes (4): client, ETAT, ids, requetes
+
+### Community 634 - "reseauErp"
+Cohesion: 0.40
+Nodes (4): completerLibelles(), peutVoir(), reseauErp(), ajouterNoeud()
+
+### Community 635 - "import/route.ts"
+Cohesion: 0.40
+Nodes (3): dynamic, POST(), runtime
+
+### Community 638 - "connexion/page.tsx"
 Cohesion: 0.50
-Nodes (5): auxDevisDemandes(), form(), formulaireConfirme(), lire(), reussi()
+Nodes (4): dynamic, WebmailConnexionPage(), CHEMIN_WEBMAIL, sessionDeLaPage()
 
-### Community 543 - "facture-reprise.test.ts"
-Cohesion: 0.50
-Nodes (3): instructions(), rejouerLaMigration(), SQL
-
-### Community 544 - "territoire-kam-migration.test.ts"
-Cohesion: 0.50
-Nodes (4): Etat, instructions(), jouer(), SQL
-
-### Community 545 - "ecrivains-tresorerie.test.ts"
+### Community 639 - "apercu-isole.test.ts"
 Cohesion: 0.70
-Nodes (4): appel(), creations(), fichiersDeProduction(), sansCommentaires()
+Nodes (3): CSP_APERCU, documentApercuIsole(), SANDBOX_APERCU
 
-### Community 546 - "taille-fichiers.test.ts"
-Cohesion: 0.50
-Nodes (4): fichiersDeProduction(), HERITES, lignes(), tailles
+### Community 642 - "mission-runtime-actions.test.ts"
+Cohesion: 0.60
+Nodes (4): cerveau(), lancer(), planBrut(), SALARIES
 
-### Community 547 - "bookmarks/route.ts"
+### Community 643 - "bc-immuable.ts"
+Cohesion: 0.80
+Nodes (3): REFUS_BC_PEC_IMMUABLE, refusRevisionBcPec(), refusRevisionBcPecDuDocument()
+
+### Community 644 - "pdf-parse.d.ts"
+Cohesion: 0.40
+Nodes (4): pdf-parse, pdf-parse/lib/pdf-parse.js, PdfParseResult, PdfParseResult
+
+### Community 645 - "finances/page.tsx"
 Cohesion: 0.67
-Nodes (3): dynamic, GET(), getBookmarks()
+Nodes (3): ECRANS, FinancesPage(), safeLanding()
 
-### Community 549 - "pdf-parse.d.ts"
+### Community 646 - "lectureDynamique"
+Cohesion: 0.67
+Nodes (3): lectureDynamique(), cherche(), local()
+
+### Community 647 - "fix.ts"
 Cohesion: 0.50
-Nodes (3): pdf-parse, pdf-parse/lib/pdf-parse.js, PdfParseResult
+Nodes (3): Correcteur, CORRECTEURS, IssueCorrection
 
-### Community 551 - "FenetrePalette"
-Cohesion: 1.00
-Nodes (3): FenetrePalette(), go(), onInputKey()
+### Community 649 - "MedecinsConcernesClient"
+Cohesion: 0.83
+Nodes (4): MedecinsConcernesClient(), ajouter(), envoyer(), retirer()
 
 ## Knowledge Gaps
-- **10 isolated node(s):** `RFC-3834`, `RFC-822`, `RFC-5322`, `RFC-2047`, `RFC-2045` (+5 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 9785 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **14 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **13 isolated node(s):** `RFC-3834`, `RFC-822`, `RFC-5322`, `RFC-2047`, `RFC-2045` (+8 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 12616 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **29 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `prisma` connect `prisma.ts` to `Button`, `ref_next`, `requireUser`, `Badge`, `fil/tour.ts`, `impl-regulatory.ts`, `finances/partage.ts`, `company.ts`, `operations/index.ts`, `missions/ports.ts`, `vues-budget.tsx`, `lecture/pieces.ts`, `sfe/tournee.ts`, `assistant-ia/partage.ts`, `actions-postes.ts`, `audit-assistant.test.ts`, `regulatory/[id]/page.tsx`, `legal-actions.ts`, `actions-prise-en-charge.ts`, `runtime/store.ts`, `ad-pro/api.ts`, `notifyUser`, `toNumber`, `assistant-ia/infra/capacites.ts`, `[dossierId]/page.tsx`, `sansBloquer`, `coeur/erp.ts`, `journaliser`, `assistant-ia/api.ts`, `medical-actions.ts`, `openai-luna.ts`, `(app)/demandes/[id]/page.tsx`, `teach/store.ts`, `porte`, `ref_node_crypto`, `lire.ts`, `assistant-actions.ts`, `ref_prisma_client`, `postes-luna.ts`, `pieces-lues/service.ts`, `horizon.ts`, `resolveDriveAccess`, `drive-storage.ts`, `conversions-atelier.ts`, `actions-congres.ts`, `ad-pro/partage.ts`, `mission-runtime-actions.ts`, `regulatory-actions.ts`, `travaux/conduite.ts`, `notes/outils.ts`, `marketing-vue.ts`, `cn`, `voix/oral.ts`, `travaux.ts`, `recruitment-actions.ts`, `segmentation/service.ts`, `chantiers/conduite.ts`, `hasGlobalView`, `molecule.ts`, `candidats.ts`, `produits-360.ts`, `infra/missions/pilotage.ts`, `getCurrentUser`, `poste-carte.tsx`, `InfoBulle`, `ref_node_fs`, `documents-depot-direct.ts`, `revue-ia.ts`, `reservation-fiche-actions.ts`, `veille.ts`, `outils/lecture.ts`, `marketing-cockpit/page.tsx`, `events/ledger.ts`, `inbox/compose.ts`, `segmentation-actions.ts`, `simple-report-editor.tsx`, `integration.ts`, `lib/fabric/entites.ts`, `cockpit-operations.ts`, `training-actions.ts`, `infra/garde.ts`, `paie/page.tsx`, `my-team-overview.ts`, `scheduled.ts`, `enrichissement/traitement.ts`, `ventes-pch/service.ts`, `skills/index.ts`, `action-center.ts`, `infra/selection.ts`, `getBlob`, `action-intents.ts`, `execution-card.tsx`, `connues.ts`, `fichiers/index.ts`, `plier`, `equipe/conduite.ts`, `qualite/banc.ts`, `adam-tools/dependances.ts`, `rapprochement-serveur.ts`, `in-process/adapter.ts`, `cas-internes.ts`, `emission.ts`, `truth-evidence.test.ts`, `queries/force-de-vente.ts`, `promo-comptage-actions.ts`, `factory/build.ts`, `graphe.test.ts`, `intelligence/index.ts`, `captation.ts`, `domaine/doublons.ts`, `artifacts/render.ts`, `capacites/index.ts`, `contexte-geste.ts`, `mes-taches.ts`, `planner/plan.ts`, `meeting-actions.ts`, `domaine/lecture.ts`, `analyse/outils.ts`, `visuels/service.ts`, `kpi/service.ts`, `mission-actions.ts`, `hr.ts`, `memory.ts`, `registre/index.ts`, `attendu`, `drive/page.tsx`, `workflow/engine.ts`, `recours.ts`, `paiement/pieces-legal.ts`, `sandbox/index.ts`, `aiConfigured`, `budget-depense-poste-actions.ts`, `ia/artifact/ports.ts`, `personnes/fiche.ts`, `messaging-actions.ts`, `site-web/file.ts`, `secretariat-devis-actions.ts`, `promo-stock-actions.ts`, `effets/annulation.ts`, `planificateur.tsx`, `factory/commercial.ts`, `budget-campagne/regles.ts`, `profil.ts`, `piece-emise.ts`, `in-process/events/ingestion.ts`, `google/config.ts`, `lib/fabric/provenance.ts`, `fenetre.ts`, `budget-campagne-actions.ts`, `workflow/types.ts`, `mail/connection.ts`, `products/identity.ts`, `build-facts.ts`, `risks.ts`, `directive-actions.ts`, `retrieval.ts`, `gmail/ingest.ts`, `references/registre.ts`, `agent-core.ts`, `canaux/reception.ts`, `chantiers/etapes.ts`, `microsoft-mail-actions.ts`, `outbound.ts`, `envoi-gmail.ts`, `rh/partage.ts`, `watch-schedule.ts`, `mail.ts`, `stocks/index.ts`, `adam/outils-adam.ts`, `ventes-pch/requetes.ts`, `cas-envois.ts`, `lib/journal.ts`, `budget-pole-actions.ts`, `webhooks.test.ts`, `promo-material-actions.ts`, `api/http.ts`, `annuaire-terrain.test.ts`, `missions/watch.ts`, `corpus-pieges.ts`, `normaliser.ts`, `segmentation/page.tsx`, `objectif/index.ts`, `zip-reponse.ts`, `create-fields.ts`, `verification/index.ts`, `attestation-travail-depot.ts`, `(app)/layout.tsx`, `monde/index.ts`, `manage.ts`, `consommation-detail.ts`, `promo-demande-actions.ts`, `extract-text.ts`, `departments.ts`, `library-actions.ts`, `kpi-actions.ts`, `process-intelligence.ts`, `audience-calc.ts`, `stock-ecriture.ts`, `recherche.ts`, `signalement.ts`, `entities.ts`, `stock-pch.ts`, `market-360.ts`, `src/auth.ts`, `requetes/postes.ts`, `executive-brief-tools.ts`, `briques-calcul.ts`, `test-center/runner.ts`, `liaison.ts`, `propositions/reglementaire.ts`, `stock-recurrence-actions.ts`, `influence-luna.ts`, `pch/extraction.ts`, `document-modele.ts`, `integration-adpro-actions.ts`, `lectures-dossiers-mg.ts`, `api/canaux/canaux.test.ts`, `equipe-adventum.tsx`, `publication.test.ts`, `natures-depenses-ia.ts`, `sfe.ts`, `cles.ts`, `missions-equipe/serveur.ts`, `missions/catalog.ts`, `roi-adpro.ts`, `infra/ingestion.ts`, `feedback/attachments.test.ts`, `enregistrement/page.tsx`, `lib/department-budget.ts`, `fichier.ts`, `promo-devis-actions.ts`, `what-changed.ts`, `schema-p1.test.ts`, `coaching/serveur.ts`, `verite-tools.ts`, `mail-smart.ts`, `queries/demande-stocks.ts`, `inscription.ts`, `promo-circuit.ts`, `api/auth.ts`, `bv.ts`, `integration-serveur.ts`, `actions-interim.ts`, `promo-stock.ts`, `recettes/infra/recettes.ts`, `medical-info-actions.ts`, `coordonnees.ts`, `chantiers/relais.ts`, `queries/messaging.ts`, `admin/site-web/page.tsx`, `queries/validations.ts`, `telemetry.ts`, `budget-operations.ts`, `referentiels/api.ts`, `chantiers/sondes.ts`, `audience-collecte.ts`, `information-medicale/[id]/panels.tsx`, `mutation.ts`, `domaine/extraction.ts`, `contenus.ts`, `promo-execution.ts`, `department-budget-actions.ts`, `links/store.ts`, `annulation/index.ts`, `pur.ts`, `livret/serveur.ts`, `pch-lecture-ao-flow.test.ts`, `calendar.ts`, `session-compte.ts`, `agent-routines.ts`, `office-supply-actions.ts`, `banc-devis.test.ts`, `annuaires.ts`, `recettes.test.ts`, `adam-settings-actions.ts`, `replay-viewer.tsx`, `information-medicale/[id]/page.tsx`, `stock-promo.ts`, `three-sixty.ts`, `general-means.ts`, `ai/page.tsx`, `budget-integration.ts`, `platform-audit/engine.ts`, `site-web/reprise.ts`, `medecins/doublons/page.tsx`, `tender-lines.tsx`, `coaching-actions.ts`, `brain-briefing.ts`, `terrain-donnees.ts`, `demande-devis-depot.ts`, `medical-info-argent-flow.test.ts`, `deliverables.ts`, `promo-automatismes.ts`, `influence.ts`, `medecins.ts`, `aretesDe`, `training-board.tsx`, `onboarding-wizard.tsx`, `regulatory-read.ts`, `drive-search.ts`, `queries/missions.ts`, `cycle-service.ts`, `migration-cert.ts`, `promo/index.ts`, `lib/adoption.ts`, `budget-campagne/requetes.ts`, `derive-schema.test.ts`, `legal/lifecycle.ts`, `sfe-sweep.ts`, `inspect-record.ts`, `reseau/index.ts`, `update-reminder.ts`, `invariants/registry.ts`, `infra/extraction.ts`, `memory-tools.ts`, `arrondirAuCentime`, `runtime/control.ts`, `categorie-budgetaire.ts`, `medical-info-reprise.test.ts`, `domaine/edition.ts`, `queries/suppression-piece.ts`, `produit-360-luna.ts`, `portfolio.ts`, `promo-devis-course-flow.test.ts`, `notifications.ts`, `rules/admin-actions.ts`, `user-invites.ts`, `assistant/reminders.ts`, `primitives/espace.ts`, `lib/medical-info.ts`, `executive-tools/dependances.ts`, `reseau-tools.ts`, `etablissement-deduit.ts`, `index-lectures.test.ts`, `api/workflow.ts`, `[token]/route.ts`, `facture-reprise.test.ts`, `territoire-kam-migration.test.ts`?**
-  _High betweenness centrality (0.146) - this node is a cross-community bridge._
-- **Are the 26 inferred relationships involving `requireUser()` (e.g. with `listAssistantFiles()` and `myAssistantThread()`) actually correct?**
-  _`requireUser()` has 26 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `prisma` connect `prisma.ts` to `Button`, `ad-pro/partage.ts`, `ref_next`, `requireUser`, `actions-prise-en-charge.ts`, `ref_node_fs`, `ModuleTabs`, `drive-storage.ts`, `fil/tour.ts`, `sansBloquer`, `ref_prisma_client`, `journaliser`, `missions/ports.ts`, `power-tools.ts`, `adventum-ia-app.tsx`, `travaux.ts`, `ouverture-pieces.ts`, `runtime.ts`, `legal-actions.ts`, `getCurrentUserPourEcrire`, `runtime/store.ts`, `operations/index.ts`, `outils-v1.ts`, `assistant-ia/partage.ts`, `audit-assistant.test.ts`, `assistant-ia/api.ts`, `execution-card.tsx`, `journee-delegue.tsx`, `object-model/model.ts`, `access-actions.ts`, `InfoBulle`, `cn`, `voix/oral.ts`, `horizon.ts`, `promo-material-actions.ts`, `segmentation/regles.ts`, `medical-directory-actions.ts`, `promo-execution-actions.ts`, `fiche-prise-en-charge.tsx`, `assistant-ia/infra/capacites.ts`, `[dossierId]/page.tsx`, `drive/page.tsx`, `rh/api.ts`, `ref_node_crypto`, `hasGlobalView`, `notes/outils.ts`, `visite-medicale/api.ts`, `lecture-pieces-ia.ts`, `integration-serveur.ts`, `coeur/erp.ts`, `conversions-atelier.ts`, `rapprochement-serveur.ts`, `projecteurs.ts`, `regulatory/[id]/page.tsx`, `coaching-actions.ts`, `promo-stock.ts`, `ia/outil.ts`, `promo-material/[id]/page.tsx`, `mission-runtime-actions.ts`, `visite-medicale/partage.ts`, `queries/validations.ts`, `ventes-pch/requetes.ts`, `emission.ts`, `produits-360.ts`, `useKeyedAction`, `candidats.ts`, `purge-de-recette.ts`, `integration.ts`, `legal/[id]/page.tsx`, `actions-demandes.ts`, `attendreBloques`, `regulatory-workflow.ts`, `secretariat-devis-actions.ts`, `promo-stock-actions.ts`, `cockpit-operations.ts`, `getCurrentUser`, `action-intents.ts`, `entity-access.ts`, `lib/fabric/provenance.ts`, `assistant-actions.ts`, `outbound.ts`, `kpi/service.ts`, `enrichissement/traitement.ts`, `visuels/service.ts`, `prefill.ts`, `artifacts/build.ts`, `google/config.ts`, `skills/index.ts`, `admin-delete-actions.ts`, `effets/annulation.ts`, `visibilite-listes.ts`, `planner/plan.ts`, `marketing-vue.ts`, `marketing-cockpit/donnees.ts`, `planning/page.tsx`, `chaine-des-pieces.ts`, `validations/paiements/[id]/page.tsx`, `finances/partage.ts`, `annulerGeste`, `contexte-geste.ts`, `in-process/adapter.ts`, `pieces-lues/service.ts`, `admin-request-actions.ts`, `canonique-flow.test.ts`, `pieces-lues/tableau.ts`, `domaine/doublons.ts`, `budget-marketing-rapport.ts`, `centre-contexte.ts`, `authorization.ts`, `referentiels/api.ts`, `opStr`, `revue-ia.ts`, `adam-tools/dependances.ts`, `informatique/partage.ts`, `pilotage/partage.ts`, `ocr-engine.ts`, `teach/store.ts`, `sandbox/index.ts`, `office-supply-actions.ts`, `regulatory-table.tsx`, `domaine/tva.ts`, `regulatory-actions.ts`, `profil.ts`, `ops/index.ts`, `actions-rapports-terrain.ts`, `domaine/lecture.ts`, `incruster.ts`, `texte-ou-ocr.ts`, `in-process/media/transcription.ts`, `generation.ts`, `events/router.ts`, `registre/index.ts`, `aiConfigured`, `quality/model.ts`, `impl-regulatory.ts`, `sandbox-tools.ts`, `sources/drive.ts`, `site-web/cles.ts`, `taches-de-fond/executer.ts`, `watch-schedule.ts`, `ops/catalog.ts`, `formatMontant`, `cleModeleRequise`, `onlyoffice.ts`, `sfe.ts`, `stock-promo.ts`, `missions/watch.ts`, `mail/connection.ts`, `budget-sources.ts`, `impl-capabilite.ts`, `comptabilite.ts`, `mail.ts`, `PaiementsAFairePage`, `fichiers/index.ts`, `retrieval.ts`, `rh/partage.ts`, `fabrique-actions.ts`, `in-process/events/ingestion.ts`, `executive-brief-tools.ts`, `mission-equipe.tsx`, `knowledge/worker.ts`, `attestation-travail-depot.ts`, `webhooks.test.ts`, `operations/juridique.ts`, `build-facts.ts`, `envoi-gmail.ts`, `destruction.ts`, `publication.test.ts`, `recherche.ts`, `bu-manager.tsx`, `microsoft-mail-actions.ts`, `compta.ts`, `pch-tender-line-actions.ts`, `domaine/regle.ts`, `normaliser.ts`, `connexion.ts`, `reinitialisation-mot-de-passe.ts`, `intelligence/index.ts`, `audience-calc.ts`, `memory.ts`, `routines.ts`, `budget-campagne/regles.ts`, `mission-actions.ts`, `objectif/index.ts`, `project.ts`, `process-intelligence.ts`, `rules/engine.ts`, `medical-info/parcours.ts`, `(app)/layout.tsx`, `task-actions.ts`, `budget-operations.ts`, `verification/index.ts`, `rag.ts`, `mes-taches.ts`, `annuaire/lectures.ts`, `actions-impots.ts`, `site-web/file.ts`, `decision-lue.ts`, `lire.ts`, `manage.ts`, `coordonnees.ts`, `consommation-detail.ts`, `donnees-marche/partage.ts`, `site-web/contrat.ts`, `market-360.ts`, `telemetry.ts`, `extract-text.ts`, `produits/[id]/page.tsx`, `declaration.ts`, `infra/impots.ts`, `stocks/index.ts`, `calendar.ts`, `briques-calcul.ts`, `ecritures-paie.ts`, `evals/registre.ts`, `graphe-entreprise/infra/faits.ts`, `reservation-fiche-actions.ts`, `roi-adpro.ts`, `prise-en-charge/couverture.ts`, `src/auth.ts`, `resolveOne`, `lib/department-budget.ts`, `queries/messaging.ts`, `monde/index.ts`, `influence-luna.ts`, `scheduled.ts`, `liste.ts`, `document-request-actions.ts`, `pch/extraction.ts`, `medical-actions.ts`, `references/registre.ts`, `attention.ts`, `forge-github.ts`, `enrichissement/traitement.test.ts`, `hr.ts`, `verite-tools.ts`, `my-team-overview.ts`, `meet-entreprise.ts`, `inbox/compose.ts`, `executive-read-tools.ts`, `agent-routines.ts`, `lectures-dossiers-mg.ts`, `queries/missions.ts`, `what-changed.ts`, `recettes/infra/recettes.ts`, `infra/garde.ts`, `lib/fabric/entites.ts`, `graphe-entreprise/domaine/resolution.ts`, `enregistrement/page.tsx`, `budget-campagne-actions.ts`, `coherence-panel.tsx`, `vue-exacte-creation.test.ts`, `recrutement/[id]/panels.tsx`, `queries/demande-stocks.ts`, `recruitment-actions.ts`, `ctd-initiale-flow.test.ts`, `stages.ts`, `medecins.ts`, `medical-info-actions.ts`, `domaine/edition.ts`, `annulation/index.ts`, `bureau-familles.ts`, `veilleurs.ts`, `paiement/pieces-legal.ts`, `promo-demande-actions.ts`, `voix-terrain-luna.ts`, `aretesDe`, `influence.ts`, `admin/site-web/page.tsx`, `information-medicale/[id]/page.tsx`, `imputation-serveur.ts`, `budget-campagne-recettes-actions.ts`, `cas-decisions.ts`, `budget-campagne/vues.ts`, `bd-strategic-table.tsx`, `information-medicale/[id]/panels.tsx`, `test-center/runner.ts`, `intelligence/access.ts`, `runner/extraction.ts`, `chantiers/relais.ts`, `audience-collecte.ts`, `links/store.ts`, `pulse.ts`, `reseau/index.ts`, `workforce-mass.ts`, `signer.ts`, `recruitment/request-flow.ts`, `cas-envois.ts`, `callLuna`, `enveloppes-pole.ts`, `natures-depenses-ia.ts`, `meetings/index.ts`, `recettes-requetes.ts`, `product-360.ts`, `reporting-line.ts`, `incidents-repetes.ts`, `medical-info-argent-flow.test.ts`, `actions-depart.ts`, `salles/actions.ts`, `risks.ts`, `pieces-demande-droits.ts`, `vue-exacte-etanche.test.ts`, `infra/recettes.test.ts`, `replay-viewer.tsx`, `echeances-aujourdhui.ts`, `reservations-fiches.ts`, `ordre-mission-depot.ts`, `livret/serveur.ts`, `write.ts`, `state-machines/explorer.ts`, `requetes/fractionnement.ts`, `session-compte.ts`, `market-research-actions.ts`, `lib/adoption.ts`, `courrier/proprietaire.ts`, `site-web/reprise.ts`, `migration-cert.ts`, `infra/proactivite/mandats.ts`, `candidatures.ts`, `second-facteur.ts`, `centre-ad-pro-contexte.ts`, `invariants/registry.ts`, `promo-fiche.ts`, `requetes/avantages.ts`, `derive-schema.test.ts`, `sfe-sweep.ts`, `infra/extraction.ts`, `reservation-flow.test.ts`, `infra/compte-salarie.ts`, `queries/team-kpis.ts`, `push.ts`, `enveloppe-unique.ts`, `inscription.ts`, `progress/query.ts`, `drive-search.ts`, `objectifs-vente/page.tsx`, `recrutement/[id]/page.tsx`, `library.ts`, `infra/sources.ts`, `rapport-terrain-suppression-flow.test.ts`, `directory-actions.ts`, `promo-budget-actions.ts`, `queries/admin-requests.ts`, `promo/conformite.ts`, `promo-devis-lecture-flow.test.ts`, `impl-hr2.ts`, `depot-referentiel.ts`, `infra/retenues.ts`, `actions-reprises.ts`, `annonces.ts`, `boite.ts`, `portfolio.ts`, `ref_bcryptjs`, `proactivite/service.ts`, `promo-devis-course-flow.test.ts`, `promo-restes-courses-flow.test.ts`, `impl-wave6b.ts`, `directeur-serveur.ts`, `politiques.ts`, `queries/pch.ts`, `product-catalog.ts`, `compare-versions.ts`, `veille.ts`, `domaine/registre.ts`, `decideur.ts`, `candidatures.test.ts`, `acces-bases/actions.ts`, `impl-mail.ts`, `training/for-section.ts`, `invariants-argent-flow.test.ts`, `infra/budget.ts`, `document-mirror.ts`, `consommation-stats.ts`, `bc-modifiable-a-z-flow.test.ts`, `impl-legal.ts`, `mon-espace-decisions-flow.test.ts`, `referentiels/infra/requetes.ts`, `fabrique-actions.test.ts`, `usage-stats.ts`, `hr-pulse.ts`, `budget-overview.integration.test.ts`, `bc-immuable.ts`, `fix.ts`?**
+  _High betweenness centrality (0.136) - this node is a cross-community bridge._
+- **Are the 31 inferred relationships involving `requireUser()` (e.g. with `listAssistantFiles()` and `myAssistantThread()`) actually correct?**
+  _`requireUser()` has 31 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-3834`, `RFC-822`, `RFC-5322` to the rest of the system?**
-  _10 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `prisma.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.006068394374241451 - nodes in this community are weakly interconnected._
-- **Why does `sansBloquer()` connect `sansBloquer` to `prisma.ts`, `Button`, `ref_next`, `requireUser`, `Badge`, `fil/tour.ts`, `impl-regulatory.ts`, `finances/partage.ts`, `operations/index.ts`, `missions/ports.ts`, `vues-budget.tsx`, `lecture/pieces.ts`, `sfe/tournee.ts`, `assistant-ia/partage.ts`, `actions-postes.ts`, `regulatory/[id]/page.tsx`, `legal-actions.ts`, `actions-prise-en-charge.ts`, `runtime/store.ts`, `ad-pro/api.ts`, `notifyUser`, `toNumber`, `assistant-ia/infra/capacites.ts`, `[dossierId]/page.tsx`, `coeur/erp.ts`, `journaliser`, `assistant-ia/api.ts`, `medical-actions.ts`, `openai-luna.ts`, `(app)/demandes/[id]/page.tsx`, `teach/store.ts`, `porte`, `assistant-actions.ts`, `ref_prisma_client`, `postes-luna.ts`, `pieces-lues/service.ts`, `horizon.ts`, `resolveDriveAccess`, `drive-storage.ts`, `conversions-atelier.ts`, `actions-congres.ts`, `ad-pro/partage.ts`, `mission-runtime-actions.ts`, `regulatory-actions.ts`, `travaux/conduite.ts`, `notes/outils.ts`, `cn`, `travaux.ts`, `recruitment-actions.ts`, `chantiers/conduite.ts`, `hasGlobalView`, `boucle/flux.ts`, `infra/missions/pilotage.ts`, `artifact/runtime/engine.ts`, `ocr-engine.ts`, `conversation.tsx`, `documents-depot-direct.ts`, `revue-ia.ts`, `reservation-fiche-actions.ts`, `veille.ts`, `outils/lecture.ts`, `marketing-cockpit/page.tsx`, `events/ledger.ts`, `inbox/compose.ts`, `simple-report-editor.tsx`, `integration.ts`, `lib/fabric/entites.ts`, `cockpit-operations.ts`, `training-actions.ts`, `infra/garde.ts`, `paie/page.tsx`, `my-team-overview.ts`, `scheduled.ts`, `enrichissement/traitement.ts`, `skills/index.ts`, `action-center.ts`, `getBlob`, `action-intents.ts`, `execution-card.tsx`, `connues.ts`, `fichiers/index.ts`, `equipe/conduite.ts`, `qualite/banc.ts`, `adam-tools/dependances.ts`, `rapprochement-serveur.ts`, `in-process/adapter.ts`, `cas-internes.ts`, `emission.ts`, `truth-evidence.test.ts`, `queries/force-de-vente.ts`, `intelligence/index.ts`, `captation.ts`, `capacites/index.ts`, `contexte-geste.ts`, `mes-taches.ts`, `planner/plan.ts`, `meeting-actions.ts`, `analyse/outils.ts`, `visuels/service.ts`, `mission-actions.ts`, `hr.ts`, `attendu`, `workflow/engine.ts`, `paiement/pieces-legal.ts`, `sandbox/index.ts`, `aiConfigured`, `budget-depense-poste-actions.ts`, `messaging-actions.ts`, `magasin.ts`, `site-web/file.ts`, `secretariat-devis-actions.ts`, `effets/annulation.ts`, `graph/provider.ts`, `budget-campagne/regles.ts`, `profil.ts`, `compression/politique.ts`, `in-process/events/ingestion.ts`, `google/config.ts`, `lib/fabric/provenance.ts`, `fenetre.ts`, `budget-campagne-actions.ts`, `mail/connection.ts`, `risks.ts`, `directive-actions.ts`, `retrieval.ts`, `gmail/ingest.ts`, `references/registre.ts`, `agent-core.ts`, `canaux/reception.ts`, `microsoft-mail-actions.ts`, `outbound.ts`, `envoi-gmail.ts`, `rh/partage.ts`, `watch-schedule.ts`, `mail.ts`, `adam/outils-adam.ts`, `cas-envois.ts`, `lib/journal.ts`, `budget-pole-actions.ts`, `promo-material-actions.ts`, `api/http.ts`, `missions/watch.ts`, `objectif/index.ts`, `sandbox-tools.ts`, `zip-reponse.ts`, `create-fields.ts`, `attestation-travail-depot.ts`, `(app)/layout.tsx`, `manage.ts`, `promo-demande-actions.ts`, `library-actions.ts`, `kpi-actions.ts`, `process-intelligence.ts`, `impl-capabilite.ts`, `recherche.ts`, `entities.ts`, `src/auth.ts`, `upload-manager.tsx`, `requetes/postes.ts`, `executive-brief-tools.ts`, `briques-calcul.ts`, `test-center/runner.ts`, `liaison.ts`, `influence-luna.ts`, `integration-adpro-actions.ts`, `equipe-adventum.tsx`, `natures-depenses-ia.ts`, `sfe.ts`, `cles.ts`, `missions-equipe/serveur.ts`, `promo-devis-actions.ts`, `what-changed.ts`, `pieces-lues/tableau.ts`, `promo-circuit.ts`, `api/auth.ts`, `integration-serveur.ts`, `donnees/contexte.ts`, `medical-info-actions.ts`, `chantiers/relais.ts`, `queries/messaging.ts`, `admin/site-web/page.tsx`, `information-medicale/[id]/panels.tsx`, `mutation.ts`, `promo-execution.ts`, `department-budget-actions.ts`, `annulation/index.ts`, `pur.ts`, `livret/serveur.ts`, `calendar.ts`, `media/route.ts`, `session-compte.ts`, `adam-settings-actions.ts`, `replay-viewer.tsx`, `realtime-voice/fournisseur.ts`, `three-sixty.ts`, `ai/page.tsx`, `office-editor.tsx`, `brain-briefing.ts`, `demande-devis-depot.ts`, `promo-automatismes.ts`, `influence.ts`, `call-provider.tsx`, `regulatory-read.ts`, `queries/missions.ts`, `cycle-service.ts`, `migration-cert.ts`, `lib/adoption.ts`, `legal/lifecycle.ts`, `sfe-sweep.ts`, `inspect-record.ts`, `reseau/index.ts`, `invariants/registry.ts`, `memory-tools.ts`, `fichier-ouvert.tsx`, `produit-360-luna.ts`, `receipt-lines.tsx`, `notifications.ts`, `user-invites.ts`, `assistant/reminders.ts`, `today.ts`, `lib/medical-info.ts`, `api/workflow.ts`?**
-  _High betweenness centrality (0.041) - this node is a cross-community bridge._
+  _13 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Button` be split into smaller, more focused modules?**
-  _Cohesion score 0.008223498259498379 - nodes in this community are weakly interconnected._
-- **Why does `requireUser()` connect `requireUser` to `prisma.ts`, `Button`, `ref_next`, `Badge`, `impl-regulatory.ts`, `finances/partage.ts`, `company.ts`, `vues-budget.tsx`, `lecture/pieces.ts`, `sfe/tournee.ts`, `assistant-ia/partage.ts`, `influence/acces.test.ts`, `actions-postes.ts`, `regulatory/[id]/page.tsx`, `legal-actions.ts`, `actions-prise-en-charge.ts`, `ad-pro/api.ts`, `notifyUser`, `toNumber`, `assistant-ia/infra/capacites.ts`, `[dossierId]/page.tsx`, `coeur/erp.ts`, `assistant-ia/api.ts`, `medical-actions.ts`, `(app)/demandes/[id]/page.tsx`, `porte`, `assistant-actions.ts`, `ref_prisma_client`, `postes-luna.ts`, `resolveDriveAccess`, `conversions-atelier.ts`, `actions-congres.ts`, `ad-pro/partage.ts`, `mission-runtime-actions.ts`, `regulatory-actions.ts`, `recruitment-actions.ts`, `hasGlobalView`, `molecule.ts`, `poste-carte.tsx`, `InfoBulle`, `conversation.tsx`, `reservation-fiche-actions.ts`, `inbox/compose.ts`, `segmentation-actions.ts`, `simple-report-editor.tsx`, `training-actions.ts`, `infra/garde.ts`, `paie/page.tsx`, `enrichissement/traitement.ts`, `ventes-pch/service.ts`, `action-center.ts`, `qualite/banc.ts`, `cas-internes.ts`, `promo-comptage-actions.ts`, `captation.ts`, `capacites/index.ts`, `contexte-geste.ts`, `meeting-actions.ts`, `domaine/lecture.ts`, `mission-actions.ts`, `drive/page.tsx`, `aiConfigured`, `budget-depense-poste-actions.ts`, `messaging-actions.ts`, `secretariat-devis-actions.ts`, `promo-stock-actions.ts`, `planificateur.tsx`, `google/config.ts`, `budget-campagne-actions.ts`, `mail/connection.ts`, `directive-actions.ts`, `references/registre.ts`, `microsoft-mail-actions.ts`, `watch-schedule.ts`, `carte-plateforme.tsx`, `budget-pole-actions.ts`, `promo-material-actions.ts`, `(app)/layout.tsx`, `promo-demande-actions.ts`, `library-actions.ts`, `kpi-actions.ts`, `stock-pch.ts`, `market-360.ts`, `assistant-integration.tsx`, `requetes/postes.ts`, `test-center/runner.ts`, `stock-recurrence-actions.ts`, `integration-adpro-actions.ts`, `equipe-adventum.tsx`, `publication.test.ts`, `natures-depenses-ia.ts`, `missions-equipe/serveur.ts`, `enregistrement/page.tsx`, `lib/department-budget.ts`, `promo-devis-actions.ts`, `models/tarifs.ts`, `site-web/redaction.ts`, `mail-smart.ts`, `actions-interim.ts`, `medical-info-actions.ts`, `admin/site-web/page.tsx`, `bibliotheque/partage.ts`, `referentiels/api.ts`, `onlyoffice-diagnostic-actions.ts`, `information-medicale/[id]/panels.tsx`, `contenus.ts`, `department-budget-actions.ts`, `links/store.ts`, `pch-lecture-ao-flow.test.ts`, `office-supply-actions.ts`, `adam-settings-actions.ts`, `information-medicale/[id]/page.tsx`, `ai/page.tsx`, `medecins/doublons/page.tsx`, `coaching-actions.ts`, `intelligence-terrain/page.tsx`, `training-board.tsx`, `onboarding-wizard.tsx`, `fabrique-actions.ts`, `gestes-assistant.tsx`, `rules/admin-actions.ts`, `lib/medical-info.ts`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
+  _Cohesion score 0.006274688691972475 - nodes in this community are weakly interconnected._
+- **Why does `sansBloquer()` connect `sansBloquer` to `Button`, `ad-pro/partage.ts`, `ref_next`, `prisma.ts`, `requireUser`, `actions-prise-en-charge.ts`, `ref_node_fs`, `ModuleTabs`, `drive-storage.ts`, `fil/tour.ts`, `ref_prisma_client`, `journaliser`, `missions/ports.ts`, `power-tools.ts`, `adventum-ia-app.tsx`, `travaux.ts`, `ouverture-pieces.ts`, `runtime.ts`, `legal-actions.ts`, `getCurrentUserPourEcrire`, `runtime/store.ts`, `operations/index.ts`, `assistant-ia/partage.ts`, `assistant-ia/api.ts`, `execution-card.tsx`, `journee-delegue.tsx`, `object-model/model.ts`, `access-actions.ts`, `InfoBulle`, `voix/oral.ts`, `horizon.ts`, `promo-material-actions.ts`, `segmentation/regles.ts`, `medical-directory-actions.ts`, `promo-execution-actions.ts`, `fiche-prise-en-charge.tsx`, `assistant-ia/infra/capacites.ts`, `boucle/flux.ts`, `[dossierId]/page.tsx`, `drive/page.tsx`, `rh/api.ts`, `hasGlobalView`, `notes/outils.ts`, `lecture-pieces-ia.ts`, `integration-serveur.ts`, `coeur/erp.ts`, `conversions-atelier.ts`, `rapprochement-serveur.ts`, `projecteurs.ts`, `ia/outil.ts`, `mission-runtime-actions.ts`, `visite-medicale/partage.ts`, `emission.ts`, `useKeyedAction`, `integration.ts`, `conversation.tsx`, `legal/[id]/page.tsx`, `actions-demandes.ts`, `attendreBloques`, `regulatory-workflow.ts`, `secretariat-devis-actions.ts`, `cockpit-operations.ts`, `getCurrentUser`, `action-intents.ts`, `entity-access.ts`, `lib/fabric/provenance.ts`, `assistant-actions.ts`, `analyse/bloc.ts`, `outbound.ts`, `kpi/service.ts`, `enrichissement/traitement.ts`, `visuels/service.ts`, `artifacts/build.ts`, `google/config.ts`, `skills/index.ts`, `admin-delete-actions.ts`, `effets/annulation.ts`, `visibilite-listes.ts`, `planner/plan.ts`, `marketing-cockpit/donnees.ts`, `planning/page.tsx`, `chaine-des-pieces.ts`, `validations/paiements/[id]/page.tsx`, `finances/partage.ts`, `annulerGeste`, `contexte-geste.ts`, `in-process/adapter.ts`, `pieces-lues/service.ts`, `admin-request-actions.ts`, `canonique-flow.test.ts`, `pieces-lues/tableau.ts`, `centre-contexte.ts`, `revue-ia.ts`, `adam-tools/dependances.ts`, `informatique/partage.ts`, `pilotage/partage.ts`, `teach/store.ts`, `sandbox/index.ts`, `office-supply-actions.ts`, `regulatory-table.tsx`, `regulatory-actions.ts`, `profil.ts`, `actions-rapports-terrain.ts`, `incruster.ts`, `texte-ou-ocr.ts`, `in-process/media/transcription.ts`, `generation.ts`, `events/router.ts`, `aiConfigured`, `quality/model.ts`, `sandbox-tools.ts`, `sources/drive.ts`, `site-web/cles.ts`, `taches-de-fond/executer.ts`, `watch-schedule.ts`, `formatMontant`, `sfe.ts`, `topbar.tsx`, `missions/watch.ts`, `mail/connection.ts`, `impl-capabilite.ts`, `postes-luna.ts`, `mail.ts`, `fichiers/index.ts`, `retrieval.ts`, `analyse/outils.ts`, `rh/partage.ts`, `in-process/events/ingestion.ts`, `executive-brief-tools.ts`, `graph/provider.ts`, `mission-equipe.tsx`, `knowledge/worker.ts`, `attestation-travail-depot.ts`, `envoi-gmail.ts`, `destruction.ts`, `tableau-missions.tsx`, `publication.test.ts`, `recherche.ts`, `microsoft-mail-actions.ts`, `compta.ts`, `connexion.ts`, `reinitialisation-mot-de-passe.ts`, `intelligence/index.ts`, `routines.ts`, `budget-campagne/regles.ts`, `mission-actions.ts`, `objectif/index.ts`, `project.ts`, `process-intelligence.ts`, `(app)/layout.tsx`, `task-actions.ts`, `rag.ts`, `mes-taches.ts`, `site-web/file.ts`, `decision-lue.ts`, `manage.ts`, `telemetry.ts`, `produits/[id]/page.tsx`, `declaration.ts`, `calendar.ts`, `briques-calcul.ts`, `webmail/api.ts`, `media/lecture.ts`, `upload-manager.tsx`, `reservation-fiche-actions.ts`, `src/auth.ts`, `queries/messaging.ts`, `influence-luna.ts`, `scheduled.ts`, `liste.ts`, `mes-missions.tsx`, `attention.ts`, `hr.ts`, `queries/missions.ts`, `what-changed.ts`, `infra/garde.ts`, `lib/fabric/entites.ts`, `budget-campagne-actions.ts`, `recrutement/[id]/panels.tsx`, `recruitment-actions.ts`, `stages.ts`, `medecins.ts`, `medical-info-actions.ts`, `annulation/index.ts`, `paiement/pieces-legal.ts`, `voix-terrain-luna.ts`, `influence.ts`, `admin/site-web/page.tsx`, `information-medicale/[id]/page.tsx`, `imputation-serveur.ts`, `cas-decisions.ts`, `information-medicale/[id]/panels.tsx`, `test-center/runner.ts`, `runner/extraction.ts`, `chantiers/relais.ts`, `pulse.ts`, `reseau/index.ts`, `signer.ts`, `rappels-du-jour.tsx`, `cas-envois.ts`, `callLuna`, `enveloppes-pole.ts`, `natures-depenses-ia.ts`, `meetings/index.ts`, `incidents-repetes.ts`, `actions-depart.ts`, `vue-exacte-etanche.test.ts`, `formats/tableur.ts`, `replay-viewer.tsx`, `echeances-aujourdhui.ts`, `call-provider.tsx`, `ordre-mission-depot.ts`, `livret/serveur.ts`, `state-machines/explorer.ts`, `depot-dossier/route.ts`, `session-compte.ts`, `market-research-actions.ts`, `lib/adoption.ts`, `courrier/proprietaire.ts`, `migration-cert.ts`, `infra/proactivite/mandats.ts`, `centre-ad-pro-contexte.ts`, `invariants/registry.ts`, `sfe-sweep.ts`, `infra/compte-salarie.ts`, `push.ts`, `voice-tuning.ts`, `library.ts`, `zip-viewer.tsx`, `promo-budget-actions.ts`, `OpenAIGptRealtime21Provider`, `annonces.ts`, `chargerAujourdhui`, `boite.ts`, `Composer`, `agences/page.tsx`, `veille.ts`, `infra/budget.ts`, `DepotDevis`, `push-activer.tsx`, `usage-stats.ts`, `reseauErp`?**
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._
+- **Should `ad-pro/partage.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.0054151287493542305 - nodes in this community are weakly interconnected._
+- **Why does `userCan()` connect `requireUser` to `Button`, `ad-pro/partage.ts`, `ref_next`, `prisma.ts`, `actions-prise-en-charge.ts`, `ref_node_fs`, `ModuleTabs`, `drive-storage.ts`, `fil/tour.ts`, `sansBloquer`, `ref_prisma_client`, `power-tools.ts`, `ouverture-pieces.ts`, `legal-actions.ts`, `getCurrentUserPourEcrire`, `operations/index.ts`, `outils-v1.ts`, `assistant-ia/partage.ts`, `audit-assistant.test.ts`, `assistant-ia/api.ts`, `execution-card.tsx`, `journee-delegue.tsx`, `access-actions.ts`, `InfoBulle`, `cn`, `horizon.ts`, `promo-material-actions.ts`, `medical-directory-actions.ts`, `fiche-prise-en-charge.tsx`, `assistant-ia/infra/capacites.ts`, `boucle/flux.ts`, `drive/page.tsx`, `rh/api.ts`, `ref_node_crypto`, `hasGlobalView`, `visite-medicale/api.ts`, `lecture-pieces-ia.ts`, `coeur/erp.ts`, `regulatory/[id]/page.tsx`, `coaching-actions.ts`, `promo-stock.ts`, `promo-material/[id]/page.tsx`, `visite-medicale/partage.ts`, `queries/validations.ts`, `emission.ts`, `produits-360.ts`, `useKeyedAction`, `legal/[id]/page.tsx`, `actions-demandes.ts`, `attendreBloques`, `regulatory-workflow.ts`, `secretariat-devis-actions.ts`, `promo-stock-actions.ts`, `cockpit-operations.ts`, `getCurrentUser`, `entity-access.ts`, `assistant-actions.ts`, `kpi/service.ts`, `prefill.ts`, `skills/index.ts`, `admin-delete-actions.ts`, `visibilite-listes.ts`, `marketing-vue.ts`, `marketing-cockpit/donnees.ts`, `planning/page.tsx`, `chaine-des-pieces.ts`, `validations/paiements/[id]/page.tsx`, `finances/partage.ts`, `in-process/adapter.ts`, `admin-request-actions.ts`, `canonique-flow.test.ts`, `referentiels/api.ts`, `informatique/partage.ts`, `stock-vues.tsx`, `pilotage/partage.ts`, `ocr-engine.ts`, `teach/store.ts`, `office-supply-actions.ts`, `action-registry.ts`, `regulatory-actions.ts`, `profil.ts`, `actions-rapports-terrain.ts`, `domaine/lecture.ts`, `generation.ts`, `quality/model.ts`, `ops/catalog.ts`, `sfe.ts`, `missions/watch.ts`, `budget-sources.ts`, `postes-luna.ts`, `PaiementsAFairePage`, `fabrique-actions.ts`, `executive-brief-tools.ts`, `preparer.tsx`, `operations/juridique.ts`, `publication.test.ts`, `pch-tender-line-actions.ts`, `intelligence/index.ts`, `medical-info/parcours.ts`, `(app)/layout.tsx`, `task-actions.ts`, `mes-taches.ts`, `annuaire/lectures.ts`, `actions-impots.ts`, `decision-lue.ts`, `artifact.tsx`, `market-360.ts`, `produits/[id]/page.tsx`, `infra/impots.ts`, `stocks/index.ts`, `calendar.ts`, `graphe-entreprise/infra/faits.ts`, `reservation-fiche-actions.ts`, `molecule.ts`, `lib/department-budget.ts`, `queries/messaging.ts`, `monde/index.ts`, `salles/page.tsx`, `medical-actions.ts`, `hr.ts`, `my-team-overview.ts`, `meet-entreprise.ts`, `inbox/compose.ts`, `executive-read-tools.ts`, `lectures-dossiers-mg.ts`, `recettes/infra/recettes.ts`, `enregistrement/page.tsx`, `budget-campagne-actions.ts`, `distance.ts`, `recrutement/[id]/panels.tsx`, `queries/demande-stocks.ts`, `recruitment-actions.ts`, `stages.ts`, `medical-info-actions.ts`, `annulation/index.ts`, `veilleurs.ts`, `paiement/pieces-legal.ts`, `promo-demande-actions.ts`, `onlyoffice-diagnostic-actions.ts`, `admin/site-web/page.tsx`, `information-medicale/[id]/page.tsx`, `budget-campagne/vues.ts`, `infra/primitives/tables.ts`, `information-medicale/[id]/panels.tsx`, `links/store.ts`, `reseau/index.ts`, `recruitment/request-flow.ts`, `recettes-requetes.ts`, `actions-depart.ts`, `salles/actions.ts`, `pieces-demande-droits.ts`, `reseau-tools.ts`, `infra/recettes.test.ts`, `echeances-aujourdhui.ts`, `write.ts`, `session-compte.ts`, `market-research-actions.ts`, `candidatures.ts`, `infra/compte-salarie.ts`, `declarations-a-faire.tsx`, `objectifs-vente/page.tsx`, `recrutement/[id]/page.tsx`, `rapport-terrain-suppression-flow.test.ts`, `ouvreLeBureauAdam`, `queries/admin-requests.ts`, `promo/conformite.ts`, `agences/page.tsx`, `setTenderLineBusinessUnits`, `veille.ts`, `decideur.ts`, `acces-bases/actions.ts`, `mon-espace-decisions-flow.test.ts`, `reseauErp`, `import/route.ts`, `finances/page.tsx`?**
+  _High betweenness centrality (0.030) - this node is a cross-community bridge._
