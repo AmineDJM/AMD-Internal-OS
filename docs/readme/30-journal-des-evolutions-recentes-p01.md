@@ -29,7 +29,7 @@ obligatoire (24/11).
 - **Droit « Signer les documents RH »** (`HR_SIGNATURE`, Modifier ; personne par défaut, Super Admin en suppléance) : le
   document généré attend la signature et le cachet du signataire désigné à la génération (les siens, Mon espace › Ma
   signature). Il n'est remis au salarié **qu'une fois signé** — « Partager avec le salarié » est refusé avant, « Mon
-  dossier » ne montre plus de PDF non signé. Tâche « À signer et cacheter » dans « Aujourd'hui », « À signer — <nom> »
+  dossier » ne montre plus de PDF non signé. Tâche « Signer — <type> de <salarié> » dans « Aujourd'hui », « À signer — <nom> »
   sur la liste et la fiche ; le signataire ouvre la fiche sans le module, carte « Signature » seule.
 - **Nouveaux générateurs** : titre de congé, attestation de congé, convocation à un entretien RH (entrevue fixée et
   confirmée — la convocation ne la rouvre pas, la pièce signée rejoint son archive). Annuler une régénération rend la
@@ -39,8 +39,8 @@ obligatoire (24/11).
 
 ### PRISE EN CHARGE, RECETTE DU 20/12 : LE BC EN BROUILLON, LE FOURNISSEUR DE L'ANNUAIRE, LA LECTURE DU DEVIS ; « PAYER » MONTRE LES PIÈCES (2026-12-22)
 
-- **PN12 — le BC naît en brouillon** : « Préparer le BC » / « Lancer les achats » créent un brouillon par fournisseur
-  (`CarePecBcBrouillon` + `CarePecBcBrouillonCase`, migration `20270250800000_pec_bc_brouillon`), sans numéro ni pièce :
+- **PN12 — le BC naît en brouillon** : « Préparer le BC » crée un brouillon par fournisseur,
+  « Lancer les achats » un seul pour tous les postes validés (`CarePecBcBrouillon` + `CarePecBcBrouillonCase`, migration `20270250800000_pec_bc_brouillon`), sans numéro ni pièce :
   aperçu (« N° À attribuer à la confirmation »), correction (fournisseur, objet, conditions, désignations — jamais les
   montants), suppression sans rien consommer. « Confirmer le BC » rejoue les portes, refuse un brouillon périmé
   (empreinte des cases) et prend seulement alors le numéro NNN/DG/AAAA.

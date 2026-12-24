@@ -245,7 +245,9 @@ qui paie doit pouvoir lire ce qu'il paie.
 
 **Où le verrou est réellement posé** : au **décaissement** (`settleExpenseOrder`), pas à
 l'affichage. Masquer une ligne est du confort ; `canDisburse(centralStatus)` est la règle. Toute
-autre porte vers le paiement devra passer par cette même fonction.
+autre porte vers le paiement devra passer par cette même fonction. La remise de caisse d'avance a son propre
+écrivain, `verserLaRemise` (`finances/infra/verser-remise.ts`), qui relit `canDisburse` et n'admet en plus que la
+remise d'avant le 22/12/2026 restée « en attente du bon » (`remiseVersable`).
 
 **SIX PORTES À CÔTÉ DE LA PORTE GARDÉE (§118.148)** — chacune laissait le paiement se déclarer fait,
 ou l'argent partir, sans que le centre ait vu le montant :
@@ -270,8 +272,8 @@ payer — donc un second `prisma.expenseOrder.create` ajouté demain ferait sort
 le centre le voie, en silence. Le cliquet lit la source SANS ses commentaires et exige : un seul site
 de création (`createExpenseOrder`), qui pose le statut CALCULÉ par `initialCentralStatus` ; aucune
 écriture SQL brute ; et une liste FERMÉE, avec la règle qui justifie chaque entrée, de ceux qui
-écrivent l'autorisation (le centre, la réouverture des congrès), le paiement (`settleExpenseOrder`,
-qui consulte le verrou) ou le montant.
+écrivent l'autorisation (le centre, la réouverture des congrès), le paiement (`settleExpenseOrder` et, pour la
+seule remise de caisse d'avance, `verserLaRemise` — tous deux consultent le verrou) ou le montant.
 
 - **Module PUR** : `src/modules/finances/domaine/authorization.ts` (`needsCentralAuthorization`,
   `initialCentralStatus`, `canDisburse`, `visibleToFinance`, `sitsOnPaymentCentre`, `applyDecision`,

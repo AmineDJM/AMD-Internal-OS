@@ -39,11 +39,12 @@ remittance payment path, §4.10), regulatory BV, Legal registry internals, promo
    (`src/modules/finances/infra/expense-orders.ts:320`), which sets `centralStatus` through `initialCentralStatus`:
    `AWAITING` for every circuit (`AWAITING_PROOF` while a required proof is missing) **except the petty-cash remittance**,
    born `NOT_REQUIRED` since the Finances' « voie directe » of 22/12/2026 (`voieDirecte` input → `horsCentre`, passed only
-   by `general-means/remettre.ts`) [V]. 21 call sites feed it.
+   by `general-means/remettre.ts`) [V]. 24 call sites feed it.
 2. The **payment centre** (since 2026-11-24: Direction générale only = `GENERAL_MANAGER` + `SUPER_ADMIN`; `DIRECTION`
    and named `PaymentCentreSeat`s no longer sit — rows kept, ignored) authorises or refuses
-   (`decidePayment`), and **Finances** pays (`settleExpenseOrder`), which is the only place `PAID` is written and is
-   gated by `canDisburse` (`src/modules/finances/domaine/authorization.ts:94`) [V]. A source-reading ratchet test enforces both.
+   (`decidePayment`), and **Finances** pays (`settleExpenseOrder`), gated by `canDisburse`
+   (`src/modules/finances/domaine/authorization.ts:153`). `PAID` is written there and, for the petty-cash remittance
+   only, in `verserLaRemise` (`finances/infra/verser-remise.ts`, gate `canDisburse || remiseVersable`) [V]. A source-reading ratchet test enforces both.
 3. Ad & Pro requests are routed by **who asks** (`parcoursAdPro`, `src/lib/workflow/parcours.ts:146`), with a DG gate
    above `AppSetting.adProDgThreshold` (default 1,000,000 DZD) that auto-skips below it [V].
 4. Sponsoring is "tenue d'abord, argent à la fin": the circuit only **pre-validates the event**; money is decided per
@@ -324,9 +325,11 @@ signature [V]. `renvoyerBonDeCommande` (`:145`) returns to issuer with motif [V]
 settlement while its BC is not validated (`canSendToSettlement` → `blocageParLeBC`, `finances/settlement.ts:226`,
 `regle.ts:165`) [V].
 
-**PEC table BC — draft first (recette 20/12/2026, PN12)** [V]: « Préparer le BC » (table) and « Lancer les achats »
-(older circuit) create one `CarePecBcBrouillon` per supplier (cases in `CarePecBcBrouillonCase`, `cellId` unique;
-migration `20270250800000_pec_bc_brouillon`) — no number, no piece. Direction Marketing previews (blank PDF « N° À
+**PEC table BC — draft first (recette 20/12/2026, PN12)** [V]: « Préparer le BC » (table) creates one
+`CarePecBcBrouillon` per supplier; « Lancer les achats » (older circuit) creates a single one holding every validated
+case not yet in a BC, under the typed supplier name (default « Prestataires de la prise en charge … », no directory
+card) — cases in `CarePecBcBrouillonCase`, `cellId` unique; migration `20270250800000_pec_bc_brouillon` — no number, no
+piece. Direction Marketing previews (blank PDF « N° À
 attribuer à la confirmation »), corrects everything but amounts (one line = one case at its validated TTC amount;
 pure `modules/ad-pro/domaine/prise-en-charge/bc-brouillon.ts`), deletes at no cost, or confirms
 (`confirmerBrouillonBcPec` → `infra/prise-en-charge/bc-pec-brouillon.ts`): gates replayed, stale draft refused by the
@@ -366,7 +369,7 @@ EXPENSE_ORDER`) opened best-effort by `createExpenseOrder` (`expense-orders.ts:2
 
 ### 4.10 Payment centre and expense-order state machines
 
-`ExpenseOrder.status` (`ExpenseOrderStatus`, `schema:590`): PENDING → PAID (only `settleExpenseOrder`) |
+`ExpenseOrder.status` (`ExpenseOrderStatus`, `schema:590`): PENDING → PAID (only `settleExpenseOrder`, or `verserLaRemise` for a petty-cash remittance) |
 PENDING → CANCELLED (only `annulerOrdreNonRegle`, conditional) ; `REVISION_REQUESTED` legacy only [V].
 
 `ExpenseOrder.centralStatus` (`authorization.ts:45`):
@@ -588,11 +591,11 @@ Invariants with their guards/tests:
 
 | Invariant | Enforced by | Test |
 |---|---|---|
-| Every order is born AWAITING, only one writer — except the petty-cash remittance, born `NOT_REQUIRED` (22/12/2026) | `createExpenseOrder` → `initialCentralStatus({ horsCentre })` | `payments/centre-ecrivains.test.ts:115-170`, `authorization.test.ts`, `chemins-paiement.test.ts` |
-| A remittance is paid once, by one writer, never by its holder | `verserLaRemise` + `refusVersementRemise` | `caisse-remise-directe-flow.test.ts`, `caisse-agir-comme-flow.test.ts`, `separation.test.ts` |
+| Only one writer creates an order; it is born `AWAITING` (`AWAITING_PROOF` while its required proof is missing), except the petty-cash remittance, born `NOT_REQUIRED` (22/12/2026) | `createExpenseOrder` → `initialCentralStatus({ justifie, horsCentre })` | `modules/finances/centre-ecrivains.test.ts:115-170`, `authorization.test.ts`, `chemins-paiement.test.ts` |
+| A remittance is paid once, by one writer, never by its holder (unless `separationTachesPaiement` is off or the payer is a Super Admin) | `verserLaRemise` + `refusVersementRemise` | `caisse-remise-directe-flow.test.ts`, `caisse-agir-comme-flow.test.ts`, `separation.test.ts` |
 | A PEC BC gets its NNN/DG/AAAA number only at confirmation, amounts frozen, stale draft refused | `bc-brouillon.ts` (`empreinteDesPostes`, `brouillonPecPerime`, `refusCorrectionsDeMontant`), `confirmerBrouillonPec` | `bc-brouillon.test.ts`, `infra/tableau-pec-flow.test.ts`, `infra/pec-circuit-achat-flow.test.ts` |
 | A paid-order piece opens only for its own PEC BC, once payment is requested | `peutLirePieceDuBcAPayer` inside `peutOuvrirDocument` | `modules/finances/pieces-bc-pec-flow.test.ts` |
-| `PAID` only through `canDisburse` (a pre-rule remittance also through `remiseVersable`) | `settleExpenseOrder`, `verserLaRemise` | `centre-ecrivains.test.ts:202` |
+| `PAID` only through `canDisburse` (a pre-rule remittance also through `remiseVersable`) | `settleExpenseOrder`, `verserLaRemise` | `modules/finances/centre-ecrivains.test.ts:208` |
 | Authorisation covers amount & beneficiary actually paid | `statutApresRevision`, `reviserOrdreNonRegle` | `centre-ecrivains.test.ts:206`, `centre-portes-flow.test.ts` |
 | Cancelled orders invisible/undecidable at centre | `ORDRE_NON_ANNULE`, `refusOrdreFerme` | `centre-ordres-annules.test.ts`, `ordres-fermes-flow.test.ts` |
 | Only two centre decisions | `isDecision` | `centre-deux-issues.test.ts` |
@@ -615,10 +618,10 @@ Gotchas:
 - **G2 — Settlement is not a conditional write**: `settleExpenseOrder` checks `status === "PENDING"` (`:79`), then
   creates the `FinanceTransaction` (`:203`) and updates the order by `id` only (`:215`). Two concurrent clicks can write
   two ledger entries. No concurrency test found for it [V code; U exploitability].
-- **G3 — Separation of duties is not enforced per person**: neither `decidePayment` nor `settleExpenseOrder` compares
-  `centralDecidedById`/`requestedById` with the actor; `DIRECTION` (centre seat) has `FINANCES: MANAGE`
-  (`rbac.ts:258`) and `SUPER_ADMIN` has everything. "Celui qui autorise ≠ celui qui décaisse" is a screen/role
-  convention [V].
+- **G3 — Separation of duties: fixed, now enforced per person** (`finances/domaine/separation.ts`, setting
+  `separationTachesPaiement`, Super Admin exempt): `decidePayment` and `settleExpenseOrder` both call
+  `refusSeparationDesTaches`; the petty-cash remittance has its own check, `refusVersementRemise` (its holder never pays
+  it) [V].
 - **G4 — `decidePayment` does not re-check entity scope**; only the page query is scoped (`chargerCentre` uses
   `ficheScopedWhere`) [V].
 - **G5 — Centre REFUSED ≠ cancelled**: the order stays `status PENDING`, so it keeps counting as *engagé / en circuit*
@@ -637,7 +640,7 @@ Gotchas:
 - **G11 — Two "AdProKind" unions** with different member names (`unified.ts` vs `ad-pro-edit.ts`) [V].
 - Doctrine refs used by this area: §118.5 (one truth), §118.16 (fail-safe direction), §118.138 (DG threshold socle),
   §118.142 (parcours), §118.148/149 (BC centres & threshold), §118.151 (sponsoring tenue), §118.176 (treasury,
-  payroll/petty-cash via centre), §118.186–191 (return-for-correction, conditional decisions, order revision),
+  payroll via centre; its petty-cash part superseded by the « voie directe » of 22/12/2026), §118.186–191 (return-for-correction, conditional decisions, order revision),
   §118.204 (two-stage poste validation) — cited in code comments; texts in `docs/claude-md/` [U content].
 
 ## 9. Docs-vs-code discrepancies
@@ -678,7 +681,7 @@ lazy freezing; engine transitions incl. OPINION_AGAINST, RETURN, SKIP, auto-skip
 pharmacist/postes branches; seed circuit and sponsoring pre-validation; two-stage poste decision; poste payment
 paths; BC rule/etape/signature; Ad & Pro centre seat and FORME_PORTE; generic validation decision; payment-request
 MOVES; treasury formula and its non-display; consumption and committed queries; threshold settings & setters;
-`PAYMENT_PATHS` with no HORS_CENTRE; role labels (`DIRECTION` = "Direction des opérations").
+`PAYMENT_PATHS` with exactly two HORS_CENTRE paths, `petty-cash-allotment` and `petty-cash-top-up` (since 22/12/2026); role labels (`DIRECTION` = "Direction des opérations").
 
 Uncertain [U]: exact downstream of medical-info declaration → order (`validateDeclarationByDirection`, not read);
 `reallouerCategorie` bound; `peutSignerBC` default role list; DB constraint `AdProItem_one_parent`; migration seed

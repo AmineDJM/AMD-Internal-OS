@@ -950,8 +950,8 @@ fichiers dérivés des MÊMES données, cohérents chiffre par chiffre — ou au
   pris il est refusé ; laissé tel quel, le prochain libre est attribué (`saisieEffective`). 2026 commence à `040/DG/2026`,
   chaque année repart à `001`. Les autres sociétés gardent leur numérotation (ordre de mission `NNN/DPG/AAAA`).
 - **L'ATTESTATION DE TRAVAIL GÉNÉRÉE (Demandes RH, 10/2026)** — « comme les ordres de mission ». Sur une demande
-  `WORK_CERTIFICATE`, « Générer l'attestation » (`rh/[id]/attestation-travail-form.tsx`, dans la file « Demandes RH » et
-  sur la fiche du salarié ; porte `HR_REQUESTS` UPDATE + périmètre `clauseSalariesVisibles`). `preparerAttestationDeTravail`
+  `WORK_CERTIFICATE`, « Générer l'attestation » (`rh/[id]/attestation-travail-form.tsx`, sur la fiche de la demande
+  `/rh/demandes/[id]` — la file n'est plus qu'une liste depuis le 22/12/2026 — et sur la fiche du salarié ; porte `HR_REQUESTS` UPDATE + périmètre `clauseSalariesVisibles`). `preparerAttestationDeTravail`
   préremplit, champ par champ et avec sa PROVENANCE : la fiche RH d'abord (nom, poste, naissance, date d'embauche =
   `hireDate` ?? `contractStart`, champs personnalisés « lieu de naissance » / « civilité »), puis ce qui a été lu dans le
   **contrat de travail** versé au dossier (`EmployeeDocument` `CONTRACT` le plus récent) — par **Luna**
@@ -959,8 +959,9 @@ fichiers dérivés des MÊMES données, cohérents chiffre par chiffre — ou au
   général, clé, appel borné, JSON relu strictement, journal) ou, IA fermée/en panne, par la **lecture déterministe**
   (`lireContratDeterministe` : « né(e) le … à … », « en qualité de … », « à compter du … ») — puis l'identité légale de la
   société (dénomination + forme ; signataire du profil documentaire, sinon représentant légal), puis les défauts (« Fait à
-  Alger », aujourd'hui à Alger). Le **signataire** se choisit EN FIN de formulaire dans la liste des personnes (salariés
-  actifs avec leur fonction, comptes sans fiche) ; tout reste modifiable. `genererAttestationDeTravail` : référence au
+  Alger », aujourd'hui à Alger). Le **signataire** se choisit EN FIN de formulaire parmi les personnes qui tiennent
+  le droit « Signer les documents RH » (puis les Super Admin) : le nom imprimé est le sien, non modifiable ; le reste se
+  corrige. `genererAttestationDeTravail` : référence au
   registre, modèle `hr/attestation-travail/modele-attestation-de-travail.docx` (bâti sur l'attestation de la Direction,
   même papier à en-tête que l'ordre de mission, marqueurs `{{…}}`, accords Monsieur/Madame), Word aux RH, audit sur la
   demande (`field = attestation_travail`) ; depuis le 22/12/2026 le PDF **attend sa signature en ligne** avant d'être remis
@@ -990,7 +991,8 @@ fichiers dérivés des MÊMES données, cohérents chiffre par chiffre — ou au
   plus qu'une liste (ligne cliquable, « À signer — <nom> ») ; `?demande=<id>` redirige vers la fiche. Lecture :
   `HR_REQUESTS` Voir (périmètre `clauseSalariesVisibles`, tous statuts) ; les gestes demandent Modifier ; le signataire
   désigné (ou le Super Admin) l'ouvre **sans le module** — la carte « Signature » seule, pour CETTE demande, tant que le
-  document l'attend (`#signature`).
+  document l'attend ; puis la personne qui l'a signé y voit encore la signature posée, tant que la pièce signée reste
+  celle de la demande (`#signature`).
 - **Le BROUILLON du BC — « à vérifier par le demandeur » (08-09/10)** — règle pure `lib/bons-de-commande/brouillon.ts`
   (+ tests ; partagée par le poste Ad & Pro et le devis de matériel promotionnel, `promo-material/bc-brouillon-promo.ts`).
   Générer un BC ne l'émet plus : un **aperçu** se dépose sur le devis (`AdProDevis.bcBrouillon`, `PromoQuote.bcBrouillon`,
