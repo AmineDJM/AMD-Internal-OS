@@ -679,8 +679,8 @@ missions, Mon dossier RH, Mon bilan) ne changent pas.
   `queries/action-center-validations.ts`) ; tests `espace/decision-info-med.test.ts`,
   `actions/medical-info-decision-aujourdhui-flow.test.ts`. Les **documents RH à signer** (22/12/2026) arrivent chez le
   signataire désigné, sous le titre « Signer — <type> de <salarié> » (vers `/rh/demandes/<id>#signature` —
-  `lignesDocumentsRhASigner`, `queries/action-center-circuits.ts` ; sans lot propre : objet `HR_REQUEST`, rangé dans le
-  lot `mission`) ; `phraseJournee` ; `composerTuiles` / `composerRaccourcis` (composition par rôle `METIERS`, union sans
+  `lignesDocumentsRhASigner`, `queries/action-center-circuits.ts` ; depuis le 26/12/2026 leur
+  lot « N documents RH à signer », nature `document-rh`, test `espace/document-rh-a-signer.test.ts`) ; `phraseJournee` ; `composerTuiles` / `composerRaccourcis` (composition par rôle `METIERS`, union sans
   doublon pour un compte à deux rôles, tuile absente quand aucune donnée ne la porte) ; `calculerSemaine` ;
   `composerEquipe`.
 - **Échéances des modules** (Super Admin, 24/11/2026 — « intégré, sans être visible comme une fonction à part ») : aucune

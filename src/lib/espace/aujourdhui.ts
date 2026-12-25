@@ -55,7 +55,7 @@ export interface ElementFile {
 
 export type NatureLot =
   | "paiement" | "justificatif" | "declaration" | "declaration-prete" | "declaration-pieces" | "declaration-finale" | "declaration-decision"
-  | "validation" | "conge" | "achat" | "demande" | "adpro" | "correction" | "plan" | "mission"
+  | "validation" | "conge" | "achat" | "demande" | "adpro" | "correction" | "plan" | "mission" | "document-rh"
   | "invitation" | "formation" | "regulatory" | "piece" | "directive" | "tache" | "stock" | "promo"
   | "prise-en-charge" | "support" | "dossier" | "agence" | "bat" | "total-dg" | "question-finances" | "echeance" | "charge-fixe"
   | "bc-a-signer" | "bc-a-viser" | "paiement-a-autoriser" | "achat-pec" | "chiffrage" | "poste-direct" | "autre";
@@ -161,6 +161,12 @@ export const NATURES: Record<NatureLot, DefNature> = {
   mission: {
     chapeau: "Missions", titre: (n) => `${n} ${pl(n, "ordre")} de mission à valider`,
     sousTitre: "Vous êtes N+1", verbe: "Valider", liste: null, decision: true,
+  },
+  // LES DOCUMENTS RH À SIGNER (26/12/2026) — même objet qu'un ordre de mission (HR_REQUEST) : sans lot à eux, plusieurs
+  // attestations à signer s'annonçaient « N ordres de mission à valider ».
+  "document-rh": {
+    chapeau: "Ressources humaines", titre: (n) => `${n} ${pl(n, "document")} RH à signer`,
+    sousTitre: "Votre signature et votre cachet sont attendus", verbe: "Signer", liste: null, decision: true,
   },
   invitation: {
     chapeau: "Missions", titre: (n) => `${n} ${pl(n, "invitation")} à une mission`,
@@ -288,6 +294,8 @@ export function natureDe(e: ElementFile): NatureLot {
   if (e.statusLabel === "À corriger") return "correction";
   if (o.startsWith("ADMIN_REQUEST:")) return e.kind === "validation" ? "achat" : "demande";
   if (o.startsWith("TOUR_PLAN:")) return "plan";
+  // Avant « HR_REQUEST: » : un document RH à signer est une demande RH, pas un ordre de mission.
+  if (e.key.startsWith("rh-signer-")) return "document-rh";
   if (o.startsWith("HR_REQUEST:")) return "mission";
   if (o.startsWith("MISSION_ASSIGNMENT:")) return "invitation";
   if (o.startsWith("TRAINING:")) return "formation";
